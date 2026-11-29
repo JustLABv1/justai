@@ -1,6 +1,6 @@
-boto3>=1.44.11,<2
+boto3>=1.44.13,<2
 fastapi>=0.165.0,<1
-huggingface_hub>=2.4.0,<3
-httpx>=0.28.1,<1
+huggingface_hub>=2.5.0,<3
+httpx>=0.29.0,<1
 pyannote.audio>=4.1.1,<5
 uvicorn[standard]>=0.54.0,<1
