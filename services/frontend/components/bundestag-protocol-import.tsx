@@ -158,6 +158,14 @@ function BundestagProtocolDialog({ onClose }: { onClose: () => void }) {
           </DialogDescription>
         </DialogHeader>
         <DialogBody>
+          {error ? (
+            <p
+              className="mb-3 rounded-lg bg-destructive/10 p-3 text-sm text-destructive"
+              role="alert"
+            >
+              {error}
+            </p>
+          ) : null}
           {selected ? (
             <ProtocolPreviewPanel
               busy={busy}
@@ -244,11 +252,6 @@ function BundestagProtocolDialog({ onClose }: { onClose: () => void }) {
               )}
             </div>
           )}
-          {error ? (
-            <p className="mt-3 text-sm text-destructive" role="alert">
-              {error}
-            </p>
-          ) : null}
         </DialogBody>
         <DialogFooter>
           {selected ? (

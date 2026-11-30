@@ -611,6 +611,21 @@ export function Workspace({
     ...transcriptionSessions,
     ...archivedTranscriptionSessions,
   ].find((session) => session.id === activeSessionId)
+  // A session made outside this view (an imported Bundestag sitting, a topic's own
+  // transcript) is not in the loaded list yet. Reload the list once for it, so opening
+  // its link shows the session instead of leaving the library in place.
+  const sessionsRefreshedFor = useRef<string | null>(null)
+  useEffect(() => {
+    if (status !== "ready" || !requestedSessionId || activeSessionId) return
+    if (sessionsRefreshedFor.current === requestedSessionId) return
+    sessionsRefreshedFor.current = requestedSessionId
+    void refreshTranscriptionSessions().catch(() => undefined)
+  }, [
+    activeSessionId,
+    refreshTranscriptionSessions,
+    requestedSessionId,
+    status,
+  ])
   const sessionViewMatches =
     !activeSession ||
     (activeView === "video-transcription"
