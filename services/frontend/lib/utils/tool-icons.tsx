@@ -4,6 +4,7 @@ import type { IconSvgElement } from "@hugeicons/react"
 import {
   AlarmClockIcon,
   AiEditingIcon,
+  BankIcon,
   AiImageIcon,
   AiWebBrowsingIcon,
   Brain02Icon,
@@ -122,6 +123,13 @@ const iconConfigs: Record<string, IconConfig> = {
   },
   googlesheets: {
     icon: Table02Icon,
+    bgColor: "bg-zinc-700",
+    bgColorLight: "bg-zinc-200 dark:bg-zinc-700",
+    iconColor: "text-zinc-700 dark:text-zinc-200",
+  },
+  // The Bundestag module's chat tools: the same building as in the sidebar.
+  bundestag: {
+    icon: BankIcon,
     bgColor: "bg-zinc-700",
     bgColorLight: "bg-zinc-200 dark:bg-zinc-700",
     iconColor: "text-zinc-700 dark:text-zinc-200",

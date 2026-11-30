@@ -319,7 +319,7 @@ function toolCategory(toolName: string, serverName?: string) {
     ].includes(toolName)
   )
     return "justai"
-  if (!serverName && toolName.startsWith("bundestag_")) return "justai"
+  if (!serverName && toolName.startsWith("bundestag_")) return "bundestag"
   const provider = `${serverName ?? ""} ${toolName}`.toLowerCase()
   if (provider.includes("github")) return "github"
   if (provider.includes("gitlab")) return "gitlab"
