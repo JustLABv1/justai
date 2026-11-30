@@ -183,11 +183,7 @@ type AssistantHistoryResponse = {
 
 type ComposerRef = { id: string; type: string; label: string }
 
-type DiscoveredChatModel = {
-  id: string
-  name?: string
-  ownedBy?: string
-}
+type DiscoveredChatModel = import("@/lib/endpoint-logic").DiscoveredChatModel
 
 type UploadedConversationAttachment = {
   source: KnowledgeSource
@@ -2029,13 +2025,27 @@ export function ModelEndpointPicker({
           value: `${item.id}${ENDPOINT_MODEL_SEPARATOR}${model.id}`,
           label: model.name || model.id,
           provider: item.id,
-          description:
-            model.name && model.name !== model.id ? model.id : undefined,
+          description: model.ownedBy === "litellm"
+            ? `LiteLLM · ${item.name}`
+            : item.name,
+          contextWindow: model.contextWindow,
+          details: [
+            ...(model.upstreamModel ? [{ label: t("Upstream model"), value: model.upstreamModel }] : []),
+            ...(model.maxOutputTokens ? [{ label: t("Max. output"), value: `${model.maxOutputTokens.toLocaleString()} ${t("tokens")}` }] : []),
+            ...(model.inputCostPerToken != null ? [{ label: t("Input / 1M tokens"), value: `$${(model.inputCostPerToken * 1_000_000).toLocaleString(undefined, { maximumFractionDigits: 4 })}` }] : []),
+            ...(model.outputCostPerToken != null ? [{ label: t("Output / 1M tokens"), value: `$${(model.outputCostPerToken * 1_000_000).toLocaleString(undefined, { maximumFractionDigits: 4 })}` }] : []),
+          ],
+          tags: [
+            ...(model.supportsVision ? [t("Vision")] : []),
+            ...(model.supportsTools ? [t("Tools")] : []),
+            ...(model.supportsReasoning ? [t("Reasoning")] : []),
+            ...(model.supportsPromptCaching ? [t("Prompt caching")] : []),
+          ],
         })
       }
     }
     return result
-  }, [endpoints, endpointId, modelId, modelsByEndpoint])
+  }, [endpoints, endpointId, modelId, modelsByEndpoint, t])
 
   const [favorites, setFavorites] = useState<string[]>([])
   const favoritesEdited = useRef(false)
@@ -2064,6 +2074,7 @@ export function ModelEndpointPicker({
   return (
     <div className="flex min-w-0 items-center gap-1">
       <ModelPicker
+        variant="detail"
         items={items}
         providers={providers}
         value={value}

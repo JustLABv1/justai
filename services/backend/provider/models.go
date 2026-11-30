@@ -14,9 +14,18 @@ import (
 // chat model pickers. ID is always the value that should be sent back to the
 // provider; the other fields are optional display metadata.
 type ChatModel struct {
-	ID      string `json:"id"`
-	Name    string `json:"name,omitempty"`
-	OwnedBy string `json:"ownedBy,omitempty"`
+	ID                    string   `json:"id"`
+	Name                  string   `json:"name,omitempty"`
+	OwnedBy               string   `json:"ownedBy,omitempty"`
+	ContextWindow         int      `json:"contextWindow,omitempty"`
+	MaxOutputTokens       int      `json:"maxOutputTokens,omitempty"`
+	InputCostPerToken     *float64 `json:"inputCostPerToken,omitempty"`
+	OutputCostPerToken    *float64 `json:"outputCostPerToken,omitempty"`
+	UpstreamModel         string   `json:"upstreamModel,omitempty"`
+	SupportsVision        bool     `json:"supportsVision,omitempty"`
+	SupportsTools         bool     `json:"supportsTools,omitempty"`
+	SupportsReasoning     bool     `json:"supportsReasoning,omitempty"`
+	SupportsPromptCaching bool     `json:"supportsPromptCaching,omitempty"`
 }
 
 // DiscoverChatModels asks the configured provider for its model catalog.
@@ -98,16 +107,30 @@ func discoverOpenAIModels(ctx context.Context, endpoint Endpoint) ([]ChatModel, 
 }
 
 func discoverLiteLLMModels(ctx context.Context, endpoint Endpoint) ([]ChatModel, error) {
-	var payload struct {
-		Data []struct {
-			ModelName string `json:"model_name"`
-			ID        string `json:"id"`
-			ModelInfo struct {
-				ID   string `json:"id"`
-				Mode string `json:"mode"`
-			} `json:"model_info"`
-		} `json:"data"`
+	type modelInfo struct {
+		ID                    string   `json:"id"`
+		Mode                  string   `json:"mode"`
+		MaxInputTokens        int      `json:"max_input_tokens"`
+		MaxOutputTokens       int      `json:"max_output_tokens"`
+		InputCostPerToken     *float64 `json:"input_cost_per_token"`
+		OutputCostPerToken    *float64 `json:"output_cost_per_token"`
+		SupportsVision        bool     `json:"supports_vision"`
+		SupportsTools         bool     `json:"supports_function_calling"`
+		SupportsReasoning     bool     `json:"supports_reasoning"`
+		SupportsPromptCaching bool     `json:"supports_prompt_caching"`
 	}
+	type modelEntry struct {
+		ModelName string    `json:"model_name"`
+		ID        string    `json:"id"`
+		ModelInfo modelInfo `json:"model_info"`
+		Params    struct {
+			Model string `json:"model"`
+		} `json:"litellm_params"`
+	}
+	var payload struct {
+		Data []modelEntry `json:"data"`
+	}
+
 	// LiteLLM serves /model/info from the proxy root while many users enter an
 	// OpenAI-compatible base URL ending in /v1. Try the configured path first,
 	// then the proxy root, so discovery never silently falls back to a broad
@@ -121,16 +144,7 @@ func discoverLiteLLMModels(ctx context.Context, endpoint Endpoint) ([]ChatModel,
 	}
 	var lastErr error
 	for _, candidate := range candidates {
-		payload = struct {
-			Data []struct {
-				ModelName string `json:"model_name"`
-				ID        string `json:"id"`
-				ModelInfo struct {
-					ID   string `json:"id"`
-					Mode string `json:"mode"`
-				} `json:"model_info"`
-			} `json:"data"`
-		}{}
+		payload.Data = nil
 		if err := requestModelCatalog(ctx, candidate, "/model/info", &payload); err != nil {
 			lastErr = err
 			continue
@@ -146,7 +160,13 @@ func discoverLiteLLMModels(ctx context.Context, endpoint Endpoint) ([]ChatModel,
 			}
 			id := firstNonEmpty(item.ModelName, item.ID, item.ModelInfo.ID)
 			if id != "" {
-				models = append(models, ChatModel{ID: id, OwnedBy: "litellm"})
+				models = append(models, ChatModel{
+					ID: id, OwnedBy: "litellm", UpstreamModel: item.Params.Model,
+					ContextWindow: item.ModelInfo.MaxInputTokens, MaxOutputTokens: item.ModelInfo.MaxOutputTokens,
+					InputCostPerToken: item.ModelInfo.InputCostPerToken, OutputCostPerToken: item.ModelInfo.OutputCostPerToken,
+					SupportsVision: item.ModelInfo.SupportsVision, SupportsTools: item.ModelInfo.SupportsTools,
+					SupportsReasoning: item.ModelInfo.SupportsReasoning, SupportsPromptCaching: item.ModelInfo.SupportsPromptCaching,
+				})
 			}
 		}
 		if len(models) > 0 {

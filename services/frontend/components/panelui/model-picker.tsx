@@ -42,6 +42,7 @@
  * has one of its own. Nothing is drawn by the component, so a provider's
  * mark is whatever the app has the right to show.
  */
+import { useOptionalTranslations } from "@/components/locale-provider";
 import { Autocomplete } from '@base-ui/react/autocomplete';
 import { Popover } from '@base-ui/react/popover';
 import {
@@ -73,6 +74,8 @@ export interface ModelPickerProvider {
 }
 
 export interface ModelPickerItem {
+  /** Provider-reported metadata shown in the detail pane. */
+  details?: readonly { label: string; value: ReactNode }[];
   /** The model's id: what `value` and `onValueChange` carry. */
   value: string;
   /** Its name. */
@@ -209,7 +212,7 @@ const pickerVariants = tv({
       // A fixed height: the pane's text changes with the highlight, and a popup
       // that grew with it moved the rows under the pointer, which moved the
       // highlight again.
-      detail: { popup: 'h-[24rem] w-[38rem]', item: 'h-9' },
+      detail: { popup: 'h-[24rem] w-[42rem]', item: 'h-9' },
     },
     appearance: {
       ghost: { trigger: 'text-muted-foreground hover:bg-accent hover:text-foreground data-popup-open:text-foreground' },
@@ -774,6 +777,7 @@ function Tags({ tags }: { tags: readonly string[] }) {
 
 /** The pane beside the `detail` list: the highlighted model, or the chosen one. */
 function Pane({ item }: { item: ModelPickerItem }) {
+  const { t } = useOptionalTranslations();
   const { picker, slots } = useRow();
   return (
     <aside className={slots.pane()}>
@@ -787,8 +791,8 @@ function Pane({ item }: { item: ModelPickerItem }) {
       <div className={slots.stats()}>
         {item.contextWindow ? (
           <div className={slots.stat()}>
-            <span className={slots.statLabel()}>Context</span>
-            <span className="tabular-nums">{compactTokens.format(item.contextWindow)} tokens</span>
+            <span className={slots.statLabel()}>{t("Context")}</span>
+            <span className="tabular-nums">{compactTokens.format(item.contextWindow)} {t("tokens")}</span>
           </div>
         ) : null}
         {item.speed ? (
@@ -809,11 +813,17 @@ function Pane({ item }: { item: ModelPickerItem }) {
             <Price value={item.price} />
           </div>
         ) : null}
+        {item.details?.map((detail) => (
+          <div key={detail.label} className={slots.stat()}>
+            <span className={slots.statLabel()}>{detail.label}</span>
+            <span className="min-w-0 max-w-[65%] break-words text-end tabular-nums">{detail.value}</span>
+          </div>
+        ))}
       </div>
       {item.tags?.length ? <Tags tags={item.tags} /> : null}
       <div className={slots.footer()}>
         <kbd className={slots.kbd()}>↵</kbd>
-        {item.value === picker.value ? 'In use' : 'Use this model'}
+        {item.value === picker.value ? t('In use') : t('Use this model')}
       </div>
     </aside>
   );
@@ -851,8 +861,10 @@ function ModelPickerContent({
   const slots = useMemo(() => pickerVariants({ variant }), [variant]);
   const input = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState('');
+  // `detail` keeps the provider rail on its left, so it filters like `rail`.
+  const hasRail = variant === 'rail' || variant === 'detail';
   const firstFilter = (): Filter =>
-    variant === 'rail' ? (picker.favorites.size > 0 ? 'favorites' : (picker.providerList[0]?.value ?? 'all')) : 'all';
+    hasRail ? (picker.favorites.size > 0 ? 'favorites' : (picker.providerList[0]?.value ?? 'all')) : 'all';
   const [filter, setFilter] = useState<Filter>(firstFilter);
   const [highlighted, setHighlighted] = useState<ModelPickerItem | undefined>(undefined);
 
@@ -971,7 +983,7 @@ function ModelPickerContent({
             keepHighlight
           >
             <RowContext.Provider value={rowContext}>
-            {variant === 'rail' ? (
+            {hasRail ? (
               <div role="toolbar" aria-orientation="vertical" aria-label="Filter by provider" className={slots.rail()}>
                 <Tooltip.Provider>
                   <RailButton label="Starred" on={filter === 'favorites' && !query} onPress={() => setFilter('favorites')}>
