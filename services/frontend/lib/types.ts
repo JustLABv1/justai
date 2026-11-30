@@ -876,6 +876,8 @@ export type TranscriptionSession = {
   doneAt?: string | null
   sourceCount: number
   segmentCount: number
+  /** A Bundestag sitting, or the transcript of one of its agenda items. */
+  bundestag?: boolean
 }
 
 export type TranscriptionSource = {

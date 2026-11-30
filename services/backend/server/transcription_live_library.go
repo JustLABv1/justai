@@ -35,9 +35,15 @@ func (a *App) listLiveTranscriptionLibrary(c *gin.Context) {
 	}
 	// Meetings and livestreams differ a lot; the list can show either. Sittings imported
 	// from a plenary protocol count as livestreams, like the sittings captured live.
-	sourceFilters := map[string]string{"all": "TRUE", "meetings": "source_kind NOT IN ('stream','protocol')", "streams": "source_kind IN ('stream','protocol')",
-		// Bundestag sittings: imported from a protocol, or captured with their agenda.
-		"bundestag": "(source_kind='protocol' OR EXISTS(SELECT 1 FROM transcription_topics tp WHERE tp.session_id=recordings.id))"}
+	// While the Bundestag module is on, its sittings live on its own page instead.
+	bundestagApart := a.platformCapabilityEnabled(c, "bundestag")
+	notBundestag := ""
+	if bundestagApart {
+		notBundestag = " AND NOT bundestag"
+	}
+	meetingsFilter := "source_kind NOT IN ('stream','protocol')" + notBundestag
+	streamsFilter := "source_kind IN ('stream','protocol')" + notBundestag
+	sourceFilters := map[string]string{"all": "TRUE" + notBundestag, "meetings": meetingsFilter, "streams": streamsFilter, "bundestag": "bundestag"}
 	sourceFilter, ok := sourceFilters[c.DefaultQuery("source", "all")]
 	if !ok {
 		writeError(c, http.StatusBadRequest, fmt.Errorf("invalid source filter"))
@@ -50,6 +56,7 @@ func (a *App) listLiveTranscriptionLibrary(c *gin.Context) {
  WHEN s.status='completed' AND p.status IN ('queued','processing') THEN 'processing'
  ELSE s.status END state, COALESCE(p.stage,'') stage,
  COALESCE((SELECT src.kind FROM transcription_sources src WHERE src.session_id=s.id ORDER BY src.created_at LIMIT 1),'') source_kind,
+ ` + bundestagSessionColumn + ` bundestag,
  topic.session_id parent_id, COALESCE(topic.sort_order,0) topic_order, COALESCE(topic.label,'') topic_label
  FROM transcription_sessions s
  LEFT JOIN LATERAL (SELECT t.session_id, t.sort_order, t.label FROM transcription_topics t WHERE t.transcript_session_id=s.id LIMIT 1) topic ON TRUE LEFT JOIN transcription_live_processing p ON p.session_id=s.id
@@ -65,17 +72,17 @@ func (a *App) listLiveTranscriptionLibrary(c *gin.Context) {
 	if nest {
 		top = `(parent_id IS NULL OR NOT EXISTS(SELECT 1 FROM recordings parent WHERE parent.id=recordings.parent_id))`
 	}
-	var all, pending, completed, failed, open, done, meetings, streams int
+	var all, pending, completed, failed, open, done, meetings, streams, bundestag int
 	// Status counts follow the chosen source; the source counts follow the status.
 	err = a.DB.QueryRowContext(c, base+`SELECT COUNT(*) FILTER(WHERE `+sourceFilter+`),
  COUNT(*) FILTER(WHERE `+sourceFilter+` AND state IN ('waiting','live','paused','processing')),COUNT(*) FILTER(WHERE `+sourceFilter+` AND state='completed'),
  COUNT(*) FILTER(WHERE `+sourceFilter+` AND state='failed'),COUNT(*) FILTER(WHERE `+sourceFilter+` AND done_at IS NULL),COUNT(*) FILTER(WHERE `+sourceFilter+` AND done_at IS NOT NULL),
- COUNT(*) FILTER(WHERE source_kind NOT IN ('stream','protocol')`+condition+`),COUNT(*) FILTER(WHERE source_kind IN ('stream','protocol')`+condition+`) FROM recordings WHERE `+top, principal.UserID, org, pattern).Scan(&all, &pending, &completed, &failed, &open, &done, &meetings, &streams)
+ COUNT(*) FILTER(WHERE `+meetingsFilter+condition+`),COUNT(*) FILTER(WHERE `+streamsFilter+condition+`),COUNT(*) FILTER(WHERE bundestag`+condition+`) FROM recordings WHERE `+top, principal.UserID, org, pattern).Scan(&all, &pending, &completed, &failed, &open, &done, &meetings, &streams, &bundestag)
 	if err != nil {
 		writeError(c, 500, err)
 		return
 	}
-	counts := map[string]int{"all": all, "pending": pending, "completed": completed, "failed": failed, "cancelled": 0, "open": open, "done": done, "meetings": meetings, "streams": streams}
+	counts := map[string]int{"all": all, "pending": pending, "completed": completed, "failed": failed, "cancelled": 0, "open": open, "done": done, "meetings": meetings, "streams": streams, "bundestag": bundestag}
 	total := counts[filter]
 	page = min(page, max(1, (total+size-1)/size))
 	items := make([]videoTranscriptionLibraryItem, 0)

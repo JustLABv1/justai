@@ -340,6 +340,25 @@ func TestImportPlenaryProtocolIntegration(t *testing.T) {
 	if flat.Total != 2 || len(flat.Items) != 2 {
 		t.Fatalf("flat library = %+v", flat)
 	}
+	// Sittings and their topics' transcripts are Bundestag sessions; while the module
+	// is on they leave the live library for the Bundestag's own page.
+	for _, id := range []uuid.UUID{sessionID, copyID} {
+		if session, err := loadTranscriptionSession(ctx, db, id); err != nil || !session.Bundestag {
+			t.Fatalf("session %s is no Bundestag session (%v)", id, err)
+		}
+	}
+	if _, err := db.ExecContext(ctx, `UPDATE platform_settings SET bundestag_enabled = TRUE WHERE id = TRUE`); err != nil {
+		t.Fatal(err)
+	}
+	if apart := library(""); apart.Total != 0 || apart.Counts["bundestag"] != 1 || apart.Counts["streams"] != 0 {
+		t.Fatalf("live library with the module on = %+v", apart)
+	}
+	if own := libraryWith("?source=bundestag"); own.Total != 1 || len(own.Items[0].Children) != 1 {
+		t.Fatalf("bundestag library = %+v", own)
+	}
+	if _, err := db.ExecContext(ctx, `UPDATE platform_settings SET bundestag_enabled = FALSE WHERE id = TRUE`); err != nil {
+		t.Fatal(err)
+	}
 	// Without its sitting the topic's transcript stands alone.
 	if _, err := db.ExecContext(ctx, `UPDATE transcription_sessions SET archived_at = now() WHERE id = $1`, sessionID); err != nil {
 		t.Fatal(err)

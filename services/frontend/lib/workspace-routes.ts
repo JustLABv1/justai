@@ -111,7 +111,11 @@ export function workspacePath(
     return conversationId ? `/${encodeURIComponent(conversationId)}` : "/"
   }
 
-  if (view === "transcription" || view === "video-transcription") {
+  if (
+    view === "transcription" ||
+    view === "video-transcription" ||
+    view === "bundestag"
+  ) {
     const base = view === "transcription" ? "live-transcription" : view
     return sessionId ? `/${base}/${encodeURIComponent(sessionId)}` : `/${base}`
   }
@@ -181,6 +185,17 @@ export function parseWorkspaceRoute(
   ) {
     return {
       view: "transcription",
+      conversationId: null,
+      sessionId: decodeSegment(segments[1]),
+      settingsTab: "workspace",
+      adminTab: "overview",
+      agentTab: "agents",
+    }
+  }
+
+  if (section === "bundestag") {
+    return {
+      view: "bundestag",
       conversationId: null,
       sessionId: decodeSegment(segments[1]),
       settingsTab: "workspace",

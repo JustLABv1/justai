@@ -82,7 +82,9 @@ export function workspaceBreadcrumbs(
           }
   }
   if (
-    (route.view === "transcription" || route.view === "video-transcription") &&
+    (route.view === "transcription" ||
+      route.view === "video-transcription" ||
+      route.view === "bundestag") &&
     route.sessionId
   ) {
     child = detailTitle

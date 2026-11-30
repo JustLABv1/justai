@@ -633,23 +633,47 @@ export function Workspace({
     requestedSessionId,
     status,
   ])
+  // While the Bundestag module is on, its sittings (and their topics' transcripts)
+  // belong to its own area; every other session to live or video transcription.
+  const sessionView = (session: TranscriptionSession) =>
+    session.kind === "video"
+      ? "video-transcription"
+      : bundestagEnabled && session.bundestag
+        ? "bundestag"
+        : "transcription"
   const sessionViewMatches =
     !activeSession ||
-    (activeView === "video-transcription"
-      ? activeSession.kind === "video"
-      : activeView === "transcription"
-        ? activeSession.kind !== "video"
-        : true)
+    (activeView === "video-transcription" ||
+    activeView === "transcription" ||
+    activeView === "bundestag"
+      ? sessionView(activeSession) === activeView
+      : true)
 
+  // A link to a session in another area (old bookmarks, notifications, links built
+  // before the module was switched) moves to the session's own area.
+  const expectedSessionView = activeSession ? sessionView(activeSession) : null
   useEffect(() => {
-    if (status !== "ready" || !activeSession || !requestedSessionId) return
-    const expectedView =
-      activeSession.kind === "video" ? "video-transcription" : "transcription"
-    if (activeView === expectedView) return
-    router.replace(workspacePath(expectedView, null, activeSession.id), {
+    if (
+      status !== "ready" ||
+      platformConfigLoading ||
+      !activeSession ||
+      !requestedSessionId ||
+      !expectedSessionView
+    )
+      return
+    if (activeView === expectedSessionView) return
+    router.replace(workspacePath(expectedSessionView, null, activeSession.id), {
       scroll: false,
     })
-  }, [activeSession, activeView, requestedSessionId, router, status])
+  }, [
+    activeSession,
+    activeView,
+    expectedSessionView,
+    platformConfigLoading,
+    requestedSessionId,
+    router,
+    status,
+  ])
 
   const initials = useMemo(() => {
     if (!user) return "?"
@@ -1350,7 +1374,8 @@ export function Workspace({
                 />
               ))}
             {(activeView === "transcription" ||
-              activeView === "video-transcription") &&
+              activeView === "video-transcription" ||
+              activeView === "bundestag") &&
             sessionViewMatches &&
             activeSessionId &&
             !disabledFeatures.transcription &&
@@ -1442,7 +1467,25 @@ export function Workspace({
               (disabledFeatures.transcription ? (
                 <FeatureDisabledPanel label={t("Live transcription")} />
               ) : bundestagEnabled ? (
-                <BundestagView key={activeOrganization?.id} />
+                activeSessionId && sessionViewMatches ? (
+                  <LiveTranscriptionView
+                    endpoints={endpoints}
+                    onStartChat={startChatWithTranscription}
+                    onSessionCreated={handleTranscriptionSessionCreated}
+                    onSessionsChanged={handleTranscriptionSessionsChanged}
+                    onCreateSessionRequestHandled={() => undefined}
+                    sessionId={activeSessionId}
+                    sessions={transcriptionSessions.filter(
+                      (session) => session.kind !== "video"
+                    )}
+                    user={user}
+                  />
+                ) : (
+                  <BundestagView
+                    key={activeOrganization?.id}
+                    ownerId={user?.id ?? ""}
+                  />
+                )
               ) : platformConfigLoading ? null : (
                 <FeatureDisabledPanel label={t("Bundestag")} />
               ))}

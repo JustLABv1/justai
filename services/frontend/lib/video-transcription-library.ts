@@ -48,7 +48,7 @@ export type VideoTranscriptionLibraryItem = {
 export type VideoTranscriptionLibraryPage = {
   /** Live sessions also count meetings and livestreams for the source filter. */
   counts: Record<VideoLibraryFilter, number> &
-    Partial<Record<LiveLibrarySource, number>>
+    Partial<Record<LiveLibrarySource | "bundestag", number>>
   items: VideoTranscriptionLibraryItem[]
   total: number
   page: number
@@ -84,11 +84,20 @@ export function liveLibrarySource(value: string | null): LiveLibrarySource {
     : "all"
 }
 
+/** The libraries: video recordings, live sessions, and the Bundestag's sittings. */
+export type LibraryKind = "video" | "live" | "bundestag"
+
+const libraryBasePaths: Record<LibraryKind, string> = {
+  video: "/video-transcription",
+  live: "/live-transcription",
+  bundestag: "/bundestag",
+}
+
 export function videoLibraryPath(
   page: number,
   query = "",
   status: VideoLibraryFilter = "all",
-  kind: "video" | "live" = "video",
+  kind: LibraryKind = "video",
   source: LiveLibrarySource = "all"
 ) {
   const params = new URLSearchParams()
@@ -96,7 +105,7 @@ export function videoLibraryPath(
   if (status !== "all") params.set("status", status)
   if (page > 1) params.set("page", String(page))
   if (query.trim()) params.set("query", query.trim())
-  return `${kind === "live" ? "/live-transcription" : "/video-transcription"}${params.size ? `?${params}` : ""}`
+  return `${libraryBasePaths[kind]}${params.size ? `?${params}` : ""}`
 }
 
 export function videoLibraryStatus(

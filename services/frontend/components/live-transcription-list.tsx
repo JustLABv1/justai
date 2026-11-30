@@ -55,12 +55,15 @@ export function LiveTranscriptionList({
   selectedIds,
   onToggleSelected,
   onChanged,
+  sessionView = "transcription",
 }: {
   items: VideoTranscriptionLibraryItem[]
   selecting: boolean
   selectedIds: string[]
   onToggleSelected: (id: string) => void
   onChanged: () => void
+  /** The area its sessions open in. */
+  sessionView?: "transcription" | "bundestag"
 }) {
   const { t, locale } = useTranslations()
   const groups = liveLibraryGroups(items)
@@ -118,6 +121,7 @@ export function LiveTranscriptionList({
                   !expanded.includes(item.id)
                 const row = (
                   <LiveSessionRow
+                    sessionView={sessionView}
                     groupKey={group.key}
                     hasChildren={children.length > 0 && !selecting}
                     item={item}
@@ -174,6 +178,7 @@ export function LiveTranscriptionList({
                         ? null
                         : children.map((child, index) => (
                             <LiveSessionRow
+                              sessionView={sessionView}
                               groupKey={group.key}
                               item={child}
                               key={child.id}
@@ -209,6 +214,7 @@ function LiveSessionRow({
   nested = false,
   last = false,
   hasChildren = false,
+  sessionView = "transcription",
 }: {
   item: VideoTranscriptionLibraryItem
   groupKey: LiveLibraryGroupKey
@@ -222,6 +228,7 @@ function LiveSessionRow({
   last?: boolean
   /** Topics' transcripts follow below; a line leads to them. */
   hasChildren?: boolean
+  sessionView?: "transcription" | "bundestag"
 }) {
   const { t, locale } = useTranslations()
   const [busy, setBusy] = useState(false)
@@ -332,7 +339,7 @@ function LiveSessionRow({
               value0: title,
             })}
             className="min-w-0 truncate text-sm font-medium outline-none group-hover:underline after:absolute after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset"
-            href={workspacePath("transcription", null, item.id)}
+            href={workspacePath(sessionView, null, item.id)}
             onClick={(event) => {
               if (!selecting) return
               event.preventDefault()

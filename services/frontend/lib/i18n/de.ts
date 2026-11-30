@@ -5709,8 +5709,6 @@ export const de = {
   "Topic of {value0}": "Thema aus {value0}",
   "Debates, sittings and topics": "Debatten, Sitzungen und Themen",
   "Record a sitting": "Sitzung aufzeichnen",
-  "Find past debates by topic or speaker, open sittings from their official protocols and record the coming ones.":
-    "Finde frühere Debatten nach Thema oder Redner, öffne Sitzungen aus ihren amtlichen Protokollen und zeichne kommende auf.",
   "Coming sittings": "Kommende Sitzungen",
   "Loading the plan…": "Plan wird geladen…",
   "The plan of the coming sittings could not be loaded.":
@@ -5718,9 +5716,6 @@ export const de = {
   "No sitting is planned at the moment.": "Derzeit ist keine Sitzung geplant.",
   Record: "Aufzeichnen",
   "My sittings": "Meine Sitzungen",
-  "Show all": "Alle anzeigen",
-  "Sittings you record or open from a protocol appear here, with their topics.":
-    "Sitzungen, die du aufzeichnest oder aus einem Protokoll öffnest, erscheinen hier mit ihren Themen.",
   "Search debates": "Debatten durchsuchen",
   Debates: "Debatten",
   Sittings: "Sitzungen",
@@ -5730,5 +5725,14 @@ export const de = {
     "Funktionen für bestimmte Einsatzzwecke. Sie sind aus, bis du sie einschaltest.",
   "Past sittings from the official plenary protocols, debate search, matching recorded sittings with their protocols, and topic subscriptions. Fetches public data from bundestag.de while enabled.":
     "Vergangene Sitzungen aus den amtlichen Plenarprotokollen, Debattensuche, Abgleich aufgezeichneter Sitzungen mit ihrem Protokoll und Themen-Abos. Ruft öffentliche Daten von bundestag.de ab, solange eingeschaltet.",
-  "{value0} topics": "{value0} Themen",
+  "All Bundestag sittings": "Alle Bundestag-Sitzungen",
+  "Bundestag sittings": "Bundestag-Sitzungen",
+  "{value0} Bundestag sittings are in their own area now, with the debate search and the coming sittings.":
+    "{value0} Bundestag-Sitzungen findest du jetzt in einem eigenen Bereich, zusammen mit der Debattensuche und den kommenden Sitzungen.",
+  "Your sittings with their topics, past debates from the official protocols, and the coming sittings.":
+    "Deine Sitzungen mit ihren Themen, frühere Debatten aus den amtlichen Protokollen und die kommenden Sitzungen.",
+  "Find debates": "Debatten finden",
+  "No Bundestag sitting yet": "Noch keine Bundestag-Sitzung",
+  "Open a past sitting from its protocol under “Find debates”, or record a coming one.":
+    "Öffne unter „Debatten finden“ eine vergangene Sitzung aus ihrem Protokoll oder zeichne eine kommende auf.",
 } as const

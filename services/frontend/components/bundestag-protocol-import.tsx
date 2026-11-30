@@ -86,7 +86,7 @@ export function useOpenProtocol(
         ).sessionId
       }
       onOpened?.()
-      router.push(workspacePath("transcription", null, sessionId))
+      router.push(workspacePath("bundestag", null, sessionId))
     } catch (caught) {
       const message = errorMessage(
         caught,
@@ -803,11 +803,7 @@ export function ProtocolLinkCard({
           className="ml-auto"
           render={
             <Link
-              href={workspacePath(
-                "transcription",
-                null,
-                link.protocolSessionId
-              )}
+              href={workspacePath("bundestag", null, link.protocolSessionId)}
             />
           }
           size="sm"

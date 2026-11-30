@@ -274,7 +274,8 @@ export function FocusWorkspaceSidebar({
   const historyView =
     activeView === "chat" ||
     activeView === "transcription" ||
-    activeView === "video-transcription"
+    activeView === "video-transcription" ||
+    activeView === "bundestag"
   const bundestagEnabled = useBundestagEnabled()
   const navigation = railNavigation
     .filter((item) => item.optIn !== "bundestag" || bundestagEnabled)
@@ -311,9 +312,21 @@ export function FocusWorkspaceSidebar({
           : null
   const CreateIcon = createAction?.icon ?? Plus
 
+  // While the Bundestag module is on, its sittings are listed in its own area.
   const liveSessions = useMemo(
-    () => transcriptionSessions.filter((session) => session.kind !== "video"),
-    [transcriptionSessions]
+    () =>
+      transcriptionSessions.filter(
+        (session) =>
+          session.kind !== "video" && !(bundestagEnabled && session.bundestag)
+      ),
+    [transcriptionSessions, bundestagEnabled]
+  )
+  const bundestagSessions = useMemo(
+    () =>
+      transcriptionSessions.filter(
+        (session) => bundestagEnabled && Boolean(session.bundestag)
+      ),
+    [transcriptionSessions, bundestagEnabled]
   )
   const videoSessions = useMemo(
     () => transcriptionSessions.filter((session) => session.kind === "video"),
@@ -322,9 +335,17 @@ export function FocusWorkspaceSidebar({
   const archivedLiveSessions = useMemo(
     () =>
       archivedTranscriptionSessions.filter(
-        (session) => session.kind !== "video"
+        (session) =>
+          session.kind !== "video" && !(bundestagEnabled && session.bundestag)
       ),
-    [archivedTranscriptionSessions]
+    [archivedTranscriptionSessions, bundestagEnabled]
+  )
+  const archivedBundestagSessions = useMemo(
+    () =>
+      archivedTranscriptionSessions.filter(
+        (session) => bundestagEnabled && Boolean(session.bundestag)
+      ),
+    [archivedTranscriptionSessions, bundestagEnabled]
   )
   const archivedVideoSessions = useMemo(
     () =>
@@ -334,11 +355,17 @@ export function FocusWorkspaceSidebar({
     [archivedTranscriptionSessions]
   )
   const visibleSessions =
-    activeView === "video-transcription" ? videoSessions : liveSessions
+    activeView === "video-transcription"
+      ? videoSessions
+      : activeView === "bundestag"
+        ? bundestagSessions
+        : liveSessions
   const visibleArchivedSessions =
     activeView === "video-transcription"
       ? archivedVideoSessions
-      : archivedLiveSessions
+      : activeView === "bundestag"
+        ? archivedBundestagSessions
+        : archivedLiveSessions
   const filteredSessions = useMemo(() => {
     const query = sessionQuery.trim().toLocaleLowerCase()
     if (!query) return visibleSessions
@@ -406,7 +433,9 @@ export function FocusWorkspaceSidebar({
       ? t("Chat history")
       : activeView === "video-transcription"
         ? t("Video transcripts")
-        : t("Live sessions")
+        : activeView === "bundestag"
+          ? t("Bundestag sittings")
+          : t("Live sessions")
   const historyPanel = historyView ? (
     <div
       aria-label={
@@ -414,7 +443,9 @@ export function FocusWorkspaceSidebar({
           ? t("Chat history")
           : activeView === "video-transcription"
             ? t("Video transcripts")
-            : t("Live sessions")
+            : activeView === "bundestag"
+              ? t("Bundestag sittings")
+              : t("Live sessions")
       }
       className="flex min-h-0 min-w-0 flex-1 flex-col gap-3 overflow-hidden pt-1 pb-1"
       role="region"
@@ -465,8 +496,9 @@ export function FocusWorkspaceSidebar({
             onSelect={(id) => {
               closeOverlays()
               onNavigate(
-                activeView === "video-transcription"
-                  ? "video-transcription"
+                activeView === "video-transcription" ||
+                  activeView === "bundestag"
+                  ? activeView
                   : "transcription",
                 null,
                 id

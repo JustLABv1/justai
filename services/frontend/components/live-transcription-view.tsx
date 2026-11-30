@@ -1,6 +1,6 @@
 "use client"
 import { ToastFeedback } from "@/components/toast-feedback"
-import { useRouter } from "next/navigation"
+import { usePathname, useRouter } from "next/navigation"
 import { TranscriptionDeleteButton } from "@/components/transcription-delete-button"
 import { TranscriptionDoneButton } from "@/components/transcription-done-button"
 
@@ -285,6 +285,12 @@ export function LiveTranscriptionView({
   )
 
   const { t, locale } = useTranslations()
+  // A Bundestag sitting opens in the Bundestag area and leads back there.
+  const inBundestag = (usePathname() ?? "").startsWith("/bundestag")
+  const backHref = inBundestag ? "/bundestag" : "/live-transcription"
+  const backLabel = inBundestag
+    ? t("All Bundestag sittings")
+    : t("All live sessions")
 
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null)
   const processingSessionId = snapshot?.session.id
@@ -2414,10 +2420,10 @@ export function LiveTranscriptionView({
         >
           {error ? (
             <Link
-              href="/transcription"
+              href={backHref}
               className="rounded-md text-sm hover:underline focus-visible:ring-2 focus-visible:ring-ring"
             >
-              {t("All live sessions")}
+              {backLabel}
             </Link>
           ) : (
             <>
@@ -2430,10 +2436,10 @@ export function LiveTranscriptionView({
         <>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <Link
-              href="/transcription"
+              href={backHref}
               className="rounded-md text-sm text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
             >
-              {t("All live sessions")}
+              {backLabel}
             </Link>
             <div className="flex flex-wrap items-center gap-2">
               <TranscriptionDeleteButton
@@ -2441,7 +2447,7 @@ export function LiveTranscriptionView({
                 onDeleted={() => {
                   setSnapshot(null)
                   onSessionsChanged()
-                  router.push("/transcription")
+                  router.push(backHref)
                 }}
               />
               <TranscriptionDoneButton
