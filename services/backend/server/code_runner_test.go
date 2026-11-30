@@ -1,6 +1,7 @@
 package server
 
 import (
+	"context"
 	"encoding/base64"
 	"encoding/json"
 	"net/http"
@@ -26,11 +27,11 @@ func newRunnerApp(t *testing.T, handler http.HandlerFunc) (*App, func()) {
 
 func TestRunCodeToolIsOnlyOfferedWhenTheRunnerIsConfigured(t *testing.T) {
 	disabled := &App{}
-	if _, ok := disabled.builtInToolDiscovery().Bindings[codeRunnerToolName]; ok {
+	if _, ok := disabled.builtInToolDiscovery(context.Background()).Bindings[codeRunnerToolName]; ok {
 		t.Fatal("run_code must not be offered without a configured runner")
 	}
 	enabled := &App{Config: config.Config{CodeRunner: config.CodeRunnerConfig{URL: "http://code-runner:8090", Token: "runner-token-0123456789"}}}
-	discovery := enabled.builtInToolDiscovery()
+	discovery := enabled.builtInToolDiscovery(context.Background())
 	binding, ok := discovery.Bindings[codeRunnerToolName]
 	if !ok || !binding.Builtin {
 		t.Fatalf("run_code binding missing: %+v", binding)

@@ -338,56 +338,70 @@ func (a *App) createTopicSubscription(c *gin.Context) {
 		writeError(c, http.StatusNotFound, err)
 		return
 	}
-	keywords, err := normalizeKeywords(request.Keywords)
-	if err != nil {
-		writeError(c, http.StatusBadRequest, err)
+	id, err := a.createSubscriptionFrom(c, principal.UserID, organizationID, request.SessionID, request.Name, request.Keywords)
+	var exposed PublicError
+	switch {
+	case errors.As(err, &exposed):
+		status := http.StatusBadRequest
+		if exposed.Code == "subscription_limit" {
+			status = http.StatusConflict
+		}
+		writeError(c, status, err)
+		return
+	case err != nil:
+		writeError(c, http.StatusInternalServerError, err)
 		return
 	}
-	name := strings.Join(strings.Fields(request.Name), " ")
+	c.JSON(http.StatusCreated, gin.H{"id": id})
+}
+
+// createSubscriptionFrom subscribes a user to keywords, recording matching items of
+// coming sittings with the stream and settings of the given Bundestag session (which
+// the caller has checked the user owns).
+func (a *App) createSubscriptionFrom(ctx context.Context, userID, organizationID, sessionID uuid.UUID, rawName string, rawKeywords []string) (uuid.UUID, error) {
+	keywords, err := normalizeKeywords(rawKeywords)
+	if err != nil {
+		return uuid.Nil, publicError("invalid_keywords", err.Error())
+	}
+	name := strings.Join(strings.Fields(rawName), " ")
 	if name == "" {
 		name = "Bundestag · " + keywords[0]
 	}
 	if len([]rune(name)) > 120 {
-		writeError(c, http.StatusBadRequest, fmt.Errorf("the name must be 120 characters or fewer"))
-		return
+		return uuid.Nil, publicError("invalid_name", "the name must be 120 characters or fewer")
 	}
 	var count int
-	_ = a.DB.QueryRowContext(c, `SELECT COUNT(*) FROM transcription_topic_subscriptions WHERE user_id = $1`, principal.UserID).Scan(&count)
+	_ = a.DB.QueryRowContext(ctx, `SELECT COUNT(*) FROM transcription_topic_subscriptions WHERE user_id = $1`, userID).Scan(&count)
 	if count >= 20 {
-		writeError(c, http.StatusConflict, fmt.Errorf("you can keep up to 20 topic subscriptions"))
-		return
+		return uuid.Nil, publicError("subscription_limit", "you can keep up to 20 topic subscriptions")
 	}
 	var ciphertext []byte
 	var sourceName string
-	err = a.DB.QueryRowContext(c, `SELECT stream.url_ciphertext, source.name FROM transcription_stream_sources stream JOIN transcription_sources source ON source.id = stream.source_id WHERE source.session_id = $1 ORDER BY source.created_at LIMIT 1`, request.SessionID).Scan(&ciphertext, &sourceName)
+	err = a.DB.QueryRowContext(ctx, `SELECT stream.url_ciphertext, source.name FROM transcription_stream_sources stream JOIN transcription_sources source ON source.id = stream.source_id WHERE source.session_id = $1 ORDER BY source.created_at LIMIT 1`, sessionID).Scan(&ciphertext, &sourceName)
 	if errors.Is(err, sql.ErrNoRows) {
-		writeError(c, http.StatusBadRequest, fmt.Errorf("this session has no live stream to subscribe to"))
-		return
+		return uuid.Nil, publicError("no_stream", "this session has no live stream to subscribe to")
 	}
 	if err != nil {
-		writeError(c, http.StatusInternalServerError, err)
-		return
+		return uuid.Nil, err
 	}
 	streamURL, err := a.Secrets.Decrypt(ciphertext)
 	if err != nil || !isBundestagPlanURL(streamURL) {
-		writeError(c, http.StatusBadRequest, fmt.Errorf("topic subscriptions need a Bundestag live stream"))
-		return
+		return uuid.Nil, publicError("no_bundestag_stream", "topic subscriptions need a Bundestag live stream")
 	}
 	var id uuid.UUID
-	if err := a.DB.QueryRowContext(c, `
+	if err := a.DB.QueryRowContext(ctx, `
 		INSERT INTO transcription_topic_subscriptions (user_id, organization_id, name, keywords, url_ciphertext, source_name, transcription_endpoint_id, diarization_endpoint_id, grammar_endpoint_id, transcription_model, diarization_model, grammar_model, language, record_audio)
 		SELECT $1, $2, $3, $4, $5, $6, transcription_endpoint_id, diarization_endpoint_id, grammar_endpoint_id, transcription_model, diarization_model, grammar_model, language, record_audio
 		FROM transcription_sessions WHERE id = $7
-		RETURNING id`, principal.UserID, organizationID, name, pq.Array(keywords), ciphertext, sourceName, request.SessionID).Scan(&id); err != nil {
-		writeError(c, http.StatusInternalServerError, err)
-		return
+		RETURNING id`, userID, organizationID, name, pq.Array(keywords), ciphertext, sourceName, sessionID).Scan(&id); err != nil {
+		return uuid.Nil, err
 	}
 	// The current sitting is already being recorded by the session this was made from.
-	for _, sitting := range a.sessionSittings(c, request.SessionID) {
-		_, _ = a.DB.ExecContext(c, `INSERT INTO transcription_topic_subscription_sittings (subscription_id, sitting_no, session_id) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING`, id, sitting, request.SessionID)
+	for _, sitting := range a.sessionSittings(ctx, sessionID) {
+		_, _ = a.DB.ExecContext(ctx, `INSERT INTO transcription_topic_subscription_sittings (subscription_id, sitting_no, session_id) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING`, id, sitting, sessionID)
 	}
 	a.runTopicSubscriptionsSoon(true)
-	c.JSON(http.StatusCreated, gin.H{"id": id})
+	return id, nil
 }
 
 // sessionSittings returns the sitting numbers whose agenda items a session holds.

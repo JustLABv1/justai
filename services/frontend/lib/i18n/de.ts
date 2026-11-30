@@ -4973,7 +4973,6 @@ export const de = {
   "{value0} of {value1} finished": "{value0} von {value1} abgeschlossen",
   "“{value0}” is finished. The transcript is ready.":
     "„{value0}“ ist abgeschlossen. Das Transkript liegt vor.",
-  "Open transcript": "Transkript öffnen",
   "Load the agenda items of a Bundestag sitting. JustAI then recognises each item from the chair’s announcements and makes its transcript available as soon as it is finished.":
     "Lade die Tagesordnungspunkte einer Bundestagssitzung. JustAI erkennt dann jeden Punkt an den Ansagen der Präsidentin und stellt sein Transkript bereit, sobald er abgeschlossen ist.",
   "Sitting number": "Sitzungsnummer",
@@ -5735,4 +5734,16 @@ export const de = {
   "No Bundestag sitting yet": "Noch keine Bundestag-Sitzung",
   "Open a past sitting from its protocol under “Find debates”, or record a coming one.":
     "Öffne unter „Debatten finden“ eine vergangene Sitzung aus ihrem Protokoll oder zeichne eine kommende auf.",
+  "Coming Bundestag sittings": "Kommende Bundestag-Sitzungen",
+  "Search Bundestag debates": "Bundestag-Debatten suchen",
+  "Read sitting agenda": "Tagesordnung lesen",
+  "Open debate": "Debatte öffnen",
+  "Plan Bundestag recording": "Bundestag-Aufnahme planen",
+  "List topic subscriptions": "Themen-Abos anzeigen",
+  "List my sittings": "Meine Sitzungen anzeigen",
+  "Open transcript": "Transkript öffnen",
+  "Open planned recording": "Geplante Aufnahme öffnen",
+  "Set up a Bundestag recording": "Bundestag-Aufnahme einrichten",
+  "Choose the Bundestag stream and the transcription settings once; afterwards recordings can be planned from chat.":
+    "Wähle einmal den Bundestag-Stream und die Transkriptionseinstellungen; danach lassen sich Aufnahmen direkt im Chat planen.",
 } as const

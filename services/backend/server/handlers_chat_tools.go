@@ -81,7 +81,7 @@ func assistantBuiltInToolDiscovery() voiceToolDiscovery {
 }
 
 func isAssistantBuiltInToolName(name string) bool {
-	if isTemplateTool(name) || isAttachmentReadTool(name) || isReminderTool(name) || isTranscriptionEditTool(name) {
+	if isTemplateTool(name) || isAttachmentReadTool(name) || isReminderTool(name) || isTranscriptionEditTool(name) || isBundestagChatTool(name) {
 		return true
 	}
 	switch name {
@@ -116,6 +116,9 @@ func (a *App) executeBuiltInChatTool(ctx context.Context, userID, organizationID
 	if isTranscriptionEditTool(toolName) {
 		return a.transcriptionEditTool(ctx, userID, organizationID, conversationID, toolName, arguments)
 	}
+	if isBundestagChatTool(toolName) {
+		return a.bundestagChatTool(ctx, userID, organizationID, toolName, arguments)
+	}
 	if isTemplateTool(toolName) {
 		result, artifact, err := a.templateTool(ctx, userID, organizationID, toolName, arguments)
 		if err != nil {
@@ -134,7 +137,7 @@ func (a *App) executeBuiltInChatTool(ctx context.Context, userID, organizationID
 	case "get_justai_help", "navigate_justai", "start_live_transcription":
 		return a.executeJustAIControl(ctx, userID, toolName, arguments)
 	case "list_justai_tools":
-		discovery := a.builtInToolDiscovery()
+		discovery := a.builtInToolDiscovery(ctx)
 		return justAIToolCatalog(discovery.Definitions, discovery.Bindings)
 	case "start_video_transcription", "get_transcription":
 		return a.transcriptionChatTool(ctx, userID, organizationID, toolName, arguments)
@@ -343,7 +346,7 @@ func parseAssistantBuiltinAction(raw string) (string, map[string]any, bool) {
 	action := strings.ToLower(strings.TrimSpace(envelope.Action))
 	toolName := ""
 	switch {
-	case action == "get_justai_help", action == "list_justai_tools", action == "navigate_justai", action == "start_live_transcription", action == "start_video_transcription", action == "get_transcription", isReminderTool(action), isTranscriptionEditTool(action):
+	case action == "get_justai_help", action == "list_justai_tools", action == "navigate_justai", action == "start_live_transcription", action == "start_video_transcription", action == "get_transcription", isReminderTool(action), isTranscriptionEditTool(action), isBundestagChatTool(action):
 		toolName = action
 	case strings.Contains(action, "dalle.text2im"), strings.Contains(action, "image_generation"), strings.Contains(action, "generate_image"):
 		toolName = "generate_image"
@@ -528,12 +531,23 @@ func stringToolArgument(arguments map[string]any, key string) string {
 	return value
 }
 
+// intToolArgument reads a whole number; models sometimes send numbers as strings.
 func intToolArgument(arguments map[string]any, key string, fallback int) int {
-	value, ok := arguments[key].(float64)
-	if !ok {
-		return fallback
+	switch value := arguments[key].(type) {
+	case float64:
+		return int(value)
+	case int:
+		return value
+	case json.Number:
+		if n, err := value.Int64(); err == nil {
+			return int(n)
+		}
+	case string:
+		if n, err := strconv.Atoi(strings.TrimSpace(value)); err == nil {
+			return n
+		}
 	}
-	return int(value)
+	return fallback
 }
 
 func (a *App) searchWeb(ctx context.Context, query string, limit int) ([]webSearchResult, error) {

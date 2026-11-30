@@ -803,7 +803,8 @@ func (a *App) assistantUIChat(c *gin.Context) {
 
 	definitions := []provider.ToolDefinition{}
 	bindings := map[string]voiceToolBinding{}
-	builtInTools := a.builtInToolDiscovery()
+	builtInTools := a.builtInToolDiscovery(c)
+	_, bundestagTools := builtInTools.Bindings["bundestag_search_debates"]
 	definitions = append(definitions, builtInTools.Definitions...)
 	for name, binding := range builtInTools.Bindings {
 		bindings[name] = binding
@@ -912,7 +913,11 @@ func (a *App) assistantUIChat(c *gin.Context) {
 		if strings.TrimSpace(projectContext) != "" {
 			toolHistory = append([]provider.ToolMessage{{Role: "system", Content: projectContext}}, toolHistory...)
 		}
-		toolHistory = append([]provider.ToolMessage{{Role: "system", Content: chatToolInstructions()}}, toolHistory...)
+		instructions := chatToolInstructions()
+		if bundestagTools {
+			instructions += bundestagChatInstructions
+		}
+		toolHistory = append([]provider.ToolMessage{{Role: "system", Content: instructions}}, toolHistory...)
 		if len(citations) > 0 {
 			toolHistory = append([]provider.ToolMessage{{Role: "system", Content: citationPromptForMode(citations, request.DeepContext)}}, toolHistory...)
 		}
@@ -966,7 +971,11 @@ func (a *App) assistantUIChat(c *gin.Context) {
 			history = append([]provider.Message{{Role: "system", Content: projectContext}}, history...)
 		}
 		if !provider.SupportsToolCalling(endpoint) {
-			history = append([]provider.Message{{Role: "system", Content: chatBuiltInFallbackInstructions()}}, history...)
+			fallback := chatBuiltInFallbackInstructions()
+			if bundestagTools {
+				fallback += bundestagChatInstructions + ` Without native function calls use the same JSON action protocol with the bundestag_* action names and their parameters as action_input, e.g. {"action":"bundestag_upcoming_sittings","action_input":{"limit":3}}.`
+			}
+			history = append([]provider.Message{{Role: "system", Content: fallback}}, history...)
 		}
 		if len(citations) > 0 {
 			history = append([]provider.Message{{Role: "system", Content: citationPromptForMode(citations, request.DeepContext)}}, history...)
