@@ -359,21 +359,9 @@ func (a *App) createTopicSubscription(c *gin.Context) {
 // coming sittings with the stream and settings of the given Bundestag session (which
 // the caller has checked the user owns).
 func (a *App) createSubscriptionFrom(ctx context.Context, userID, organizationID, sessionID uuid.UUID, rawName string, rawKeywords []string) (uuid.UUID, error) {
-	keywords, err := normalizeKeywords(rawKeywords)
+	name, keywords, err := a.checkNewSubscription(ctx, userID, rawName, rawKeywords)
 	if err != nil {
-		return uuid.Nil, publicError("invalid_keywords", err.Error())
-	}
-	name := strings.Join(strings.Fields(rawName), " ")
-	if name == "" {
-		name = "Bundestag · " + keywords[0]
-	}
-	if len([]rune(name)) > 120 {
-		return uuid.Nil, publicError("invalid_name", "the name must be 120 characters or fewer")
-	}
-	var count int
-	_ = a.DB.QueryRowContext(ctx, `SELECT COUNT(*) FROM transcription_topic_subscriptions WHERE user_id = $1`, userID).Scan(&count)
-	if count >= 20 {
-		return uuid.Nil, publicError("subscription_limit", "you can keep up to 20 topic subscriptions")
+		return uuid.Nil, err
 	}
 	var ciphertext []byte
 	var sourceName string
@@ -399,6 +387,46 @@ func (a *App) createSubscriptionFrom(ctx context.Context, userID, organizationID
 	// The current sitting is already being recorded by the session this was made from.
 	for _, sitting := range a.sessionSittings(ctx, sessionID) {
 		_, _ = a.DB.ExecContext(ctx, `INSERT INTO transcription_topic_subscription_sittings (subscription_id, sitting_no, session_id) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING`, id, sitting, sessionID)
+	}
+	a.runTopicSubscriptionsSoon(true)
+	return id, nil
+}
+
+// checkNewSubscription validates a subscription's name and keywords and the user's
+// limit, returning the cleaned name and keywords.
+func (a *App) checkNewSubscription(ctx context.Context, userID uuid.UUID, rawName string, rawKeywords []string) (string, []string, error) {
+	keywords, err := normalizeKeywords(rawKeywords)
+	if err != nil {
+		return "", nil, publicError("invalid_keywords", err.Error())
+	}
+	name := strings.Join(strings.Fields(rawName), " ")
+	if name == "" {
+		name = "Bundestag · " + keywords[0]
+	}
+	if len([]rune(name)) > 120 {
+		return "", nil, publicError("invalid_name", "the name must be 120 characters or fewer")
+	}
+	var count int
+	_ = a.DB.QueryRowContext(ctx, `SELECT COUNT(*) FROM transcription_topic_subscriptions WHERE user_id = $1`, userID).Scan(&count)
+	if count >= 20 {
+		return "", nil, publicError("subscription_limit", "you can keep up to 20 topic subscriptions")
+	}
+	return name, keywords, nil
+}
+
+// createSubscriptionWith subscribes a user to keywords with the given stream and
+// settings, for a user who has no Bundestag recording to copy them from.
+func (a *App) createSubscriptionWith(ctx context.Context, sub subscriptionRow, rawName string, rawKeywords []string) (uuid.UUID, error) {
+	name, keywords, err := a.checkNewSubscription(ctx, sub.userID, rawName, rawKeywords)
+	if err != nil {
+		return uuid.Nil, err
+	}
+	var id uuid.UUID
+	if err := a.DB.QueryRowContext(ctx, `
+		INSERT INTO transcription_topic_subscriptions (user_id, organization_id, name, keywords, url_ciphertext, source_name, transcription_endpoint_id, diarization_endpoint_id, grammar_endpoint_id, transcription_model, diarization_model, grammar_model, language, record_audio)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14) RETURNING id`,
+		sub.userID, sub.organizationID, name, pq.Array(keywords), sub.urlCiphertext, sub.sourceName, sub.transcriptionEndpoint, sub.diarizationEndpoint, sub.grammarEndpoint, sub.transcriptionModel, sub.diarizationModel, sub.grammarModel, sub.language, sub.recordAudio).Scan(&id); err != nil {
+		return uuid.Nil, err
 	}
 	a.runTopicSubscriptionsSoon(true)
 	return id, nil

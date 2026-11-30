@@ -45,12 +45,12 @@ func bundestagChatTools() []provider.ToolDefinition {
 		},
 		{
 			Name:        "bundestag_schedule_recording",
-			Description: "Plan a recording of a coming Bundestag sitting, or of selected agenda items only, with the stream and settings of the user's latest Bundestag recording. Use only when the user asks to record. Returns the planned session and window; if the user never recorded the Bundestag, returns a button to set up the first recording instead.",
+			Description: "Plan a recording of a coming Bundestag sitting, or of selected agenda items only. It uses the stream and settings of the user's latest Bundestag recording, otherwise the Bundestag's stream with the default transcription model. Use only when the user asks to record; call it once per sitting, with all of that sitting's items. Returns the planned session and window.",
 			Parameters:  json.RawMessage(`{"type":"object","properties":{"sitting":{"type":"integer","minimum":1,"maximum":999,"description":"Sitting number from bundestag_upcoming_sittings."},"items":{"type":"array","items":{"type":"string"},"maxItems":40,"description":"Agenda items to record, by label or title. Leave out for the whole sitting."}},"required":["sitting"],"additionalProperties":false}`),
 		},
 		{
 			Name:        "bundestag_subscribe_topics",
-			Description: "Subscribe the user to topic keywords: JustAI then plans recordings of matching agenda items of every coming sitting, with the stream and settings of the user's latest Bundestag recording. Use only when the user asks for it.",
+			Description: "Subscribe the user to topic keywords: JustAI then plans recordings of matching agenda items of every coming sitting, with the same stream and settings as bundestag_schedule_recording. Use only when the user asks for it.",
 			Parameters:  json.RawMessage(`{"type":"object","properties":{"keywords":{"type":"array","items":{"type":"string","minLength":3,"maxLength":80},"minItems":1,"maxItems":20},"name":{"type":"string","maxLength":120}},"required":["keywords"],"additionalProperties":false}`),
 		},
 		{
@@ -185,12 +185,52 @@ func (a *App) bundestagRecordingTemplate(ctx context.Context, userID, organizati
 
 var errNoBundestagTemplate = errors.New("no earlier Bundestag recording")
 
-func firstBundestagRecordingAction() (json.RawMessage, error) {
+// noTranscriptionModelAction answers when a recording cannot be planned because the
+// user can reach no transcription model.
+func noTranscriptionModelAction() (json.RawMessage, error) {
 	return json.Marshal(map[string]any{
 		"status":      "needs_setup",
-		"action":      map[string]string{"href": "/live-transcription?create=1", "title": "Set up a Bundestag recording", "description": "Choose the Bundestag stream and the transcription settings once; afterwards recordings can be planned from chat."},
-		"instruction": "The user has not recorded the Bundestag yet, so there are no stream and transcription settings to reuse. Offer the button; nothing was planned.",
+		"action":      map[string]string{"href": "/workspace-settings?tab=endpoints", "title": "Add a transcription model", "description": "Recordings need a model that turns speech into text. Add one under AI models, or ask your administrator."},
+		"instruction": "Nothing was planned: no transcription model is available to this user. Offer the button once and do not call the tool again until the user has added one.",
 	})
+}
+
+// bundestagRecordingSettings are the stream and settings a recording planned from chat
+// uses: those of the user's latest Bundestag recording, otherwise the Bundestag's
+// stream (a configured relay source, else the live page) with the default
+// transcription model, in German. ok is false when no transcription model is
+// available. templateSession is the recording the settings came from, if any.
+func (a *App) bundestagRecordingSettings(ctx context.Context, userID, organizationID uuid.UUID) (sub subscriptionRow, templateSession uuid.UUID, ok bool, err error) {
+	template, found, err := a.bundestagRecordingTemplate(ctx, userID, organizationID)
+	if err != nil {
+		return sub, uuid.Nil, false, err
+	}
+	if found {
+		sub, err = a.subscriptionTemplate(ctx, template)
+		return sub, template, err == nil, err
+	}
+	endpointID, err := a.resolveTranscriptionEndpoint(ctx, userID, organizationID, "", "transcription")
+	if err != nil {
+		return sub, uuid.Nil, false, nil
+	}
+	sub = subscriptionRow{userID: userID, organizationID: organizationID, name: "Bundestag", sourceName: "Bundestag", language: "de"}
+	sub.transcriptionEndpoint = uuid.NullUUID{UUID: endpointID, Valid: true}
+	if endpoint, err := a.getEndpoint(ctx, endpointID); err == nil && strings.TrimSpace(endpoint.TranscriptionModel) != "" {
+		sub.transcriptionModel = sql.NullString{String: endpoint.TranscriptionModel, Valid: true}
+	}
+	streamURL := bundestagLiveURL
+	if list, err := streamRelaySourceCache.get(ctx); err == nil {
+		for _, source := range list.Sources {
+			if strings.EqualFold(source.ID, "bundestag") {
+				streamURL, sub.sourceName = source.URL, firstNonEmptyString(source.Name, "Bundestag")
+				break
+			}
+		}
+	}
+	if sub.urlCiphertext, err = a.Secrets.Encrypt(streamURL); err != nil {
+		return sub, uuid.Nil, false, err
+	}
+	return sub, uuid.Nil, true, nil
 }
 
 func (a *App) bundestagChatTool(ctx context.Context, userID, organizationID uuid.UUID, name string, args map[string]any) (json.RawMessage, error) {
@@ -336,12 +376,12 @@ func (a *App) bundestagChatTool(ctx context.Context, userID, organizationID uuid
 
 	case "bundestag_schedule_recording":
 		number := intToolArgument(args, "sitting", 0)
-		template, ok, err := a.bundestagRecordingTemplate(ctx, userID, organizationID)
+		sub, _, ok, err := a.bundestagRecordingSettings(ctx, userID, organizationID)
 		if err != nil {
 			return nil, err
 		}
 		if !ok {
-			return firstBundestagRecordingAction()
+			return noTranscriptionModelAction()
 		}
 		items, err := a.cachedAblaufplan(ctx)
 		if err != nil {
@@ -370,10 +410,6 @@ func (a *App) bundestagChatTool(ctx context.Context, userID, organizationID uuid
 		if !errors.Is(err, sql.ErrNoRows) {
 			return nil, err
 		}
-		sub, err := a.subscriptionTemplate(ctx, template)
-		if err != nil {
-			return nil, err
-		}
 		sessionID, err := a.scheduleSubscriptionCapture(ctx, sub, sittingItems, selected, now)
 		if err != nil {
 			return nil, err
@@ -395,14 +431,19 @@ func (a *App) bundestagChatTool(ctx context.Context, userID, organizationID uuid
 		})
 
 	case "bundestag_subscribe_topics":
-		template, ok, err := a.bundestagRecordingTemplate(ctx, userID, organizationID)
+		sub, template, ok, err := a.bundestagRecordingSettings(ctx, userID, organizationID)
 		if err != nil {
 			return nil, err
 		}
 		if !ok {
-			return firstBundestagRecordingAction()
+			return noTranscriptionModelAction()
 		}
-		id, err := a.createSubscriptionFrom(ctx, userID, organizationID, template, stringToolArgument(args, "name"), stringListArgument(args, "keywords"))
+		var id uuid.UUID
+		if template != uuid.Nil {
+			id, err = a.createSubscriptionFrom(ctx, userID, organizationID, template, stringToolArgument(args, "name"), stringListArgument(args, "keywords"))
+		} else {
+			id, err = a.createSubscriptionWith(ctx, sub, stringToolArgument(args, "name"), stringListArgument(args, "keywords"))
+		}
 		if err != nil {
 			return nil, err
 		}

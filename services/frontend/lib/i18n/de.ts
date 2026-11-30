@@ -5743,7 +5743,7 @@ export const de = {
   "List my sittings": "Meine Sitzungen anzeigen",
   "Open transcript": "Transkript öffnen",
   "Open planned recording": "Geplante Aufnahme öffnen",
-  "Set up a Bundestag recording": "Bundestag-Aufnahme einrichten",
-  "Choose the Bundestag stream and the transcription settings once; afterwards recordings can be planned from chat.":
-    "Wähle einmal den Bundestag-Stream und die Transkriptionseinstellungen; danach lassen sich Aufnahmen direkt im Chat planen.",
+  "Add a transcription model": "Transkriptionsmodell hinzufügen",
+  "Recordings need a model that turns speech into text. Add one under AI models, or ask your administrator.":
+    "Aufnahmen brauchen ein Modell, das Sprache in Text umwandelt. Füge eines unter KI-Modelle hinzu oder frag deine Administration.",
 } as const

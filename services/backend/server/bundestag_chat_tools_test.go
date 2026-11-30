@@ -137,7 +137,9 @@ func TestBundestagChatToolsIntegration(t *testing.T) {
 		t.Fatalf("my sittings = %v, %v (the sitting once, not its item's transcript)", mine, err)
 	}
 
-	// Planning needs an earlier Bundestag recording to take its stream and settings from.
+	// Planning takes the stream and settings of an earlier Bundestag recording, else the
+	// Bundestag's stream with the default transcription model; without any model it
+	// asks for one.
 	berlin := protocolLocation
 	start := time.Now().In(berlin).Add(48 * time.Hour).Truncate(time.Hour)
 	agendaCache.Lock()
@@ -145,6 +147,7 @@ func TestBundestagChatToolsIntegration(t *testing.T) {
 	agendaCache.items = []planItem{
 		{Key: "s200-top-1", SessionNo: 200, Kind: "TOP", Label: "TOP 1", Title: "Haushalt", StartAt: start, EndAt: start.Add(time.Hour)},
 		{Key: "s200-top-2", SessionNo: 200, Kind: "TOP", Label: "TOP 2", Title: "Rentenpaket", StartAt: start.Add(time.Hour), EndAt: start.Add(2 * time.Hour)},
+		{Key: "s201-top-1", SessionNo: 201, Kind: "TOP", Label: "TOP 1", Title: "Befragung der Bundesregierung", StartAt: start.Add(24 * time.Hour), EndAt: start.Add(25 * time.Hour)},
 	}
 	agendaCache.at = time.Now()
 	agendaCache.Unlock()
@@ -154,12 +157,28 @@ func TestBundestagChatToolsIntegration(t *testing.T) {
 		agendaCache.Unlock()
 	})
 	setup, err := call("bundestag_schedule_recording", map[string]any{"sitting": 200, "items": []any{"Rentenpaket"}})
-	if err != nil || setup["status"] != "needs_setup" {
-		t.Fatalf("without an earlier recording = %v, %v", setup, err)
+	if err != nil || setup["status"] != "needs_setup" || setup["action"].(map[string]any)["href"] != "/workspace-settings?tab=endpoints" {
+		t.Fatalf("without a transcription model = %v, %v", setup, err)
 	}
 	var endpointID uuid.UUID
-	if err := db.QueryRowContext(ctx, `INSERT INTO endpoint_settings (scope_type, scope_id, provider_type, name, base_url) VALUES ('organization', $1, 'openai-compatible', 'Whisper', 'http://whisper.local') RETURNING id`, orgID).Scan(&endpointID); err != nil {
+	if err := db.QueryRowContext(ctx, `INSERT INTO endpoint_settings (scope_type, scope_id, provider_type, name, base_url, transcription_model, capabilities) VALUES ('organization', $1, 'openai-compatible', 'Whisper', 'http://whisper.local', 'whisper-1', '{"chunked-transcription":true}') RETURNING id`, orgID).Scan(&endpointID); err != nil {
 		t.Fatal(err)
+	}
+	// No earlier recording: the Bundestag's live page and the default model, in German.
+	first, err := call("bundestag_schedule_recording", map[string]any{"sitting": 201})
+	if err != nil || first["status"] != "planned" {
+		t.Fatalf("plan with defaults = %v, %v", first, err)
+	}
+	var language, model string
+	var firstURL []byte
+	if err := db.QueryRowContext(ctx, `SELECT s.language, COALESCE(s.transcription_model, ''), stream.url_ciphertext FROM transcription_sessions s JOIN transcription_sources src ON src.session_id = s.id JOIN transcription_stream_sources stream ON stream.source_id = src.id WHERE s.id = $1`, first["sessionId"]).Scan(&language, &model, &firstURL); err != nil {
+		t.Fatal(err)
+	}
+	if streamURL, err := a.Secrets.Decrypt(firstURL); err != nil || streamURL != bundestagLiveURL || language != "de" || model != "whisper-1" {
+		t.Fatalf("defaults = %q, %q, %q (%v)", streamURL, language, model, err)
+	}
+	if defaults, err := call("bundestag_subscribe_topics", map[string]any{"keywords": []any{"Klima"}}); err != nil || defaults["status"] != "subscribed" {
+		t.Fatalf("subscribe with defaults = %v, %v", defaults, err)
 	}
 	ciphertext, err := a.Secrets.Encrypt("https://www.bundestag.de/mediathek/live")
 	if err != nil {
@@ -194,7 +213,7 @@ func TestBundestagChatToolsIntegration(t *testing.T) {
 		t.Fatalf("subscribe = %v, %v", subscribed, err)
 	}
 	list, err := call("bundestag_list_subscriptions", nil)
-	if err != nil || len(list["subscriptions"].([]any)) != 1 {
+	if err != nil || len(list["subscriptions"].([]any)) != 2 {
 		t.Fatalf("subscriptions = %v, %v", list, err)
 	}
 	if _, err := call("bundestag_subscribe_topics", map[string]any{"keywords": []any{"ab"}}); err == nil {
