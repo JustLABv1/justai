@@ -200,6 +200,25 @@ func TestBundestagChatToolsIntegration(t *testing.T) {
 		FROM transcription_stream_sources stream JOIN transcription_sources src ON src.id = stream.source_id WHERE src.session_id = $1`, plannedID).Scan(&scope, &starred); err != nil || scope != "topics" || starred != 1 {
 		t.Fatalf("planned capture scope %q with %d selected items (%v)", scope, starred, err)
 	}
+	mine, err = call("bundestag_my_sittings", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	foundSelection := false
+	for _, value := range mine["sittings"].([]any) {
+		entry := value.(map[string]any)
+		if entry["sessionId"] != plannedID.String() {
+			continue
+		}
+		selected := entry["selectedItems"].([]any)
+		if entry["captureScope"] != "topics" || entry["agendaItems"] != float64(2) || len(selected) != 1 || selected[0].(map[string]any)["label"] != "TOP 2" {
+			t.Fatalf("recording selection confused with full agenda: %v", entry)
+		}
+		foundSelection = true
+	}
+	if !foundSelection {
+		t.Fatal("planned recording missing from my sittings")
+	}
 	if session, err := loadTranscriptionSession(ctx, db, plannedID); err != nil || session.UserID != owner || session.TranscriptionEndpoint == nil || *session.TranscriptionEndpoint != endpointID || !session.Bundestag {
 		t.Fatalf("planned session = %+v, %v", session, err)
 	}
