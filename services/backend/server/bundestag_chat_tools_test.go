@@ -117,8 +117,20 @@ func TestBundestagChatToolsIntegration(t *testing.T) {
 		t.Fatal("an unknown item was opened")
 	}
 	again, err := call("bundestag_open_debate", map[string]any{"wahlperiode": 20, "sitting": 100})
-	if err != nil {
-		t.Fatal(err)
+	if err != nil || len(again["agendaItems"].([]any)) != 2 {
+		t.Fatalf("whole sitting = %v, %v (lists its items to read one by one)", again, err)
+	}
+	// The whole sitting names its speakers and lists its items; one item reads alone.
+	whole, err := call("get_transcription", map[string]any{"sessionId": again["sessionId"]})
+	if err != nil || !strings.Contains(whole["transcript"].(string), "Nancy Faeser (Bundesministerin BMI): Deutschland ist ein Einwanderungsland.") || len(whole["agendaItems"].([]any)) != 2 {
+		t.Fatalf("whole transcript = %v, %v", whole, err)
+	}
+	zp, err := call("get_transcription", map[string]any{"sessionId": again["sessionId"], "topic": "ZP 3"})
+	if err != nil || zp["topic"] != "ZP 3 und 4 – Erste Beratung zur Pflege" || !strings.Contains(zp["transcript"].(string), "Antrag ist angenommen") || strings.Contains(zp["transcript"].(string), "Einwanderungsland") {
+		t.Fatalf("one item = %v, %v", zp, err)
+	}
+	if _, err := call("get_transcription", map[string]any{"sessionId": again["sessionId"], "topic": "TOP 99"}); err == nil {
+		t.Fatal("an unknown item was read")
 	}
 	mine, err := call("bundestag_my_sittings", nil)
 	if err != nil || len(mine["sittings"].([]any)) != 1 || mine["sittings"].([]any)[0].(map[string]any)["sessionId"] != again["sessionId"] {

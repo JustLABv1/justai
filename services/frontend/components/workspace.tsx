@@ -1302,7 +1302,9 @@ export function Workspace({
             className={cn(
               "workspace-view-enter min-h-0 w-full flex-1",
               activeView === "transcription" ||
-                activeView === "video-transcription"
+                activeView === "video-transcription" ||
+                // A sitting opened in the Bundestag area is a transcript view too.
+                (activeView === "bundestag" && requestedSessionId)
                 ? "flex overflow-hidden"
                 : activeView === "chat"
                   ? "flex flex-col overflow-hidden"

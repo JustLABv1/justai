@@ -453,6 +453,7 @@ export function isKnownWorkspaceRoute(pathname: string) {
     "live-transcription",
     "transcription",
     "video-transcription",
+    "bundestag",
   ]
   return (
     segments.length === 1 ||

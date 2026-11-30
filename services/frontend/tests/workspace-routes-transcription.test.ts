@@ -1,7 +1,11 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 
-import { parseWorkspaceRoute, workspacePath } from "../lib/workspace-routes.ts"
+import {
+  isKnownWorkspaceRoute,
+  parseWorkspaceRoute,
+  workspacePath,
+} from "../lib/workspace-routes.ts"
 
 test("live transcription lives at /live-transcription", () => {
   assert.equal(workspacePath("transcription"), "/live-transcription")
@@ -44,4 +48,16 @@ test("Workspace settings live at /workspace-settings, and /settings redirects", 
   )
   assert.equal(old.view, "settings")
   assert.equal(old.legacyRedirect, "/workspace-settings?tab=privacy")
+})
+
+test("a Bundestag sitting has its own address in the Bundestag area", () => {
+  const id = "2f1c9f0e-8a1b-4c2d-9e3f-0a1b2c3d4e5f"
+  assert.equal(workspacePath("bundestag", null, id), `/bundestag/${id}`)
+  assert.equal(workspacePath("bundestag"), "/bundestag")
+  const route = parseWorkspaceRoute(`/bundestag/${id}`, new URLSearchParams())
+  assert.equal(route.view, "bundestag")
+  assert.equal(route.sessionId, id)
+  assert.equal(isKnownWorkspaceRoute(`/bundestag/${id}`), true)
+  assert.equal(isKnownWorkspaceRoute("/bundestag"), true)
+  assert.equal(isKnownWorkspaceRoute(`/bundestag/${id}/more`), false)
 })

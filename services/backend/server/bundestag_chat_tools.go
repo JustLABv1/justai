@@ -314,13 +314,25 @@ func (a *App) bundestagChatTool(ctx context.Context, userID, organizationID uuid
 			}
 			title = item.Label + " – " + item.Title
 		}
-		return json.Marshal(map[string]any{
+		result := map[string]any{
 			"status":      "opened",
 			"sessionId":   sessionID,
 			"title":       title,
 			"action":      map[string]string{"href": "/bundestag/" + sessionID.String(), "title": "Open transcript", "description": title},
 			"instruction": "The transcript exists now. Read it with get_transcription(sessionId) before quoting or summarising; the button lets the user open it.",
-		})
+		}
+		if item == nil {
+			// A whole sitting is longer than one read; its items can be read one by one.
+			items := []string{}
+			for i, candidate := range p.Items {
+				if _, _, ok := p.itemBounds(i); ok {
+					items = append(items, candidate.Label+" – "+candidate.Title)
+				}
+			}
+			result["agendaItems"] = items
+			result["instruction"] = "The whole sitting is open; it is too long to read at once. Read the agenda item the user asks about with get_transcription(sessionId, topic) – e.g. topic \"EPL 12\" – before quoting or summarising; the button lets the user open the sitting."
+		}
+		return json.Marshal(result)
 
 	case "bundestag_schedule_recording":
 		number := intToolArgument(args, "sitting", 0)
