@@ -289,6 +289,44 @@ func TestImportPlenaryProtocolIntegration(t *testing.T) {
 	if recorder.Code != http.StatusOK || !strings.Contains(recorder.Body.String(), sessionID.String()) || !strings.Contains(recorder.Body.String(), `"sourceKind":"protocol"`) {
 		t.Fatalf("library %d %s", recorder.Code, recorder.Body.String())
 	}
+	library := func(query string) (page struct {
+		Items  []videoTranscriptionLibraryItem `json:"items"`
+		Total  int                             `json:"total"`
+		Counts map[string]int                  `json:"counts"`
+	}) {
+		t.Helper()
+		recorder := httptest.NewRecorder()
+		c, _ := gin.CreateTestContext(recorder)
+		c.Request = httptest.NewRequest(http.MethodGet, "/?query="+query, nil)
+		c.Set(middleware.PrincipalKey, middleware.Principal{UserID: owner})
+		c.Set(middleware.OrgIDKey, orgID)
+		a.listLiveTranscriptionLibrary(c)
+		if recorder.Code != http.StatusOK || json.Unmarshal(recorder.Body.Bytes(), &page) != nil {
+			t.Fatalf("library %d %s", recorder.Code, recorder.Body.String())
+		}
+		return page
+	}
+	// The topic's transcript sits inside its sitting and is not counted beside it.
+	nested := library("")
+	if nested.Total != 1 || nested.Counts["streams"] != 1 || len(nested.Items) != 1 || nested.Items[0].ID != sessionID || len(nested.Items[0].Children) != 1 {
+		t.Fatalf("nested library = %+v", nested)
+	}
+	child := nested.Items[0].Children[0]
+	if child.ID != copyID || child.TopicLabel != "TOP 6" || child.ParentID == nil || *child.ParentID != sessionID || child.ParentTitle != "100. Sitzung des Bundestages · 27.04.2023" {
+		t.Fatalf("child = %+v", child)
+	}
+	// A search lists matches flat; the topic's transcript names its sitting.
+	flat := library("Sitzung")
+	if flat.Total != 2 || len(flat.Items) != 2 {
+		t.Fatalf("flat library = %+v", flat)
+	}
+	// Without its sitting the topic's transcript stands alone.
+	if _, err := db.ExecContext(ctx, `UPDATE transcription_sessions SET archived_at = now() WHERE id = $1`, sessionID); err != nil {
+		t.Fatal(err)
+	}
+	if alone := library(""); alone.Total != 1 || alone.Items[0].ID != copyID || alone.Items[0].ParentID == nil {
+		t.Fatalf("library without the sitting = %+v", alone)
+	}
 }
 
 func TestProtocolSearchTerms(t *testing.T) {

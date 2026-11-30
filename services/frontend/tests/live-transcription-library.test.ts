@@ -4,6 +4,7 @@ import test from "node:test"
 import {
   liveLibraryGroups,
   liveLibrarySource,
+  nestedTopicTitle,
   videoLibraryPath,
   type VideoTranscriptionLibraryItem,
 } from "../lib/video-transcription-library.ts"
@@ -67,5 +68,38 @@ test("the source filter lives in the URL of the live list only", () => {
   assert.equal(
     videoLibraryPath(1, "", "all", "video", "meetings"),
     "/video-transcription"
+  )
+})
+
+test("a topic transcript below its sitting drops the sitting's name and its label", () => {
+  const base = {
+    id: "t",
+    fileName: "",
+    status: "completed" as const,
+    language: "de",
+    durationMs: 0,
+    hasSummary: false,
+    createdAt: "2026-11-26T09:54:00Z",
+    updatedAt: "2026-11-26T09:54:00Z",
+  }
+  assert.equal(
+    nestedTopicTitle({
+      ...base,
+      title:
+        "hier: Einzelplan 09 Bundesministerium für Wirtschaft und Energie (EPL 09) · 112. Sitzung des Bundestages · 26.11.2026",
+      parentTitle: "112. Sitzung des Bundestages · 26.11.2026",
+      topicLabel: "EPL 09",
+    }),
+    "Einzelplan 09 Bundesministerium für Wirtschaft und Energie"
+  )
+  // A renamed transcript keeps its own title.
+  assert.equal(
+    nestedTopicTitle({
+      ...base,
+      title: "Meine Notizen zum Haushalt",
+      parentTitle: "112. Sitzung des Bundestages · 26.11.2026",
+      topicLabel: "EPL 09",
+    }),
+    "Meine Notizen zum Haushalt"
   )
 })

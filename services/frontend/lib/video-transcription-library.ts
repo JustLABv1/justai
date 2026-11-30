@@ -35,6 +35,14 @@ export type VideoTranscriptionLibraryItem = {
   /** Live sessions: what it was about, and how many voices were told apart. */
   excerpt?: string
   speakerCount?: number
+  /**
+   * A topic's own transcript names its sitting and agenda item. Without a search a
+   * sitting carries its topics' transcripts as children.
+   */
+  parentId?: string
+  parentTitle?: string
+  topicLabel?: string
+  children?: VideoTranscriptionLibraryItem[]
 }
 
 export type VideoTranscriptionLibraryPage = {
@@ -217,4 +225,20 @@ export function liveLibraryGroups(
     if (ra >= 0 || rb >= 0) return (ra < 0 ? 99 : ra) - (rb < 0 ? 99 : rb)
     return a.key < b.key ? 1 : a.key > b.key ? -1 : 0
   })
+}
+
+/**
+ * A topic transcript's title below its sitting: without the sitting's name, the item
+ * label (shown on its own) and the agenda's "hier:" lead.
+ */
+export function nestedTopicTitle(item: VideoTranscriptionLibraryItem) {
+  let title = item.title.trim()
+  const parent = item.parentTitle?.trim()
+  if (parent && title.endsWith(` · ${parent}`))
+    title = title.slice(0, -(parent.length + 3)).trim()
+  const label = item.topicLabel?.trim()
+  if (label && title.endsWith(`(${label})`))
+    title = title.slice(0, -(label.length + 2)).trim()
+  title = title.replace(/^hier:\s*/i, "")
+  return title || item.title
 }
