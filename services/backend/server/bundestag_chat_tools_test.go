@@ -189,3 +189,111 @@ func TestBundestagChatToolsIntegration(t *testing.T) {
 		t.Fatal("a too short keyword was accepted")
 	}
 }
+
+func TestCurrentDatePrompt(t *testing.T) {
+	berlin, _ := time.LoadLocation("Europe/Berlin")
+	got := currentDatePrompt(time.Date(2026, 11, 30, 13, 5, 0, 0, time.UTC), berlin)
+	if !strings.Contains(got, "Monday, 30 November 2026, 14:05 (2026-11-30, Europe/Berlin)") {
+		t.Fatalf("prompt = %q", got)
+	}
+	for raw, want := range map[string]string{"2026-11-27": "2026-11-27", "27.11.2026": "2026-11-27", "": ""} {
+		day, err := toolDateArgument(map[string]any{"date": raw}, "date")
+		if err != nil || (want == "" && !day.IsZero()) || (want != "" && day.Format("2006-01-02") != want) {
+			t.Fatalf("%q = %v, %v", raw, day, err)
+		}
+	}
+	if _, err := toolDateArgument(map[string]any{"date": "letzten Freitag"}, "date"); err == nil {
+		t.Fatal("a relative date must be resolved by the model, not accepted")
+	}
+}
+
+func TestBundestagToolsByDateIntegration(t *testing.T) {
+	ctx := context.Background()
+	db := backupTestDatabase(t, ctx)
+	a := &App{DB: db}
+	owner, orgID := uuid.New(), uuid.New()
+	for _, q := range []string{
+		`INSERT INTO users (id, email, display_name) VALUES ('` + owner.String() + `', 'o@example.org', 'O')`,
+		`INSERT INTO organizations (id, name, slug) VALUES ('` + orgID.String() + `', 'Lab', 'lab')`,
+		`UPDATE platform_settings SET bundestag_enabled = TRUE WHERE id = TRUE`,
+	} {
+		if _, err := db.ExecContext(ctx, q); err != nil {
+			t.Fatal(err)
+		}
+	}
+	p, err := parsePlenaryProtocol([]byte(protocolFixture))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := a.indexPlenaryProtocol(ctx, p); err != nil {
+		t.Fatal(err)
+	}
+	berlin := protocolLocation
+	sittingDay := time.Date(2023, 4, 27, 9, 0, 0, 0, berlin)
+	protocolCache.Lock()
+	previousList, hadList := protocolCache.lists[20]
+	protocolCache.lists[20] = protocolListCacheEntry{at: time.Now(), sittings: []protocolSitting{
+		{Wahlperiode: 20, Number: 101, Date: "2023-04-28"},
+		{Wahlperiode: 20, Number: 100, Date: "2023-04-27"},
+		{Wahlperiode: 20, Number: 99, Date: "2023-04-21"},
+	}}
+	protocolCache.protocols[protocolURL(20, 100)] = protocolCacheEntry{protocol: p, at: time.Now()}
+	protocolCache.Unlock()
+	// The plan has a sitting on a day whose protocol is not listed yet.
+	agendaCache.Lock()
+	previousItems, previousAt := agendaCache.items, agendaCache.at
+	agendaCache.items = []planItem{{Key: "s98-top-1", SessionNo: 98, Label: "TOP 1", Title: "X", StartAt: time.Date(2023, 4, 20, 9, 0, 0, 0, berlin), EndAt: time.Date(2023, 4, 20, 10, 0, 0, 0, berlin)}}
+	agendaCache.at = time.Now()
+	agendaCache.Unlock()
+	t.Cleanup(func() {
+		protocolCache.Lock()
+		if hadList {
+			protocolCache.lists[20] = previousList
+		} else {
+			delete(protocolCache.lists, 20)
+		}
+		delete(protocolCache.protocols, protocolURL(20, 100))
+		protocolCache.Unlock()
+		agendaCache.Lock()
+		agendaCache.items, agendaCache.at = previousItems, previousAt
+		agendaCache.Unlock()
+	})
+	call := func(name string, args map[string]any) map[string]any {
+		t.Helper()
+		raw, err := a.bundestagChatTool(ctx, owner, orgID, name, args)
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		var out map[string]any
+		if err := json.Unmarshal(raw, &out); err != nil {
+			t.Fatal(err)
+		}
+		return out
+	}
+
+	byDate := call("bundestag_sitting_agenda", map[string]any{"date": sittingDay.Format("2006-01-02")})
+	if byDate["sitting"] != float64(100) || len(byDate["items"].([]any)) != 2 || byDate["today"] == nil {
+		t.Fatalf("agenda by date = %v", byDate)
+	}
+	none := call("bundestag_sitting_agenda", map[string]any{"date": "2023-04-25"})
+	nearest, _ := none["nearestSittings"].([]any)
+	if none["status"] != "no_sitting" || len(nearest) != 3 || nearest[0].(map[string]any)["date"] != "2023-04-27" {
+		t.Fatalf("a day without sitting = %v", none)
+	}
+	pending := call("bundestag_sitting_agenda", map[string]any{"date": "2023-04-20"})
+	if pending["status"] != "not_published_yet" || pending["sitting"] != float64(98) {
+		t.Fatalf("a sitting without protocol = %v", pending)
+	}
+	if _, err := a.bundestagChatTool(ctx, owner, orgID, "bundestag_sitting_agenda", map[string]any{}); err == nil {
+		t.Fatal("an agenda without date or number was answered")
+	}
+
+	week := call("bundestag_search_debates", map[string]any{"from": "2023-04-24", "to": "2023-04-30"})
+	if len(week["items"].([]any)) != 2 {
+		t.Fatalf("the items of a week = %v", week)
+	}
+	other := call("bundestag_search_debates", map[string]any{"query": "Pflege", "from": "2023-05-01"})
+	if len(other["items"].([]any)) != 0 {
+		t.Fatalf("the range must limit the search: %v", other)
+	}
+}

@@ -7,6 +7,7 @@ import (
 	"github.com/google/uuid"
 	"justai-backend/provider"
 	"strings"
+	"time"
 )
 
 func justAIControlTools() []provider.ToolDefinition {
@@ -30,6 +31,18 @@ var justAIHelp = map[string]string{
 	"tools":         "Built-in tools cover web search, URL reading, image generation/editing, downloadable files, templates, attachment reading, transcription, reminders (set_reminder notifies the user later in the app, by browser push and e-mail) and JustAI controls. list_justai_tools reports the catalog for this turn. MCP tools come from accessible connected servers; @ selects one, and discover_mcp_tools searches enabled automatic integrations. External actions may require approval. Tools, model support and platform settings can restrict availability; do not promise an unconfigured service.",
 	"settings":      "Workspace settings has Overview, AI models, Tools, Members, Data & privacy, and Management. Roles determine who can change shared settings. Platform administration is for platform administrators and includes users, workspaces, endpoints, MCP, controls, authentication, announcements, health, analytics and audit. Navigation alone never updates settings.",
 	"profile":       "Profile has Activity (90-day Day Grid, personal stats, favorites and milestones), Usage (monthly tokens, requests, limits and usage charts), and Account (language, sessions/devices and linked sign-in methods). The identity card allows display-name and photo updates. The account menu also offers theme and Disable seasons. Signing out a session revokes that session.",
+}
+
+// currentDatePrompt tells the model the user's date and time. Without it, models
+// guess "today" from their training data and misread relative dates such as "last
+// Friday" or "next week".
+func currentDatePrompt(now time.Time, location *time.Location) string {
+	if location == nil {
+		location = time.UTC
+	}
+	local := now.In(location)
+	return fmt.Sprintf("Current date and time for the user: %s, %s (%s, %s). Resolve relative dates such as today, yesterday, last Friday or next week from this date, never from your training data.",
+		local.Weekday(), local.Format("2 January 2006, 15:04"), local.Format("2006-01-02"), location.String())
 }
 
 func justAIPage(destination, tab string) (string, string, error) {

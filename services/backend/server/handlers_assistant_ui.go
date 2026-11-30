@@ -913,7 +913,7 @@ func (a *App) assistantUIChat(c *gin.Context) {
 		if strings.TrimSpace(projectContext) != "" {
 			toolHistory = append([]provider.ToolMessage{{Role: "system", Content: projectContext}}, toolHistory...)
 		}
-		instructions := chatToolInstructions()
+		instructions := chatToolInstructions() + " " + currentDatePrompt(time.Now(), a.userTimeZone(c, principal.UserID))
 		if bundestagTools {
 			instructions += bundestagChatInstructions
 		}
@@ -977,6 +977,8 @@ func (a *App) assistantUIChat(c *gin.Context) {
 			}
 			history = append([]provider.Message{{Role: "system", Content: fallback}}, history...)
 		}
+		// Every chat knows the user's date, with or without tools.
+		history = append([]provider.Message{{Role: "system", Content: currentDatePrompt(time.Now(), a.userTimeZone(c, principal.UserID))}}, history...)
 		if len(citations) > 0 {
 			history = append([]provider.Message{{Role: "system", Content: citationPromptForMode(citations, request.DeepContext)}}, history...)
 		}

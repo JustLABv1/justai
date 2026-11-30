@@ -224,7 +224,16 @@ func escapeLike(value string) string {
 
 // searchProtocolItems finds indexed agenda items, newest sittings first, and marks the
 // sittings the user imported.
+// protocolDateRange limits a search to sittings between two days (either may be zero).
+type protocolDateRange struct{ From, To time.Time }
+
 func (a *App) searchProtocolItems(ctx context.Context, userID, organizationID uuid.UUID, alternatives [][]string, limit int) ([]protocolSearchHit, error) {
+	return a.searchProtocolItemsIn(ctx, userID, organizationID, alternatives, protocolDateRange{}, limit)
+}
+
+// searchProtocolItemsIn finds items matching the words, within the date range. With a
+// range alone it lists the items of the sittings in it.
+func (a *App) searchProtocolItemsIn(ctx context.Context, userID, organizationID uuid.UUID, alternatives [][]string, dates protocolDateRange, limit int) ([]protocolSearchHit, error) {
 	var clauses []string
 	args := []any{userID, organizationID}
 	for _, words := range alternatives {
@@ -237,15 +246,27 @@ func (a *App) searchProtocolItems(ctx context.Context, userID, organizationID uu
 			clauses = append(clauses, "("+strings.Join(all, " AND ")+")")
 		}
 	}
-	if len(clauses) == 0 {
+	if len(clauses) == 0 && dates.From.IsZero() && dates.To.IsZero() {
 		return []protocolSearchHit{}, nil
+	}
+	where := []string{"TRUE"}
+	if len(clauses) > 0 {
+		where = append(where, "("+strings.Join(clauses, " OR ")+")")
+	}
+	if !dates.From.IsZero() {
+		args = append(args, dates.From.Format("2006-01-02"))
+		where = append(where, fmt.Sprintf("x.sitting_date >= $%d::date", len(args)))
+	}
+	if !dates.To.IsZero() {
+		args = append(args, dates.To.Format("2006-01-02"))
+		where = append(where, fmt.Sprintf("x.sitting_date <= $%d::date", len(args)))
 	}
 	args = append(args, limit)
 	rows, err := a.DB.QueryContext(ctx, `SELECT i.wahlperiode, i.sitting_no, COALESCE(to_char(x.sitting_date, 'YYYY-MM-DD'), ''), i.item_key, i.kind, i.label, i.title, i.speeches, i.speakers, imp.session_id
 		FROM bundestag_protocol_items i
 		JOIN bundestag_protocol_index x ON x.wahlperiode = i.wahlperiode AND x.sitting_no = i.sitting_no
 		LEFT JOIN transcription_protocol_imports imp ON imp.wahlperiode = i.wahlperiode AND imp.sitting_no = i.sitting_no AND imp.user_id = $1 AND imp.organization_id = $2
-		WHERE `+strings.Join(clauses, " OR ")+`
+		WHERE `+strings.Join(where, " AND ")+`
 		ORDER BY x.sitting_date DESC NULLS LAST, i.wahlperiode DESC, i.sitting_no DESC, i.sort_order
 		LIMIT $`+fmt.Sprint(len(args)), args...)
 	if err != nil {
