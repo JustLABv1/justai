@@ -5706,4 +5706,5 @@ export const de = {
     "Das Protokoll glättet Versprecher und Füllwörter, ein Teil der Abweichung ist also gewollt. Gemessen über {value0} Wörter.",
   "Open official text": "Amtlichen Text öffnen",
   "Check now": "Jetzt prüfen",
+  "Jump to this topic in the transcript": "Im Transkript zu diesem Thema springen",
 } as const

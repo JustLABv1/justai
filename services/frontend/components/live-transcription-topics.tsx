@@ -103,6 +103,8 @@ export function LiveTranscriptionTopics({
   defaultSittingNo,
   capturing = true,
   topicsOnly = false,
+  onJump,
+  currentOffsetMs,
 }: {
   sessionId: string
   topics: TranscriptionTopic[]
@@ -115,6 +117,10 @@ export function LiveTranscriptionTopics({
   capturing?: boolean
   /** Only starred topics are recorded ("only selected topics"). */
   topicsOnly?: boolean
+  /** Shows the transcript where a topic begins (in a finished transcript). */
+  onJump?: (offsetMs: number) => void
+  /** The transcript position; the topic it falls in is marked. */
+  currentOffsetMs?: number
 }) {
   const { t, locale } = useTranslations()
   const router = useRouter()
@@ -128,6 +134,12 @@ export function LiveTranscriptionTopics({
   const [busyId, setBusyId] = useState<string | null>(null)
   const [error, setError] = useState("")
   const openTopic = topics.find((topic) => topic.id === openId) ?? null
+
+  const isCurrent = (topic: TranscriptionTopic) =>
+    currentOffsetMs !== undefined &&
+    topic.startedOffsetMs !== undefined &&
+    currentOffsetMs >= topic.startedOffsetMs &&
+    (topic.endedOffsetMs === undefined || currentOffsetMs < topic.endedOffsetMs)
 
   const upsert = useCallback(
     (topic: TranscriptionTopic) =>
@@ -439,9 +451,11 @@ export function LiveTranscriptionTopics({
         >
           {topics.map((topic) => (
             <li
+              aria-current={isCurrent(topic) ? "true" : undefined}
               className={cn(
                 "flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2",
                 (topic.status === "active" ||
+                  isCurrent(topic) ||
                   (topicsOnly &&
                     topic.starred &&
                     topic.status === "planned")) &&
@@ -501,7 +515,20 @@ export function LiveTranscriptionTopics({
                 </Button>
               )}
               <div className="min-w-0 flex-[1_1_12rem]">
-                <p className="font-medium">{topic.title}</p>
+                {onJump &&
+                topic.startedOffsetMs !== undefined &&
+                !notRecorded(topic) ? (
+                  <button
+                    className="rounded-sm text-left font-medium hover:text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                    onClick={() => onJump(topic.startedOffsetMs!)}
+                    title={t("Jump to this topic in the transcript")}
+                    type="button"
+                  >
+                    {topic.title}
+                  </button>
+                ) : (
+                  <p className="font-medium">{topic.title}</p>
+                )}
                 <p className="text-xs text-muted-foreground">
                   {topic.label}
                   {topic.plannedStartAt

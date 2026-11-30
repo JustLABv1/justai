@@ -52,7 +52,10 @@ import type { LiveTranscriptionSnapshot } from "@/components/live-transcription-
 import { LiveTranscriptionConversationView } from "@/components/live-transcription-conversation-view"
 import type { LiveTranscriptionCaptureViewMode } from "@/components/live-transcription-source-view"
 import { TranscriptionCreationFlow } from "@/components/transcription-creation-flow"
-import { TranscriptWorkspace } from "@/components/transcript-workspace"
+import {
+  TranscriptWorkspace,
+  useTranscriptTopicTools,
+} from "@/components/transcript-workspace"
 import {
   Dialog,
   DialogContent,
@@ -2474,6 +2477,18 @@ export function LiveTranscriptionView({
             }
             onVideoDurationChange={setWorkspaceDurationMs}
             onVideoPlaybackError={setWorkspacePlaybackError}
+            topicsPanel={
+              sessionTopics.length > 0 ? (
+                <WorkspaceTopics
+                  onTopics={setTopics}
+                  sessionId={snapshot.session.id}
+                  topics={sessionTopics}
+                  topicsOnly={snapshot.sources.some(
+                    (source) => source.captureScope === "topics"
+                  )}
+                />
+              ) : undefined
+            }
             processingStatus={
               snapshot.liveProcessing &&
               snapshot.session.startedAt &&
@@ -3769,5 +3784,33 @@ function endpointSupportsCapability(endpoint: Endpoint, capability: string) {
   return (
     (capability === "realtime-transcription" || capability === "diarization") &&
     (endpoint.providerType === "openai" || endpoint.providerType === "gemini")
+  )
+}
+
+/** The agenda items beside a finished transcript, each one a jump into it. */
+function WorkspaceTopics({
+  sessionId,
+  topics,
+  onTopics,
+  topicsOnly,
+}: {
+  sessionId: string
+  topics: TranscriptionTopic[]
+  onTopics: (topics: TranscriptionTopic[]) => void
+  topicsOnly: boolean
+}) {
+  const tools = useTranscriptTopicTools()
+  return (
+    <LiveTranscriptionTopics
+      capturing={false}
+      currentOffsetMs={tools?.currentTimeMs}
+      finishedNotice={null}
+      onDismissNotice={() => undefined}
+      onJump={tools?.jumpTo}
+      onTopics={onTopics}
+      sessionId={sessionId}
+      topics={topics}
+      topicsOnly={topicsOnly}
+    />
   )
 }
