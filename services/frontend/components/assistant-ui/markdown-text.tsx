@@ -57,6 +57,8 @@ import {
 import { isGeneratedPDFURL } from "@/lib/file-result-logic"
 import { normalizeMath, replaceInlineMathSymbols } from "@/lib/inline-math"
 import { cn } from "@/lib/utils"
+import { remarkCitations } from "@/lib/remark-citations"
+import { Citations } from "@/components/panelui/citations"
 
 type AssistantMarkdownProps = {
   className?: string
@@ -66,7 +68,9 @@ type StaticAssistantMarkdownProps = AssistantMarkdownProps & {
   content: string
 }
 
-type MarkdownLinkProps = ComponentPropsWithoutRef<"a"> & { node?: unknown }
+type MarkdownLinkProps = ComponentPropsWithoutRef<"a"> & {
+  node?: { properties?: Record<string, unknown> }
+}
 
 function MarkdownLink({
   children,
@@ -82,6 +86,19 @@ function MarkdownLink({
   const [isDownloading, setIsDownloading] = useState(false)
   const pdfURL =
     typeof href === "string" && isGeneratedPDFURL(href) ? href : undefined
+
+  const citationId = _node?.properties?.["data-justai-citation"]
+  if (typeof citationId === "string" && href && /^https?:\/\//i.test(href)) {
+    return (
+      <Citations.Citation
+        reference={citationId.replace(/^footnote:/, "")}
+        title={props.title || textOf(children)}
+        sources={[{ id: citationId, title: props.title || textOf(children), url: href }]}
+        aria-label={`${t("Source")}: ${props.title || textOf(children)}`}
+        className="mx-0.5 h-4 min-w-4 justify-center rounded px-1 align-super text-[0.625rem] focus-visible:outline-2 focus-visible:outline-ring"
+      />
+    )
+  }
 
   if (!pdfURL) {
     return (
@@ -132,7 +149,7 @@ function MarkdownLink({
 }
 
 const markdownClassName =
-  "max-w-none text-sm leading-7 text-foreground [&_a]:text-primary [&_a]:underline-offset-2 [&_a:hover]:underline [&_blockquote]:my-3 [&_blockquote]:border-l-2 [&_blockquote]:border-border [&_blockquote]:pl-3 [&_code]:rounded [&_code]:bg-muted [&_code]:px-1 [&_code]:py-0.5 [&_code]:text-[0.9em] [&_h1]:mb-3 [&_h1]:mt-5 [&_h1]:text-2xl [&_h1]:font-semibold [&_h2]:mb-2 [&_h2]:mt-4 [&_h2]:text-xl [&_h2]:font-semibold [&_h3]:mb-2 [&_h3]:mt-3 [&_h3]:text-lg [&_h3]:font-semibold [&_li]:my-1 [&_ol]:my-3 [&_ol]:list-decimal [&_ol]:pl-5 [&_p]:my-2 [&_pre]:my-3 [&_pre]:overflow-x-auto [&_pre]:rounded-xl [&_pre]:border [&_pre]:bg-muted/50 [&_pre]:p-3 [&_strong]:font-semibold [&_ul]:my-3 [&_ul]:list-disc [&_ul]:pl-5"
+  "max-w-none text-sm leading-7 text-foreground [&_a:not([data-slot])]:text-primary [&_a:not([data-slot])]:underline-offset-2 [&_a:not([data-slot]):hover]:underline [&_blockquote]:my-3 [&_blockquote]:border-l-2 [&_blockquote]:border-border [&_blockquote]:pl-3 [&_code]:rounded [&_code]:bg-muted [&_code]:px-1 [&_code]:py-0.5 [&_code]:text-[0.9em] [&_h1]:mb-3 [&_h1]:mt-5 [&_h1]:text-2xl [&_h1]:font-semibold [&_h2]:mb-2 [&_h2]:mt-4 [&_h2]:text-xl [&_h2]:font-semibold [&_h3]:mb-2 [&_h3]:mt-3 [&_h3]:text-lg [&_h3]:font-semibold [&_li]:my-1 [&_ol]:my-3 [&_ol]:list-decimal [&_ol]:pl-5 [&_p]:my-2 [&_pre]:my-3 [&_pre]:overflow-x-auto [&_pre]:rounded-xl [&_pre]:border [&_pre]:bg-muted/50 [&_pre]:p-3 [&_strong]:font-semibold [&_ul]:my-3 [&_ul]:list-disc [&_ul]:pl-5"
 
 type MarkdownImageProps = ComponentPropsWithoutRef<"img"> & { node?: unknown }
 
@@ -407,7 +424,7 @@ type MarkdownPlugins = Pick<
 
 // Single-dollar math is normalised by `normalizeMath`, so prices stay text.
 const markdownPlugins: MarkdownPlugins = {
-  remarkPlugins: [remarkGfm, [remarkMath, { singleDollarTextMath: false }]],
+  remarkPlugins: [remarkGfm, [remarkMath, { singleDollarTextMath: false }], remarkCitations],
   rehypePlugins: [
     [rehypeKatex, { output: "html", throwOnError: false, strict: false }],
   ],

@@ -34,6 +34,7 @@ import {
 import { parseMCPResultImages } from "@/lib/file-result-logic"
 import { CodeRunCard } from "@/components/assistant-ui/code-run-card"
 import { AssistantMarkdown } from "@/components/assistant-ui/markdown-text"
+import { Citations, type CitationSource } from "@/components/panelui/citations"
 import { AssistantSource } from "@/components/assistant-ui/sources"
 import {
   GeneratedFileCard,
@@ -708,29 +709,42 @@ function SourceGroup({
   )
 
   if (sourceParts.length === 0) return null
-  if (sourceParts.length === 1) {
-    return <AssistantSource {...sourceParts[0]} />
-  }
+  const citations: CitationSource[] = sourceParts.map((part) => {
+    const metadata = part.providerMetadata?.justai as
+      { snippet?: string; locator?: string } | undefined
+    return {
+      id: part.id,
+      title: part.title || t("Source"),
+      url: part.url || undefined,
+      site: part.url ? undefined : part.title || t("Workspace source"),
+      icon: <FileText className="size-3.5" aria-hidden="true" />,
+      quote: metadata?.snippet,
+      kind: metadata?.locator,
+    }
+  })
 
   return (
-    <details className="my-2 w-full max-w-2xl overflow-hidden rounded-xl bg-muted/40 text-xs">
-      <summary className="group flex cursor-pointer list-none items-center gap-2 px-3 py-2.5 font-medium text-foreground [&::-webkit-details-marker]:hidden">
-        <Files className="size-3.5 text-muted-foreground" aria-hidden="true" />
-        <span>{t("Sources provided")}</span>
-        <span className="font-normal text-muted-foreground">
-          · {sourceParts.length} {t("sources")}
-        </span>
-        <ChevronDown
-          className="ml-auto size-3.5 text-muted-foreground transition-transform duration-150 ease-out group-open:rotate-180"
-          aria-hidden="true"
+    <Citations sources={citations} className="my-2 max-w-2xl gap-1.5">
+      <div className="flex flex-wrap items-center gap-1.5">
+        <span className="mr-1 text-xs text-muted-foreground">{t("Sources provided")}</span>
+        <Citations.Citation
+          source={citations.map((source) => source.id)}
+          tabIndex={0}
+          aria-label={`${t("Sources provided")}: ${citations.map((source) => source.title).join(", ")}`}
+          className="max-w-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         />
-      </summary>
-      <div className="flex flex-col gap-1 border-t p-2">
-        {sourceParts.map((part) => (
-          <AssistantSource key={part.id} {...part} />
-        ))}
       </div>
-    </details>
+      <details className="w-full text-xs">
+        <summary className="flex w-fit cursor-pointer list-none items-center gap-1.5 rounded-md py-1 text-muted-foreground focus-visible:outline-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden">
+          <Files className="size-3.5" aria-hidden="true" />
+          <span>{t("sources")} · {sourceParts.length}</span>
+          <ChevronDown className="size-3.5" aria-hidden="true" />
+        </summary>
+        <div className="flex flex-col gap-1 pt-1">
+          {sourceParts.map((part) => <AssistantSource key={part.id} {...part} />)}
+        </div>
+      </details>
+    </Citations>
   )
 }
 
