@@ -4973,7 +4973,6 @@ export const de = {
   "{value0} of {value1} finished": "{value0} von {value1} abgeschlossen",
   "“{value0}” is finished. The transcript is ready.":
     "„{value0}“ ist abgeschlossen. Das Transkript liegt vor.",
-  "Open transcript": "Transkript öffnen",
   "Load the agenda items of a Bundestag sitting. JustAI then recognises each item from the chair’s announcements and makes its transcript available as soon as it is finished.":
     "Lade die Tagesordnungspunkte einer Bundestagssitzung. JustAI erkennt dann jeden Punkt an den Ansagen der Präsidentin und stellt sein Transkript bereit, sobald er abgeschlossen ist.",
   "Sitting number": "Sitzungsnummer",
@@ -5652,4 +5651,99 @@ export const de = {
   "Post-processing…": "Wird nachbearbeitet…",
   "Speakers not recognized": "Sprecher nicht erkannt",
   "Polishing failed": "Überarbeitung fehlgeschlagen",
+  "The list of protocols could not be loaded.":
+    "Die Liste der Protokolle konnte nicht geladen werden.",
+  "The sitting could not be imported.":
+    "Die Sitzung konnte nicht importiert werden.",
+  "The protocol of this sitting could not be loaded.":
+    "Das Protokoll dieser Sitzung konnte nicht geladen werden.",
+  "Electoral term": "Wahlperiode",
+  "{value0}. term": "{value0}. WP",
+  "Find a sitting": "Sitzung suchen",
+  "Loading the published protocols…":
+    "Veröffentlichte Protokolle werden geladen…",
+  "No published protocol matches.": "Kein veröffentlichtes Protokoll passt.",
+  "Published protocols": "Veröffentlichte Protokolle",
+  Imported: "Importiert",
+  "All sittings": "Alle Sitzungen",
+  "Open sitting": "Sitzung öffnen",
+  "Import whole sitting": "Ganze Sitzung importieren",
+  "Reading the protocol…": "Protokoll wird gelesen…",
+  "{value0} agenda items": "{value0} Tagesordnungspunkte",
+  "Plenary protocol {value0}": "Plenarprotokoll {value0}",
+  "{value0} speeches": "{value0} Reden",
+  "Open item": "Punkt öffnen",
+  "The protocol is the edited official record. It has no timestamps, so times in the transcript are estimated from the length of each passage.":
+    "Das Protokoll ist der redigierte amtliche Bericht. Es enthält keine Zeitmarken, deshalb sind die Zeiten im Transkript aus der Länge der Abschnitte geschätzt.",
+  "Topic, speaker, number or date": "Thema, Redner, Nummer oder Datum",
+  "The search failed.": "Die Suche ist fehlgeschlagen.",
+  "Searching past debates…": "Frühere Debatten werden durchsucht…",
+  "No past debate matches.": "Keine frühere Debatte passt.",
+  "Past debates": "Frühere Debatten",
+  "{value0} of {value1} sittings can be searched so far. JustAI adds the others in the background.":
+    "Bisher sind {value0} von {value1} Sitzungen durchsuchbar. JustAI ergänzt die übrigen im Hintergrund.",
+  "Earlier debates": "Frühere Debatten",
+  "No earlier debate in the published protocols matches.":
+    "Keine frühere Debatte in den veröffentlichten Protokollen passt.",
+  "The protocol could not be checked.":
+    "Das Protokoll konnte nicht geprüft werden.",
+  "Official protocol linked": "Amtliches Protokoll verknüpft",
+  "{value0} speaker names taken over": "{value0} Rednernamen übernommen",
+  "transcript differs from the official text in {value0} of words":
+    "Mitschrift weicht in {value0} der Wörter vom amtlichen Text ab",
+  "{value0} is linked, but the transcript could not be matched to its text, so names and times were not taken over.":
+    "{value0} ist verknüpft, aber die Mitschrift ließ sich dem Text nicht zuordnen. Namen und Zeiten wurden daher nicht übernommen.",
+  "Official protocol": "Amtliches Protokoll",
+  "{value0} could not be read.": "{value0} konnte nicht gelesen werden.",
+  "{value0} is not published yet. It usually follows a day or two after the sitting; JustAI links it automatically, names the speakers from it and moves the official text onto this recording's times.":
+    "{value0} ist noch nicht veröffentlicht. Es erscheint meist ein bis zwei Tage nach der Sitzung. JustAI verknüpft es dann automatisch, übernimmt daraus die Rednernamen und legt den amtlichen Text auf die Zeiten dieser Aufnahme.",
+  "The protocol smooths slips of the tongue and filler words, so part of the difference is intended. Measured over {value0} words.":
+    "Das Protokoll glättet Versprecher und Füllwörter, ein Teil der Abweichung ist also gewollt. Gemessen über {value0} Wörter.",
+  "Open official text": "Amtlichen Text öffnen",
+  "Check now": "Jetzt prüfen",
+  "Jump to this topic in the transcript":
+    "Im Transkript zu diesem Thema springen",
+  "Show {value0} topic transcripts": "{value0} Themen-Transkripte anzeigen",
+  "Hide topic transcripts": "Themen-Transkripte ausblenden",
+  "Topic of {value0}": "Thema aus {value0}",
+  "Debates, sittings and topics": "Debatten, Sitzungen und Themen",
+  "Record a sitting": "Sitzung aufzeichnen",
+  "Coming sittings": "Kommende Sitzungen",
+  "Loading the plan…": "Plan wird geladen…",
+  "The plan of the coming sittings could not be loaded.":
+    "Der Plan der kommenden Sitzungen konnte nicht geladen werden.",
+  "No sitting is planned at the moment.": "Derzeit ist keine Sitzung geplant.",
+  Record: "Aufzeichnen",
+  "My sittings": "Meine Sitzungen",
+  "Search debates": "Debatten durchsuchen",
+  Debates: "Debatten",
+  Sittings: "Sitzungen",
+  "Bundestag debates": "Bundestag-Debatten",
+  "Optional modules": "Optionale Module",
+  "Features for particular uses. They are off until you turn them on.":
+    "Funktionen für bestimmte Einsatzzwecke. Sie sind aus, bis du sie einschaltest.",
+  "Past sittings from the official plenary protocols, debate search, matching recorded sittings with their protocols, and topic subscriptions. Fetches public data from bundestag.de while enabled.":
+    "Vergangene Sitzungen aus den amtlichen Plenarprotokollen, Debattensuche, Abgleich aufgezeichneter Sitzungen mit ihrem Protokoll und Themen-Abos. Ruft öffentliche Daten von bundestag.de ab, solange eingeschaltet.",
+  "All Bundestag sittings": "Alle Bundestag-Sitzungen",
+  "Bundestag sittings": "Bundestag-Sitzungen",
+  "{value0} Bundestag sittings are in their own area now, with the debate search and the coming sittings.":
+    "{value0} Bundestag-Sitzungen findest du jetzt in einem eigenen Bereich, zusammen mit der Debattensuche und den kommenden Sitzungen.",
+  "Your sittings with their topics, past debates from the official protocols, and the coming sittings.":
+    "Deine Sitzungen mit ihren Themen, frühere Debatten aus den amtlichen Protokollen und die kommenden Sitzungen.",
+  "Find debates": "Debatten finden",
+  "No Bundestag sitting yet": "Noch keine Bundestag-Sitzung",
+  "Open a past sitting from its protocol under “Find debates”, or record a coming one.":
+    "Öffne unter „Debatten finden“ eine vergangene Sitzung aus ihrem Protokoll oder zeichne eine kommende auf.",
+  "Coming Bundestag sittings": "Kommende Bundestag-Sitzungen",
+  "Search Bundestag debates": "Bundestag-Debatten suchen",
+  "Read sitting agenda": "Tagesordnung lesen",
+  "Open debate": "Debatte öffnen",
+  "Plan Bundestag recording": "Bundestag-Aufnahme planen",
+  "List topic subscriptions": "Themen-Abos anzeigen",
+  "List my sittings": "Meine Sitzungen anzeigen",
+  "Open transcript": "Transkript öffnen",
+  "Open planned recording": "Geplante Aufnahme öffnen",
+  "Add a transcription model": "Transkriptionsmodell hinzufügen",
+  "Recordings need a model that turns speech into text. Add one under AI models, or ask your administrator.":
+    "Aufnahmen brauchen ein Modell, das Sprache in Text umwandelt. Füge eines unter KI-Modelle hinzu oder frag deine Administration.",
 } as const

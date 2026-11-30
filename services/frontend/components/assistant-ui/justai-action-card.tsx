@@ -1,7 +1,7 @@
 "use client"
 
 import Link from "next/link"
-import { ArrowUpRight, Mic } from "lucide-react"
+import { ArrowUpRight, FileText, Mic } from "lucide-react"
 import { useTranslations } from "@/components/locale-provider"
 import { Button } from "@/components/panelui/button"
 import { Card, CardContent } from "@/components/panelui/card"
@@ -12,7 +12,8 @@ export function JustAIActionCard({ value }: { value: unknown }) {
   const action = parseJustAIAction(value)
   if (!action) return null
   const live = action.href === "/live-transcription?create=1"
-  const Icon = live ? Mic : ArrowUpRight
+  const transcript = action.href.startsWith("/bundestag/")
+  const Icon = live ? Mic : transcript ? FileText : ArrowUpRight
   return (
     <Card size="sm" className="my-3 w-full max-w-xl">
       <CardContent className="flex flex-wrap items-center gap-3">
@@ -26,7 +27,11 @@ export function JustAIActionCard({ value }: { value: unknown }) {
           </p>
         </div>
         <Button size="sm" render={<Link href={action.href} />}>
-          {live ? t("Set up recording") : t("Open page")}
+          {live
+            ? t("Set up recording")
+            : transcript
+              ? t("Open")
+              : t("Open page")}
           <ArrowUpRight className="size-3.5" aria-hidden="true" />
         </Button>
       </CardContent>

@@ -448,6 +448,9 @@ type TranscriptionSession struct {
 	DoneAt                *time.Time `json:"doneAt,omitempty"`
 	SourceCount           int        `json:"sourceCount"`
 	SegmentCount          int        `json:"segmentCount"`
+	// Bundestag: a sitting of the Bundestag (imported from its protocol, captured
+	// with its agenda or following its plan) or the transcript of one of its items.
+	Bundestag bool `json:"bundestag,omitempty"`
 }
 
 type TranscriptionSource struct {

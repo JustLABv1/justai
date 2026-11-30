@@ -5,6 +5,7 @@ import { TopicIcon, TopicSubscribeIcon } from "@/components/topic-icons"
 import Link from "next/link"
 import { useCallback, useEffect, useState } from "react"
 
+import { PastDebates } from "@/components/bundestag-protocol-import"
 import { useTranslations } from "@/components/locale-provider"
 import { Badge } from "@/components/panelui/badge"
 import { Button } from "@/components/panelui/button"
@@ -269,6 +270,10 @@ function TopicSubscriptionDialog({
                     </ul>
                   )}
                 </div>
+              ) : null}
+              {keywords.length > 0 &&
+              keywords.every((keyword) => keyword.length >= 3) ? (
+                <PastDebates keywords={keywords} onOpened={onClose} />
               ) : null}
               {error ? (
                 <p className="text-sm text-destructive" role="alert">

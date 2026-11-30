@@ -230,6 +230,13 @@ export function ToolCallsSection({
   const summary = labels.slice(0, 2).join(" · ")
   const remainingCount = labels.length - 2
   const justAIGroup = toolCalls.every((call) => call.tool_category === "justai")
+  // Bundestag lookups, possibly with the transcript read that follows them.
+  const bundestagGroup =
+    toolCalls.some((call) => call.tool_category === "bundestag") &&
+    toolCalls.every(
+      (call) =>
+        call.tool_category === "bundestag" || call.tool_category === "justai"
+    )
 
   // Default icon renderer
   const defaultRenderIcon = (call: ToolCallEntry, size: number) => {
@@ -299,7 +306,11 @@ export function ToolCallsSection({
       >
         {renderStackedIcons()}
         <span className="text-xs font-medium">
-          {justAIGroup ? t("JustAI tools") : t("Tool activity")}
+          {bundestagGroup
+            ? t("Bundestag")
+            : justAIGroup
+              ? t("JustAI tools")
+              : t("Tool activity")}
           <span className="ml-1.5 font-normal text-muted-foreground">
             {t(toolCalls.length === 1 ? "{count} call" : "{count} calls", {
               count: toolCalls.length,

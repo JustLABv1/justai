@@ -34,3 +34,22 @@ test("persisted tool results cannot inject external or arbitrary action URLs", (
   }
   assert.equal(parseJustAIAction({ action: { href: "/profile" } }), null)
 })
+
+test("Bundestag actions open the area, its tabs and a sitting or item by id", () => {
+  for (const href of [
+    "/bundestag",
+    "/bundestag?tab=find",
+    "/bundestag?tab=upcoming",
+    "/bundestag/2f1c9f0e-8a1b-4c2d-9e3f-0a1b2c3d4e5f",
+  ]) {
+    assert.equal(parseJustAIAction(result(href))?.href, href)
+  }
+  for (const href of [
+    "/bundestag?tab=admin",
+    "/bundestag/not-a-session",
+    "/bundestag/2f1c9f0e-8a1b-4c2d-9e3f-0a1b2c3d4e5f?x=1",
+    "/bundestag/2f1c9f0e-8a1b-4c2d-9e3f-0a1b2c3d4e5f/export",
+  ]) {
+    assert.equal(parseJustAIAction(result(href)), null, href)
+  }
+})

@@ -1,5 +1,7 @@
 export {
   TranscriptWorkspace,
+  useTranscriptTopicTools,
+  type TranscriptTopicTools,
   type TranscriptWorkspaceMediaKind,
   type TranscriptWorkspaceProps,
   type TranscriptWorkspaceSnapshot,

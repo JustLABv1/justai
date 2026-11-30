@@ -2,6 +2,7 @@
 import { ToastFeedback } from "@/components/toast-feedback"
 
 import { useTranslations } from "@/components/locale-provider"
+import { useBundestagEnabled } from "@/components/platform-config"
 import { useMemo, useState, type ComponentType, type SVGProps } from "react"
 import {
   Archive,
@@ -17,6 +18,7 @@ import {
 import { HugeiconsIcon } from "@hugeicons/react"
 import {
   Robot01Icon,
+  BankIcon,
   FileVideoIcon,
   Folder01Icon,
   File01Icon,
@@ -44,6 +46,7 @@ function sidebarIcon(
 }
 
 const Bot = sidebarIcon(Robot01Icon)
+const Landmark = sidebarIcon(BankIcon)
 const FileVideo = sidebarIcon(FileVideoIcon)
 const FolderKanban = sidebarIcon(Folder01Icon)
 const FileText = sidebarIcon(File01Icon)
@@ -113,6 +116,8 @@ export const railNavigation: Array<{
   icon: SidebarIcon
   group: string
   feature?: string
+  /** An opt-in feature: the item is left out unless the feature is on. */
+  optIn?: "bundestag"
 }> = [
   {
     id: "chat",
@@ -143,6 +148,15 @@ export const railNavigation: Array<{
     icon: FileVideo,
     group: "Capture",
     feature: "transcription",
+  },
+  {
+    id: "bundestag",
+    label: "Bundestag",
+    hint: "Debates, sittings and topics",
+    icon: Landmark,
+    group: "Capture",
+    feature: "transcription",
+    optIn: "bundestag",
   },
   {
     id: "templates",
@@ -260,12 +274,16 @@ export function FocusWorkspaceSidebar({
   const historyView =
     activeView === "chat" ||
     activeView === "transcription" ||
-    activeView === "video-transcription"
-  const navigation = railNavigation.map((item) => ({
-    ...item,
-    label: t(item.label),
-    hint: t(item.hint),
-  }))
+    activeView === "video-transcription" ||
+    activeView === "bundestag"
+  const bundestagEnabled = useBundestagEnabled()
+  const navigation = railNavigation
+    .filter((item) => item.optIn !== "bundestag" || bundestagEnabled)
+    .map((item) => ({
+      ...item,
+      label: t(item.label),
+      hint: t(item.hint),
+    }))
 
   const createAction: CreateAction | null =
     activeView === "chat"
@@ -294,9 +312,21 @@ export function FocusWorkspaceSidebar({
           : null
   const CreateIcon = createAction?.icon ?? Plus
 
+  // While the Bundestag module is on, its sittings are listed in its own area.
   const liveSessions = useMemo(
-    () => transcriptionSessions.filter((session) => session.kind !== "video"),
-    [transcriptionSessions]
+    () =>
+      transcriptionSessions.filter(
+        (session) =>
+          session.kind !== "video" && !(bundestagEnabled && session.bundestag)
+      ),
+    [transcriptionSessions, bundestagEnabled]
+  )
+  const bundestagSessions = useMemo(
+    () =>
+      transcriptionSessions.filter(
+        (session) => bundestagEnabled && Boolean(session.bundestag)
+      ),
+    [transcriptionSessions, bundestagEnabled]
   )
   const videoSessions = useMemo(
     () => transcriptionSessions.filter((session) => session.kind === "video"),
@@ -305,9 +335,17 @@ export function FocusWorkspaceSidebar({
   const archivedLiveSessions = useMemo(
     () =>
       archivedTranscriptionSessions.filter(
-        (session) => session.kind !== "video"
+        (session) =>
+          session.kind !== "video" && !(bundestagEnabled && session.bundestag)
       ),
-    [archivedTranscriptionSessions]
+    [archivedTranscriptionSessions, bundestagEnabled]
+  )
+  const archivedBundestagSessions = useMemo(
+    () =>
+      archivedTranscriptionSessions.filter(
+        (session) => bundestagEnabled && Boolean(session.bundestag)
+      ),
+    [archivedTranscriptionSessions, bundestagEnabled]
   )
   const archivedVideoSessions = useMemo(
     () =>
@@ -317,11 +355,17 @@ export function FocusWorkspaceSidebar({
     [archivedTranscriptionSessions]
   )
   const visibleSessions =
-    activeView === "video-transcription" ? videoSessions : liveSessions
+    activeView === "video-transcription"
+      ? videoSessions
+      : activeView === "bundestag"
+        ? bundestagSessions
+        : liveSessions
   const visibleArchivedSessions =
     activeView === "video-transcription"
       ? archivedVideoSessions
-      : archivedLiveSessions
+      : activeView === "bundestag"
+        ? archivedBundestagSessions
+        : archivedLiveSessions
   const filteredSessions = useMemo(() => {
     const query = sessionQuery.trim().toLocaleLowerCase()
     if (!query) return visibleSessions
@@ -389,7 +433,9 @@ export function FocusWorkspaceSidebar({
       ? t("Chat history")
       : activeView === "video-transcription"
         ? t("Video transcripts")
-        : t("Live sessions")
+        : activeView === "bundestag"
+          ? t("Bundestag sittings")
+          : t("Live sessions")
   const historyPanel = historyView ? (
     <div
       aria-label={
@@ -397,7 +443,9 @@ export function FocusWorkspaceSidebar({
           ? t("Chat history")
           : activeView === "video-transcription"
             ? t("Video transcripts")
-            : t("Live sessions")
+            : activeView === "bundestag"
+              ? t("Bundestag sittings")
+              : t("Live sessions")
       }
       className="flex min-h-0 min-w-0 flex-1 flex-col gap-3 overflow-hidden pt-1 pb-1"
       role="region"
@@ -448,8 +496,9 @@ export function FocusWorkspaceSidebar({
             onSelect={(id) => {
               closeOverlays()
               onNavigate(
-                activeView === "video-transcription"
-                  ? "video-transcription"
+                activeView === "video-transcription" ||
+                  activeView === "bundestag"
+                  ? activeView
                   : "transcription",
                 null,
                 id

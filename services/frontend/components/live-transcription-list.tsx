@@ -1,11 +1,12 @@
 "use client"
 
 import Link from "next/link"
-import { useState } from "react"
+import { Fragment, useState } from "react"
 import {
   AudioLines,
   Bot,
   Check,
+  ChevronDown,
   CircleCheck,
   FileText,
   Mic,
@@ -29,6 +30,7 @@ import { cn } from "@/lib/utils"
 import { workspacePath } from "@/lib/workspace-routes"
 import {
   liveLibraryGroups,
+  nestedTopicTitle,
   videoLibraryDuration,
   type LiveLibraryGroupKey,
   type VideoTranscriptionLibraryItem,
@@ -39,6 +41,7 @@ const sourceIcons: Record<string, typeof AudioLines> = {
   browser: Mic,
   "browser-system": MonitorUp,
   "meeting-bot": Bot,
+  protocol: FileText,
 }
 
 /**
@@ -52,15 +55,19 @@ export function LiveTranscriptionList({
   selectedIds,
   onToggleSelected,
   onChanged,
+  sessionView = "transcription",
 }: {
   items: VideoTranscriptionLibraryItem[]
   selecting: boolean
   selectedIds: string[]
   onToggleSelected: (id: string) => void
   onChanged: () => void
+  /** The area its sessions open in. */
+  sessionView?: "transcription" | "bundestag"
 }) {
   const { t, locale } = useTranslations()
   const groups = liveLibraryGroups(items)
+  const [expanded, setExpanded] = useState<string[]>([])
   const monthFormatter = new Intl.DateTimeFormat(locale, {
     month: "long",
     year: "numeric",
@@ -106,17 +113,87 @@ export function LiveTranscriptionList({
           </h2>
           <Card className="gap-0 overflow-hidden p-0">
             <ul className="divide-y divide-border/60">
-              {group.items.map((item) => (
-                <LiveSessionRow
-                  groupKey={group.key}
-                  item={item}
-                  key={item.id}
-                  onChanged={onChanged}
-                  onToggleSelected={onToggleSelected}
-                  selected={selectedIds.includes(item.id)}
-                  selecting={selecting}
-                />
-              ))}
+              {group.items.map((item) => {
+                const children = item.children ?? []
+                // A long agenda folds away; a few topics show right away.
+                const folded =
+                  children.length > NESTED_TOPICS_SHOWN &&
+                  !expanded.includes(item.id)
+                const row = (
+                  <LiveSessionRow
+                    sessionView={sessionView}
+                    groupKey={group.key}
+                    hasChildren={children.length > 0 && !selecting}
+                    item={item}
+                    onChanged={onChanged}
+                    onToggleSelected={onToggleSelected}
+                    selected={selectedIds.includes(item.id)}
+                    selecting={selecting}
+                  />
+                )
+                if (children.length === 0)
+                  return <Fragment key={item.id}>{row}</Fragment>
+                // A sitting and its topics' transcripts are one entry of the list.
+                return (
+                  <li key={item.id}>
+                    <ul aria-label={item.title}>
+                      {row}
+                      {children.length > NESTED_TOPICS_SHOWN ? (
+                        <li className="relative py-1 pr-4 pl-[4.25rem]">
+                          {selecting ? null : (
+                            <span
+                              aria-hidden="true"
+                              className={cn(
+                                "absolute top-0 left-[2.1rem] w-px bg-border",
+                                folded ? "h-1/2" : "bottom-0"
+                              )}
+                            />
+                          )}
+                          <Button
+                            aria-expanded={!folded}
+                            onClick={() =>
+                              setExpanded((current) =>
+                                folded
+                                  ? [...current, item.id]
+                                  : current.filter((id) => id !== item.id)
+                              )
+                            }
+                            size="sm"
+                            variant="ghost"
+                          >
+                            <TopicIcon data-icon="inline-start" />
+                            {folded
+                              ? t("Show {value0} topic transcripts", {
+                                  value0: children.length,
+                                })
+                              : t("Hide topic transcripts")}
+                            <ChevronDown
+                              data-icon="inline-end"
+                              className={cn(!folded && "rotate-180")}
+                            />
+                          </Button>
+                        </li>
+                      ) : null}
+                      {folded
+                        ? null
+                        : children.map((child, index) => (
+                            <LiveSessionRow
+                              sessionView={sessionView}
+                              groupKey={group.key}
+                              item={child}
+                              key={child.id}
+                              last={index === children.length - 1}
+                              nested
+                              onChanged={onChanged}
+                              onToggleSelected={onToggleSelected}
+                              selected={selectedIds.includes(child.id)}
+                              selecting={selecting}
+                            />
+                          ))}
+                    </ul>
+                  </li>
+                )
+              })}
             </ul>
           </Card>
         </section>
@@ -125,6 +202,8 @@ export function LiveTranscriptionList({
   )
 }
 
+const NESTED_TOPICS_SHOWN = 3
+
 function LiveSessionRow({
   item,
   groupKey,
@@ -132,6 +211,10 @@ function LiveSessionRow({
   selected,
   onToggleSelected,
   onChanged,
+  nested = false,
+  last = false,
+  hasChildren = false,
+  sessionView = "transcription",
 }: {
   item: VideoTranscriptionLibraryItem
   groupKey: LiveLibraryGroupKey
@@ -139,11 +222,22 @@ function LiveSessionRow({
   selected: boolean
   onToggleSelected: (id: string) => void
   onChanged: () => void
+  /** A topic's transcript shown below its sitting. */
+  nested?: boolean
+  /** The sitting's last topic, where the connecting line ends. */
+  last?: boolean
+  /** Topics' transcripts follow below; a line leads to them. */
+  hasChildren?: boolean
+  sessionView?: "transcription" | "bundestag"
 }) {
   const { t, locale } = useTranslations()
   const [busy, setBusy] = useState(false)
-  const Icon = (item.sourceKind && sourceIcons[item.sourceKind]) || AudioLines
-  const title = item.title.trim() || t("Live transcription")
+  const Icon = nested
+    ? TopicIcon
+    : (item.sourceKind && sourceIcons[item.sourceKind]) || AudioLines
+  const title =
+    (nested ? nestedTopicTitle(item) : item.title.trim()) ||
+    t("Live transcription")
   const sameDay = ["now", "today", "yesterday"].includes(groupKey)
   const when = new Intl.DateTimeFormat(
     locale,
@@ -153,7 +247,7 @@ function LiveSessionRow({
   ).format(new Date(item.createdAt))
   const duration = videoLibraryDuration(item.durationMs)
   const meta = [
-    item.sourceName,
+    nested ? "" : item.sourceName,
     when,
     duration,
     item.speakerCount
@@ -199,9 +293,27 @@ function LiveSessionRow({
     <li
       className={cn(
         "group relative flex items-start gap-3 px-4 py-3 transition-colors hover:bg-muted/40",
+        nested && "py-2 pl-[4.25rem]",
         selected && "bg-primary/5"
       )}
     >
+      {hasChildren ? (
+        <span
+          aria-hidden="true"
+          className="absolute top-[3.15rem] bottom-0 left-[2.1rem] w-px bg-border"
+        />
+      ) : null}
+      {nested && !selecting ? (
+        <span
+          aria-hidden="true"
+          className={cn(
+            "absolute top-0 left-[2.1rem] w-px bg-border",
+            last ? "h-6" : "bottom-0"
+          )}
+        >
+          <span className="absolute top-6 left-0 h-px w-[1.85rem] bg-border" />
+        </span>
+      ) : null}
       {selecting ? (
         <Checkbox
           aria-label={t("Select {value0}", { value0: title })}
@@ -214,10 +326,11 @@ function LiveSessionRow({
         aria-hidden="true"
         className={cn(
           "mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground",
+          nested && "size-7 rounded-md",
           item.status === "live" && "bg-primary/10 text-primary"
         )}
       >
-        <Icon className="size-4" />
+        <Icon className={nested ? "size-3.5" : "size-4"} />
       </span>
       <div className={cn("min-w-0 flex-1", item.doneAt && "opacity-60")}>
         <div className="flex min-w-0 items-center gap-2">
@@ -226,7 +339,7 @@ function LiveSessionRow({
               value0: title,
             })}
             className="min-w-0 truncate text-sm font-medium outline-none group-hover:underline after:absolute after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset"
-            href={workspacePath("transcription", null, item.id)}
+            href={workspacePath(sessionView, null, item.id)}
             onClick={(event) => {
               if (!selecting) return
               event.preventDefault()
@@ -236,6 +349,11 @@ function LiveSessionRow({
           >
             {title}
           </Link>
+          {nested && item.topicLabel ? (
+            <Badge className="shrink-0" size="sm" variant="secondary">
+              {item.topicLabel}
+            </Badge>
+          ) : null}
           {item.doneAt ? (
             <Check
               aria-label={t("Done")}
@@ -250,6 +368,16 @@ function LiveSessionRow({
           ) : null}
         </div>
         <p className="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground">
+          {!nested && item.parentTitle ? (
+            // A search lists a topic's transcript on its own; it names its sitting.
+            <span className="inline-flex min-w-0 items-center gap-1">
+              <TopicIcon aria-hidden="true" className="size-3 shrink-0" />
+              <span className="truncate">
+                {t("Topic of {value0}", { value0: item.parentTitle })}
+              </span>
+              {meta.length ? <span aria-hidden="true">·</span> : null}
+            </span>
+          ) : null}
           {meta.map((part, index) => (
             <span className="tabular-nums" key={index}>
               {index > 0 ? <span aria-hidden="true">· </span> : null}
@@ -267,7 +395,7 @@ function LiveSessionRow({
             </span>
           ) : null}
         </p>
-        {item.excerpt ? (
+        {item.excerpt && !nested ? (
           <p className="mt-1 line-clamp-1 text-sm text-muted-foreground">
             {item.excerpt}
           </p>

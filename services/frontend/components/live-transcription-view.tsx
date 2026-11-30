@@ -1,6 +1,6 @@
 "use client"
 import { ToastFeedback } from "@/components/toast-feedback"
-import { useRouter } from "next/navigation"
+import { usePathname, useRouter } from "next/navigation"
 import { TranscriptionDeleteButton } from "@/components/transcription-delete-button"
 import { TranscriptionDoneButton } from "@/components/transcription-done-button"
 
@@ -52,7 +52,10 @@ import type { LiveTranscriptionSnapshot } from "@/components/live-transcription-
 import { LiveTranscriptionConversationView } from "@/components/live-transcription-conversation-view"
 import type { LiveTranscriptionCaptureViewMode } from "@/components/live-transcription-source-view"
 import { TranscriptionCreationFlow } from "@/components/transcription-creation-flow"
-import { TranscriptWorkspace } from "@/components/transcript-workspace"
+import {
+  TranscriptWorkspace,
+  useTranscriptTopicTools,
+} from "@/components/transcript-workspace"
 import {
   Dialog,
   DialogContent,
@@ -282,6 +285,12 @@ export function LiveTranscriptionView({
   )
 
   const { t, locale } = useTranslations()
+  // A Bundestag sitting opens in the Bundestag area and leads back there.
+  const inBundestag = (usePathname() ?? "").startsWith("/bundestag")
+  const backHref = inBundestag ? "/bundestag" : "/live-transcription"
+  const backLabel = inBundestag
+    ? t("All Bundestag sittings")
+    : t("All live sessions")
 
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null)
   const processingSessionId = snapshot?.session.id
@@ -2411,10 +2420,10 @@ export function LiveTranscriptionView({
         >
           {error ? (
             <Link
-              href="/transcription"
+              href={backHref}
               className="rounded-md text-sm hover:underline focus-visible:ring-2 focus-visible:ring-ring"
             >
-              {t("All live sessions")}
+              {backLabel}
             </Link>
           ) : (
             <>
@@ -2427,10 +2436,10 @@ export function LiveTranscriptionView({
         <>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <Link
-              href="/transcription"
+              href={backHref}
               className="rounded-md text-sm text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
             >
-              {t("All live sessions")}
+              {backLabel}
             </Link>
             <div className="flex flex-wrap items-center gap-2">
               <TranscriptionDeleteButton
@@ -2438,7 +2447,7 @@ export function LiveTranscriptionView({
                 onDeleted={() => {
                   setSnapshot(null)
                   onSessionsChanged()
-                  router.push("/transcription")
+                  router.push(backHref)
                 }}
               />
               <TranscriptionDoneButton
@@ -2474,6 +2483,18 @@ export function LiveTranscriptionView({
             }
             onVideoDurationChange={setWorkspaceDurationMs}
             onVideoPlaybackError={setWorkspacePlaybackError}
+            topicsPanel={
+              sessionTopics.length > 0 ? (
+                <WorkspaceTopics
+                  onTopics={setTopics}
+                  sessionId={snapshot.session.id}
+                  topics={sessionTopics}
+                  topicsOnly={snapshot.sources.some(
+                    (source) => source.captureScope === "topics"
+                  )}
+                />
+              ) : undefined
+            }
             processingStatus={
               snapshot.liveProcessing &&
               snapshot.session.startedAt &&
@@ -3713,7 +3734,9 @@ function resolveCaptureViewMode(
   fallbackExternalSourceType: ExternalSourceType
 ): "microphone" | LiveTranscriptionCaptureViewMode {
   const primarySource = snapshot.sources[0]
-  if (primarySource?.kind === "stream") return "stream"
+  // A sitting imported from its plenary protocol reads like a captured Bundestag stream.
+  if (primarySource?.kind === "stream" || primarySource?.kind === "protocol")
+    return "stream"
   if (primarySource?.kind === "meeting-bot") return "meeting-bot"
   if (primarySource?.kind === "browser-system") return "browser-system"
   if (primarySource?.kind === "browser") return "microphone"
@@ -3767,5 +3790,33 @@ function endpointSupportsCapability(endpoint: Endpoint, capability: string) {
   return (
     (capability === "realtime-transcription" || capability === "diarization") &&
     (endpoint.providerType === "openai" || endpoint.providerType === "gemini")
+  )
+}
+
+/** The agenda items beside a finished transcript, each one a jump into it. */
+function WorkspaceTopics({
+  sessionId,
+  topics,
+  onTopics,
+  topicsOnly,
+}: {
+  sessionId: string
+  topics: TranscriptionTopic[]
+  onTopics: (topics: TranscriptionTopic[]) => void
+  topicsOnly: boolean
+}) {
+  const tools = useTranscriptTopicTools()
+  return (
+    <LiveTranscriptionTopics
+      capturing={false}
+      currentOffsetMs={tools?.currentTimeMs}
+      finishedNotice={null}
+      onDismissNotice={() => undefined}
+      onJump={tools?.jumpTo}
+      onTopics={onTopics}
+      sessionId={sessionId}
+      topics={topics}
+      topicsOnly={topicsOnly}
+    />
   )
 }

@@ -58,6 +58,11 @@ export function PlatformControlsView({
       "Attachments",
       "Allow file, URL, and text attachments.",
     ],
+    [
+      "bundestagEnabled",
+      "Bundestag",
+      "Past sittings from the official plenary protocols, debate search, matching recorded sittings with their protocols, and topic subscriptions. Fetches public data from bundestag.de while enabled.",
+    ],
   ]
   return (
     <div className="flex flex-col gap-5">
@@ -87,6 +92,12 @@ export function PlatformControlsView({
           description:
             "Control access to integrations, knowledge, and attachments.",
           keys: ["mcpEnabled", "knowledgeEnabled", "attachmentsEnabled"],
+        },
+        {
+          title: "Optional modules",
+          description:
+            "Features for particular uses. They are off until you turn them on.",
+          keys: ["bundestagEnabled"],
         },
       ].map((group) => (
         <Frame key={group.title}>

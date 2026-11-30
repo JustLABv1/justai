@@ -15,6 +15,20 @@ export function parseJustAIAction(value: unknown) {
   )
     return null
   const url = new URL(href, "https://justai.invalid")
+  // A Bundestag sitting or agenda item opened or planned from chat.
+  if (
+    url.origin === "https://justai.invalid" &&
+    /^\/bundestag\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+      url.pathname
+    ) &&
+    !url.search &&
+    !url.hash
+  )
+    return {
+      href: url.pathname,
+      title,
+      description: typeof description === "string" ? description : "",
+    }
   const tabs: Record<string, string[]> = {
     "/": [],
     "/agents": ["agents", "workflows", "runs"],
@@ -22,6 +36,7 @@ export function parseJustAIAction(value: unknown) {
     "/templates": [],
     "/live-transcription": [],
     "/video-transcription": [],
+    "/bundestag": ["find", "upcoming"],
     "/profile": [],
     "/workspace-settings": [
       "workspace",

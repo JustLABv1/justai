@@ -41,7 +41,9 @@ import {
   Users,
 } from "lucide-react"
 import {
+  createContext,
   useCallback,
+  useContext,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -117,6 +119,7 @@ import {
   groupTranscriptionSegments,
   joinTranscriptText,
 } from "@/lib/transcription"
+import { TopicIcon } from "@/components/topic-icons"
 import { cn } from "@/lib/utils"
 import type { ReactNode } from "react"
 import type {
@@ -175,6 +178,26 @@ export type TranscriptWorkspaceProps = {
     running: boolean
     onRunAgain: () => void
   }
+  /**
+   * The agenda items of a sitting, in a side panel tab of their own that opens first.
+   * Inside it, useTranscriptTopicTools jumps the transcript to a moment.
+   */
+  topicsPanel?: ReactNode
+}
+
+export type TranscriptTopicTools = {
+  /** Shows the transcript at this moment (and moves the media there, paused). */
+  jumpTo: (offsetMs: number) => void
+  currentTimeMs: number
+}
+
+const TranscriptTopicToolsContext = createContext<TranscriptTopicTools | null>(
+  null
+)
+
+/** The transcript position and a way to move it, for the topics panel. */
+export function useTranscriptTopicTools() {
+  return useContext(TranscriptTopicToolsContext)
 }
 
 /**
@@ -187,7 +210,7 @@ type VideoTranscriptWorkspaceProps = TranscriptWorkspaceProps
 
 type TranscriptMode = "verbatim" | "polished" | "edited"
 type WorkspaceView =
-  "review" | "insights" | "speakers" | "details" | "processing"
+  "review" | "insights" | "speakers" | "details" | "processing" | "topics"
 
 type AnnotationTarget = {
   segmentId: string
@@ -442,7 +465,10 @@ function highlightActiveTranscriptSegment(
   return (
     <>
       {highlightText(messageText.slice(0, start), query)}
-      <span className="rounded bg-primary/20 px-0.5 ring-1 ring-primary/25">
+      <span
+        className="rounded bg-primary/20 px-0.5 ring-1 ring-primary/25"
+        data-active-segment=""
+      >
         {highlightText(messageText.slice(start, end), query)}
       </span>
       {highlightText(messageText.slice(end), query)}
@@ -512,6 +538,7 @@ export function TranscriptWorkspace({
   hideAskAction = false,
   processingStatus,
   speakerSeparation,
+  topicsPanel,
   onError,
   mediaKind = "video",
 }: VideoTranscriptWorkspaceProps) {
@@ -531,11 +558,19 @@ export function TranscriptWorkspace({
         : "verbatim"
   )
   const [workspaceView, setWorkspaceView] = useState<WorkspaceView>(
-    processingStatus ? "processing" : "insights"
+    processingStatus ? "processing" : topicsPanel ? "topics" : "insights"
   )
   // When processing finishes its tab goes away; the speakers show what it found.
   if (workspaceView === "processing" && !processingStatus) {
     setWorkspaceView("speakers")
+  }
+  if (workspaceView === "topics" && !topicsPanel) {
+    setWorkspaceView("insights")
+  }
+  // Topics load after the transcript; they open first unless a tab was picked.
+  const [viewPicked, setViewPicked] = useState(false)
+  if (topicsPanel && !viewPicked && workspaceView === "insights") {
+    setWorkspaceView("topics")
   }
   const [captionRun, setCaptionRun] = useState<CaptionRun | null>(null)
   const [selectedCaptionImage, setSelectedCaptionImage] = useState<{
@@ -1442,6 +1477,35 @@ export function TranscriptWorkspace({
     },
     [displayDurationMs, mediaKind, onCurrentTimeChange, videoRef]
   )
+
+  // A jump shows the line said at that moment, which may sit deep inside a long
+  // message of one speaker; it is scrolled to once it is highlighted.
+  const pendingJump = useRef<string | null>(null)
+  const [jumps, setJumps] = useState(0)
+  const jumpTo = useCallback(
+    (offsetMs: number) => {
+      // Just past the start, so the line beginning there is the active one rather
+      // than the one ending there.
+      const target = Math.max(0, offsetMs) + 1
+      const segmentId = activeTranscriptionSegmentId(displaySegments, target)
+      pendingJump.current =
+        transcript.find(
+          (item) => segmentId && item.segmentIds.includes(segmentId)
+        )?.id ?? null
+      if (canSeek) seekTo(target, false)
+      else onCurrentTimeChange(target)
+      setJumps((count) => count + 1)
+    },
+    [canSeek, displaySegments, onCurrentTimeChange, seekTo, transcript]
+  )
+  useEffect(() => {
+    const messageId = pendingJump.current
+    if (!messageId) return
+    pendingJump.current = null
+    const message = messageRefs.current.get(messageId)
+    const line = message?.querySelector("[data-active-segment]") ?? message
+    line?.scrollIntoView({ behavior: "smooth", block: "center" })
+  }, [currentTimeMs, jumps])
 
   const playSpeakerSample = useCallback(
     (summary: SpeakerSummary) => {
@@ -3147,13 +3211,15 @@ export function TranscriptWorkspace({
           >
             <Inspector
               onValueChange={(page) => {
+                setViewPicked(true)
                 if (page === "notes") {
                   setWorkspaceView("review")
                 } else if (
                   page === "insights" ||
                   page === "speakers" ||
                   page === "details" ||
-                  page === "processing"
+                  page === "processing" ||
+                  page === "topics"
                 ) {
                   setWorkspaceView(page)
                 }
@@ -3167,6 +3233,11 @@ export function TranscriptWorkspace({
                     value="processing"
                   >
                     <ListChecks />
+                  </Inspector.Tab>
+                ) : null}
+                {topicsPanel ? (
+                  <Inspector.Tab label={t("Topics")} value="topics">
+                    <TopicIcon />
                   </Inspector.Tab>
                 ) : null}
                 <Inspector.Tab label={t("Summary")} value="insights">
@@ -3572,6 +3643,17 @@ export function TranscriptWorkspace({
                 {processingStatus ? (
                   <Inspector.Page value="processing">
                     <div className="shrink-0 p-3">{processingStatus}</div>
+                  </Inspector.Page>
+                ) : null}
+                {topicsPanel ? (
+                  <Inspector.Page value="topics">
+                    <div className="shrink-0 p-3">
+                      <TranscriptTopicToolsContext.Provider
+                        value={{ jumpTo, currentTimeMs }}
+                      >
+                        {topicsPanel}
+                      </TranscriptTopicToolsContext.Provider>
+                    </div>
                   </Inspector.Page>
                 ) : null}
                 <Inspector.Page value="speakers">

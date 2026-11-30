@@ -6,6 +6,7 @@ import { Spinner } from "@/components/panelui/spinner"
 import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
 import { useEffect, useRef, useState } from "react"
+import { useBundestagEnabled } from "@/components/platform-config"
 import {
   Mic,
   Check,
@@ -15,6 +16,7 @@ import {
   ChevronLeft,
   ChevronRight,
   FileText,
+  Landmark,
   Search,
   Upload,
 } from "lucide-react"
@@ -33,7 +35,6 @@ import { VideoTranscriptionThumbnail } from "@/components/video-transcription-th
 import { api } from "@/lib/api"
 import { cn } from "@/lib/utils"
 import { workspacePath } from "@/lib/workspace-routes"
-import { TopicSubscriptionsButton } from "@/components/topic-subscriptions"
 import { LiveTranscriptionList } from "@/components/live-transcription-list"
 import {
   VIDEO_LIBRARY_PAGE_SIZE,
@@ -44,6 +45,7 @@ import {
   videoLibraryStep,
   videoLibraryFilter,
   liveLibrarySource,
+  type LibraryKind,
   type LiveLibrarySource,
   VIDEO_LIBRARY_FILTERS,
   type VideoTranscriptionLibraryItem,
@@ -90,15 +92,20 @@ export function VideoTranscriptionLibrary({
   onCreate: () => void
   ownerId: string
   revision?: string
-  kind?: "video" | "live"
+  /** The Bundestag's sittings are a live library of their own, inside its page. */
+  kind?: LibraryKind
 }) {
+  // Bundestag sittings are live sessions; only paths, filters and texts differ.
+  const isLive = kind !== "video"
+  const bundestagEnabled = useBundestagEnabled()
+  const embedded = kind === "bundestag"
   const { t, locale } = useTranslations()
   const router = useRouter()
   const params = useSearchParams()
   const page = videoLibraryPage(params.get("page"))
   const requestedFilter = videoLibraryFilter(params.get("status"))
   const filter =
-    kind === "live" && requestedFilter === "cancelled" ? "all" : requestedFilter
+    isLive && requestedFilter === "cancelled" ? "all" : requestedFilter
   const source =
     kind === "live" ? liveLibrarySource(params.get("source")) : "all"
   const libraryPath = (
@@ -166,9 +173,10 @@ export function VideoTranscriptionLibrary({
           query,
           status: filter,
           ...(kind === "live" ? { source } : {}),
+          ...(kind === "bundestag" ? { source: "bundestag" } : {}),
         })
         const result = await api.get<VideoTranscriptionLibraryPage>(
-          `/api/v1/transcription/${kind === "live" ? "live-library" : "videos"}?${searchParams}`,
+          `/api/v1/transcription/${isLive ? "live-library" : "videos"}?${searchParams}`,
           { signal: controller.signal }
         )
         if (!active) return
@@ -200,7 +208,7 @@ export function VideoTranscriptionLibrary({
       controller.abort()
       if (timer) clearTimeout(timer)
     }
-  }, [page, query, filter, kind, source, requestKey, router])
+  }, [page, query, filter, kind, isLive, source, requestKey, router])
 
   const toggleSelected = (id: string) =>
     setSelection({
@@ -257,26 +265,53 @@ export function VideoTranscriptionLibrary({
     <section
       ref={rootRef}
       aria-labelledby="video-library-title"
-      className="mx-auto flex w-full max-w-7xl flex-col gap-6"
+      className={cn(
+        "flex w-full flex-col gap-6",
+        !embedded && "mx-auto max-w-7xl"
+      )}
     >
-      <SectionHeading
-        actions={
-          <div className="flex flex-wrap items-center gap-2">
-            {kind === "live" ? <TopicSubscriptionsButton /> : null}
-            <Button onClick={onCreate}>
-              {kind === "live" ? (
-                <Mic data-icon="inline-start" />
-              ) : (
-                <Upload data-icon="inline-start" />
-              )}
-              {t(kind === "live" ? "New live session" : "Add recording")}
-            </Button>
-          </div>
-        }
-        description={t("Pick up where you left off, or add a new recording.")}
-        id="video-library-title"
-        title={t(kind === "live" ? "Your live sessions" : "Your recordings")}
-      />
+      {embedded ? null : (
+        <SectionHeading
+          actions={
+            <div className="flex flex-wrap items-center gap-2">
+              <Button onClick={onCreate}>
+                {kind === "live" ? (
+                  <Mic data-icon="inline-start" />
+                ) : (
+                  <Upload data-icon="inline-start" />
+                )}
+                {t(kind === "live" ? "New live session" : "Add recording")}
+              </Button>
+            </div>
+          }
+          description={t("Pick up where you left off, or add a new recording.")}
+          id="video-library-title"
+          title={t(kind === "live" ? "Your live sessions" : "Your recordings")}
+        />
+      )}
+      {kind === "live" &&
+      bundestagEnabled &&
+      (data?.counts.bundestag ?? 0) > 0 ? (
+        <Link
+          className="flex items-center gap-3 rounded-lg bg-muted/40 px-4 py-3 text-sm hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+          href="/bundestag"
+        >
+          <Landmark
+            aria-hidden="true"
+            className="size-4 shrink-0 text-primary"
+          />
+          <span className="min-w-0 flex-1">
+            {t(
+              "{value0} Bundestag sittings are in their own area now, with the debate search and the coming sittings.",
+              { value0: data?.counts.bundestag ?? 0 }
+            )}
+          </span>
+          <ChevronRight
+            aria-hidden="true"
+            className="size-4 shrink-0 text-muted-foreground"
+          />
+        </Link>
+      ) : null}
       <div className="flex flex-wrap items-center gap-3">
         <Input.Group className="w-full sm:w-80">
           <Input.Addon>
@@ -292,41 +327,43 @@ export function VideoTranscriptionLibrary({
             }
           />
         </Input.Group>
-        {kind === "live" ? (
+        {isLive ? (
           <>
-            <Chip.Group
-              aria-label={t("Kind of session")}
-              multiple={false}
-              onValueChange={(value) => {
-                const next = liveLibrarySource((value[0] as string) ?? "all")
-                router.push(libraryPath(1, searchText, filter, next), {
-                  scroll: false,
-                })
-              }}
-              value={[source]}
-            >
-              {(
-                [
-                  ["all", "All"],
-                  ["meetings", "Meetings"],
-                  ["streams", "Livestreams"],
-                ] as const
-              ).map(([value, label]) => (
-                <Chip color="primary" key={value} size="sm" value={value}>
-                  <span className="inline-flex items-center gap-1.5">
-                    {t(label)}
-                    {data ? (
-                      <span className="text-muted-foreground tabular-nums">
-                        {value === "all"
-                          ? (data.counts.meetings ?? 0) +
-                            (data.counts.streams ?? 0)
-                          : (data.counts[value] ?? 0)}
-                      </span>
-                    ) : null}
-                  </span>
-                </Chip>
-              ))}
-            </Chip.Group>
+            {kind === "live" ? (
+              <Chip.Group
+                aria-label={t("Kind of session")}
+                multiple={false}
+                onValueChange={(value) => {
+                  const next = liveLibrarySource((value[0] as string) ?? "all")
+                  router.push(libraryPath(1, searchText, filter, next), {
+                    scroll: false,
+                  })
+                }}
+                value={[source]}
+              >
+                {(
+                  [
+                    ["all", "All"],
+                    ["meetings", "Meetings"],
+                    ["streams", "Livestreams"],
+                  ] as const
+                ).map(([value, label]) => (
+                  <Chip color="primary" key={value} size="sm" value={value}>
+                    <span className="inline-flex items-center gap-1.5">
+                      {t(label)}
+                      {data ? (
+                        <span className="text-muted-foreground tabular-nums">
+                          {value === "all"
+                            ? (data.counts.meetings ?? 0) +
+                              (data.counts.streams ?? 0)
+                            : (data.counts[value] ?? 0)}
+                        </span>
+                      ) : null}
+                    </span>
+                  </Chip>
+                ))}
+              </Chip.Group>
+            ) : null}
             <Chip.Group
               aria-label={t("Filter recordings")}
               multiple={false}
@@ -478,7 +515,7 @@ export function VideoTranscriptionLibrary({
           </Button>
         </Alert>
       ) : null}
-      {loading && kind === "live" ? (
+      {loading && isLive ? (
         <Card
           role="status"
           aria-label={t("Loading recordings…")}
@@ -495,7 +532,7 @@ export function VideoTranscriptionLibrary({
           ))}
         </Card>
       ) : null}
-      {loading && kind !== "live" ? (
+      {loading && !isLive ? (
         <div
           role="status"
           aria-label={t("Loading recordings…")}
@@ -515,9 +552,10 @@ export function VideoTranscriptionLibrary({
       ) : null}
       {data?.items.length ? (
         <>
-          {kind === "live" ? (
+          {isLive ? (
             <LiveTranscriptionList
               items={data.items}
+              sessionView={kind === "bundestag" ? "bundestag" : "transcription"}
               onChanged={() => setRetry((value) => value + 1)}
               onToggleSelected={toggleSelected}
               selectedIds={selectedIds}
@@ -707,16 +745,20 @@ export function VideoTranscriptionLibrary({
                 {t(
                   query || filter !== "all" || source !== "all"
                     ? "No recordings found"
-                    : "Your first recording starts here"
+                    : kind === "bundestag"
+                      ? "No Bundestag sitting yet"
+                      : "Your first recording starts here"
                 )}
               </p>
               <p className="max-w-sm text-sm text-muted-foreground">
                 {t(
                   query || filter !== "all" || source !== "all"
                     ? "Try a different name or clear the search."
-                    : kind === "live"
-                      ? "Start a live session to capture a conversation and create a summary."
-                      : "Add a video to turn it into text and a summary you can share."
+                    : kind === "bundestag"
+                      ? "Open a past sitting from its protocol under “Find debates”, or record a coming one."
+                      : kind === "live"
+                        ? "Start a live session to capture a conversation and create a summary."
+                        : "Add a video to turn it into text and a summary you can share."
                 )}
               </p>
             </div>
@@ -734,7 +776,13 @@ export function VideoTranscriptionLibrary({
               </Button>
             ) : (
               <Button variant="secondary" onClick={onCreate}>
-                {t(kind === "live" ? "New live session" : "Add recording")}
+                {t(
+                  kind === "bundestag"
+                    ? "Find debates"
+                    : kind === "live"
+                      ? "New live session"
+                      : "Add recording"
+                )}
               </Button>
             )}
           </Card.Content>

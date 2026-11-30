@@ -91,8 +91,15 @@ func codeRunnerToolDefinition() provider.ToolDefinition {
 
 // builtInToolDiscovery returns JustAI's built-in tools plus the ones that
 // depend on this deployment's configuration.
-func (a *App) builtInToolDiscovery() voiceToolDiscovery {
+func (a *App) builtInToolDiscovery(ctx context.Context) voiceToolDiscovery {
 	discovery := assistantBuiltInToolDiscovery()
+	// Opt-in modules add their tools only while they are on.
+	if a.DB != nil && a.platformCapabilityEnabled(ctx, "bundestag") {
+		for _, definition := range bundestagChatTools() {
+			discovery.Definitions = append(discovery.Definitions, definition)
+			discovery.Bindings[definition.Name] = voiceToolBinding{ToolName: definition.Name, Builtin: true, Definition: definition}
+		}
+	}
 	if !a.codeRunnerEnabled() {
 		return discovery
 	}

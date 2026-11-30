@@ -38,6 +38,7 @@ type platformSettingsRequest struct {
 	KnowledgeEnabled     *bool      `json:"knowledgeEnabled"`
 	AttachmentsEnabled   *bool      `json:"attachmentsEnabled"`
 	AgentsEnabled        *bool      `json:"agentsEnabled"`
+	BundestagEnabled     *bool      `json:"bundestagEnabled"`
 	MaintenanceMessage   *string    `json:"maintenanceMessage"`
 	ExpectedUpdatedAt    *time.Time `json:"expectedUpdatedAt"`
 }
@@ -163,14 +164,17 @@ func (a *App) putPlatformSettings(c *gin.Context) {
 	if request.AgentsEnabled != nil {
 		current.AgentsEnabled = *request.AgentsEnabled
 	}
+	if request.BundestagEnabled != nil {
+		current.BundestagEnabled = *request.BundestagEnabled
+	}
 	if request.MaintenanceMessage != nil {
 		current.MaintenanceMessage = strings.TrimSpace(*request.MaintenanceMessage)
 	}
 	principal, _ := middleware.GetPrincipal(c)
-	args := []any{current.LoginEnabled, current.LocalAuthEnabled, current.SignupEnabled, current.AIEnabled, current.VoiceEnabled, current.TranscriptionEnabled, current.MCPEnabled, current.KnowledgeEnabled, current.AttachmentsEnabled, current.AgentsEnabled, current.MaintenanceMessage, principal.UserID}
-	query := `UPDATE platform_settings SET login_enabled = $1, local_auth_enabled = $2, signup_enabled = $3, ai_enabled = $4, voice_enabled = $5, transcription_enabled = $6, mcp_enabled = $7, knowledge_enabled = $8, attachments_enabled = $9, agents_enabled = $10, maintenance_message = $11, updated_by = $12, updated_at = now() WHERE id = TRUE`
+	args := []any{current.LoginEnabled, current.LocalAuthEnabled, current.SignupEnabled, current.AIEnabled, current.VoiceEnabled, current.TranscriptionEnabled, current.MCPEnabled, current.KnowledgeEnabled, current.AttachmentsEnabled, current.AgentsEnabled, current.MaintenanceMessage, principal.UserID, current.BundestagEnabled}
+	query := `UPDATE platform_settings SET login_enabled = $1, local_auth_enabled = $2, signup_enabled = $3, ai_enabled = $4, voice_enabled = $5, transcription_enabled = $6, mcp_enabled = $7, knowledge_enabled = $8, attachments_enabled = $9, agents_enabled = $10, maintenance_message = $11, updated_by = $12, bundestag_enabled = $13, updated_at = now() WHERE id = TRUE`
 	if request.ExpectedUpdatedAt != nil {
-		query = `UPDATE platform_settings SET login_enabled = $1, local_auth_enabled = $2, signup_enabled = $3, ai_enabled = $4, voice_enabled = $5, transcription_enabled = $6, mcp_enabled = $7, knowledge_enabled = $8, attachments_enabled = $9, agents_enabled = $10, maintenance_message = $11, updated_by = $12, updated_at = now() WHERE id = TRUE AND updated_at = $13`
+		query = `UPDATE platform_settings SET login_enabled = $1, local_auth_enabled = $2, signup_enabled = $3, ai_enabled = $4, voice_enabled = $5, transcription_enabled = $6, mcp_enabled = $7, knowledge_enabled = $8, attachments_enabled = $9, agents_enabled = $10, maintenance_message = $11, updated_by = $12, bundestag_enabled = $13, updated_at = now() WHERE id = TRUE AND updated_at = $14`
 		args = append(args, *request.ExpectedUpdatedAt)
 	}
 	result, err := a.DB.ExecContext(c, query, args...)
@@ -203,6 +207,7 @@ func (a *App) putPlatformSettings(c *gin.Context) {
 	addChange("knowledgeEnabled", previous.KnowledgeEnabled, current.KnowledgeEnabled, request.KnowledgeEnabled != nil)
 	addChange("attachmentsEnabled", previous.AttachmentsEnabled, current.AttachmentsEnabled, request.AttachmentsEnabled != nil)
 	addChange("agentsEnabled", previous.AgentsEnabled, current.AgentsEnabled, request.AgentsEnabled != nil)
+	addChange("bundestagEnabled", previous.BundestagEnabled, current.BundestagEnabled, request.BundestagEnabled != nil)
 	addChange("maintenanceMessage", previous.MaintenanceMessage, current.MaintenanceMessage, request.MaintenanceMessage != nil)
 	a.writePlatformAudit(c, "platform.settings.updated", "platform_settings", nil, gin.H{"changes": changes})
 	// Read the server-generated timestamp so clients can use it as the next

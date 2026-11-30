@@ -35,12 +35,20 @@ export type VideoTranscriptionLibraryItem = {
   /** Live sessions: what it was about, and how many voices were told apart. */
   excerpt?: string
   speakerCount?: number
+  /**
+   * A topic's own transcript names its sitting and agenda item. Without a search a
+   * sitting carries its topics' transcripts as children.
+   */
+  parentId?: string
+  parentTitle?: string
+  topicLabel?: string
+  children?: VideoTranscriptionLibraryItem[]
 }
 
 export type VideoTranscriptionLibraryPage = {
   /** Live sessions also count meetings and livestreams for the source filter. */
   counts: Record<VideoLibraryFilter, number> &
-    Partial<Record<LiveLibrarySource, number>>
+    Partial<Record<LiveLibrarySource | "bundestag", number>>
   items: VideoTranscriptionLibraryItem[]
   total: number
   page: number
@@ -76,11 +84,20 @@ export function liveLibrarySource(value: string | null): LiveLibrarySource {
     : "all"
 }
 
+/** The libraries: video recordings, live sessions, and the Bundestag's sittings. */
+export type LibraryKind = "video" | "live" | "bundestag"
+
+const libraryBasePaths: Record<LibraryKind, string> = {
+  video: "/video-transcription",
+  live: "/live-transcription",
+  bundestag: "/bundestag",
+}
+
 export function videoLibraryPath(
   page: number,
   query = "",
   status: VideoLibraryFilter = "all",
-  kind: "video" | "live" = "video",
+  kind: LibraryKind = "video",
   source: LiveLibrarySource = "all"
 ) {
   const params = new URLSearchParams()
@@ -88,7 +105,7 @@ export function videoLibraryPath(
   if (status !== "all") params.set("status", status)
   if (page > 1) params.set("page", String(page))
   if (query.trim()) params.set("query", query.trim())
-  return `${kind === "live" ? "/live-transcription" : "/video-transcription"}${params.size ? `?${params}` : ""}`
+  return `${libraryBasePaths[kind]}${params.size ? `?${params}` : ""}`
 }
 
 export function videoLibraryStatus(
@@ -217,4 +234,20 @@ export function liveLibraryGroups(
     if (ra >= 0 || rb >= 0) return (ra < 0 ? 99 : ra) - (rb < 0 ? 99 : rb)
     return a.key < b.key ? 1 : a.key > b.key ? -1 : 0
   })
+}
+
+/**
+ * A topic transcript's title below its sitting: without the sitting's name, the item
+ * label (shown on its own) and the agenda's "hier:" lead.
+ */
+export function nestedTopicTitle(item: VideoTranscriptionLibraryItem) {
+  let title = item.title.trim()
+  const parent = item.parentTitle?.trim()
+  if (parent && title.endsWith(` · ${parent}`))
+    title = title.slice(0, -(parent.length + 3)).trim()
+  const label = item.topicLabel?.trim()
+  if (label && title.endsWith(`(${label})`))
+    title = title.slice(0, -(label.length + 2)).trim()
+  title = title.replace(/^hier:\s*/i, "")
+  return title || item.title
 }

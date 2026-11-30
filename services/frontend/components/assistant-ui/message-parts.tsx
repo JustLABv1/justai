@@ -280,6 +280,14 @@ const toolLabelsMessages: Record<string, string> = {
   update_transcription_topics: "Change topic selection",
   rename_transcription_speaker: "Name speaker",
   correct_transcript: "Correct transcript",
+  bundestag_upcoming_sittings: "Coming Bundestag sittings",
+  bundestag_search_debates: "Search Bundestag debates",
+  bundestag_sitting_agenda: "Read sitting agenda",
+  bundestag_open_debate: "Open debate",
+  bundestag_schedule_recording: "Plan Bundestag recording",
+  bundestag_subscribe_topics: "Subscribe to topics",
+  bundestag_list_subscriptions: "List topic subscriptions",
+  bundestag_my_sittings: "List my sittings",
   web_search: "Web search",
   browse_url: "Browse URL",
   generate_image: "Generate image",
@@ -311,6 +319,7 @@ function toolCategory(toolName: string, serverName?: string) {
     ].includes(toolName)
   )
     return "justai"
+  if (!serverName && toolName.startsWith("bundestag_")) return "bundestag"
   const provider = `${serverName ?? ""} ${toolName}`.toLowerCase()
   if (provider.includes("github")) return "github"
   if (provider.includes("gitlab")) return "gitlab"
@@ -590,9 +599,15 @@ function ToolActivityGroup({ indices }: { indices: readonly number[] }) {
         .filter(
           (part) =>
             part?.type === "tool-call" &&
-            ["navigate_justai", "start_live_transcription"].includes(
-              part.toolName
-            ) &&
+            [
+              "navigate_justai",
+              "start_live_transcription",
+              // Bundestag tools return a button to the transcript or recording,
+              // or to the setup when no recording can be reused yet.
+              "bundestag_open_debate",
+              "bundestag_schedule_recording",
+              "bundestag_subscribe_topics",
+            ].includes(part.toolName) &&
             part.result !== undefined &&
             !part.isError
         )

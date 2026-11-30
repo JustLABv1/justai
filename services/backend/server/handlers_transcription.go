@@ -90,7 +90,8 @@ func (a *App) listTranscriptionSessions(c *gin.Context) {
 		       s.record_audio, s.polish_status, s.started_at, s.ended_at, s.created_at, s.updated_at, s.archived_at, s.done_at,
 		       (SELECT COUNT(*) FROM transcription_sources src WHERE src.session_id = s.id),
 		       (SELECT COUNT(*) FROM transcription_segments seg WHERE seg.session_id = s.id AND seg.canonical = TRUE),
-		       EXISTS (SELECT 1 FROM transcription_video_uploads video WHERE video.session_id = s.id)
+		       EXISTS (SELECT 1 FROM transcription_video_uploads video WHERE video.session_id = s.id),
+		       `+bundestagSessionColumn+`
 		FROM transcription_sessions s
 		WHERE s.user_id = $1 AND s.organization_id = $2 AND `+archiveFilter+`
 		ORDER BY s.updated_at DESC`, principal.UserID, organizationID)
@@ -1922,15 +1923,22 @@ func transcriptionMode(endpoint provider.Endpoint) string {
 }
 
 func loadTranscriptionSession(ctx context.Context, db *sql.DB, sessionID uuid.UUID) (models.TranscriptionSession, error) {
-	row := db.QueryRowContext(ctx, `SELECT s.id, s.user_id, s.organization_id, s.title, s.status, s.transcription_endpoint_id, s.diarization_endpoint_id, s.grammar_endpoint_id, COALESCE(s.transcription_model, ''), COALESCE(s.diarization_model, ''), COALESCE(s.grammar_model, ''), s.language, s.record_audio, s.polish_status, s.started_at, s.ended_at, s.created_at, s.updated_at, s.archived_at, s.done_at, (SELECT COUNT(*) FROM transcription_sources src WHERE src.session_id = s.id), (SELECT COUNT(*) FROM transcription_segments seg WHERE seg.session_id = s.id AND seg.canonical = TRUE), EXISTS (SELECT 1 FROM transcription_video_uploads video WHERE video.session_id = s.id) FROM transcription_sessions s WHERE s.id = $1`, sessionID)
+	row := db.QueryRowContext(ctx, `SELECT s.id, s.user_id, s.organization_id, s.title, s.status, s.transcription_endpoint_id, s.diarization_endpoint_id, s.grammar_endpoint_id, COALESCE(s.transcription_model, ''), COALESCE(s.diarization_model, ''), COALESCE(s.grammar_model, ''), s.language, s.record_audio, s.polish_status, s.started_at, s.ended_at, s.created_at, s.updated_at, s.archived_at, s.done_at, (SELECT COUNT(*) FROM transcription_sources src WHERE src.session_id = s.id), (SELECT COUNT(*) FROM transcription_segments seg WHERE seg.session_id = s.id AND seg.canonical = TRUE), EXISTS (SELECT 1 FROM transcription_video_uploads video WHERE video.session_id = s.id), `+bundestagSessionColumn+` FROM transcription_sessions s WHERE s.id = $1`, sessionID)
 	return scanTranscriptionSession(row)
 }
+
+// bundestagSessionColumn tells whether session s is a Bundestag sitting or the
+// transcript of one of its agenda items.
+const bundestagSessionColumn = `(EXISTS (SELECT 1 FROM transcription_protocol_imports imp WHERE imp.session_id = s.id)
+	OR EXISTS (SELECT 1 FROM transcription_topics tp WHERE tp.session_id = s.id)
+	OR EXISTS (SELECT 1 FROM transcription_topics tp WHERE tp.transcript_session_id = s.id)
+	OR EXISTS (SELECT 1 FROM transcription_stream_sources st JOIN transcription_sources src ON src.id = st.source_id WHERE src.session_id = s.id AND st.plan_key LIKE 'bundestag-%'))`
 
 func scanTranscriptionSession(scanner interface{ Scan(dest ...any) error }) (models.TranscriptionSession, error) {
 	var item models.TranscriptionSession
 	var transcriptionEndpoint, diarizationEndpoint, grammarEndpoint uuid.NullUUID
 	var hasVideoUpload bool
-	if err := scanner.Scan(&item.ID, &item.UserID, &item.OrganizationID, &item.Title, &item.Status, &transcriptionEndpoint, &diarizationEndpoint, &grammarEndpoint, &item.TranscriptionModel, &item.DiarizationModel, &item.GrammarModel, &item.Language, &item.RecordAudio, &item.PolishStatus, &item.StartedAt, &item.EndedAt, &item.CreatedAt, &item.UpdatedAt, &item.ArchivedAt, &item.DoneAt, &item.SourceCount, &item.SegmentCount, &hasVideoUpload); err != nil {
+	if err := scanner.Scan(&item.ID, &item.UserID, &item.OrganizationID, &item.Title, &item.Status, &transcriptionEndpoint, &diarizationEndpoint, &grammarEndpoint, &item.TranscriptionModel, &item.DiarizationModel, &item.GrammarModel, &item.Language, &item.RecordAudio, &item.PolishStatus, &item.StartedAt, &item.EndedAt, &item.CreatedAt, &item.UpdatedAt, &item.ArchivedAt, &item.DoneAt, &item.SourceCount, &item.SegmentCount, &hasVideoUpload, &item.Bundestag); err != nil {
 		return item, err
 	}
 	if transcriptionEndpoint.Valid {

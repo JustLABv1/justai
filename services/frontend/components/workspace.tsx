@@ -10,6 +10,11 @@ import { Home, Info } from "lucide-react"
 import { ChatView } from "@/components/chat-view"
 import { BrandMark } from "@/components/brand-mark"
 import { LiveTranscriptionView } from "@/components/live-transcription-view"
+import { BundestagView } from "@/components/bundestag-view"
+import {
+  useBundestagEnabled,
+  usePlatformConfig,
+} from "@/components/platform-config"
 import { TranscriptChatDock } from "@/components/transcript-chat-dock"
 import { TemplatesView } from "@/components/templates-view"
 import { KnowledgeWorkspace } from "@/components/knowledge-workspace"
@@ -97,6 +102,8 @@ export function Workspace({
     !requestedSessionId &&
     searchParams.get("create") === "1"
 
+  const bundestagEnabled = useBundestagEnabled()
+  const { loading: platformConfigLoading } = usePlatformConfig()
   const [status, setStatus] = useState<WorkspaceStatus>("loading")
   const [loadError, setLoadError] = useState("")
   const [loadErrorStatus, setLoadErrorStatus] = useState(0)
@@ -611,23 +618,62 @@ export function Workspace({
     ...transcriptionSessions,
     ...archivedTranscriptionSessions,
   ].find((session) => session.id === activeSessionId)
+  // A session made outside this view (an imported Bundestag sitting, a topic's own
+  // transcript) is not in the loaded list yet. Reload the list once for it, so opening
+  // its link shows the session instead of leaving the library in place.
+  const sessionsRefreshedFor = useRef<string | null>(null)
+  useEffect(() => {
+    if (status !== "ready" || !requestedSessionId || activeSessionId) return
+    if (sessionsRefreshedFor.current === requestedSessionId) return
+    sessionsRefreshedFor.current = requestedSessionId
+    void refreshTranscriptionSessions().catch(() => undefined)
+  }, [
+    activeSessionId,
+    refreshTranscriptionSessions,
+    requestedSessionId,
+    status,
+  ])
+  // While the Bundestag module is on, its sittings (and their topics' transcripts)
+  // belong to its own area; every other session to live or video transcription.
+  const sessionView = (session: TranscriptionSession) =>
+    session.kind === "video"
+      ? "video-transcription"
+      : bundestagEnabled && session.bundestag
+        ? "bundestag"
+        : "transcription"
   const sessionViewMatches =
     !activeSession ||
-    (activeView === "video-transcription"
-      ? activeSession.kind === "video"
-      : activeView === "transcription"
-        ? activeSession.kind !== "video"
-        : true)
+    (activeView === "video-transcription" ||
+    activeView === "transcription" ||
+    activeView === "bundestag"
+      ? sessionView(activeSession) === activeView
+      : true)
 
+  // A link to a session in another area (old bookmarks, notifications, links built
+  // before the module was switched) moves to the session's own area.
+  const expectedSessionView = activeSession ? sessionView(activeSession) : null
   useEffect(() => {
-    if (status !== "ready" || !activeSession || !requestedSessionId) return
-    const expectedView =
-      activeSession.kind === "video" ? "video-transcription" : "transcription"
-    if (activeView === expectedView) return
-    router.replace(workspacePath(expectedView, null, activeSession.id), {
+    if (
+      status !== "ready" ||
+      platformConfigLoading ||
+      !activeSession ||
+      !requestedSessionId ||
+      !expectedSessionView
+    )
+      return
+    if (activeView === expectedSessionView) return
+    router.replace(workspacePath(expectedSessionView, null, activeSession.id), {
       scroll: false,
     })
-  }, [activeSession, activeView, requestedSessionId, router, status])
+  }, [
+    activeSession,
+    activeView,
+    expectedSessionView,
+    platformConfigLoading,
+    requestedSessionId,
+    router,
+    status,
+  ])
 
   const initials = useMemo(() => {
     if (!user) return "?"
@@ -1256,7 +1302,9 @@ export function Workspace({
             className={cn(
               "workspace-view-enter min-h-0 w-full flex-1",
               activeView === "transcription" ||
-                activeView === "video-transcription"
+                activeView === "video-transcription" ||
+                // A sitting opened in the Bundestag area is a transcript view too.
+                (activeView === "bundestag" && requestedSessionId)
                 ? "flex overflow-hidden"
                 : activeView === "chat"
                   ? "flex flex-col overflow-hidden"
@@ -1328,7 +1376,8 @@ export function Workspace({
                 />
               ))}
             {(activeView === "transcription" ||
-              activeView === "video-transcription") &&
+              activeView === "video-transcription" ||
+              activeView === "bundestag") &&
             sessionViewMatches &&
             activeSessionId &&
             !disabledFeatures.transcription &&
@@ -1416,6 +1465,32 @@ export function Workspace({
                 user={user}
               />
             )}
+            {activeView === "bundestag" &&
+              (disabledFeatures.transcription ? (
+                <FeatureDisabledPanel label={t("Live transcription")} />
+              ) : bundestagEnabled ? (
+                activeSessionId && sessionViewMatches ? (
+                  <LiveTranscriptionView
+                    endpoints={endpoints}
+                    onStartChat={startChatWithTranscription}
+                    onSessionCreated={handleTranscriptionSessionCreated}
+                    onSessionsChanged={handleTranscriptionSessionsChanged}
+                    onCreateSessionRequestHandled={() => undefined}
+                    sessionId={activeSessionId}
+                    sessions={transcriptionSessions.filter(
+                      (session) => session.kind !== "video"
+                    )}
+                    user={user}
+                  />
+                ) : (
+                  <BundestagView
+                    key={activeOrganization?.id}
+                    ownerId={user?.id ?? ""}
+                  />
+                )
+              ) : platformConfigLoading ? null : (
+                <FeatureDisabledPanel label={t("Bundestag")} />
+              ))}
             {activeView === "templates" && (
               <TemplatesView key={activeOrganization?.id} />
             )}

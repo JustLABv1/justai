@@ -42,6 +42,13 @@ type videoTranscriptionLibraryItem struct {
 	// transcript's first words. SpeakerCount counts the voices told apart.
 	Excerpt      string `json:"excerpt,omitempty"`
 	SpeakerCount int    `json:"speakerCount,omitempty"`
+	// A topic's own transcript belongs to its sitting: ParentID and ParentTitle name
+	// the sitting, TopicLabel the agenda item ("TOP 6"). Without a search the sitting
+	// lists its topics' transcripts as Children instead of beside it.
+	ParentID    *uuid.UUID                      `json:"parentId,omitempty"`
+	ParentTitle string                          `json:"parentTitle,omitempty"`
+	TopicLabel  string                          `json:"topicLabel,omitempty"`
+	Children    []videoTranscriptionLibraryItem `json:"children,omitempty"`
 }
 
 func videoLibraryPageValues(c *gin.Context) (int, int, error) {

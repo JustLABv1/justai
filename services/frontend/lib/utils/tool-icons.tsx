@@ -4,6 +4,7 @@ import type { IconSvgElement } from "@hugeicons/react"
 import {
   AlarmClockIcon,
   AiEditingIcon,
+  BankIcon,
   AiImageIcon,
   AiWebBrowsingIcon,
   Brain02Icon,
@@ -122,6 +123,13 @@ const iconConfigs: Record<string, IconConfig> = {
   },
   googlesheets: {
     icon: Table02Icon,
+    bgColor: "bg-zinc-700",
+    bgColorLight: "bg-zinc-200 dark:bg-zinc-700",
+    iconColor: "text-zinc-700 dark:text-zinc-200",
+  },
+  // The Bundestag module's chat tools: the same building as in the sidebar.
+  bundestag: {
+    icon: BankIcon,
     bgColor: "bg-zinc-700",
     bgColorLight: "bg-zinc-200 dark:bg-zinc-700",
     iconColor: "text-zinc-700 dark:text-zinc-200",
@@ -422,6 +430,14 @@ export const formatToolName = (name: string): string => {
     update_transcription_topics: "Change topic selection",
     rename_transcription_speaker: "Name speaker",
     correct_transcript: "Correct transcript",
+    bundestag_upcoming_sittings: "Coming Bundestag sittings",
+    bundestag_search_debates: "Search Bundestag debates",
+    bundestag_sitting_agenda: "Read sitting agenda",
+    bundestag_open_debate: "Open debate",
+    bundestag_schedule_recording: "Plan Bundestag recording",
+    bundestag_subscribe_topics: "Subscribe to topics",
+    bundestag_list_subscriptions: "List topic subscriptions",
+    bundestag_my_sittings: "List my sittings",
     browse_url: "Browse URL",
     create_pdf: "Create PDF",
     create_file: "Create file",

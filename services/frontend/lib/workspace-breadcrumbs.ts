@@ -41,6 +41,7 @@ const pages: Record<ViewId, { label: string; href: string; group?: string }> = {
     href: "/video-transcription",
     group: "Capture",
   },
+  bundestag: { label: "Bundestag", href: "/bundestag", group: "Capture" },
   templates: { label: "Templates", href: "/templates", group: "Storage" },
   knowledge: { label: "Storage", href: "/knowledge" },
   notes: { label: "Notes", href: "/knowledge?type=note", group: "Storage" },
@@ -81,7 +82,9 @@ export function workspaceBreadcrumbs(
           }
   }
   if (
-    (route.view === "transcription" || route.view === "video-transcription") &&
+    (route.view === "transcription" ||
+      route.view === "video-transcription" ||
+      route.view === "bundestag") &&
     route.sessionId
   ) {
     child = detailTitle
