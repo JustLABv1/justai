@@ -5652,4 +5652,33 @@ export const de = {
   "Post-processing…": "Wird nachbearbeitet…",
   "Speakers not recognized": "Sprecher nicht erkannt",
   "Polishing failed": "Überarbeitung fehlgeschlagen",
+  "Past sittings": "Vergangene Sitzungen",
+  "Past sittings of the Bundestag": "Vergangene Sitzungen des Bundestages",
+  "Open a sitting from its official plenary protocol. It arrives as a finished transcript with named speakers and agenda items, ready to read, summarise and ask about. No recording is needed.":
+    "Öffne eine Sitzung aus ihrem amtlichen Plenarprotokoll. Sie kommt als fertiges Transkript mit namentlich genannten Rednerinnen und Rednern und Tagesordnungspunkten – zum Lesen, Zusammenfassen und Nachfragen. Eine Aufnahme ist nicht nötig.",
+  "The list of protocols could not be loaded.":
+    "Die Liste der Protokolle konnte nicht geladen werden.",
+  "The sitting could not be imported.":
+    "Die Sitzung konnte nicht importiert werden.",
+  "The protocol of this sitting could not be loaded.":
+    "Das Protokoll dieser Sitzung konnte nicht geladen werden.",
+  "Electoral term": "Wahlperiode",
+  "{value0}. term": "{value0}. WP",
+  "Find a sitting": "Sitzung suchen",
+  "Number, date or month": "Nummer, Datum oder Monat",
+  "Loading the published protocols…":
+    "Veröffentlichte Protokolle werden geladen…",
+  "No published protocol matches.": "Kein veröffentlichtes Protokoll passt.",
+  "Published protocols": "Veröffentlichte Protokolle",
+  Imported: "Importiert",
+  "All sittings": "Alle Sitzungen",
+  "Open sitting": "Sitzung öffnen",
+  "Import whole sitting": "Ganze Sitzung importieren",
+  "Reading the protocol…": "Protokoll wird gelesen…",
+  "{value0} agenda items": "{value0} Tagesordnungspunkte",
+  "Plenary protocol {value0}": "Plenarprotokoll {value0}",
+  "{value0} speeches": "{value0} Reden",
+  "Open item": "Punkt öffnen",
+  "The protocol is the edited official record. It has no timestamps, so times in the transcript are estimated from the length of each passage.":
+    "Das Protokoll ist der redigierte amtliche Bericht. Es enthält keine Zeitmarken, deshalb sind die Zeiten im Transkript aus der Länge der Abschnitte geschätzt.",
 } as const

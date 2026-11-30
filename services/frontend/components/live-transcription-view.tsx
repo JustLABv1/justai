@@ -3713,7 +3713,9 @@ function resolveCaptureViewMode(
   fallbackExternalSourceType: ExternalSourceType
 ): "microphone" | LiveTranscriptionCaptureViewMode {
   const primarySource = snapshot.sources[0]
-  if (primarySource?.kind === "stream") return "stream"
+  // A sitting imported from its plenary protocol reads like a captured Bundestag stream.
+  if (primarySource?.kind === "stream" || primarySource?.kind === "protocol")
+    return "stream"
   if (primarySource?.kind === "meeting-bot") return "meeting-bot"
   if (primarySource?.kind === "browser-system") return "browser-system"
   if (primarySource?.kind === "browser") return "microphone"

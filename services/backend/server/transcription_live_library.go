@@ -30,8 +30,9 @@ func (a *App) listLiveTranscriptionLibrary(c *gin.Context) {
 		writeError(c, http.StatusBadRequest, fmt.Errorf("invalid status filter"))
 		return
 	}
-	// Meetings and livestreams differ a lot; the list can show either.
-	sourceFilters := map[string]string{"all": "TRUE", "meetings": "source_kind<>'stream'", "streams": "source_kind='stream'"}
+	// Meetings and livestreams differ a lot; the list can show either. Sittings imported
+	// from a plenary protocol count as livestreams, like the sittings captured live.
+	sourceFilters := map[string]string{"all": "TRUE", "meetings": "source_kind NOT IN ('stream','protocol')", "streams": "source_kind IN ('stream','protocol')"}
 	sourceFilter, ok := sourceFilters[c.DefaultQuery("source", "all")]
 	if !ok {
 		writeError(c, http.StatusBadRequest, fmt.Errorf("invalid source filter"))
@@ -54,7 +55,7 @@ func (a *App) listLiveTranscriptionLibrary(c *gin.Context) {
 	err = a.DB.QueryRowContext(c, base+`SELECT COUNT(*) FILTER(WHERE `+sourceFilter+`),
  COUNT(*) FILTER(WHERE `+sourceFilter+` AND state IN ('waiting','live','paused','processing')),COUNT(*) FILTER(WHERE `+sourceFilter+` AND state='completed'),
  COUNT(*) FILTER(WHERE `+sourceFilter+` AND state='failed'),COUNT(*) FILTER(WHERE `+sourceFilter+` AND done_at IS NULL),COUNT(*) FILTER(WHERE `+sourceFilter+` AND done_at IS NOT NULL),
- COUNT(*) FILTER(WHERE source_kind<>'stream'`+condition+`),COUNT(*) FILTER(WHERE source_kind='stream'`+condition+`) FROM recordings`, principal.UserID, org, pattern).Scan(&all, &pending, &completed, &failed, &open, &done, &meetings, &streams)
+ COUNT(*) FILTER(WHERE source_kind NOT IN ('stream','protocol')`+condition+`),COUNT(*) FILTER(WHERE source_kind IN ('stream','protocol')`+condition+`) FROM recordings`, principal.UserID, org, pattern).Scan(&all, &pending, &completed, &failed, &open, &done, &meetings, &streams)
 	if err != nil {
 		writeError(c, 500, err)
 		return

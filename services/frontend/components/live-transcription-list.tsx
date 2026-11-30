@@ -39,6 +39,7 @@ const sourceIcons: Record<string, typeof AudioLines> = {
   browser: Mic,
   "browser-system": MonitorUp,
   "meeting-bot": Bot,
+  protocol: FileText,
 }
 
 /**

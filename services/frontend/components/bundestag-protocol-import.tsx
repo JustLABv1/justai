@@ -1,0 +1,414 @@
+"use client"
+
+import { ArrowLeft, ExternalLink, FileText, Search } from "lucide-react"
+import { useRouter } from "next/navigation"
+import { useEffect, useState } from "react"
+
+import { useTranslations } from "@/components/locale-provider"
+import { Badge } from "@/components/panelui/badge"
+import { Button } from "@/components/panelui/button"
+import { Chip } from "@/components/panelui/chip"
+import {
+  Dialog,
+  DialogBody,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/panelui/dialog"
+import { Input } from "@/components/panelui/input"
+import { Spinner } from "@/components/panelui/spinner"
+import { api } from "@/lib/api"
+import {
+  filterProtocolSittings,
+  type ProtocolImportResult,
+  type ProtocolList,
+  type ProtocolPreview,
+  type ProtocolSitting,
+} from "@/lib/bundestag-protocols"
+import { workspacePath } from "@/lib/workspace-routes"
+
+/**
+ * Opens a past Bundestag sitting from its published plenary protocol: the official
+ * record arrives as a finished session with named speakers and agenda items, so a
+ * debate that was never captured can be read, summarised and asked about.
+ */
+export function BundestagProtocolImportButton() {
+  const { t } = useTranslations()
+  const [open, setOpen] = useState(false)
+  return (
+    <>
+      <Button onClick={() => setOpen(true)} variant="outline">
+        <FileText data-icon="inline-start" /> {t("Past sittings")}
+      </Button>
+      {open ? <BundestagProtocolDialog onClose={() => setOpen(false)} /> : null}
+    </>
+  )
+}
+
+function errorMessage(caught: unknown, fallback: string) {
+  return caught instanceof Error && caught.message ? caught.message : fallback
+}
+
+function BundestagProtocolDialog({ onClose }: { onClose: () => void }) {
+  const { t, locale } = useTranslations()
+  const router = useRouter()
+  const [term, setTerm] = useState<number | null>(null)
+  const [list, setList] = useState<{
+    term: number | null
+    data: ProtocolList | null
+    error: string
+  } | null>(null)
+  const [query, setQuery] = useState("")
+  const [selected, setSelected] = useState<ProtocolSitting | null>(null)
+  const [busy, setBusy] = useState<string | null>(null)
+  const [error, setError] = useState("")
+
+  useEffect(() => {
+    let cancelled = false
+    const params = term ? `?wahlperiode=${term}` : ""
+    api
+      .get<ProtocolList>(`/api/v1/transcription/bundestag/protocols${params}`)
+      .then((data) => {
+        if (!cancelled) setList({ term, data, error: "" })
+      })
+      .catch((caught) => {
+        if (!cancelled)
+          setList({
+            term,
+            data: null,
+            error: errorMessage(
+              caught,
+              t("The list of protocols could not be loaded.")
+            ),
+          })
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [term, t])
+
+  const loading = list === null || list.term !== term
+  const data = loading ? null : list.data
+  const terms = data?.wahlperioden ?? list?.data?.wahlperioden ?? []
+  const activeTerm = term ?? data?.wahlperiode ?? terms[0] ?? null
+  const sittings = filterProtocolSittings(data?.sittings ?? [], query, locale)
+  const dateFormatter = new Intl.DateTimeFormat(locale, {
+    weekday: "short",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  })
+  const formatDate = (value: string) =>
+    value ? dateFormatter.format(new Date(`${value}T12:00:00`)) : ""
+
+  const openSession = (sessionId: string) => {
+    onClose()
+    router.push(workspacePath("transcription", null, sessionId))
+  }
+
+  /** Imports the sitting (or finds the earlier import) and opens it or one of its items. */
+  const importSitting = async (sitting: ProtocolSitting, topicKey?: string) => {
+    setBusy(topicKey ?? "sitting")
+    setError("")
+    try {
+      const result = await api.post<ProtocolImportResult>(
+        `/api/v1/transcription/bundestag/protocols/${sitting.wahlperiode}/${sitting.number}/import`,
+        {}
+      )
+      const topic = topicKey
+        ? result.topics.find((item) => item.key === topicKey)
+        : undefined
+      if (topic) {
+        const transcript = await api.post<{ sessionId: string }>(
+          `/api/v1/transcription/topics/${topic.id}/transcript-session`,
+          {}
+        )
+        openSession(transcript.sessionId)
+        return
+      }
+      openSession(result.sessionId)
+    } catch (caught) {
+      setError(errorMessage(caught, t("The sitting could not be imported.")))
+      setBusy(null)
+    }
+  }
+
+  return (
+    <Dialog
+      open
+      onOpenChange={(next) => {
+        if (!next && !busy) onClose()
+      }}
+    >
+      <DialogContent className="sm:max-w-2xl">
+        <DialogHeader>
+          <DialogTitle>
+            {selected
+              ? t("{value0}. sitting", { value0: selected.number })
+              : t("Past sittings of the Bundestag")}
+          </DialogTitle>
+          <DialogDescription>
+            {selected
+              ? formatDate(selected.date)
+              : t(
+                  "Open a sitting from its official plenary protocol. It arrives as a finished transcript with named speakers and agenda items, ready to read, summarise and ask about. No recording is needed."
+                )}
+          </DialogDescription>
+        </DialogHeader>
+        <DialogBody>
+          {selected ? (
+            <ProtocolPreviewPanel
+              busy={busy}
+              onImport={(topicKey) => void importSitting(selected, topicKey)}
+              sitting={selected}
+            />
+          ) : (
+            <div className="flex flex-col gap-3">
+              <div className="flex flex-wrap items-center gap-2">
+                {terms.length > 1 ? (
+                  <Chip.Group
+                    aria-label={t("Electoral term")}
+                    multiple={false}
+                    onValueChange={(value) => {
+                      const next = Number(value[0])
+                      if (Number.isFinite(next) && next > 0) setTerm(next)
+                    }}
+                    value={activeTerm ? [String(activeTerm)] : []}
+                  >
+                    {terms.map((value) => (
+                      <Chip
+                        color="primary"
+                        key={value}
+                        size="sm"
+                        value={String(value)}
+                      >
+                        {t("{value0}. term", { value0: value })}
+                      </Chip>
+                    ))}
+                  </Chip.Group>
+                ) : null}
+                <Input.Group className="w-full sm:ml-auto sm:w-64">
+                  <Input.Addon>
+                    <Search aria-hidden="true" />
+                  </Input.Addon>
+                  <Input
+                    aria-label={t("Find a sitting")}
+                    onChange={(event) => setQuery(event.target.value)}
+                    placeholder={t("Number, date or month")}
+                    value={query}
+                  />
+                </Input.Group>
+              </div>
+              {loading ? (
+                <p className="flex items-center gap-2 py-6 text-sm text-muted-foreground">
+                  <Spinner /> {t("Loading the published protocols…")}
+                </p>
+              ) : list?.error ? (
+                <p className="text-sm text-destructive" role="alert">
+                  {list.error}
+                </p>
+              ) : sittings.length === 0 ? (
+                <p className="rounded-lg bg-muted/40 p-3 text-sm text-muted-foreground">
+                  {t("No published protocol matches.")}
+                </p>
+              ) : (
+                <ul
+                  aria-label={t("Published protocols")}
+                  className="flex max-h-[22rem] flex-col divide-y divide-border/60 overflow-auto rounded-lg bg-muted/40"
+                >
+                  {sittings.map((sitting) => (
+                    <li key={`${sitting.wahlperiode}-${sitting.number}`}>
+                      <button
+                        className="flex w-full items-center gap-3 px-3 py-2 text-left text-sm hover:bg-muted focus-visible:bg-muted focus-visible:outline-none"
+                        onClick={() => setSelected(sitting)}
+                        type="button"
+                      >
+                        <span className="w-12 shrink-0 font-medium tabular-nums">
+                          {sitting.number}.
+                        </span>
+                        <span className="min-w-0 flex-1 truncate">
+                          {formatDate(sitting.date) ||
+                            t("{value0}. sitting", { value0: sitting.number })}
+                        </span>
+                        {sitting.sessionId ? (
+                          <Badge size="sm" variant="success">
+                            {t("Imported")}
+                          </Badge>
+                        ) : null}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
+          {error ? (
+            <p className="mt-3 text-sm text-destructive" role="alert">
+              {error}
+            </p>
+          ) : null}
+        </DialogBody>
+        <DialogFooter>
+          {selected ? (
+            <>
+              <Button
+                className="mr-auto"
+                disabled={Boolean(busy)}
+                onClick={() => {
+                  setSelected(null)
+                  setError("")
+                }}
+                variant="ghost"
+              >
+                <ArrowLeft data-icon="inline-start" /> {t("All sittings")}
+              </Button>
+              <Button
+                disabled={Boolean(busy)}
+                onClick={() => void importSitting(selected)}
+              >
+                {busy === "sitting" ? (
+                  <Spinner data-icon="inline-start" />
+                ) : (
+                  <FileText data-icon="inline-start" />
+                )}
+                {selected.sessionId
+                  ? t("Open sitting")
+                  : t("Import whole sitting")}
+              </Button>
+            </>
+          ) : (
+            <Button onClick={onClose} variant="outline">
+              {t("Close")}
+            </Button>
+          )}
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+function ProtocolPreviewPanel({
+  sitting,
+  busy,
+  onImport,
+}: {
+  sitting: ProtocolSitting
+  busy: string | null
+  onImport: (topicKey: string) => void
+}) {
+  const { t, locale } = useTranslations()
+  const [state, setState] = useState<{
+    key: string
+    preview: ProtocolPreview | null
+    error: string
+  } | null>(null)
+  const key = `${sitting.wahlperiode}/${sitting.number}`
+
+  useEffect(() => {
+    let cancelled = false
+    api
+      .get<ProtocolPreview>(`/api/v1/transcription/bundestag/protocols/${key}`)
+      .then((preview) => {
+        if (!cancelled) setState({ key, preview, error: "" })
+      })
+      .catch((caught) => {
+        if (!cancelled)
+          setState({
+            key,
+            preview: null,
+            error: errorMessage(
+              caught,
+              t("The protocol of this sitting could not be loaded.")
+            ),
+          })
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [key, t])
+
+  if (state?.key !== key)
+    return (
+      <p className="flex items-center gap-2 py-6 text-sm text-muted-foreground">
+        <Spinner /> {t("Reading the protocol…")}
+      </p>
+    )
+  if (!state.preview)
+    return (
+      <p className="text-sm text-destructive" role="alert">
+        {state.error}
+      </p>
+    )
+  const preview = state.preview
+  const time = new Intl.DateTimeFormat(locale, {
+    hour: "2-digit",
+    minute: "2-digit",
+  })
+
+  return (
+    <div className="flex flex-col gap-3">
+      <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
+        <span>
+          {time.format(new Date(preview.startAt))}–
+          {time.format(new Date(preview.endAt))}
+        </span>
+        <span aria-hidden="true">·</span>
+        <span>{t("{value0} speakers", { value0: preview.speakerCount })}</span>
+        <span aria-hidden="true">·</span>
+        <span>
+          {t("{value0} agenda items", { value0: preview.items.length })}
+        </span>
+        <a
+          className="inline-flex items-center gap-1 text-primary hover:underline sm:ml-auto"
+          href={preview.sourceUrl}
+          rel="noopener noreferrer"
+          target="_blank"
+        >
+          {t("Plenary protocol {value0}", {
+            value0: `${preview.wahlperiode}/${preview.number}`,
+          })}
+          <ExternalLink aria-hidden="true" className="size-3.5" />
+        </a>
+      </p>
+      <ul
+        aria-label={t("Agenda items")}
+        className="flex max-h-[22rem] flex-col divide-y divide-border/60 overflow-auto rounded-lg bg-muted/40"
+      >
+        {preview.items.map((item) => (
+          <li
+            className="flex items-start gap-3 px-3 py-2.5 text-sm"
+            key={item.key}
+          >
+            <div className="min-w-0 flex-1">
+              <span className="block font-medium">{item.title}</span>
+              <span className="block text-xs text-muted-foreground">
+                {item.label}
+                {item.speeches > 0
+                  ? ` · ${t("{value0} speeches", { value0: item.speeches })}`
+                  : ""}
+              </span>
+            </div>
+            <Button
+              aria-label={t("Open {value0}", { value0: item.label })}
+              className="shrink-0"
+              disabled={Boolean(busy)}
+              onClick={() => onImport(item.key)}
+              size="sm"
+              variant="secondary"
+            >
+              {busy === item.key ? <Spinner data-icon="inline-start" /> : null}
+              {t("Open item")}
+            </Button>
+          </li>
+        ))}
+      </ul>
+      <p className="text-xs text-muted-foreground">
+        {t(
+          "The protocol is the edited official record. It has no timestamps, so times in the transcript are estimated from the length of each passage."
+        )}
+      </p>
+    </div>
+  )
+}
