@@ -3,6 +3,7 @@ export type ViewId =
   | "chat"
   | "transcription"
   | "video-transcription"
+  | "bundestag"
   | "endpoints"
   | "knowledge"
   | "automations"
@@ -51,6 +52,8 @@ export type PlatformSettings = {
   transcriptionEnabled: boolean
   mcpEnabled: boolean
   agentsEnabled: boolean
+  /** Opt-in: past sittings, debate search, protocol matching, topic subscriptions. */
+  bundestagEnabled: boolean
   knowledgeEnabled: boolean
   attachmentsEnabled: boolean
   maintenanceMessage: string
@@ -229,6 +232,8 @@ export type AuthConfig = {
   maintenanceMessage?: string
   controlsUnavailable?: boolean
   banners: PlatformBanner[]
+  /** Opt-in features the interface offers only when they are on. */
+  features?: { bundestag?: boolean }
 }
 
 export type PlatformSession = {

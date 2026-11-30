@@ -10,6 +10,11 @@ import { Home, Info } from "lucide-react"
 import { ChatView } from "@/components/chat-view"
 import { BrandMark } from "@/components/brand-mark"
 import { LiveTranscriptionView } from "@/components/live-transcription-view"
+import { BundestagView } from "@/components/bundestag-view"
+import {
+  useBundestagEnabled,
+  usePlatformConfig,
+} from "@/components/platform-config"
 import { TranscriptChatDock } from "@/components/transcript-chat-dock"
 import { TemplatesView } from "@/components/templates-view"
 import { KnowledgeWorkspace } from "@/components/knowledge-workspace"
@@ -97,6 +102,8 @@ export function Workspace({
     !requestedSessionId &&
     searchParams.get("create") === "1"
 
+  const bundestagEnabled = useBundestagEnabled()
+  const { loading: platformConfigLoading } = usePlatformConfig()
   const [status, setStatus] = useState<WorkspaceStatus>("loading")
   const [loadError, setLoadError] = useState("")
   const [loadErrorStatus, setLoadErrorStatus] = useState(0)
@@ -1431,6 +1438,14 @@ export function Workspace({
                 user={user}
               />
             )}
+            {activeView === "bundestag" &&
+              (disabledFeatures.transcription ? (
+                <FeatureDisabledPanel label={t("Live transcription")} />
+              ) : bundestagEnabled ? (
+                <BundestagView key={activeOrganization?.id} />
+              ) : platformConfigLoading ? null : (
+                <FeatureDisabledPanel label={t("Bundestag")} />
+              ))}
             {activeView === "templates" && (
               <TemplatesView key={activeOrganization?.id} />
             )}

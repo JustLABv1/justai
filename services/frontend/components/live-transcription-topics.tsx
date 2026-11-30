@@ -55,6 +55,7 @@ import { topicMoved } from "@/components/scheduled-capture-card"
 import { TopicExportMenu } from "@/components/topic-export-menu"
 import { TopicSubscriptionCard } from "@/components/topic-subscriptions"
 import { ProtocolLinkCard } from "@/components/bundestag-protocol-import"
+import { useBundestagEnabled } from "@/components/platform-config"
 
 function formatOffset(ms?: number) {
   if (ms === undefined) return ""
@@ -124,6 +125,7 @@ export function LiveTranscriptionTopics({
 }) {
   const { t, locale } = useTranslations()
   const router = useRouter()
+  const bundestagEnabled = useBundestagEnabled()
   const agendaId = useId()
   const [agendaOpen, setAgendaOpen] = useState(true)
   const [openId, setOpenId] = useState<string | null>(null)
@@ -609,10 +611,10 @@ export function LiveTranscriptionTopics({
         </ul>
       )}
 
-      {topics.length > 0 ? (
+      {topics.length > 0 && bundestagEnabled ? (
         <ProtocolLinkCard capturing={capturing} sessionId={sessionId} />
       ) : null}
-      {topics.length > 0 ? (
+      {topics.length > 0 && bundestagEnabled ? (
         <TopicSubscriptionCard sessionId={sessionId} />
       ) : null}
 

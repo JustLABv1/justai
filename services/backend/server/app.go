@@ -297,17 +297,18 @@ func (a *App) Router() *gin.Engine {
 	org.POST("/transcription/sessions/:id/stream-sources", a.platformFeature("transcription"), a.createTranscriptionStreamSource)
 	org.POST("/transcription/sessions/:id/bot-sources", a.platformFeature("transcription"), a.createTranscriptionBotSource)
 	org.GET("/transcription/bundestag/agenda", a.platformFeature("transcription"), a.bundestagAgenda)
-	org.GET("/transcription/bundestag/protocols", a.platformFeature("transcription"), a.listBundestagProtocols)
-	org.GET("/transcription/bundestag/protocols/search", a.platformFeature("transcription"), a.searchBundestagProtocols)
-	org.GET("/transcription/bundestag/protocols/:wahlperiode/:sitting", a.platformFeature("transcription"), a.previewBundestagProtocol)
-	org.POST("/transcription/bundestag/protocols/:wahlperiode/:sitting/import", a.platformFeature("transcription"), a.scopedRateLimit("protocol-import", 30), a.importBundestagProtocol)
-	org.GET("/transcription/topic-subscriptions", a.platformFeature("transcription"), a.listTopicSubscriptions)
-	org.POST("/transcription/topic-subscriptions", a.platformFeature("transcription"), a.createTopicSubscription)
-	org.POST("/transcription/topic-subscriptions/preview", a.platformFeature("transcription"), a.previewTopicSubscription)
-	org.PATCH("/transcription/topic-subscriptions/:id", a.platformFeature("transcription"), a.updateTopicSubscription)
-	org.DELETE("/transcription/topic-subscriptions/:id", a.platformFeature("transcription"), a.deleteTopicSubscription)
-	org.GET("/transcription/sessions/:id/protocol", a.platformFeature("transcription"), a.getSessionProtocol)
-	org.POST("/transcription/sessions/:id/protocol", a.platformFeature("transcription"), a.scopedRateLimit("protocol-link", 30), a.linkSessionProtocolNow)
+	org.GET("/transcription/bundestag/protocols", a.platformFeature("transcription"), a.platformFeature("bundestag"), a.listBundestagProtocols)
+	org.GET("/transcription/bundestag/upcoming", a.platformFeature("transcription"), a.platformFeature("bundestag"), a.upcomingBundestagSittings)
+	org.GET("/transcription/bundestag/protocols/search", a.platformFeature("transcription"), a.platformFeature("bundestag"), a.searchBundestagProtocols)
+	org.GET("/transcription/bundestag/protocols/:wahlperiode/:sitting", a.platformFeature("transcription"), a.platformFeature("bundestag"), a.previewBundestagProtocol)
+	org.POST("/transcription/bundestag/protocols/:wahlperiode/:sitting/import", a.platformFeature("transcription"), a.platformFeature("bundestag"), a.scopedRateLimit("protocol-import", 30), a.importBundestagProtocol)
+	org.GET("/transcription/topic-subscriptions", a.platformFeature("transcription"), a.platformFeature("bundestag"), a.listTopicSubscriptions)
+	org.POST("/transcription/topic-subscriptions", a.platformFeature("transcription"), a.platformFeature("bundestag"), a.createTopicSubscription)
+	org.POST("/transcription/topic-subscriptions/preview", a.platformFeature("transcription"), a.platformFeature("bundestag"), a.previewTopicSubscription)
+	org.PATCH("/transcription/topic-subscriptions/:id", a.platformFeature("transcription"), a.platformFeature("bundestag"), a.updateTopicSubscription)
+	org.DELETE("/transcription/topic-subscriptions/:id", a.platformFeature("transcription"), a.platformFeature("bundestag"), a.deleteTopicSubscription)
+	org.GET("/transcription/sessions/:id/protocol", a.platformFeature("transcription"), a.platformFeature("bundestag"), a.getSessionProtocol)
+	org.POST("/transcription/sessions/:id/protocol", a.platformFeature("transcription"), a.platformFeature("bundestag"), a.scopedRateLimit("protocol-link", 30), a.linkSessionProtocolNow)
 	org.GET("/transcription/sessions/:id/topics", a.platformFeature("transcription"), a.listTranscriptionTopics)
 	org.POST("/transcription/sessions/:id/topics/sync", a.platformFeature("transcription"), a.syncTranscriptionTopics)
 	org.PATCH("/transcription/topics/:id", a.platformFeature("transcription"), a.updateTranscriptionTopic)
@@ -702,6 +703,8 @@ func (a *App) authConfig(c *gin.Context) {
 		"maintenanceMessage":  settings.MaintenanceMessage,
 		"banners":             a.activePlatformBanners(c),
 		"controlsUnavailable": controlsUnavailable,
+		// Opt-in features the interface offers only when they are on.
+		"features": gin.H{"bundestag": settings.BundestagEnabled},
 	})
 }
 

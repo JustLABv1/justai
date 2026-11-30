@@ -146,7 +146,7 @@ type subscriptionRow struct {
 }
 
 func (a *App) runTopicSubscriptions(ctx context.Context) {
-	if a.DB == nil {
+	if a.DB == nil || !a.platformCapabilityEnabled(ctx, "bundestag") {
 		return
 	}
 	rows, err := a.DB.QueryContext(ctx, `SELECT id, user_id, organization_id, name, keywords, url_ciphertext, source_name, transcription_endpoint_id, diarization_endpoint_id, grammar_endpoint_id, transcription_model, diarization_model, grammar_model, language, record_audio FROM transcription_topic_subscriptions WHERE enabled`)

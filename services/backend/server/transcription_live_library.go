@@ -35,7 +35,9 @@ func (a *App) listLiveTranscriptionLibrary(c *gin.Context) {
 	}
 	// Meetings and livestreams differ a lot; the list can show either. Sittings imported
 	// from a plenary protocol count as livestreams, like the sittings captured live.
-	sourceFilters := map[string]string{"all": "TRUE", "meetings": "source_kind NOT IN ('stream','protocol')", "streams": "source_kind IN ('stream','protocol')"}
+	sourceFilters := map[string]string{"all": "TRUE", "meetings": "source_kind NOT IN ('stream','protocol')", "streams": "source_kind IN ('stream','protocol')",
+		// Bundestag sittings: imported from a protocol, or captured with their agenda.
+		"bundestag": "(source_kind='protocol' OR EXISTS(SELECT 1 FROM transcription_topics tp WHERE tp.session_id=recordings.id))"}
 	sourceFilter, ok := sourceFilters[c.DefaultQuery("source", "all")]
 	if !ok {
 		writeError(c, http.StatusBadRequest, fmt.Errorf("invalid source filter"))

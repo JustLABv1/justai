@@ -289,6 +289,23 @@ func TestImportPlenaryProtocolIntegration(t *testing.T) {
 	if recorder.Code != http.StatusOK || !strings.Contains(recorder.Body.String(), sessionID.String()) || !strings.Contains(recorder.Body.String(), `"sourceKind":"protocol"`) {
 		t.Fatalf("library %d %s", recorder.Code, recorder.Body.String())
 	}
+	libraryWith := func(params string) (page struct {
+		Items  []videoTranscriptionLibraryItem `json:"items"`
+		Total  int                             `json:"total"`
+		Counts map[string]int                  `json:"counts"`
+	}) {
+		t.Helper()
+		recorder := httptest.NewRecorder()
+		c, _ := gin.CreateTestContext(recorder)
+		c.Request = httptest.NewRequest(http.MethodGet, "/"+params, nil)
+		c.Set(middleware.PrincipalKey, middleware.Principal{UserID: owner})
+		c.Set(middleware.OrgIDKey, orgID)
+		a.listLiveTranscriptionLibrary(c)
+		if recorder.Code != http.StatusOK || json.Unmarshal(recorder.Body.Bytes(), &page) != nil {
+			t.Fatalf("library %d %s", recorder.Code, recorder.Body.String())
+		}
+		return page
+	}
 	library := func(query string) (page struct {
 		Items  []videoTranscriptionLibraryItem `json:"items"`
 		Total  int                             `json:"total"`
@@ -314,6 +331,9 @@ func TestImportPlenaryProtocolIntegration(t *testing.T) {
 	child := nested.Items[0].Children[0]
 	if child.ID != copyID || child.TopicLabel != "TOP 6" || child.ParentID == nil || *child.ParentID != sessionID || child.ParentTitle != "100. Sitzung des Bundestages · 27.04.2023" {
 		t.Fatalf("child = %+v", child)
+	}
+	if bundestag := libraryWith("?source=bundestag"); bundestag.Total != 1 || bundestag.Items[0].ID != sessionID {
+		t.Fatalf("bundestag library = %+v", bundestag)
 	}
 	// A search lists matches flat; the topic's transcript names its sitting.
 	flat := library("Sitzung")
@@ -419,5 +439,58 @@ func TestProtocolItemLabels(t *testing.T) {
 		if got := protocolTitleLead.ReplaceAllString(raw, ""); got != want {
 			t.Fatalf("%q = %q, want %q", raw, got, want)
 		}
+	}
+}
+
+func TestBundestagFeatureIsOptInIntegration(t *testing.T) {
+	ctx := context.Background()
+	db := backupTestDatabase(t, ctx)
+	gin.SetMode(gin.TestMode)
+	a := &App{DB: db}
+	// A fresh installation has the Bundestag features off.
+	if a.platformCapabilityEnabled(ctx, "bundestag") {
+		t.Fatal("the Bundestag features are on by default")
+	}
+	recorder := httptest.NewRecorder()
+	c, _ := gin.CreateTestContext(recorder)
+	c.Request = httptest.NewRequest(http.MethodGet, "/", nil)
+	if a.featureEnabled(c, "bundestag") || recorder.Code != http.StatusServiceUnavailable || !strings.Contains(recorder.Body.String(), "not enabled on this platform") {
+		t.Fatalf("disabled feature answered %d %s", recorder.Code, recorder.Body.String())
+	}
+	// Nothing is fetched while they are off: the index stays empty.
+	protocolIndexLast.Lock()
+	protocolIndexLast.at = time.Time{}
+	protocolIndexLast.Unlock()
+	a.runProtocolIndexSoon()
+	for protocolIndexRunning.Load() {
+		time.Sleep(10 * time.Millisecond)
+	}
+	var indexed int
+	if err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM bundestag_protocol_index`).Scan(&indexed); err != nil || indexed != 0 {
+		t.Fatalf("indexed %d protocols while disabled (%v)", indexed, err)
+	}
+	if _, err := db.ExecContext(ctx, `UPDATE platform_settings SET bundestag_enabled = TRUE WHERE id = TRUE`); err != nil {
+		t.Fatal(err)
+	}
+	if !a.platformCapabilityEnabled(ctx, "bundestag") {
+		t.Fatal("the switch does not turn the features on")
+	}
+	settings, err := a.readPlatformSettings(c)
+	if err != nil || !settings.BundestagEnabled {
+		t.Fatalf("settings = %+v, %v", settings, err)
+	}
+}
+
+func TestUpcomingSittings(t *testing.T) {
+	at := func(day, hour int) time.Time { return time.Date(2026, 12, day, hour, 0, 0, 0, time.UTC) }
+	items := []planItem{
+		{SessionNo: 115, Key: "a", StartAt: at(3, 9), EndAt: at(3, 10)},
+		{SessionNo: 114, Key: "b", StartAt: at(2, 13), EndAt: at(2, 14)},
+		{SessionNo: 115, Key: "c", StartAt: at(3, 10), EndAt: at(3, 12)},
+		{SessionNo: 113, Key: "d", StartAt: at(1, 9), EndAt: at(1, 11)},
+	}
+	got := upcomingSittings(items, at(2, 13).Add(30*time.Minute))
+	if len(got) != 2 || got[0].Number != 114 || got[1].Number != 115 || len(got[1].Items) != 2 || !got[1].EndAt.Equal(at(3, 12)) {
+		t.Fatalf("upcoming = %+v (a running sitting stays, a past one goes)", got)
 	}
 }

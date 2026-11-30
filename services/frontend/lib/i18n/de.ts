@@ -5652,10 +5652,6 @@ export const de = {
   "Post-processing…": "Wird nachbearbeitet…",
   "Speakers not recognized": "Sprecher nicht erkannt",
   "Polishing failed": "Überarbeitung fehlgeschlagen",
-  "Past sittings": "Vergangene Sitzungen",
-  "Past sittings of the Bundestag": "Vergangene Sitzungen des Bundestages",
-  "Open a sitting from its official plenary protocol. It arrives as a finished transcript with named speakers and agenda items, ready to read, summarise and ask about. No recording is needed.":
-    "Öffne eine Sitzung aus ihrem amtlichen Plenarprotokoll. Sie kommt als fertiges Transkript mit namentlich genannten Rednerinnen und Rednern und Tagesordnungspunkten – zum Lesen, Zusammenfassen und Nachfragen. Eine Aufnahme ist nicht nötig.",
   "The list of protocols could not be loaded.":
     "Die Liste der Protokolle konnte nicht geladen werden.",
   "The sitting could not be imported.":
@@ -5711,4 +5707,28 @@ export const de = {
   "Show {value0} topic transcripts": "{value0} Themen-Transkripte anzeigen",
   "Hide topic transcripts": "Themen-Transkripte ausblenden",
   "Topic of {value0}": "Thema aus {value0}",
+  "Debates, sittings and topics": "Debatten, Sitzungen und Themen",
+  "Record a sitting": "Sitzung aufzeichnen",
+  "Find past debates by topic or speaker, open sittings from their official protocols and record the coming ones.":
+    "Finde frühere Debatten nach Thema oder Redner, öffne Sitzungen aus ihren amtlichen Protokollen und zeichne kommende auf.",
+  "Coming sittings": "Kommende Sitzungen",
+  "Loading the plan…": "Plan wird geladen…",
+  "The plan of the coming sittings could not be loaded.":
+    "Der Plan der kommenden Sitzungen konnte nicht geladen werden.",
+  "No sitting is planned at the moment.": "Derzeit ist keine Sitzung geplant.",
+  Record: "Aufzeichnen",
+  "My sittings": "Meine Sitzungen",
+  "Show all": "Alle anzeigen",
+  "Sittings you record or open from a protocol appear here, with their topics.":
+    "Sitzungen, die du aufzeichnest oder aus einem Protokoll öffnest, erscheinen hier mit ihren Themen.",
+  "Search debates": "Debatten durchsuchen",
+  Debates: "Debatten",
+  Sittings: "Sitzungen",
+  "Bundestag debates": "Bundestag-Debatten",
+  "Optional modules": "Optionale Module",
+  "Features for particular uses. They are off until you turn them on.":
+    "Funktionen für bestimmte Einsatzzwecke. Sie sind aus, bis du sie einschaltest.",
+  "Past sittings from the official plenary protocols, debate search, matching recorded sittings with their protocols, and topic subscriptions. Fetches public data from bundestag.de while enabled.":
+    "Vergangene Sitzungen aus den amtlichen Plenarprotokollen, Debattensuche, Abgleich aufgezeichneter Sitzungen mit ihrem Protokoll und Themen-Abos. Ruft öffentliche Daten von bundestag.de ab, solange eingeschaltet.",
+  "{value0} topics": "{value0} Themen",
 } as const

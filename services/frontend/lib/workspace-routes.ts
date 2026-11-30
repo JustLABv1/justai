@@ -5,6 +5,7 @@ const validViews: ViewId[] = [
   "chat",
   "transcription",
   "video-transcription",
+  "bundestag",
   "endpoints",
   "knowledge",
   "automations",

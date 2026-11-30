@@ -34,6 +34,7 @@ func (a *App) platformCapabilityEnabled(ctx context.Context, feature string) boo
 		"ai":                "ai_enabled",
 		"voice":             "voice_enabled",
 		"transcription":     "transcription_enabled",
+		"bundestag":         "bundestag_enabled",
 	}[strings.ToLower(feature)]
 	if column == "" {
 		return true
@@ -46,24 +47,26 @@ func (a *App) platformCapabilityEnabled(ctx context.Context, feature string) boo
 }
 
 type platformSettings struct {
-	LoginEnabled         bool   `json:"loginEnabled"`
-	LocalAuthEnabled     bool   `json:"localAuthEnabled"`
-	SignupEnabled        bool   `json:"signupEnabled"`
-	AIEnabled            bool   `json:"aiEnabled"`
-	VoiceEnabled         bool   `json:"voiceEnabled"`
-	TranscriptionEnabled bool   `json:"transcriptionEnabled"`
-	MCPEnabled           bool   `json:"mcpEnabled"`
-	KnowledgeEnabled     bool   `json:"knowledgeEnabled"`
-	AttachmentsEnabled   bool   `json:"attachmentsEnabled"`
-	AgentsEnabled        bool   `json:"agentsEnabled"`
-	MaintenanceMessage   string `json:"maintenanceMessage"`
-	UpdatedBy            any    `json:"updatedBy,omitempty"`
-	UpdatedAt            any    `json:"updatedAt,omitempty"`
+	LoginEnabled         bool `json:"loginEnabled"`
+	LocalAuthEnabled     bool `json:"localAuthEnabled"`
+	SignupEnabled        bool `json:"signupEnabled"`
+	AIEnabled            bool `json:"aiEnabled"`
+	VoiceEnabled         bool `json:"voiceEnabled"`
+	TranscriptionEnabled bool `json:"transcriptionEnabled"`
+	MCPEnabled           bool `json:"mcpEnabled"`
+	KnowledgeEnabled     bool `json:"knowledgeEnabled"`
+	AttachmentsEnabled   bool `json:"attachmentsEnabled"`
+	AgentsEnabled        bool `json:"agentsEnabled"`
+	// BundestagEnabled turns on the opt-in Bundestag features; off by default.
+	BundestagEnabled   bool   `json:"bundestagEnabled"`
+	MaintenanceMessage string `json:"maintenanceMessage"`
+	UpdatedBy          any    `json:"updatedBy,omitempty"`
+	UpdatedAt          any    `json:"updatedAt,omitempty"`
 }
 
 func (a *App) readPlatformSettings(c *gin.Context) (platformSettings, error) {
 	if a.DB == nil {
-		return platformSettings{LoginEnabled: true, LocalAuthEnabled: true, SignupEnabled: true, AIEnabled: true, VoiceEnabled: true, TranscriptionEnabled: true, MCPEnabled: true, KnowledgeEnabled: true, AttachmentsEnabled: true, AgentsEnabled: true}, nil
+		return platformSettings{LoginEnabled: true, LocalAuthEnabled: true, SignupEnabled: true, AIEnabled: true, VoiceEnabled: true, TranscriptionEnabled: true, MCPEnabled: true, KnowledgeEnabled: true, AttachmentsEnabled: true, AgentsEnabled: true, BundestagEnabled: true}, nil
 	}
 	// Scan by returned column name so an older deployment (or an older
 	// compatibility fixture) that predates agents_enabled remains readable.
@@ -71,7 +74,7 @@ func (a *App) readPlatformSettings(c *gin.Context) (platformSettings, error) {
 	// and must not silently reset unrelated controls if that migration is still
 	// rolling out.
 	settings := platformSettings{LoginEnabled: true, LocalAuthEnabled: true, SignupEnabled: true, AIEnabled: true, VoiceEnabled: true, TranscriptionEnabled: true, MCPEnabled: true, KnowledgeEnabled: true, AttachmentsEnabled: true, AgentsEnabled: true}
-	rows, err := a.DB.QueryContext(c, `SELECT login_enabled, local_auth_enabled, signup_enabled, ai_enabled, voice_enabled, transcription_enabled, mcp_enabled, knowledge_enabled, attachments_enabled, agents_enabled, maintenance_message, updated_by, updated_at FROM platform_settings WHERE id = TRUE`)
+	rows, err := a.DB.QueryContext(c, `SELECT login_enabled, local_auth_enabled, signup_enabled, ai_enabled, voice_enabled, transcription_enabled, mcp_enabled, knowledge_enabled, attachments_enabled, agents_enabled, bundestag_enabled, maintenance_message, updated_by, updated_at FROM platform_settings WHERE id = TRUE`)
 	if err != nil {
 		return settings, err
 	}
@@ -109,6 +112,8 @@ func (a *App) readPlatformSettings(c *gin.Context) (platformSettings, error) {
 			destinations[index] = &settings.AttachmentsEnabled
 		case "agents_enabled":
 			destinations[index] = &settings.AgentsEnabled
+		case "bundestag_enabled":
+			destinations[index] = &settings.BundestagEnabled
 		case "maintenance_message":
 			destinations[index] = &settings.MaintenanceMessage
 		case "updated_by":
@@ -150,6 +155,13 @@ func (a *App) featureEnabled(c *gin.Context, feature string) bool {
 		enabled = settings.AttachmentsEnabled
 	case "agents":
 		enabled = settings.AgentsEnabled
+	case "bundestag":
+		enabled = settings.BundestagEnabled
+		if !enabled {
+			// An opt-in feature is not "temporarily disabled": it was never turned on.
+			middleware.AbortError(c, http.StatusServiceUnavailable, "feature_disabled", "The Bundestag features are not enabled on this platform")
+			return false
+		}
 	default:
 		enabled = true
 	}

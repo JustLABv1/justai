@@ -33,8 +33,6 @@ import { VideoTranscriptionThumbnail } from "@/components/video-transcription-th
 import { api } from "@/lib/api"
 import { cn } from "@/lib/utils"
 import { workspacePath } from "@/lib/workspace-routes"
-import { TopicSubscriptionsButton } from "@/components/topic-subscriptions"
-import { BundestagProtocolImportButton } from "@/components/bundestag-protocol-import"
 import { LiveTranscriptionList } from "@/components/live-transcription-list"
 import {
   VIDEO_LIBRARY_PAGE_SIZE,
@@ -263,12 +261,6 @@ export function VideoTranscriptionLibrary({
       <SectionHeading
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            {kind === "live" ? (
-              <>
-                <BundestagProtocolImportButton />
-                <TopicSubscriptionsButton />
-              </>
-            ) : null}
             <Button onClick={onCreate}>
               {kind === "live" ? (
                 <Mic data-icon="inline-start" />

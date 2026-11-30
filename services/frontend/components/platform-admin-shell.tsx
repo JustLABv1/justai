@@ -1,4 +1,6 @@
 "use client"
+
+import { usePlatformConfig } from "@/components/platform-config"
 import { ToastFeedback } from "@/components/toast-feedback"
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -104,6 +106,7 @@ const emptySettings: PlatformSettings = {
   transcriptionEnabled: true,
   mcpEnabled: true,
   agentsEnabled: true,
+  bundestagEnabled: false,
   knowledgeEnabled: true,
   attachmentsEnabled: true,
   maintenanceMessage: "",
@@ -162,6 +165,7 @@ export function PlatformAdminShell({
       ? analyticsResult.data
       : null
   const [savingMaintenance, setSavingMaintenance] = useState(false)
+  const { refresh: refreshPlatformConfig } = usePlatformConfig()
   const [savingControl, setSavingControl] = useState<PlatformControlKey | null>(
     null
   )
@@ -321,6 +325,8 @@ export function PlatformAdminShell({
         maintenanceMessage: current.maintenanceMessage,
       }))
       notifySuccess(`${settingLabel(key)} ${value ? "enabled" : "disabled"}`)
+      // Opt-in features show or hide parts of the interface right away.
+      void refreshPlatformConfig()
     } catch (caught) {
       setSettings((current) => ({ ...current, [key]: previousValue }))
       if (caught instanceof APIError && caught.status === 409) {

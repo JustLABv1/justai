@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"sort"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -126,6 +127,10 @@ func (a *App) runProtocolIndexSoon() {
 		defer protocolIndexRunning.Store(false)
 		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Minute)
 		defer cancel()
+		// While the Bundestag features are off nothing is fetched from bundestag.de.
+		if !a.platformCapabilityEnabled(ctx, "bundestag") {
+			return
+		}
 		a.runProtocolIndex(ctx)
 		a.runProtocolLinks(ctx)
 	}()
@@ -307,4 +312,53 @@ func (a *App) searchBundestagProtocols(c *gin.Context) {
 	a.runProtocolIndexSoon()
 	indexed, listed := a.protocolIndexProgress(c)
 	c.JSON(http.StatusOK, gin.H{"items": hits, "indexedSittings": indexed, "listedSittings": listed})
+}
+
+// upcomingSitting is a sitting of the published plan that has not ended yet.
+type upcomingSitting struct {
+	Number  int        `json:"number"`
+	StartAt time.Time  `json:"startAt"`
+	EndAt   time.Time  `json:"endAt"`
+	Items   []planItem `json:"items"`
+}
+
+// upcomingSittings groups the planned items by sitting, keeping sittings that have
+// not ended, soonest first.
+func upcomingSittings(items []planItem, now time.Time) []upcomingSitting {
+	bySitting := map[int]*upcomingSitting{}
+	var order []int
+	for _, item := range items {
+		sitting, ok := bySitting[item.SessionNo]
+		if !ok {
+			sitting = &upcomingSitting{Number: item.SessionNo, StartAt: item.StartAt, EndAt: item.EndAt}
+			bySitting[item.SessionNo] = sitting
+			order = append(order, item.SessionNo)
+		}
+		if item.StartAt.Before(sitting.StartAt) {
+			sitting.StartAt = item.StartAt
+		}
+		if item.EndAt.After(sitting.EndAt) {
+			sitting.EndAt = item.EndAt
+		}
+		sitting.Items = append(sitting.Items, item)
+	}
+	out := []upcomingSitting{}
+	for _, number := range order {
+		if sitting := bySitting[number]; sitting.EndAt.After(now) {
+			out = append(out, *sitting)
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].StartAt.Before(out[j].StartAt) })
+	return out
+}
+
+// upcomingBundestagSittings: GET /transcription/bundestag/upcoming lists the sittings
+// of the published plan that are still to come, with their agenda items.
+func (a *App) upcomingBundestagSittings(c *gin.Context) {
+	items, err := a.cachedAblaufplan(c)
+	if err != nil {
+		writeError(c, http.StatusBadGateway, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"sittings": upcomingSittings(items, time.Now())})
 }

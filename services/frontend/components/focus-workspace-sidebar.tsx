@@ -2,6 +2,7 @@
 import { ToastFeedback } from "@/components/toast-feedback"
 
 import { useTranslations } from "@/components/locale-provider"
+import { useBundestagEnabled } from "@/components/platform-config"
 import { useMemo, useState, type ComponentType, type SVGProps } from "react"
 import {
   Archive,
@@ -17,6 +18,7 @@ import {
 import { HugeiconsIcon } from "@hugeicons/react"
 import {
   Robot01Icon,
+  BankIcon,
   FileVideoIcon,
   Folder01Icon,
   File01Icon,
@@ -44,6 +46,7 @@ function sidebarIcon(
 }
 
 const Bot = sidebarIcon(Robot01Icon)
+const Landmark = sidebarIcon(BankIcon)
 const FileVideo = sidebarIcon(FileVideoIcon)
 const FolderKanban = sidebarIcon(Folder01Icon)
 const FileText = sidebarIcon(File01Icon)
@@ -113,6 +116,8 @@ export const railNavigation: Array<{
   icon: SidebarIcon
   group: string
   feature?: string
+  /** An opt-in feature: the item is left out unless the feature is on. */
+  optIn?: "bundestag"
 }> = [
   {
     id: "chat",
@@ -143,6 +148,15 @@ export const railNavigation: Array<{
     icon: FileVideo,
     group: "Capture",
     feature: "transcription",
+  },
+  {
+    id: "bundestag",
+    label: "Bundestag",
+    hint: "Debates, sittings and topics",
+    icon: Landmark,
+    group: "Capture",
+    feature: "transcription",
+    optIn: "bundestag",
   },
   {
     id: "templates",
@@ -261,11 +275,14 @@ export function FocusWorkspaceSidebar({
     activeView === "chat" ||
     activeView === "transcription" ||
     activeView === "video-transcription"
-  const navigation = railNavigation.map((item) => ({
-    ...item,
-    label: t(item.label),
-    hint: t(item.hint),
-  }))
+  const bundestagEnabled = useBundestagEnabled()
+  const navigation = railNavigation
+    .filter((item) => item.optIn !== "bundestag" || bundestagEnabled)
+    .map((item) => ({
+      ...item,
+      label: t(item.label),
+      hint: t(item.hint),
+    }))
 
   const createAction: CreateAction | null =
     activeView === "chat"

@@ -44,6 +44,11 @@ const PlatformConfigContext = createContext<PlatformConfigContextValue>({
   refresh: async () => undefined,
 })
 
+/** Whether the opt-in Bundestag features are turned on for this platform. */
+export function useBundestagEnabled() {
+  return usePlatformConfig().config?.features?.bundestag === true
+}
+
 export function PlatformConfigProvider({
   children,
 }: {

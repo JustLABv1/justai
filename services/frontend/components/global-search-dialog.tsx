@@ -12,6 +12,7 @@ import {
   FileVideo,
   FolderKanban,
   Headphones,
+  Landmark,
   MessageSquare,
   NotebookPen,
   Plug,
@@ -22,7 +23,14 @@ import {
 } from "lucide-react"
 import type { LucideIcon } from "lucide-react"
 
+import {
+  useOpenProtocol,
+  useProtocolSearch,
+} from "@/components/bundestag-protocol-import"
 import { Command } from "@/components/panelui/command"
+import { useBundestagEnabled } from "@/components/platform-config"
+import { toast } from "@/components/ui/toast"
+import { speakerSummary } from "@/lib/bundestag-protocols"
 import type {
   AdminTab,
   SettingsTab,
@@ -64,6 +72,8 @@ type NavigationItem = {
   adminTab?: AdminTab
   feature?: string
   adminOnly?: boolean
+  /** An opt-in feature: offered only when it is on. */
+  optIn?: "bundestag"
 }
 
 const navigationItemsMessages: NavigationItem[] = [
@@ -100,6 +110,25 @@ const navigationItemsMessages: NavigationItem[] = [
     icon: FileVideo,
     view: "video-transcription",
     feature: "transcription",
+  },
+  {
+    id: "bundestag",
+    label: "Bundestag",
+    hint: "Debates, sittings and topics",
+    keywords: [
+      "bundestag",
+      "plenum",
+      "sitzung",
+      "debatte",
+      "protokoll",
+      "parliament",
+      "debate",
+      "sitting",
+    ],
+    icon: Landmark,
+    view: "bundestag",
+    feature: "transcription",
+    optIn: "bundestag",
   },
   {
     id: "workspace-settings",
@@ -194,6 +223,7 @@ export function GlobalSearchDialog({
   const navigationItems = useTranslatedConfig(navigationItemsMessages)
 
   const { t } = useTranslations()
+  const bundestagEnabled = useBundestagEnabled()
 
   const [query, setQuery] = useState("")
   const [results, setResults] = useState<UniversalSearchResult[]>([])
@@ -267,13 +297,29 @@ export function GlobalSearchDialog({
     const normalizedQuery = query.trim().toLowerCase()
     return navigationItems.filter((item) => {
       if (item.adminOnly && !platformAdmin) return false
+      if (item.optIn === "bundestag" && !bundestagEnabled) return false
       if (item.feature && disabledFeatures[item.feature]) return false
       if (!normalizedQuery) return true
       return [item.label, item.hint, ...item.keywords].some((value) =>
         value.toLowerCase().includes(normalizedQuery)
       )
     })
-  }, [disabledFeatures, platformAdmin, query, navigationItems])
+  }, [
+    bundestagEnabled,
+    disabledFeatures,
+    platformAdmin,
+    query,
+    navigationItems,
+  ])
+
+  // Past debates in the Bundestag's protocols, when that module is on.
+  const debates = useProtocolSearch(
+    open && bundestagEnabled && !disabledFeatures.transcription ? query : ""
+  )
+  const debateHits = debates.result?.items.slice(0, 5) ?? []
+  const { open: openDebate } = useOpenProtocol(undefined, (message) =>
+    toast.add({ type: "destructive", title: message })
+  )
 
   function selectNavigation(item: NavigationItem) {
     setOpen(false)
@@ -338,6 +384,7 @@ export function GlobalSearchDialog({
             !loading &&
             !error &&
             !hasResults &&
+            debateHits.length === 0 &&
             visibleNavigationItems.length === 0 && (
               <Command.Empty>
                 {t("No matching workspace content.")}
@@ -358,6 +405,31 @@ export function GlobalSearchDialog({
                 {t("Retry")}
               </button>
             </div>
+          )}
+          {debateHits.length > 0 && (
+            <Command.Group heading={t("Bundestag debates")}>
+              {debateHits.map((hit) => (
+                <Command.Item
+                  icon={<Landmark />}
+                  key={`debate-${hit.wahlperiode}-${hit.number}-${hit.key}`}
+                  kind={t("Bundestag debates")}
+                  onSelect={() => {
+                    setOpen(false)
+                    void openDebate(hit.wahlperiode, hit.number, hit.key)
+                  }}
+                  subtitle={[
+                    hit.label,
+                    t("{value0}. sitting", { value0: hit.number }),
+                    speakerSummary(hit.speakers),
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
+                  value={`debate-${hit.wahlperiode}-${hit.number}-${hit.key}`}
+                >
+                  {hit.title}
+                </Command.Item>
+              ))}
+            </Command.Group>
           )}
           {groupedResults.map((group) => {
             if (group.results.length === 0) return null
