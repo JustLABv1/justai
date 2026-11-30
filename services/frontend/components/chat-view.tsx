@@ -1202,7 +1202,7 @@ function ContextDisplay({
     >
       {items.map((item) => (
         <Prompt.ContextItem
-          className="max-w-full rounded-md bg-muted px-2 py-1 text-xs text-muted-foreground sm:max-w-64"
+          className="max-w-full rounded-md bg-muted px-2 py-1 text-xs text-muted-foreground [&>svg]:size-3.5 [&>svg]:shrink-0 [&_button_svg]:size-3 sm:max-w-64"
           key={item.id}
           title={`${item.label} · ${item.detail}`}
         >
@@ -3049,15 +3049,15 @@ function Composer({
                     </div>
                   )}
                   <>
-            <ContextDisplay
-              context={railContext}
-              onRemoveMCP={onRemoveMCP}
-              onRemoveNote={onRemoveNote}
-              onRemoveRepository={onRemoveRepository}
-              onRemoveKnowledge={onRemoveKnowledge}
-              onRemoveTranscription={onRemoveTranscription}
-              onSaveKnowledge={onSaveKnowledge}
-            />
+                    <ContextDisplay
+                      context={railContext}
+                      onRemoveMCP={onRemoveMCP}
+                      onRemoveNote={onRemoveNote}
+                      onRemoveRepository={onRemoveRepository}
+                      onRemoveKnowledge={onRemoveKnowledge}
+                      onRemoveTranscription={onRemoveTranscription}
+                      onSaveKnowledge={onSaveKnowledge}
+                    />
                     {pendingRefs.length > 0 && (
                       <div
                         className={cn(
