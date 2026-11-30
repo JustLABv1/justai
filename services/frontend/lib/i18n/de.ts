@@ -5665,7 +5665,6 @@ export const de = {
   "Electoral term": "Wahlperiode",
   "{value0}. term": "{value0}. WP",
   "Find a sitting": "Sitzung suchen",
-  "Number, date or month": "Nummer, Datum oder Monat",
   "Loading the published protocols…":
     "Veröffentlichte Protokolle werden geladen…",
   "No published protocol matches.": "Kein veröffentlichtes Protokoll passt.",
@@ -5681,4 +5680,30 @@ export const de = {
   "Open item": "Punkt öffnen",
   "The protocol is the edited official record. It has no timestamps, so times in the transcript are estimated from the length of each passage.":
     "Das Protokoll ist der redigierte amtliche Bericht. Es enthält keine Zeitmarken, deshalb sind die Zeiten im Transkript aus der Länge der Abschnitte geschätzt.",
+  "Topic, speaker, number or date": "Thema, Redner, Nummer oder Datum",
+  "The search failed.": "Die Suche ist fehlgeschlagen.",
+  "Searching past debates…": "Frühere Debatten werden durchsucht…",
+  "No past debate matches.": "Keine frühere Debatte passt.",
+  "Past debates": "Frühere Debatten",
+  "{value0} of {value1} sittings can be searched so far. JustAI adds the others in the background.":
+    "Bisher sind {value0} von {value1} Sitzungen durchsuchbar. JustAI ergänzt die übrigen im Hintergrund.",
+  "Earlier debates": "Frühere Debatten",
+  "No earlier debate in the published protocols matches.":
+    "Keine frühere Debatte in den veröffentlichten Protokollen passt.",
+  "The protocol could not be checked.":
+    "Das Protokoll konnte nicht geprüft werden.",
+  "Official protocol linked": "Amtliches Protokoll verknüpft",
+  "{value0} speaker names taken over": "{value0} Rednernamen übernommen",
+  "transcript differs from the official text in {value0} of words":
+    "Mitschrift weicht in {value0} der Wörter vom amtlichen Text ab",
+  "{value0} is linked, but the transcript could not be matched to its text, so names and times were not taken over.":
+    "{value0} ist verknüpft, aber die Mitschrift ließ sich dem Text nicht zuordnen. Namen und Zeiten wurden daher nicht übernommen.",
+  "Official protocol": "Amtliches Protokoll",
+  "{value0} could not be read.": "{value0} konnte nicht gelesen werden.",
+  "{value0} is not published yet. It usually follows a day or two after the sitting; JustAI links it automatically, names the speakers from it and moves the official text onto this recording's times.":
+    "{value0} ist noch nicht veröffentlicht. Es erscheint meist ein bis zwei Tage nach der Sitzung. JustAI verknüpft es dann automatisch, übernimmt daraus die Rednernamen und legt den amtlichen Text auf die Zeiten dieser Aufnahme.",
+  "The protocol smooths slips of the tongue and filler words, so part of the difference is intended. Measured over {value0} words.":
+    "Das Protokoll glättet Versprecher und Füllwörter, ein Teil der Abweichung ist also gewollt. Gemessen über {value0} Wörter.",
+  "Open official text": "Amtlichen Text öffnen",
+  "Check now": "Jetzt prüfen",
 } as const

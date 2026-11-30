@@ -39,6 +39,7 @@ func (m *TranscriptionManager) streamSourceSchedulerLoop(ctx context.Context) {
 			m.refreshTopicPlans(ctx)
 			if m.app != nil {
 				m.app.runTopicSubscriptionsSoon(false)
+				m.app.runProtocolIndexSoon()
 			}
 		}
 	}

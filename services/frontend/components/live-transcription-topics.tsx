@@ -54,6 +54,7 @@ import { workspacePath } from "@/lib/workspace-routes"
 import { topicMoved } from "@/components/scheduled-capture-card"
 import { TopicExportMenu } from "@/components/topic-export-menu"
 import { TopicSubscriptionCard } from "@/components/topic-subscriptions"
+import { ProtocolLinkCard } from "@/components/bundestag-protocol-import"
 
 function formatOffset(ms?: number) {
   if (ms === undefined) return ""
@@ -581,6 +582,9 @@ export function LiveTranscriptionTopics({
         </ul>
       )}
 
+      {topics.length > 0 ? (
+        <ProtocolLinkCard capturing={capturing} sessionId={sessionId} />
+      ) : null}
       {topics.length > 0 ? (
         <TopicSubscriptionCard sessionId={sessionId} />
       ) : null}

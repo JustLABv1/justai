@@ -254,6 +254,7 @@ func (a *App) loadPlenaryProtocol(ctx context.Context, term, number int) (plenar
 	}
 	protocolCache.protocols[target] = protocolCacheEntry{protocol: protocol, at: time.Now()}
 	protocolCache.Unlock()
+	a.indexProtocolQuietly(ctx, protocol)
 	return protocol, nil
 }
 

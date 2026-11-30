@@ -290,3 +290,96 @@ func TestImportPlenaryProtocolIntegration(t *testing.T) {
 		t.Fatalf("library %d %s", recorder.Code, recorder.Body.String())
 	}
 }
+
+func TestProtocolSearchTerms(t *testing.T) {
+	got := protocolSearchTerms("  Fachkräfte  Faeser ", []string{"Digitale Infrastruktur", " "})
+	if len(got) != 2 || strings.Join(got[0], "|") != "fachkraefte|faeser" || strings.Join(got[1], "|") != "digitale infrastruktur" {
+		t.Fatalf("terms = %q", got)
+	}
+	if escapeLike(`100%_\`) != `100\%\_\\` {
+		t.Fatalf("escape = %q", escapeLike(`100%_\`))
+	}
+}
+
+func TestProtocolSearchIntegration(t *testing.T) {
+	ctx := context.Background()
+	db := backupTestDatabase(t, ctx)
+	a := &App{DB: db}
+	owner, orgID := uuid.New(), uuid.New()
+	for _, q := range []string{
+		`INSERT INTO users (id, email, display_name) VALUES ('` + owner.String() + `', 'o@example.org', 'O')`,
+		`INSERT INTO organizations (id, name, slug) VALUES ('` + orgID.String() + `', 'Lab', 'lab')`,
+	} {
+		if _, err := db.ExecContext(ctx, q); err != nil {
+			t.Fatal(err)
+		}
+	}
+	p, err := parsePlenaryProtocol([]byte(protocolFixture))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := a.indexPlenaryProtocol(ctx, p); err != nil {
+		t.Fatal(err)
+	}
+	// Indexing again replaces the items instead of adding them twice.
+	if err := a.indexPlenaryProtocol(ctx, p); err != nil {
+		t.Fatal(err)
+	}
+	search := func(query string, keywords ...string) []protocolSearchHit {
+		t.Helper()
+		hits, err := a.searchProtocolItems(ctx, owner, orgID, protocolSearchTerms(query, keywords), 10)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return hits
+	}
+	if hits := search("fachkraefteeinwanderung"); len(hits) != 1 || hits[0].Key != "top-6" || hits[0].Date != "2023-04-27" || hits[0].SessionID != nil {
+		t.Fatalf("hits = %+v", hits)
+	}
+	// Speakers are searchable, the chair is not one of them.
+	if hits := search("Frömming"); len(hits) != 1 || strings.Join(hits[0].Speakers, ";") != "Nancy Faeser (Bundesministerin BMI);Dr. Götz Frömming (AfD)" {
+		t.Fatalf("hits = %+v", hits)
+	}
+	if hits := search("Petra Pau"); len(hits) != 0 {
+		t.Fatalf("the chair matched: %+v", hits)
+	}
+	if hits := search("Faeser pflege"); len(hits) != 0 {
+		t.Fatalf("all words must match one item: %+v", hits)
+	}
+	if hits := search("", "Pflege", "Nichtvorhanden"); len(hits) != 1 || hits[0].Key != "zp-3-und-4" {
+		t.Fatalf("keyword hits = %+v", hits)
+	}
+	sessionID, _, err := a.importPlenaryProtocol(ctx, owner, orgID, p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if hits := search("pflege"); len(hits) != 1 || hits[0].SessionID == nil || *hits[0].SessionID != sessionID {
+		t.Fatalf("an imported sitting is marked: %+v", hits)
+	}
+}
+
+func TestProtocolItemLabels(t *testing.T) {
+	for id, want := range map[string]string{
+		"Tagesordnungspunkt\u00a06": "TOP|TOP 6",
+		"Zusatzpunkt 3 und 4":       "ZP|ZP 3 und 4",
+		"Einzelplan 04":             "EPL|EPL 04",
+		"Einzelplan":                "EPL|EPL",
+		"Zur Geschäftsordnung":      "|Zur Geschäftsordnung",
+	} {
+		item := protocolItemFor(id)
+		if got := item.Kind + "|" + item.Label; got != want {
+			t.Fatalf("%q = %q, want %q", id, got, want)
+		}
+	}
+	for raw, want := range map[string]string{
+		"II Zweite und dritte Beratung":        "Zweite und dritte Beratung",
+		"hier: Einzelplan 04 Bundeskanzleramt": "Einzelplan 04 Bundeskanzleramt",
+		"ZP 3 Erste Beratung":                  "Erste Beratung",
+		"a) Beratung des Antrags":              "Beratung des Antrags",
+		"Innere Sicherheit stärken":            "Innere Sicherheit stärken",
+	} {
+		if got := protocolTitleLead.ReplaceAllString(raw, ""); got != want {
+			t.Fatalf("%q = %q, want %q", raw, got, want)
+		}
+	}
+}

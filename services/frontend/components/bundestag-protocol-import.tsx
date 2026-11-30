@@ -1,6 +1,7 @@
 "use client"
 
 import { ArrowLeft, ExternalLink, FileText, Search } from "lucide-react"
+import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useEffect, useState } from "react"
 
@@ -22,6 +23,11 @@ import { Spinner } from "@/components/panelui/spinner"
 import { api } from "@/lib/api"
 import {
   filterProtocolSittings,
+  isTopicSearch,
+  protocolSearchPath,
+  speakerSummary,
+  type ProtocolSearchHit,
+  type ProtocolSearchResult,
   type ProtocolImportResult,
   type ProtocolList,
   type ProtocolPreview,
@@ -51,9 +57,62 @@ function errorMessage(caught: unknown, fallback: string) {
   return caught instanceof Error && caught.message ? caught.message : fallback
 }
 
+/** Identifies what is being opened, to show its spinner. */
+export function protocolOpenKey(
+  wahlperiode: number,
+  number: number,
+  topicKey?: string
+) {
+  return `${wahlperiode}/${number}/${topicKey ?? ""}`
+}
+
+/**
+ * Opens a past sitting, or one of its agenda items, from its protocol: imports it
+ * (or finds the earlier import) and navigates to it.
+ */
+export function useOpenProtocol(onOpened?: () => void) {
+  const { t } = useTranslations()
+  const router = useRouter()
+  const [busy, setBusy] = useState<string | null>(null)
+  const [error, setError] = useState("")
+
+  const open = async (
+    wahlperiode: number,
+    number: number,
+    topicKey?: string
+  ) => {
+    setBusy(protocolOpenKey(wahlperiode, number, topicKey))
+    setError("")
+    try {
+      const result = await api.post<ProtocolImportResult>(
+        `/api/v1/transcription/bundestag/protocols/${wahlperiode}/${number}/import`,
+        {}
+      )
+      let sessionId = result.sessionId
+      const topic = topicKey
+        ? result.topics.find((item) => item.key === topicKey)
+        : undefined
+      if (topic) {
+        sessionId = (
+          await api.post<{ sessionId: string }>(
+            `/api/v1/transcription/topics/${topic.id}/transcript-session`,
+            {}
+          )
+        ).sessionId
+      }
+      onOpened?.()
+      router.push(workspacePath("transcription", null, sessionId))
+    } catch (caught) {
+      setError(errorMessage(caught, t("The sitting could not be imported.")))
+      setBusy(null)
+    }
+  }
+
+  return { busy, error, setError, open }
+}
+
 function BundestagProtocolDialog({ onClose }: { onClose: () => void }) {
   const { t, locale } = useTranslations()
-  const router = useRouter()
   const [term, setTerm] = useState<number | null>(null)
   const [list, setList] = useState<{
     term: number | null
@@ -62,8 +121,8 @@ function BundestagProtocolDialog({ onClose }: { onClose: () => void }) {
   } | null>(null)
   const [query, setQuery] = useState("")
   const [selected, setSelected] = useState<ProtocolSitting | null>(null)
-  const [busy, setBusy] = useState<string | null>(null)
-  const [error, setError] = useState("")
+  const { busy, error, setError, open } = useOpenProtocol(onClose)
+  const topicSearch = useProtocolSearch(query)
 
   useEffect(() => {
     let cancelled = false
@@ -103,38 +162,6 @@ function BundestagProtocolDialog({ onClose }: { onClose: () => void }) {
   const formatDate = (value: string) =>
     value ? dateFormatter.format(new Date(`${value}T12:00:00`)) : ""
 
-  const openSession = (sessionId: string) => {
-    onClose()
-    router.push(workspacePath("transcription", null, sessionId))
-  }
-
-  /** Imports the sitting (or finds the earlier import) and opens it or one of its items. */
-  const importSitting = async (sitting: ProtocolSitting, topicKey?: string) => {
-    setBusy(topicKey ?? "sitting")
-    setError("")
-    try {
-      const result = await api.post<ProtocolImportResult>(
-        `/api/v1/transcription/bundestag/protocols/${sitting.wahlperiode}/${sitting.number}/import`,
-        {}
-      )
-      const topic = topicKey
-        ? result.topics.find((item) => item.key === topicKey)
-        : undefined
-      if (topic) {
-        const transcript = await api.post<{ sessionId: string }>(
-          `/api/v1/transcription/topics/${topic.id}/transcript-session`,
-          {}
-        )
-        openSession(transcript.sessionId)
-        return
-      }
-      openSession(result.sessionId)
-    } catch (caught) {
-      setError(errorMessage(caught, t("The sitting could not be imported.")))
-      setBusy(null)
-    }
-  }
-
   return (
     <Dialog
       open
@@ -169,7 +196,9 @@ function BundestagProtocolDialog({ onClose }: { onClose: () => void }) {
           {selected ? (
             <ProtocolPreviewPanel
               busy={busy}
-              onImport={(topicKey) => void importSitting(selected, topicKey)}
+              onImport={(topicKey) =>
+                void open(selected.wahlperiode, selected.number, topicKey)
+              }
               sitting={selected}
             />
           ) : (
@@ -197,18 +226,29 @@ function BundestagProtocolDialog({ onClose }: { onClose: () => void }) {
                     ))}
                   </Chip.Group>
                 ) : null}
-                <Input.Group className="w-full sm:ml-auto sm:w-64">
+                <Input.Group className="w-full sm:ml-auto sm:w-72">
                   <Input.Addon>
                     <Search aria-hidden="true" />
                   </Input.Addon>
                   <Input
                     aria-label={t("Find a sitting")}
                     onChange={(event) => setQuery(event.target.value)}
-                    placeholder={t("Number, date or month")}
+                    placeholder={t("Topic, speaker, number or date")}
                     value={query}
                   />
                 </Input.Group>
               </div>
+              {topicSearch.active ? (
+                <ProtocolSearchResults
+                  busy={busy}
+                  // A date search ("März 2024") finds sittings, not topics.
+                  emptyText={sittings.length > 0 ? "" : undefined}
+                  onOpen={(hit) =>
+                    void open(hit.wahlperiode, hit.number, hit.key)
+                  }
+                  search={topicSearch}
+                />
+              ) : null}
               {loading ? (
                 <p className="flex items-center gap-2 py-6 text-sm text-muted-foreground">
                   <Spinner /> {t("Loading the published protocols…")}
@@ -218,9 +258,11 @@ function BundestagProtocolDialog({ onClose }: { onClose: () => void }) {
                   {list.error}
                 </p>
               ) : sittings.length === 0 ? (
-                <p className="rounded-lg bg-muted/40 p-3 text-sm text-muted-foreground">
-                  {t("No published protocol matches.")}
-                </p>
+                topicSearch.active ? null : (
+                  <p className="rounded-lg bg-muted/40 p-3 text-sm text-muted-foreground">
+                    {t("No published protocol matches.")}
+                  </p>
+                )
               ) : (
                 <ul
                   aria-label={t("Published protocols")}
@@ -269,9 +311,10 @@ function BundestagProtocolDialog({ onClose }: { onClose: () => void }) {
               </Button>
               <Button
                 disabled={Boolean(busy)}
-                onClick={() => void importSitting(selected)}
+                onClick={() => void open(selected.wahlperiode, selected.number)}
               >
-                {busy === "sitting" ? (
+                {busy ===
+                protocolOpenKey(selected.wahlperiode, selected.number) ? (
                   <Spinner data-icon="inline-start" />
                 ) : (
                   <FileText data-icon="inline-start" />
@@ -401,7 +444,10 @@ function ProtocolPreviewPanel({
               size="sm"
               variant="secondary"
             >
-              {busy === item.key ? <Spinner data-icon="inline-start" /> : null}
+              {busy ===
+              protocolOpenKey(sitting.wahlperiode, sitting.number, item.key) ? (
+                <Spinner data-icon="inline-start" />
+              ) : null}
               {t("Open item")}
             </Button>
           </li>
@@ -412,6 +458,368 @@ function ProtocolPreviewPanel({
           "The protocol is the edited official record. It has no timestamps, so times in the transcript are estimated from the length of each passage."
         )}
       </p>
+    </div>
+  )
+}
+
+type ProtocolSearchState = {
+  active: boolean
+  loading: boolean
+  error: string
+  result: ProtocolSearchResult | null
+}
+
+/** Searches the agenda items of past sittings, shortly after typing stops. */
+export function useProtocolSearch(
+  query: string,
+  keywords: string[] = []
+): ProtocolSearchState {
+  const { t } = useTranslations()
+  const active = isTopicSearch(query) || keywords.length > 0
+  const path = active
+    ? protocolSearchPath(isTopicSearch(query) ? query : "", keywords)
+    : ""
+  const [state, setState] = useState<{
+    path: string
+    result: ProtocolSearchResult | null
+    error: string
+  } | null>(null)
+  useEffect(() => {
+    if (!path) return
+    let cancelled = false
+    const timer = window.setTimeout(() => {
+      api
+        .get<ProtocolSearchResult>(path)
+        .then((result) => {
+          if (!cancelled) setState({ path, result, error: "" })
+        })
+        .catch((caught) => {
+          if (!cancelled)
+            setState({
+              path,
+              result: null,
+              error: errorMessage(caught, t("The search failed.")),
+            })
+        })
+    }, 350)
+    return () => {
+      cancelled = true
+      window.clearTimeout(timer)
+    }
+  }, [path, t])
+  if (!active) return { active, loading: false, error: "", result: null }
+  if (state?.path !== path)
+    return { active, loading: true, error: "", result: null }
+  return { active, loading: false, error: state.error, result: state.result }
+}
+
+/** Agenda items of past sittings that match a search, each ready to open. */
+export function ProtocolSearchResults({
+  search,
+  busy,
+  onOpen,
+  limit,
+  emptyText,
+}: {
+  search: ProtocolSearchState
+  busy: string | null
+  onOpen: (hit: ProtocolSearchHit) => void
+  limit?: number
+  emptyText?: string
+}) {
+  const { t, locale } = useTranslations()
+  const dateFormatter = new Intl.DateTimeFormat(locale, {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  })
+  if (search.loading)
+    return (
+      <p className="flex items-center gap-2 py-2 text-sm text-muted-foreground">
+        <Spinner /> {t("Searching past debates…")}
+      </p>
+    )
+  if (search.error)
+    return (
+      <p className="text-sm text-destructive" role="alert">
+        {search.error}
+      </p>
+    )
+  const result = search.result
+  if (!result) return null
+  const items = limit ? result.items.slice(0, limit) : result.items
+  const partial = result.indexedSittings < result.listedSittings
+  return (
+    <div className="flex flex-col gap-2">
+      {items.length === 0 ? (
+        emptyText === "" ? null : (
+          <p className="rounded-lg bg-muted/40 p-3 text-sm text-muted-foreground">
+            {emptyText ?? t("No past debate matches.")}
+          </p>
+        )
+      ) : (
+        <ul
+          aria-label={t("Past debates")}
+          className="flex max-h-[22rem] flex-col divide-y divide-border/60 overflow-auto rounded-lg bg-muted/40"
+        >
+          {items.map((hit) => (
+            <li
+              className="flex items-start gap-3 px-3 py-2.5 text-sm"
+              key={`${hit.wahlperiode}-${hit.number}-${hit.key}`}
+            >
+              <div className="min-w-0 flex-1">
+                <span className="line-clamp-2 font-medium">{hit.title}</span>
+                <span className="block text-xs text-muted-foreground">
+                  {[
+                    hit.label,
+                    t("{value0}. sitting", { value0: hit.number }),
+                    hit.date
+                      ? dateFormatter.format(new Date(`${hit.date}T12:00:00`))
+                      : "",
+                    speakerSummary(hit.speakers),
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </span>
+              </div>
+              {hit.sessionId ? (
+                <Badge className="mt-0.5 shrink-0" size="sm" variant="success">
+                  {t("Imported")}
+                </Badge>
+              ) : null}
+              <Button
+                aria-label={t("Open {value0}", { value0: hit.title })}
+                className="shrink-0"
+                disabled={Boolean(busy)}
+                onClick={() => onOpen(hit)}
+                size="sm"
+                variant="secondary"
+              >
+                {busy ===
+                protocolOpenKey(hit.wahlperiode, hit.number, hit.key) ? (
+                  <Spinner data-icon="inline-start" />
+                ) : null}
+                {t("Open item")}
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {partial ? (
+        <p className="text-xs text-muted-foreground">
+          {t(
+            "{value0} of {value1} sittings can be searched so far. JustAI adds the others in the background.",
+            { value0: result.indexedSittings, value1: result.listedSittings }
+          )}
+        </p>
+      ) : null}
+    </div>
+  )
+}
+
+/**
+ * Past debates on a subscription's keywords, below its upcoming matches: what the
+ * Bundestag already said about the topic, ready to open from the protocol.
+ */
+export function PastDebates({
+  keywords,
+  onOpened,
+}: {
+  keywords: string[]
+  onOpened?: () => void
+}) {
+  const { t } = useTranslations()
+  const search = useProtocolSearch("", keywords)
+  const { busy, error, open } = useOpenProtocol(onOpened)
+  return (
+    <div className="flex flex-col gap-2">
+      <p className="text-xs font-medium text-muted-foreground">
+        {t("Earlier debates")}
+      </p>
+      {error ? (
+        <p className="text-sm text-destructive" role="alert">
+          {error}
+        </p>
+      ) : null}
+      <ProtocolSearchResults
+        busy={busy}
+        emptyText={t("No earlier debate in the published protocols matches.")}
+        limit={5}
+        onOpen={(hit) => void open(hit.wahlperiode, hit.number, hit.key)}
+        search={search}
+      />
+    </div>
+  )
+}
+
+type ProtocolLinkState = {
+  eligible: boolean
+  wahlperiode?: number
+  number?: number
+  link?: {
+    status: "waiting" | "linked" | "unaligned" | "failed"
+    wahlperiode: number
+    number: number
+    protocolSessionId?: string
+    alignedLines: number
+    totalLines: number
+    wordErrorRate?: number
+    comparedWords: number
+    namedSpeakers: number
+    checkedAt: string
+  }
+}
+
+/**
+ * The official protocol of a recorded sitting: JustAI links it once published, takes
+ * the speakers' names from it and measures how closely the transcript follows it.
+ */
+export function ProtocolLinkCard({
+  sessionId,
+  capturing,
+}: {
+  sessionId: string
+  capturing: boolean
+}) {
+  const { t, locale } = useTranslations()
+  const [state, setState] = useState<{
+    sessionId: string
+    data: ProtocolLinkState | null
+  } | null>(null)
+  const [checking, setChecking] = useState(false)
+  const [error, setError] = useState("")
+
+  useEffect(() => {
+    let cancelled = false
+    api
+      .get<ProtocolLinkState>(
+        `/api/v1/transcription/sessions/${sessionId}/protocol`
+      )
+      .then((data) => {
+        if (!cancelled) setState({ sessionId, data })
+      })
+      .catch(() => {
+        if (!cancelled) setState({ sessionId, data: null })
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [sessionId])
+
+  const data = state?.sessionId === sessionId ? state.data : null
+  if (!data?.eligible) return null
+  const link = data.link
+  const term = link?.wahlperiode ?? data.wahlperiode
+  const number = link?.number ?? data.number
+  const name = t("Plenary protocol {value0}", { value0: `${term}/${number}` })
+  const percent = new Intl.NumberFormat(locale, {
+    style: "percent",
+    maximumFractionDigits: 0,
+  })
+
+  const check = async () => {
+    setChecking(true)
+    setError("")
+    try {
+      const result = await api.post<ProtocolLinkState>(
+        `/api/v1/transcription/sessions/${sessionId}/protocol`,
+        {}
+      )
+      setState({ sessionId, data: result })
+    } catch (caught) {
+      setError(errorMessage(caught, t("The protocol could not be checked.")))
+    } finally {
+      setChecking(false)
+    }
+  }
+
+  let title: string
+  let detail: string
+  if (link?.status === "linked") {
+    title = t("Official protocol linked")
+    detail = [
+      name,
+      link.namedSpeakers > 0
+        ? t("{value0} speaker names taken over", {
+            value0: link.namedSpeakers,
+          })
+        : "",
+      link.wordErrorRate !== undefined
+        ? t("transcript differs from the official text in {value0} of words", {
+            value0: percent.format(link.wordErrorRate),
+          })
+        : "",
+    ]
+      .filter(Boolean)
+      .join(" · ")
+  } else if (link?.status === "unaligned") {
+    title = t("Official protocol linked")
+    detail = t(
+      "{value0} is linked, but the transcript could not be matched to its text, so names and times were not taken over.",
+      { value0: name }
+    )
+  } else if (link?.status === "failed") {
+    title = t("Official protocol")
+    detail = t("{value0} could not be read.", { value0: name })
+  } else {
+    title = t("Official protocol")
+    detail = t(
+      "{value0} is not published yet. It usually follows a day or two after the sitting; JustAI links it automatically, names the speakers from it and moves the official text onto this recording's times.",
+      { value0: name }
+    )
+  }
+
+  return (
+    <div className="flex flex-wrap items-center gap-3 rounded-lg bg-muted/40 px-4 py-3">
+      <span className="grid size-9 shrink-0 place-items-center rounded-md bg-primary/10 text-primary">
+        <FileText aria-hidden="true" className="size-4" />
+      </span>
+      <div className="min-w-0 flex-[1_1_14rem]">
+        <p className="font-medium">{title}</p>
+        <p className="text-xs text-muted-foreground">{detail}</p>
+        {link?.status === "linked" && link.wordErrorRate !== undefined ? (
+          <p className="mt-1 text-xs text-muted-foreground">
+            {t(
+              "The protocol smooths slips of the tongue and filler words, so part of the difference is intended. Measured over {value0} words.",
+              { value0: link.comparedWords }
+            )}
+          </p>
+        ) : null}
+        {error ? (
+          <p className="mt-1 text-xs text-destructive" role="alert">
+            {error}
+          </p>
+        ) : null}
+      </div>
+      {link?.protocolSessionId ? (
+        <Button
+          className="ml-auto"
+          render={
+            <Link
+              href={workspacePath(
+                "transcription",
+                null,
+                link.protocolSessionId
+              )}
+            />
+          }
+          size="sm"
+          variant="secondary"
+        >
+          {t("Open official text")}
+        </Button>
+      ) : (
+        <Button
+          className="ml-auto"
+          disabled={checking || capturing}
+          onClick={() => void check()}
+          size="sm"
+          variant="secondary"
+        >
+          {checking ? <Spinner data-icon="inline-start" /> : null}
+          {t("Check now")}
+        </Button>
+      )}
     </div>
   )
 }

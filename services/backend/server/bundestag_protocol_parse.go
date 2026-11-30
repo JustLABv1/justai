@@ -150,9 +150,10 @@ func cleanProtocolText(value string) string {
 
 var (
 	protocolChairName = regexp.MustCompile(`^((?:Alters|Vize)?[Pp]räsident(?:in)?)\s+(.+?):?$`)
-	protocolItemID    = regexp.MustCompile(`^(Tagesordnungspunkte?|Zusatzpunkte?)\s+(.*)$`)
-	// Agenda texts start with their own marker: "ZP 3 Erste Beratung …", "a) Beratung …".
-	protocolTitleLead = regexp.MustCompile(`^(?:(?:ZP|TOP)\s*\d+[a-z]?\s+|[a-z]\)\s+)`)
+	protocolItemID    = regexp.MustCompile(`^(Tagesordnungspunkte?|Zusatzpunkte?|Einzelpl(?:an|äne))\s*(.*)$`)
+	// Agenda texts start with their own marker: "ZP 3 Erste Beratung …", "a) Beratung …",
+	// "II Zweite und dritte Beratung …", "hier: Einzelplan 04 …".
+	protocolTitleLead = regexp.MustCompile(`^(?:(?:ZP|TOP)\s*\d+[a-z]?\s+|[a-z]\)\s+|[IVX]{1,4}\.?\s+|hier:\s*)+`)
 	// "Drucksache 19/32275", "Drucksachen 20/4675, 20/6521"
 	protocolDocumentRef = regexp.MustCompile(`^Drucksachen?\s+\d`)
 	// A title that ends a sentence or a bracket is complete.
@@ -199,11 +200,15 @@ func protocolItemFor(topID string) protocolItem {
 	id := cleanProtocolText(topID)
 	item := protocolItem{Label: id}
 	if m := protocolItemID.FindStringSubmatch(id); m != nil {
-		item.Kind = "TOP"
-		if strings.HasPrefix(m[1], "Zusatz") {
+		switch {
+		case strings.HasPrefix(m[1], "Zusatz"):
 			item.Kind = "ZP"
+		case strings.HasPrefix(m[1], "Einzelpl"):
+			item.Kind = "EPL" // a budget week's single plans, as the live plan names them
+		default:
+			item.Kind = "TOP"
 		}
-		item.Label = item.Kind + " " + m[2]
+		item.Label = strings.TrimSpace(item.Kind + " " + m[2])
 		item.Numbers = listNumbers(m[2])
 	}
 	if item.Label == "" {

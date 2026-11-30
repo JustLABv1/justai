@@ -79,3 +79,46 @@ export function filterProtocolSittings(
     )
   })
 }
+
+/** An agenda item of a past sitting found by the topic search. */
+export type ProtocolSearchHit = {
+  wahlperiode: number
+  number: number
+  date: string
+  key: string
+  kind: string
+  label: string
+  title: string
+  speeches: number
+  speakers: string[]
+  sessionId?: string
+}
+
+export type ProtocolSearchResult = {
+  items: ProtocolSearchHit[]
+  indexedSittings: number
+  listedSittings: number
+}
+
+/** A search for topics or speakers rather than a sitting number or a date. */
+export function isTopicSearch(query: string) {
+  const value = query.trim()
+  return value.length >= 3 && /\p{L}{3,}/u.test(value)
+}
+
+/** The search path for a query, or for any of a subscription's keywords. */
+export function protocolSearchPath(query: string, keywords: string[] = []) {
+  const params = new URLSearchParams()
+  if (query.trim()) params.set("q", query.trim())
+  for (const keyword of keywords) params.append("keyword", keyword)
+  return `/api/v1/transcription/bundestag/protocols/search?${params}`
+}
+
+/** "Nancy Faeser, Dr. Götz Frömming +3" */
+export function speakerSummary(speakers: string[], shown = 2) {
+  const names = speakers
+    .slice(0, shown)
+    .map((name) => name.replace(/\s*\([^)]*\)$/, ""))
+  const rest = speakers.length - names.length
+  return rest > 0 ? `${names.join(", ")} +${rest}` : names.join(", ")
+}
