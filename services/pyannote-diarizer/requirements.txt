@@ -3,4 +3,4 @@ fastapi>=0.165.0,<1
 huggingface_hub>=2.5.0,<3
 httpx>=0.29.0,<1
 pyannote.audio>=4.1.1,<5
-uvicorn[standard]>=0.54.0,<1
+uvicorn[standard]>=0.55.0,<1
