@@ -110,6 +110,9 @@ const emptySettings: PlatformSettings = {
   knowledgeEnabled: true,
   attachmentsEnabled: true,
   maintenanceMessage: "",
+  maintenanceEnabled: false,
+  maintenanceTitle: "",
+  maintenanceLinks: [],
 }
 
 export function PlatformAdminShell({
@@ -284,23 +287,46 @@ export function PlatformAdminShell({
     return () => window.clearInterval(timer)
   }, [activeTab, load])
 
-  async function saveMaintenanceMessage() {
+  /** Saves the maintenance page, and with `enabled` also turns maintenance mode on or off. */
+  async function saveMaintenance(enabled?: boolean) {
+    const previousEnabled = settings.maintenanceEnabled
+    if (enabled !== undefined) {
+      setSettings((current) => ({ ...current, maintenanceEnabled: enabled }))
+    }
     setSavingMaintenance(true)
     setError("")
     try {
       const result = await api.put<PlatformSettings>("/api/v1/admin/settings", {
         maintenanceMessage: settings.maintenanceMessage,
+        maintenanceTitle: settings.maintenanceTitle,
+        maintenanceLinks: (settings.maintenanceLinks ?? []).filter(
+          (link) => link.label.trim() || link.url.trim()
+        ),
+        ...(enabled !== undefined ? { maintenanceEnabled: enabled } : {}),
         expectedUpdatedAt: settings.updatedAt ?? undefined,
       })
       setSettings(result)
-      notifySuccess("Maintenance message saved")
+      notifySuccess(
+        enabled === undefined
+          ? "Maintenance page saved"
+          : enabled
+            ? "Maintenance mode enabled"
+            : "Maintenance mode disabled"
+      )
+      void refreshPlatformConfig()
     } catch (caught) {
+      if (enabled !== undefined) {
+        setSettings((current) => ({
+          ...current,
+          maintenanceEnabled: previousEnabled,
+        }))
+      }
       if (caught instanceof APIError && caught.status === 409) {
         await load()
       }
       setError(
         notifyError(
-          "Maintenance message could not be saved",
+          "Maintenance mode could not be saved",
           caught,
           "Platform settings could not be saved."
         )
@@ -320,9 +346,12 @@ export function PlatformAdminShell({
         [key]: value,
         expectedUpdatedAt: settings.updatedAt ?? undefined,
       })
+      // Keep the maintenance page draft the administrator may be editing.
       setSettings((current) => ({
         ...result,
         maintenanceMessage: current.maintenanceMessage,
+        maintenanceTitle: current.maintenanceTitle,
+        maintenanceLinks: current.maintenanceLinks,
       }))
       notifySuccess(`${settingLabel(key)} ${value ? "enabled" : "disabled"}`)
       // Opt-in features show or hide parts of the interface right away.
@@ -470,7 +499,8 @@ export function PlatformAdminShell({
               savingControl={savingControl}
               onChange={setSettings}
               onToggle={(key, value) => void updateSetting(key, value)}
-              onSave={() => void saveMaintenanceMessage()}
+              onToggleMaintenance={(enabled) => void saveMaintenance(enabled)}
+              onSave={() => void saveMaintenance()}
             />
           )}
           {activeTab === "authentication" && (

@@ -57,7 +57,20 @@ export type PlatformSettings = {
   knowledgeEnabled: boolean
   attachmentsEnabled: boolean
   maintenanceMessage: string
+  /** Replaces the interface with the maintenance page for everyone but platform administrators. */
+  maintenanceEnabled: boolean
+  maintenanceTitle: string
+  maintenanceLinks: MaintenanceLink[]
   updatedAt?: string | null
+}
+
+export type MaintenanceLink = { label: string; url: string }
+
+export type MaintenanceInfo = {
+  enabled: boolean
+  title: string
+  message: string
+  links: MaintenanceLink[]
 }
 
 export type AdminAnalyticsSummary = {
@@ -230,6 +243,8 @@ export type AuthConfig = {
   localAuthEnabled: boolean
   signupEnabled: boolean
   maintenanceMessage?: string
+  /** Maintenance mode and the page shown while it is on. */
+  maintenance?: MaintenanceInfo
   controlsUnavailable?: boolean
   banners: PlatformBanner[]
   /** Opt-in features the interface offers only when they are on. */
