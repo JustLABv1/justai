@@ -464,8 +464,29 @@ jobs:
           tags: justai-meeting-bot:ci
           cache-from: type=gha,scope=meeting-bot
           cache-to: type=gha,scope=meeting-bot,mode=max
+      - name: Verify runtime packaging
+        run: |
+          set -euo pipefail
+          if docker run --rm --entrypoint python justai-meeting-bot:ci -m pip --version; then
+            echo "pip must not be present in the meeting bot image"
+            exit 1
+          fi
+          # The browser tests skip themselves when Chromium cannot start, so launch it explicitly:
+          # a missing shared library must fail the build, not silently skip tests.
+          docker run --rm --entrypoint python justai-meeting-bot:ci -c '
+          from playwright.sync_api import sync_playwright
+          with sync_playwright() as p:
+              browser = p.chromium.launch()
+              print("chromium", browser.version)
+              browser.close()
+          '
       - name: Run the tests in the image as its non-root user
         run: docker run --rm --entrypoint python justai-meeting-bot:ci -m unittest discover -s tests -t . -v
+      - name: Reject high and critical image vulnerabilities
+        run: |
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock:ro \
+            aquasec/trivy:0.76.1 image --scanners vuln \
+            --severity HIGH,CRITICAL --exit-code 1 justai-meeting-bot:ci
 
   chart-checks:
     name: Helm Chart — Lint and Tests
