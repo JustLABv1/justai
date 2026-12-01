@@ -9,15 +9,17 @@ import {
   useMemo,
   useState,
 } from "react"
+import { usePathname } from "next/navigation"
 import {
   CheckCircle2,
   ExternalLink,
   Info,
   TriangleAlert,
+  Wrench,
   X,
 } from "lucide-react"
 
-import { api } from "@/lib/api"
+import { api, MAINTENANCE_EVENT } from "@/lib/api"
 import {
   platformBannerDismissalKey,
   sortPlatformBanners,
@@ -43,6 +45,12 @@ const PlatformConfigContext = createContext<PlatformConfigContextValue>({
   loading: true,
   refresh: async () => undefined,
 })
+
+/** Maintenance mode and its page, when an administrator has turned it on. */
+export function useMaintenance() {
+  const maintenance = usePlatformConfig().config?.maintenance
+  return maintenance?.enabled ? maintenance : null
+}
 
 /** Whether the opt-in Bundestag features are turned on for this platform. */
 export function useBundestagEnabled() {
@@ -72,6 +80,20 @@ export function PlatformConfigProvider({
   useEffect(() => {
     const timer = window.setTimeout(() => void refresh(), 0)
     return () => window.clearTimeout(timer)
+  }, [refresh])
+
+  // A request refused for maintenance means the page should show it now.
+  useEffect(() => {
+    let pending = false
+    const handle = () => {
+      if (pending) return
+      pending = true
+      void refresh().finally(() => {
+        pending = false
+      })
+    }
+    window.addEventListener(MAINTENANCE_EVENT, handle)
+    return () => window.removeEventListener(MAINTENANCE_EVENT, handle)
   }, [refresh])
 
   const value = useMemo(
@@ -138,7 +160,12 @@ export function PlatformBannerStack() {
   const visible = sortPlatformBanners(banners).filter(
     (banner) => !dismissed.has(banner.id)
   )
-  if (visible.length === 0) return null
+  // The login page shows the maintenance page itself; everywhere else the
+  // administrators still working get a reminder that it is on.
+  const pathname = usePathname()
+  const maintenanceNotice =
+    config?.maintenance?.enabled === true && !pathname?.startsWith("/login")
+  if (visible.length === 0 && !maintenanceNotice) return null
 
   function dismiss(banner: PlatformBanner) {
     setDismissed((current) => {
@@ -153,6 +180,24 @@ export function PlatformBannerStack() {
 
   return (
     <div className="z-40 flex w-full shrink-0 flex-col">
+      {maintenanceNotice && (
+        <Alert
+          className={cn(
+            "flex items-center justify-center rounded-none border-x-0 border-t-0 px-4 py-2 text-center shadow-none sm:px-6",
+            classForSeverity("warning")
+          )}
+        >
+          <AlertTitle className="sr-only">{t("Maintenance mode")}</AlertTitle>
+          <AlertDescription className="flex min-w-0 flex-wrap items-center justify-center gap-x-2 gap-y-1 text-center text-current">
+            <Wrench aria-hidden="true" className="size-3.5 shrink-0" />
+            <span>
+              {t(
+                "Maintenance mode is on. Only platform administrators can use JustAI."
+              )}
+            </span>
+          </AlertDescription>
+        </Alert>
+      )}
       {visible.map((banner) => {
         const Icon = iconForSeverity(banner.severity)
         return (

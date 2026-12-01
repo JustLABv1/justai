@@ -60,8 +60,13 @@ type platformSettings struct {
 	// BundestagEnabled turns on the opt-in Bundestag features; off by default.
 	BundestagEnabled   bool   `json:"bundestagEnabled"`
 	MaintenanceMessage string `json:"maintenanceMessage"`
-	UpdatedBy          any    `json:"updatedBy,omitempty"`
-	UpdatedAt          any    `json:"updatedAt,omitempty"`
+	// MaintenanceEnabled replaces the interface with the maintenance page for
+	// everyone except platform administrators.
+	MaintenanceEnabled bool             `json:"maintenanceEnabled"`
+	MaintenanceTitle   string           `json:"maintenanceTitle"`
+	MaintenanceLinks   maintenanceLinks `json:"maintenanceLinks"`
+	UpdatedBy          any              `json:"updatedBy,omitempty"`
+	UpdatedAt          any              `json:"updatedAt,omitempty"`
 }
 
 func (a *App) readPlatformSettings(c *gin.Context) (platformSettings, error) {
@@ -74,7 +79,7 @@ func (a *App) readPlatformSettings(c *gin.Context) (platformSettings, error) {
 	// and must not silently reset unrelated controls if that migration is still
 	// rolling out.
 	settings := platformSettings{LoginEnabled: true, LocalAuthEnabled: true, SignupEnabled: true, AIEnabled: true, VoiceEnabled: true, TranscriptionEnabled: true, MCPEnabled: true, KnowledgeEnabled: true, AttachmentsEnabled: true, AgentsEnabled: true}
-	rows, err := a.DB.QueryContext(c, `SELECT login_enabled, local_auth_enabled, signup_enabled, ai_enabled, voice_enabled, transcription_enabled, mcp_enabled, knowledge_enabled, attachments_enabled, agents_enabled, bundestag_enabled, maintenance_message, updated_by, updated_at FROM platform_settings WHERE id = TRUE`)
+	rows, err := a.DB.QueryContext(c, `SELECT login_enabled, local_auth_enabled, signup_enabled, ai_enabled, voice_enabled, transcription_enabled, mcp_enabled, knowledge_enabled, attachments_enabled, agents_enabled, bundestag_enabled, maintenance_message, maintenance_enabled, maintenance_title, maintenance_links, updated_by, updated_at FROM platform_settings WHERE id = TRUE`)
 	if err != nil {
 		return settings, err
 	}
@@ -116,6 +121,12 @@ func (a *App) readPlatformSettings(c *gin.Context) (platformSettings, error) {
 			destinations[index] = &settings.BundestagEnabled
 		case "maintenance_message":
 			destinations[index] = &settings.MaintenanceMessage
+		case "maintenance_enabled":
+			destinations[index] = &settings.MaintenanceEnabled
+		case "maintenance_title":
+			destinations[index] = &settings.MaintenanceTitle
+		case "maintenance_links":
+			destinations[index] = &settings.MaintenanceLinks
 		case "updated_by":
 			destinations[index] = &settings.UpdatedBy
 		case "updated_at":
@@ -127,6 +138,9 @@ func (a *App) readPlatformSettings(c *gin.Context) (platformSettings, error) {
 	}
 	if err := rows.Scan(destinations...); err != nil {
 		return settings, err
+	}
+	if settings.MaintenanceLinks == nil {
+		settings.MaintenanceLinks = maintenanceLinks{}
 	}
 	return settings, nil
 }

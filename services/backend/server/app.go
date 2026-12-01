@@ -169,7 +169,7 @@ func (a *App) Router() *gin.Engine {
 	router.GET("/api/v1/backup-restores/:id/status", a.getBackupRestoreStatus)
 
 	protected := router.Group("/api/v1")
-	protected.Use(middleware.RequireAuth(a.Tokens, a.DB))
+	protected.Use(middleware.RequireAuth(a.Tokens, a.DB), a.maintenanceGate())
 	protected.GET("/auth/me", a.me)
 	protected.GET("/onboarding", a.getOnboarding)
 	protected.PUT("/onboarding", a.updateOnboarding)
@@ -701,6 +701,7 @@ func (a *App) authConfig(c *gin.Context) {
 		"localAuthEnabled":    settings.LocalAuthEnabled,
 		"signupEnabled":       settings.SignupEnabled,
 		"maintenanceMessage":  settings.MaintenanceMessage,
+		"maintenance":         publicMaintenance(settings),
 		"banners":             a.activePlatformBanners(c),
 		"controlsUnavailable": controlsUnavailable,
 		// Opt-in features the interface offers only when they are on.

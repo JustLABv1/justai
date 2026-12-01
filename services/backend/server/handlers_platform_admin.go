@@ -28,19 +28,22 @@ func isPlatformCatalogRoute(c *gin.Context) bool {
 }
 
 type platformSettingsRequest struct {
-	LoginEnabled         *bool      `json:"loginEnabled"`
-	LocalAuthEnabled     *bool      `json:"localAuthEnabled"`
-	SignupEnabled        *bool      `json:"signupEnabled"`
-	AIEnabled            *bool      `json:"aiEnabled"`
-	VoiceEnabled         *bool      `json:"voiceEnabled"`
-	TranscriptionEnabled *bool      `json:"transcriptionEnabled"`
-	MCPEnabled           *bool      `json:"mcpEnabled"`
-	KnowledgeEnabled     *bool      `json:"knowledgeEnabled"`
-	AttachmentsEnabled   *bool      `json:"attachmentsEnabled"`
-	AgentsEnabled        *bool      `json:"agentsEnabled"`
-	BundestagEnabled     *bool      `json:"bundestagEnabled"`
-	MaintenanceMessage   *string    `json:"maintenanceMessage"`
-	ExpectedUpdatedAt    *time.Time `json:"expectedUpdatedAt"`
+	LoginEnabled         *bool              `json:"loginEnabled"`
+	LocalAuthEnabled     *bool              `json:"localAuthEnabled"`
+	SignupEnabled        *bool              `json:"signupEnabled"`
+	AIEnabled            *bool              `json:"aiEnabled"`
+	VoiceEnabled         *bool              `json:"voiceEnabled"`
+	TranscriptionEnabled *bool              `json:"transcriptionEnabled"`
+	MCPEnabled           *bool              `json:"mcpEnabled"`
+	KnowledgeEnabled     *bool              `json:"knowledgeEnabled"`
+	AttachmentsEnabled   *bool              `json:"attachmentsEnabled"`
+	AgentsEnabled        *bool              `json:"agentsEnabled"`
+	BundestagEnabled     *bool              `json:"bundestagEnabled"`
+	MaintenanceMessage   *string            `json:"maintenanceMessage"`
+	MaintenanceEnabled   *bool              `json:"maintenanceEnabled"`
+	MaintenanceTitle     *string            `json:"maintenanceTitle"`
+	MaintenanceLinks     *[]maintenanceLink `json:"maintenanceLinks"`
+	ExpectedUpdatedAt    *time.Time         `json:"expectedUpdatedAt"`
 }
 
 type platformHealthSnapshot struct {
@@ -169,12 +172,34 @@ func (a *App) putPlatformSettings(c *gin.Context) {
 	}
 	if request.MaintenanceMessage != nil {
 		current.MaintenanceMessage = strings.TrimSpace(*request.MaintenanceMessage)
+		if len([]rune(current.MaintenanceMessage)) > maxMaintenanceMessageLen {
+			writeError(c, http.StatusBadRequest, fmt.Errorf("the maintenance message can be at most %d characters", maxMaintenanceMessageLen))
+			return
+		}
+	}
+	if request.MaintenanceEnabled != nil {
+		current.MaintenanceEnabled = *request.MaintenanceEnabled
+	}
+	if request.MaintenanceTitle != nil {
+		current.MaintenanceTitle = strings.TrimSpace(*request.MaintenanceTitle)
+		if len([]rune(current.MaintenanceTitle)) > maxMaintenanceTitleLen {
+			writeError(c, http.StatusBadRequest, fmt.Errorf("the maintenance title can be at most %d characters", maxMaintenanceTitleLen))
+			return
+		}
+	}
+	if request.MaintenanceLinks != nil {
+		links, linksErr := normalizeMaintenanceLinks(*request.MaintenanceLinks)
+		if linksErr != nil {
+			writeError(c, http.StatusBadRequest, linksErr)
+			return
+		}
+		current.MaintenanceLinks = links
 	}
 	principal, _ := middleware.GetPrincipal(c)
-	args := []any{current.LoginEnabled, current.LocalAuthEnabled, current.SignupEnabled, current.AIEnabled, current.VoiceEnabled, current.TranscriptionEnabled, current.MCPEnabled, current.KnowledgeEnabled, current.AttachmentsEnabled, current.AgentsEnabled, current.MaintenanceMessage, principal.UserID, current.BundestagEnabled}
-	query := `UPDATE platform_settings SET login_enabled = $1, local_auth_enabled = $2, signup_enabled = $3, ai_enabled = $4, voice_enabled = $5, transcription_enabled = $6, mcp_enabled = $7, knowledge_enabled = $8, attachments_enabled = $9, agents_enabled = $10, maintenance_message = $11, updated_by = $12, bundestag_enabled = $13, updated_at = now() WHERE id = TRUE`
+	args := []any{current.LoginEnabled, current.LocalAuthEnabled, current.SignupEnabled, current.AIEnabled, current.VoiceEnabled, current.TranscriptionEnabled, current.MCPEnabled, current.KnowledgeEnabled, current.AttachmentsEnabled, current.AgentsEnabled, current.MaintenanceMessage, principal.UserID, current.BundestagEnabled, current.MaintenanceEnabled, current.MaintenanceTitle, current.MaintenanceLinks}
+	query := `UPDATE platform_settings SET login_enabled = $1, local_auth_enabled = $2, signup_enabled = $3, ai_enabled = $4, voice_enabled = $5, transcription_enabled = $6, mcp_enabled = $7, knowledge_enabled = $8, attachments_enabled = $9, agents_enabled = $10, maintenance_message = $11, updated_by = $12, bundestag_enabled = $13, maintenance_enabled = $14, maintenance_title = $15, maintenance_links = $16::jsonb, updated_at = now() WHERE id = TRUE`
 	if request.ExpectedUpdatedAt != nil {
-		query = `UPDATE platform_settings SET login_enabled = $1, local_auth_enabled = $2, signup_enabled = $3, ai_enabled = $4, voice_enabled = $5, transcription_enabled = $6, mcp_enabled = $7, knowledge_enabled = $8, attachments_enabled = $9, agents_enabled = $10, maintenance_message = $11, updated_by = $12, bundestag_enabled = $13, updated_at = now() WHERE id = TRUE AND updated_at = $14`
+		query = `UPDATE platform_settings SET login_enabled = $1, local_auth_enabled = $2, signup_enabled = $3, ai_enabled = $4, voice_enabled = $5, transcription_enabled = $6, mcp_enabled = $7, knowledge_enabled = $8, attachments_enabled = $9, agents_enabled = $10, maintenance_message = $11, updated_by = $12, bundestag_enabled = $13, maintenance_enabled = $14, maintenance_title = $15, maintenance_links = $16::jsonb, updated_at = now() WHERE id = TRUE AND updated_at = $17`
 		args = append(args, *request.ExpectedUpdatedAt)
 	}
 	result, err := a.DB.ExecContext(c, query, args...)
@@ -209,6 +234,9 @@ func (a *App) putPlatformSettings(c *gin.Context) {
 	addChange("agentsEnabled", previous.AgentsEnabled, current.AgentsEnabled, request.AgentsEnabled != nil)
 	addChange("bundestagEnabled", previous.BundestagEnabled, current.BundestagEnabled, request.BundestagEnabled != nil)
 	addChange("maintenanceMessage", previous.MaintenanceMessage, current.MaintenanceMessage, request.MaintenanceMessage != nil)
+	addChange("maintenanceEnabled", previous.MaintenanceEnabled, current.MaintenanceEnabled, request.MaintenanceEnabled != nil)
+	addChange("maintenanceTitle", previous.MaintenanceTitle, current.MaintenanceTitle, request.MaintenanceTitle != nil)
+	addChange("maintenanceLinks", previous.MaintenanceLinks, current.MaintenanceLinks, request.MaintenanceLinks != nil)
 	a.writePlatformAudit(c, "platform.settings.updated", "platform_settings", nil, gin.H{"changes": changes})
 	// Read the server-generated timestamp so clients can use it as the next
 	// optimistic-concurrency token.

@@ -58,6 +58,10 @@ func (a *App) register(c *gin.Context) {
 		middleware.AbortError(c, http.StatusServiceUnavailable, "platform_controls_unavailable", "Platform controls are temporarily unavailable")
 		return
 	}
+	if settings.MaintenanceEnabled {
+		abortMaintenance(c, settings)
+		return
+	}
 	if !settings.LocalAuthEnabled {
 		message := strings.TrimSpace(settings.MaintenanceMessage)
 		if message == "" {
@@ -139,6 +143,10 @@ func (a *App) login(c *gin.Context) {
 	release()
 	if !passwordValid {
 		writeError(c, http.StatusUnauthorized, fmt.Errorf("invalid email or password"))
+		return
+	}
+	if settingsErr == nil && settings.MaintenanceEnabled && !user.PlatformAdmin {
+		abortMaintenance(c, settings)
 		return
 	}
 	if settingsErr == nil && !settings.LoginEnabled && !user.PlatformAdmin {
@@ -362,10 +370,14 @@ func (a *App) oidcCallback(c *gin.Context) {
 			return
 		}
 	}
-	if settingsErr == nil && (!settings.LoginEnabled || (!settings.SignupEnabled && !identityExists)) {
+	if settingsErr == nil && (settings.MaintenanceEnabled || !settings.LoginEnabled || (!settings.SignupEnabled && !identityExists)) {
 		var existingAdmin bool
 		_ = a.DB.QueryRowContext(c, `SELECT COALESCE(is_platform_admin, FALSE) FROM oidc_identities oi JOIN users u ON u.id = oi.user_id WHERE oi.issuer = $1 AND oi.subject = $2`, provider.Issuer, claims.Subject).Scan(&existingAdmin)
 		if !existingAdmin {
+			if settings.MaintenanceEnabled {
+				abortMaintenance(c, settings)
+				return
+			}
 			message := strings.TrimSpace(settings.MaintenanceMessage)
 			if message == "" {
 				message = "This sign-in is temporarily disabled by the platform administrator"

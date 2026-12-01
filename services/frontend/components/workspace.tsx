@@ -13,8 +13,10 @@ import { LiveTranscriptionView } from "@/components/live-transcription-view"
 import { BundestagView } from "@/components/bundestag-view"
 import {
   useBundestagEnabled,
+  useMaintenance,
   usePlatformConfig,
 } from "@/components/platform-config"
+import { WorkspaceMaintenanceScreen } from "@/components/maintenance-gate"
 import { TranscriptChatDock } from "@/components/transcript-chat-dock"
 import { TemplatesView } from "@/components/templates-view"
 import { KnowledgeWorkspace } from "@/components/knowledge-workspace"
@@ -74,7 +76,7 @@ import {
 } from "@/components/ui/sidebar"
 import { initialsFor } from "@/lib/identity"
 
-type WorkspaceStatus = "loading" | "ready" | "error"
+type WorkspaceStatus = "loading" | "ready" | "error" | "maintenance"
 
 type DeleteTarget =
   | { kind: "conversation"; id: string; title: string }
@@ -104,6 +106,7 @@ export function Workspace({
 
   const bundestagEnabled = useBundestagEnabled()
   const { loading: platformConfigLoading } = usePlatformConfig()
+  const maintenance = useMaintenance()
   const [status, setStatus] = useState<WorkspaceStatus>("loading")
   const [loadError, setLoadError] = useState("")
   const [loadErrorStatus, setLoadErrorStatus] = useState(0)
@@ -178,6 +181,19 @@ export function Workspace({
       historyOpen ? "true" : "false"
     )
   }, [historyOpen, historyPreferenceLoaded])
+
+  // Once an administrator lifts maintenance, load the workspace that was refused.
+  const maintenanceSeen = useRef(false)
+  useEffect(() => {
+    if (maintenance) {
+      maintenanceSeen.current = true
+      return
+    }
+    if (maintenanceSeen.current && status === "maintenance") {
+      maintenanceSeen.current = false
+      setReloadToken((value) => value + 1)
+    }
+  }, [maintenance, status])
 
   const redirectToLogin = useCallback(() => {
     const next = `${window.location.pathname}${window.location.search}`
@@ -463,6 +479,10 @@ export function Workspace({
         if (cancelled) return
         if (caught instanceof APIError && caught.status === 401) {
           redirectToLogin()
+          return
+        }
+        if (caught instanceof APIError && caught.code === "maintenance_mode") {
+          setStatus("maintenance")
           return
         }
         // Anything that is not an HTTP answer (no status) means no backend.
@@ -1162,6 +1182,19 @@ export function Workspace({
   }, [navigate])
 
   if (status === "loading") return <WorkspaceLoading />
+
+  if (
+    status === "maintenance" ||
+    (maintenance && user && !user.platformAdmin)
+  ) {
+    return (
+      <WorkspaceMaintenanceScreen
+        maintenance={maintenance}
+        onRetry={() => setReloadToken((value) => value + 1)}
+        onSignOut={() => void signOut()}
+      />
+    )
+  }
 
   if (status === "error" || !user) {
     const errorStatus = loadErrorStatus || 0

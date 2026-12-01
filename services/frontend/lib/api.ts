@@ -49,6 +49,16 @@ export class APIError extends Error {
   }
 }
 
+/** Sent on `window` when the backend answers that maintenance mode is on. */
+export const MAINTENANCE_EVENT = "justai:maintenance"
+
+/** Lets the interface swap in the maintenance page as soon as any request is refused for it. */
+function announceMaintenance(code: string | undefined) {
+  if (code === "maintenance_mode" && typeof window !== "undefined") {
+    window.dispatchEvent(new Event(MAINTENANCE_EVENT))
+  }
+}
+
 async function request<T>(path: string, init?: APIRequestInit): Promise<T> {
   const { timeoutMs, ...fetchInit } = init ?? {}
   const headers = new Headers(fetchInit.headers)
@@ -131,6 +141,7 @@ async function request<T>(path: string, init?: APIRequestInit): Promise<T> {
       } catch {
         // Keep the HTTP status text when the backend did not return JSON.
       }
+      announceMaintenance(code)
       throw new APIError(message, response.status, { code, requestId, details })
     }
     if (response.status === 204) {
@@ -220,6 +231,7 @@ async function requestBlob(path: string, init?: RequestInit): Promise<Blob> {
       } catch {
         // Keep the HTTP status text when the backend did not return JSON.
       }
+      announceMaintenance(code)
       throw new APIError(message, response.status, { code, requestId, details })
     }
     // Keep the timeout alive while the response body is being consumed. A
