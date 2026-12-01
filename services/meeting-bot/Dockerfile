@@ -26,6 +26,7 @@ RUN apk add --no-cache \
         eudev-libs \
         font-liberation \
         libatk-1.0 \
+        libatk-bridge-2.0 \
         libatomic \
         libdrm \
         libnspr \
