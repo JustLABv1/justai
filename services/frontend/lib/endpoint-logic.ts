@@ -34,6 +34,15 @@ export type DiscoveredChatModel = {
   id: string
   name?: string
   ownedBy?: string
+  contextWindow?: number
+  maxOutputTokens?: number
+  inputCostPerToken?: number
+  outputCostPerToken?: number
+  upstreamModel?: string
+  supportsVision?: boolean
+  supportsTools?: boolean
+  supportsReasoning?: boolean
+  supportsPromptCaching?: boolean
 }
 
 export type SupportedProvider = {

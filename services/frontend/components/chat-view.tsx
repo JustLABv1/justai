@@ -93,6 +93,7 @@ import {
 } from "@/components/assistant-ui/mcp-approval-context"
 import { createJustAIVoiceAdapter } from "@/components/assistant-ui/voice-adapter"
 import { BrandMark } from "@/components/brand-mark"
+import { ThinkingOrbs, type ThinkingOrbsState } from "@/components/panelui/thinking-orbs"
 import { ChatBrandMark } from "@/components/chat-brand-mark"
 import { EndpointBadge } from "@/components/endpoint-badge"
 import { Button } from "@/components/ui/button"
@@ -182,11 +183,7 @@ type AssistantHistoryResponse = {
 
 type ComposerRef = { id: string; type: string; label: string }
 
-type DiscoveredChatModel = {
-  id: string
-  name?: string
-  ownedBy?: string
-}
+type DiscoveredChatModel = import("@/lib/endpoint-logic").DiscoveredChatModel
 
 type UploadedConversationAttachment = {
   source: KnowledgeSource
@@ -1087,10 +1084,8 @@ function ContextDisplay({
   onRemoveKnowledge,
   onRemoveTranscription,
   onSaveKnowledge,
-  statusOpen = false,
 }: {
   context: ConversationContext
-  statusOpen?: boolean
   onRemoveMCP?: (serverId: string) => Promise<void>
   onRemoveNote?: (noteId: string) => Promise<void>
   onRemoveRepository?: (repositoryId: string) => Promise<void>
@@ -1193,15 +1188,17 @@ function ContextDisplay({
     }
   }
 
+  if (!items.length && !removeError) return null
+
   return (
-    <Prompt.Context
-      open={items.length > 0 || Boolean(removeError)}
-      tucked={!statusOpen}
+    <div
+      role="group"
+      aria-label={t("Attached context")}
+      className="order-first flex w-full basis-full flex-wrap gap-1.5 px-1.5 pt-1"
     >
-      <span className="sr-only">{t("Attached context")}</span>
       {items.map((item) => (
         <Prompt.ContextItem
-          className="max-w-52"
+          className="max-w-full rounded-md bg-muted px-2 py-1 text-xs text-muted-foreground [&>svg]:size-3.5 [&>svg]:shrink-0 [&_button_svg]:size-3 sm:max-w-64"
           key={item.id}
           title={`${item.label} · ${item.detail}`}
         >
@@ -1273,7 +1270,7 @@ function ContextDisplay({
           {t(removeError)}
         </p>
       ) : null}
-    </Prompt.Context>
+    </div>
   )
 }
 
@@ -1411,11 +1408,6 @@ function ChatErrorNotice() {
 
 function AssistantMessage({ isLatest }: { isLatest: boolean }) {
   const isThreadRunning = useAuiState((state) => state.thread.isRunning)
-  const startsWithTool = useAuiState(
-    (state) =>
-      state.message.parts.find((part) => part.type !== "data")?.type ===
-      "tool-call"
-  )
   const isStreamingMessage = isLatest && isThreadRunning
 
   return (
@@ -1425,18 +1417,6 @@ function AssistantMessage({ isLatest }: { isLatest: boolean }) {
         streaming={isStreamingMessage}
         className="mx-auto max-w-4xl items-start"
       >
-        <Message.Avatar>
-          <ChatBrandMark
-            className={cn(
-              "shrink-0",
-              isLatest
-                ? cn("size-7", startsWithTool ? "mt-4" : "mt-0")
-                : cn("size-5", startsWithTool ? "mt-5" : "mt-1")
-            )}
-            isActive={isStreamingMessage}
-            mascot={isLatest}
-          />
-        </Message.Avatar>
         <Message.Content className="gap-0">
           <div className="w-full text-sm leading-7 text-foreground">
             <AssistantMessageParts />
@@ -1508,65 +1488,50 @@ function ChatResponseActivity({ isLatest }: { isLatest: boolean }) {
     }
     return undefined
   })
-  const [elapsedSeconds, setElapsedSeconds] = useState(0)
-
-  useEffect(() => {
-    if (!isRunning) return
-
-    const startedAt = Date.now()
-    const updateElapsedTime = () => {
-      setElapsedSeconds(Math.floor((Date.now() - startedAt) / 1000))
-    }
-    const initialUpdate = window.setTimeout(updateElapsedTime, 0)
-    const interval = window.setInterval(() => {
-      updateElapsedTime()
-    }, 750)
-
-    return () => {
-      window.clearTimeout(initialUpdate)
-      window.clearInterval(interval)
-    }
-  }, [isRunning])
-
-  const status = useMemo(() => {
-    const toolCall = latestAssistantMessage?.parts.find(
-      (part) => part.type === "tool-call"
+  const activity = useMemo((): { state: ThinkingOrbsState; label: string } => {
+    const parts = latestAssistantMessage?.status.type === "running"
+      ? latestAssistantMessage.parts
+      : []
+    // Completed tools must not mask the next phase of the answer.
+    const pendingTool = [...parts].reverse().find(
+      (part) => part.type === "tool-call" && part.status.type !== "complete" && part.status.type !== "incomplete"
     )
-
-    if (toolCall?.type === "tool-call") {
-      if (["web_search", "browse_url"].includes(toolCall.toolName)) {
-        return t("Searching sources")
+    if (pendingTool?.type === "tool-call") {
+      if (pendingTool.status.type === "requires-action") {
+        return { state: "waiting", label: t("Approval required") }
       }
-      if (["generate_image", "edit_image"].includes(toolCall.toolName)) {
-        return t("Creating image")
+      if (["web_search", "browse_url"].includes(pendingTool.toolName)) {
+        return { state: "searching", label: t("Searching sources") }
       }
-      if (
-        ["create_pdf", "create_file", "fill_template"].includes(
-          toolCall.toolName
-        )
-      ) {
-        return t("Creating file")
+      if (["generate_image", "edit_image"].includes(pendingTool.toolName)) {
+        return { state: "solving", label: t("Creating image") }
       }
-      if (toolCall.toolName === "run_code") {
-        return t("Running code")
+      if (["create_pdf", "create_file", "fill_template"].includes(pendingTool.toolName)) {
+        return { state: "writing", label: t("Creating file") }
       }
-      return `Using ${toolCall.toolName.replaceAll("_", " ")}`
+      if (pendingTool.toolName === "run_code") {
+        return { state: "solving", label: t("Running code") }
+      }
+      return { state: "thinking", label: `Using ${pendingTool.toolName.replaceAll("_", " ")}` }
     }
-
-    const streamedText = latestAssistantMessage?.parts
-      .filter((part) => part.type === "text")
-      .map((part) => part.text)
-      .join("")
-      .trim()
-
-    if (streamedText) return t("Writing answer")
-    if (elapsedSeconds >= 3) return t("Planning a helpful answer")
-    return t("Understanding your request")
-  }, [elapsedSeconds, latestAssistantMessage, t])
+    const lastPart = [...parts].reverse().find(
+      (part) => part.type === "text" || part.type === "reasoning"
+    )
+    if (lastPart?.type === "text" && lastPart.text.trim()) {
+      return { state: "writing", label: t("Writing answer") }
+    }
+    return { state: "thinking", label: t("Thinking") }
+  }, [latestAssistantMessage, t])
 
   if (!isRunning || !isLatest) return null
 
-  return <Message.Status>{status}</Message.Status>
+  return (
+    <div className="py-1">
+      <ThinkingOrbs state={activity.state} size={26} label={activity.label} aria-atomic="true">
+        <ThinkingOrbs.Label>{activity.label}</ThinkingOrbs.Label>
+      </ThinkingOrbs>
+    </div>
+  )
 }
 
 /**
@@ -2060,13 +2025,27 @@ export function ModelEndpointPicker({
           value: `${item.id}${ENDPOINT_MODEL_SEPARATOR}${model.id}`,
           label: model.name || model.id,
           provider: item.id,
-          description:
-            model.name && model.name !== model.id ? model.id : undefined,
+          description: model.ownedBy === "litellm"
+            ? `LiteLLM · ${item.name}`
+            : item.name,
+          contextWindow: model.contextWindow,
+          details: [
+            ...(model.upstreamModel ? [{ label: t("Upstream model"), value: model.upstreamModel }] : []),
+            ...(model.maxOutputTokens ? [{ label: t("Max. output"), value: `${model.maxOutputTokens.toLocaleString()} ${t("tokens")}` }] : []),
+            ...(model.inputCostPerToken != null ? [{ label: t("Input / 1M tokens"), value: `$${(model.inputCostPerToken * 1_000_000).toLocaleString(undefined, { maximumFractionDigits: 4 })}` }] : []),
+            ...(model.outputCostPerToken != null ? [{ label: t("Output / 1M tokens"), value: `$${(model.outputCostPerToken * 1_000_000).toLocaleString(undefined, { maximumFractionDigits: 4 })}` }] : []),
+          ],
+          tags: [
+            ...(model.supportsVision ? [t("Vision")] : []),
+            ...(model.supportsTools ? [t("Tools")] : []),
+            ...(model.supportsReasoning ? [t("Reasoning")] : []),
+            ...(model.supportsPromptCaching ? [t("Prompt caching")] : []),
+          ],
         })
       }
     }
     return result
-  }, [endpoints, endpointId, modelId, modelsByEndpoint])
+  }, [endpoints, endpointId, modelId, modelsByEndpoint, t])
 
   const [favorites, setFavorites] = useState<string[]>([])
   const favoritesEdited = useRef(false)
@@ -2095,6 +2074,7 @@ export function ModelEndpointPicker({
   return (
     <div className="flex min-w-0 items-center gap-1">
       <ModelPicker
+        variant="detail"
         items={items}
         providers={providers}
         value={value}
@@ -2459,9 +2439,6 @@ function Composer({
     voiceState?.status.type === "starting"
   // The microphone only dictates: a running session means "dictating".
   const dictating = voiceActive
-  const awaitingFirstToken = useAuiState(
-    (state) => state.thread.messages.at(-1)?.role === "user"
-  )
   const composerAttachments = useAuiState((state) => state.composer.attachments)
   const composerText = useAuiState((state) => state.composer.text)
   // Resources picked with @ or / for this message. They show as chips in the
@@ -3083,6 +3060,15 @@ function Composer({
                     </div>
                   )}
                   <>
+                    <ContextDisplay
+                      context={railContext}
+                      onRemoveMCP={onRemoveMCP}
+                      onRemoveNote={onRemoveNote}
+                      onRemoveRepository={onRemoveRepository}
+                      onRemoveKnowledge={onRemoveKnowledge}
+                      onRemoveTranscription={onRemoveTranscription}
+                      onSaveKnowledge={onSaveKnowledge}
+                    />
                     {pendingRefs.length > 0 && (
                       <div
                         className={cn(
@@ -3327,21 +3313,6 @@ function Composer({
                 </div>
               </ComposerPrimitive.Root>
             </Prompt.Field>
-            <Prompt.Status open={isThreadRunning && !voiceActive}>
-              {awaitingFirstToken
-                ? t("Waiting for the model…")
-                : t("Writing the answer…")}
-            </Prompt.Status>
-            <ContextDisplay
-              statusOpen={isThreadRunning && !voiceActive}
-              context={railContext}
-              onRemoveMCP={onRemoveMCP}
-              onRemoveNote={onRemoveNote}
-              onRemoveRepository={onRemoveRepository}
-              onRemoveKnowledge={onRemoveKnowledge}
-              onRemoveTranscription={onRemoveTranscription}
-              onSaveKnowledge={onSaveKnowledge}
-            />
             <Prompt.Hint
               className={cn(
                 "text-center",
