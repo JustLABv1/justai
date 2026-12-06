@@ -3,7 +3,7 @@
 #
 # Wolfi (glibc, rolling, CVE-focused) keeps the image free of the long tail of unfixed Debian
 # vulnerabilities. The base is pinned by its multi-arch index digest; Renovate bumps it.
-FROM cgr.dev/chainguard/wolfi-base:latest@sha256:f451ed0bb366a673c00f8c785c525714aee443096c7e2376b7b98aa0b74c88d7
+FROM cgr.dev/chainguard/wolfi-base:latest@sha256:cc7d4006ee760d035bbfb8475cabbed324d2ee400bfce8972742a318608d31fd
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
@@ -37,8 +37,6 @@ RUN apk add --no-cache \
         libxkbcommon \
         libxrandr \
         mesa-gbm \
-        'openssl-4.0-libcrypto>=4.0.4-r0' \
-        'openssl-4.0-libssl>=4.0.4-r0' \
     && python3.13 -m pip install --root-user-action=ignore --break-system-packages \
         -r /tmp/requirements.txt \
     && python3.13 -m playwright install --only-shell chromium \
