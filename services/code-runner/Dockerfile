@@ -11,7 +11,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 # Apply the Debian security update before the package index is discarded.
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends --only-upgrade libpam-modules \
+    && apt-get install -y --no-install-recommends --only-upgrade libpam-modules libzstd1 zlib1g \
     && rm -rf /var/lib/apt/lists/*
 
 COPY requirements.txt /tmp/requirements.txt
