@@ -1,6 +1,6 @@
 # Local builds compile the verified artifact here. CI overrides this named stage
 # with the digest-pinned image produced by docker/ffmpeg/Dockerfile.
-FROM alpine:3.24 AS ffmpeg-builder
+FROM alpine:3.25 AS ffmpeg-builder
 
 ARG FFMPEG_VERSION=9.0.1
 ARG OPENSSL_VERSION=3.5.9
@@ -84,7 +84,7 @@ RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o justai-backend
 
 # Temporary signed security backport, matching JustCD's stable-Alpine pattern.
 # Keep source checksums and package metadata so scanners see the shipped version.
-FROM alpine:3.24 AS expat-builder
+FROM alpine:3.25 AS expat-builder
 RUN apk add --no-cache alpine-sdk
 WORKDIR /src/expat
 COPY packaging/expat/APKBUILD ./
@@ -101,7 +101,7 @@ RUN abuild-keygen -a -n \
 FROM builder AS relay-builder
 RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /app/justai-stream-relay ./cmd/stream-relay
 
-FROM alpine:3.24 AS stream-relay
+FROM alpine:3.25 AS stream-relay
 RUN apk upgrade --no-cache \
     && apk add --no-cache ca-certificates \
     && addgroup -S -g 1001 relay \
@@ -112,7 +112,7 @@ USER 1001:1001
 EXPOSE 8080 8443
 ENTRYPOINT ["/usr/local/bin/justai-stream-relay"]
 
-FROM alpine:3.24 AS runner
+FROM alpine:3.25 AS runner
 ARG APP_VERSION=dev
 WORKDIR /app
 

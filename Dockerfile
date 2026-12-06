@@ -28,7 +28,7 @@ RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o justai-backend
 # Stage 3: Build a static FFmpeg 9 binary. CI overrides this named stage with
 # the digest-pinned image produced by docker/ffmpeg/Dockerfile. The source build
 # remains as a verified fallback for ordinary local Docker builds.
-FROM alpine:3.24 AS ffmpeg-builder
+FROM alpine:3.25 AS ffmpeg-builder
 ARG FFMPEG_VERSION=9.0.1
 ARG OPENSSL_VERSION=3.5.9
 ARG OPENSSL_SHA256=603f5602e2eef00d77fbd429d34dcd5822bb301757a1bc9cdb24c670f1eb859a
@@ -90,7 +90,7 @@ RUN apk add --no-cache \
 # Copy only Node rather than inheriting npm, Yarn and build headers.
 # Temporary signed security backport, matching JustCD's stable-Alpine pattern.
 # Keep source checksums and package metadata so scanners see the shipped version.
-FROM alpine:3.24 AS expat-builder
+FROM alpine:3.25 AS expat-builder
 RUN apk add --no-cache alpine-sdk
 WORKDIR /src/expat
 COPY services/backend/packaging/expat/APKBUILD ./
@@ -103,7 +103,7 @@ RUN abuild-keygen -a -n \
     && find /packages -name 'libexpat-*.apk' -exec cp {} /out/ \; \
     && rm -f /root/.abuild/*.rsa
 
-FROM alpine:3.24 AS runner
+FROM alpine:3.25 AS runner
 COPY --from=frontend-builder /usr/local/bin/node /usr/local/bin/node
 WORKDIR /app
 COPY --from=expat-builder /out/keys/ /etc/apk/keys/

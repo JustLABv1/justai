@@ -3,7 +3,7 @@
 ARG FFMPEG_VERSION=9.0.1
 ARG OPENSSL_VERSION=3.5.9
 
-FROM alpine:3.24 AS openssl-builder
+FROM alpine:3.25 AS openssl-builder
 
 ARG OPENSSL_VERSION
 ARG OPENSSL_SHA256=603f5602e2eef00d77fbd429d34dcd5822bb301757a1bc9cdb24c670f1eb859a
@@ -28,7 +28,7 @@ RUN apk add --no-cache \
     && make -j"$(getconf _NPROCESSORS_ONLN)" \
     && make install_sw
 
-FROM alpine:3.24 AS ffmpeg-builder
+FROM alpine:3.25 AS ffmpeg-builder
 
 ARG FFMPEG_VERSION
 
