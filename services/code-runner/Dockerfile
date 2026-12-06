@@ -9,6 +9,11 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PIP_NO_CACHE_DIR=1 \
     PIP_DISABLE_PIP_VERSION_CHECK=1
 
+# Apply the Debian security update before the package index is discarded.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends --only-upgrade libpam-modules \
+    && rm -rf /var/lib/apt/lists/*
+
 COPY requirements.txt /tmp/requirements.txt
 RUN pip install -r /tmp/requirements.txt \
     && rm /tmp/requirements.txt \

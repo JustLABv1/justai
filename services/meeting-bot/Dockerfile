@@ -37,6 +37,8 @@ RUN apk add --no-cache \
         libxkbcommon \
         libxrandr \
         mesa-gbm \
+        'openssl-4.0-libcrypto>=4.0.4-r0' \
+        'openssl-4.0-libssl>=4.0.4-r0' \
     && python3.13 -m pip install --root-user-action=ignore --break-system-packages \
         -r /tmp/requirements.txt \
     && python3.13 -m playwright install --only-shell chromium \

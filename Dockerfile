@@ -94,14 +94,18 @@ FROM alpine:3.25 AS expat-builder
 RUN apk add --no-cache alpine-sdk
 WORKDIR /src/expat
 COPY services/backend/packaging/expat/APKBUILD ./
+# Alpine 3.25 moved abuild's default key directory to XDG config.
 RUN abuild-keygen -a -n \
-    && cp /root/.abuild/*.rsa.pub /etc/apk/keys/ \
+    && set -- /root/.config/abuild/*.rsa.pub \
+    && if [ ! -f "$1" ]; then set -- /root/.abuild/*.rsa.pub; fi \
+    && [ "$#" -eq 1 ] && [ -f "$1" ] \
+    && cp "$1" /etc/apk/keys/ \
     && apk update \
     && abuild -F -r -P /packages \
     && mkdir -p /out/keys \
-    && cp /root/.abuild/*.rsa.pub /out/keys/ \
+    && cp "$1" /out/keys/ \
     && find /packages -name 'libexpat-*.apk' -exec cp {} /out/ \; \
-    && rm -f /root/.abuild/*.rsa
+    && rm -f "${1%.pub}"
 
 FROM alpine:3.25 AS runner
 COPY --from=frontend-builder /usr/local/bin/node /usr/local/bin/node
