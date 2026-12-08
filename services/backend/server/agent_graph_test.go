@@ -187,3 +187,23 @@ func TestFinalAgentRunSummaryUsesEndSteps(t *testing.T) {
 		t.Fatalf("summary = %q, want the end step's result", got)
 	}
 }
+
+func TestWithAgentToolsMergesNativeAgentGrants(t *testing.T) {
+	stepServer, agentServer := uuid.New(), uuid.New()
+	scope := models.AgentContextScope{MCPServerIDs: []uuid.UUID{stepServer}, MCPTools: []string{stepServer.String() + ":read"}}
+	agent := models.Agent{Kind: "native", Tools: models.AgentToolScope{
+		MCPServerIDs: []uuid.UUID{agentServer, stepServer},
+		MCPTools:     []string{agentServer.String() + ":list_issues", stepServer.String() + ":read"},
+	}}
+	merged := withAgentTools(scope, agent)
+	if len(merged.MCPServerIDs) != 2 || len(merged.MCPTools) != 2 {
+		t.Fatalf("merged = %+v", merged)
+	}
+	if len(scope.MCPServerIDs) != 1 || len(scope.MCPTools) != 1 {
+		t.Fatalf("the step's own scope must not change: %+v", scope)
+	}
+	agent.Kind = "remote"
+	if got := withAgentTools(scope, agent); len(got.MCPServerIDs) != 1 {
+		t.Fatalf("remote agents bring no MCP tools: %+v", got)
+	}
+}

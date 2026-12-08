@@ -87,6 +87,7 @@ type Agent struct {
 	DeepContext          bool            `json:"deepContext"`
 	ConnectionID         *uuid.UUID      `json:"connectionId,omitempty"`
 	DelegationAgentIDs   []uuid.UUID     `json:"delegationAgentIds,omitempty"`
+	Tools                AgentToolScope  `json:"tools"`
 	AgentCard            json.RawMessage `json:"agentCard,omitempty"`
 	Capabilities         json.RawMessage `json:"capabilities,omitempty"`
 	Skills               json.RawMessage `json:"skills,omitempty"`
@@ -130,6 +131,14 @@ type AgentContextScope struct {
 	TranscriptionSessionIDs []uuid.UUID `json:"transcriptionSessionIds,omitempty"`
 	MCPServerIDs            []uuid.UUID `json:"mcpServerIds,omitempty"`
 	MCPTools                []string    `json:"mcpTools,omitempty"`
+}
+
+// AgentToolScope is the MCP access an agent brings to every run. Tool
+// entries are qualified with their server ("<serverId>:<tool>"); a server
+// without entries allows all of its tools.
+type AgentToolScope struct {
+	MCPServerIDs []uuid.UUID `json:"mcpServerIds"`
+	MCPTools     []string    `json:"mcpTools"`
 }
 
 type AgentRetryPolicy struct {

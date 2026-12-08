@@ -145,3 +145,64 @@ func TestWebhooksDeliverAndProtectIntegration(t *testing.T) {
 		t.Fatalf("a private address was accepted: %d", code)
 	}
 }
+
+func TestTelegramWebhook(t *testing.T) {
+	token := "123456789:AAH" + strings.Repeat("x", 32)
+	target := "https://api.telegram.org/bot" + token + "/sendMessage?chat_id=-1001234"
+
+	if _, hint, err := (&App{}).checkWebhookTargetFor("telegram", target); err != nil || hint != "Chat -1001234" {
+		t.Fatalf("valid bot address: hint %q, %v (the hint must name the chat, never the token)", hint, err)
+	}
+	for _, bad := range []string{
+		"https://api.telegram.org/bot" + token + "/sendMessage",                               // no chat
+		"https://api.telegram.org/bot" + token + "/getUpdates?chat_id=1",                      // other method
+		"https://evil.example.org/bot" + token + "/sendMessage?chat_id=1",                     // other host
+		"http://api.telegram.org/bot" + token + "/sendMessage?chat_id=1",                      // not https
+		"https://api.telegram.org/botnot-a-token/sendMessage?chat_id=1",                       // bad token
+		"https://api.telegram.org/bot" + token + "/sendMessage?chat_id=1&parse_mode=Markdown", // extra parameters
+	} {
+		if _, _, err := checkTelegramTarget(bad); err == nil {
+			t.Errorf("accepted %s", bad)
+		}
+	}
+
+	msg := webhookMessage{Title: "PRs <heute>", Body: "3 offen & 1 bereit", URL: "https://justai.example.org/agents", LinkLabel: "Aufgabe öffnen"}
+	raw, err := webhookPayload("telegram", msg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	url, body, err := telegramRequest(target, raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(url, "?") || !strings.HasSuffix(url, "/sendMessage") {
+		t.Fatalf("the chat must move into the body: %s", url)
+	}
+	var payload struct {
+		ChatID    string `json:"chat_id"`
+		Text      string `json:"text"`
+		ParseMode string `json:"parse_mode"`
+	}
+	if err := json.Unmarshal(body, &payload); err != nil {
+		t.Fatal(err)
+	}
+	want := "<b>PRs &lt;heute&gt;</b>\n3 offen &amp; 1 bereit\n\n<a href=\"https://justai.example.org/agents\">Aufgabe öffnen</a>"
+	if payload.ChatID != "-1001234" || payload.ParseMode != "HTML" || payload.Text != want {
+		t.Fatalf("payload = %+v", payload)
+	}
+
+	// A long body is cut to Telegram's limit without breaking an entity.
+	msg.Body = strings.Repeat("a&", 4000)
+	long := telegramText(msg)
+	if n := len([]rune(long)); n > telegramMessageMax {
+		t.Fatalf("message has %d characters, more than Telegram takes", n)
+	}
+	if strings.Contains(long, "&am…") || strings.Contains(long, "&a…") || strings.Contains(long, "&…") {
+		t.Fatalf("an entity was cut: %q", long[len(long)-120:])
+	}
+	// A local address is not a link Telegram would accept.
+	msg.Body, msg.URL = "x", "http://localhost:3000/agents"
+	if text := telegramText(msg); strings.Contains(text, "<a ") || !strings.Contains(text, "http://localhost:3000/agents") {
+		t.Fatalf("local link = %q", text)
+	}
+}

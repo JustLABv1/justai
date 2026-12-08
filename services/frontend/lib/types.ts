@@ -608,6 +608,12 @@ export type SavedAssistant = {
   agentCard?: Record<string, unknown>
 }
 
+/** Tool entries are qualified with their server: `<serverId>:<tool>`. */
+export type AgentTools = {
+  mcpServerIds: string[]
+  mcpTools: string[]
+}
+
 export type Agent = {
   id: string
   kind: "native" | "remote" | string
@@ -624,6 +630,8 @@ export type Agent = {
   deepContext: boolean
   connectionId?: string | null
   delegationAgentIds: string[]
+  /** MCP servers and tools a native agent may use in every run. */
+  tools?: AgentTools
   agentCard?: Record<string, unknown>
   capabilities?: Record<string, unknown>
   skills?: unknown[]

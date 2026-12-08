@@ -747,7 +747,7 @@ func (e *AgentEngine) executeNode(ctx context.Context, run models.AgentRun, defi
 	if node.OutputFormat != "" {
 		instruction += "\nReturn the final response as content for a " + node.OutputFormat + " file. For JSON and CSV, output only valid raw data without code fences. The system will create the file from your final response."
 	}
-	result, err := e.executeAgent(operationContext, agentExecutionRequest{UserID: run.UserID, OrganizationID: run.OrganizationID, ConversationID: run.ConversationID, RunID: run.ID, NodeID: runNode.ID, Agent: agent, Instruction: instruction, Input: input, Scope: node.Context, ApprovalGranted: approvalGranted, OnProgress: func(delta string) error {
+	result, err := e.executeAgent(operationContext, agentExecutionRequest{UserID: run.UserID, OrganizationID: run.OrganizationID, ConversationID: run.ConversationID, RunID: run.ID, NodeID: runNode.ID, Agent: agent, Instruction: instruction, Input: input, Scope: withAgentTools(node.Context, agent), ApprovalGranted: approvalGranted, OnProgress: func(delta string) error {
 		e.emitEvent(ctx, run.ID, &runNode.ID, "node.progress", map[string]any{"nodeKey": node.ID, "delta": truncateAgentText(delta, 4000)})
 		return nil
 	}})
@@ -819,6 +819,32 @@ func (e *AgentEngine) nodeNeedsApproval(ctx context.Context, run models.AgentRun
 	}
 	connection, err := e.app.loadRemoteAgentConnection(ctx, *agent.ConnectionID, run.UserID, run.OrganizationID)
 	return err != nil || !connection.TrustedReadOnly
+}
+
+// withAgentTools adds a native agent's own MCP servers and tools to a step's
+// scope, so the agent can use them in every run it takes part in. Agent tool
+// entries are server-qualified and only narrow the agent's own servers.
+func withAgentTools(scope models.AgentContextScope, agent models.Agent) models.AgentContextScope {
+	if agent.Kind != "native" || len(agent.Tools.MCPServerIDs) == 0 {
+		return scope
+	}
+	merged := scope
+	merged.MCPServerIDs = append([]uuid.UUID{}, scope.MCPServerIDs...)
+	merged.MCPTools = append([]string{}, scope.MCPTools...)
+	for _, id := range agent.Tools.MCPServerIDs {
+		merged.MCPServerIDs = appendUniqueUUID(merged.MCPServerIDs, id)
+	}
+	seen := map[string]bool{}
+	for _, entry := range merged.MCPTools {
+		seen[entry] = true
+	}
+	for _, entry := range agent.Tools.MCPTools {
+		if !seen[entry] {
+			seen[entry] = true
+			merged.MCPTools = append(merged.MCPTools, entry)
+		}
+	}
+	return merged
 }
 
 func (e *AgentEngine) executeAgent(ctx context.Context, request agentExecutionRequest) (agentExecutionResult, error) {
@@ -1274,7 +1300,7 @@ func (e *AgentEngine) loadAgent(ctx context.Context, id, userID, organizationID 
 		SELECT a.id, a.agent_kind, a.name, a.description, a.icon, a.visibility,
 		       v.id, v.version, v.instructions, v.endpoint_id, v.model,
 		       v.use_memory, v.deep_context, a.connection_id,
-		       a.delegation_agent_ids, COALESCE(c.agent_card, '{}'::jsonb),
+		       a.delegation_agent_ids, COALESCE(v.tool_scope, '{}'::jsonb), COALESCE(c.agent_card, '{}'::jsonb),
 		       COALESCE(c.agent_card->'capabilities', '{}'::jsonb),
 		       COALESCE(c.agent_card->'skills', '[]'::jsonb),
 		       CASE WHEN a.agent_kind = 'remote' AND (c.enabled IS FALSE OR c.id IS NULL) THEN 'disabled'
@@ -1294,8 +1320,8 @@ func scanAgent(scanner interface{ Scan(...any) error }) (models.Agent, error) {
 	var item models.Agent
 	var versionID, endpointID, connectionID sql.NullString
 	var version sql.NullInt64
-	var delegation, card, capabilities, skills []byte
-	if err := scanner.Scan(&item.ID, &item.Kind, &item.Name, &item.Description, &item.Icon, &item.Visibility, &versionID, &version, &item.Instructions, &endpointID, &item.Model, &item.UseMemory, &item.DeepContext, &connectionID, &delegation, &card, &capabilities, &skills, &item.Status, &item.CredentialConfigured, &item.CreatedAt, &item.UpdatedAt); err != nil {
+	var delegation, tools, card, capabilities, skills []byte
+	if err := scanner.Scan(&item.ID, &item.Kind, &item.Name, &item.Description, &item.Icon, &item.Visibility, &versionID, &version, &item.Instructions, &endpointID, &item.Model, &item.UseMemory, &item.DeepContext, &connectionID, &delegation, &tools, &card, &capabilities, &skills, &item.Status, &item.CredentialConfigured, &item.CreatedAt, &item.UpdatedAt); err != nil {
 		return item, err
 	}
 	item.VersionID = parseOptionalUUIDString(versionID.String)
@@ -1305,6 +1331,13 @@ func scanAgent(scanner interface{ Scan(...any) error }) (models.Agent, error) {
 	item.EndpointID = parseOptionalUUIDString(endpointID.String)
 	item.ConnectionID = parseOptionalUUIDString(connectionID.String)
 	_ = json.Unmarshal(delegation, &item.DelegationAgentIDs)
+	_ = json.Unmarshal(tools, &item.Tools)
+	if item.Tools.MCPServerIDs == nil {
+		item.Tools.MCPServerIDs = []uuid.UUID{}
+	}
+	if item.Tools.MCPTools == nil {
+		item.Tools.MCPTools = []string{}
+	}
 	item.AgentCard = json.RawMessage(card)
 	item.Capabilities = json.RawMessage(capabilities)
 	item.Skills = json.RawMessage(skills)

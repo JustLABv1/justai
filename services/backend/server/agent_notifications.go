@@ -21,6 +21,9 @@ import (
 const (
 	agentNotifyPerRun  = 5
 	agentNotifyPerHour = 30
+	// Long enough for a summary in a chat app such as Telegram (4096 characters a
+	// message); browser pushes shorten it further.
+	agentNotifyMessageMax = 3000
 )
 
 type agentNotifyOn struct {
@@ -37,7 +40,7 @@ func agentNotifyTool() provider.ToolDefinition {
 	return provider.ToolDefinition{
 		Name:        "notify_user",
 		Description: "Send the user a notification now: it appears in JustAI and, when they turned it on, as a browser push, e-mail or webhook, with a link to this run. Use it only when the instructions ask to be told about something and that condition is met, or for a result the user must not miss. Do not use it to report ordinary progress. Write in the user's language.",
-		Parameters:  json.RawMessage(`{"type":"object","properties":{"title":{"type":"string","minLength":1,"maxLength":120,"description":"Short headline."},"message":{"type":"string","minLength":1,"maxLength":1000,"description":"What the user should know."}},"required":["title","message"],"additionalProperties":false}`),
+		Parameters:  json.RawMessage(`{"type":"object","properties":{"title":{"type":"string","minLength":1,"maxLength":120,"description":"Short headline."},"message":{"type":"string","minLength":1,"maxLength":3000,"description":"What the user should know. A summary may use several short paragraphs."}},"required":["title","message"],"additionalProperties":false}`),
 	}
 }
 
@@ -66,7 +69,7 @@ func (a *App) agentNotifyUser(ctx context.Context, request agentExecutionRequest
 		DedupeKey:      fmt.Sprintf("agent_message:%s:%s", request.RunID, uuid.NewString()),
 		Link:           agentRunLink(request.RunID),
 		Topic:          truncateRunes(title, 120),
-		Message:        truncateRunes(message, 1000),
+		Message:        truncateRunes(message, agentNotifyMessageMax),
 		SessionTitle:   request.Agent.Name,
 	}
 	a.notify(ctx, event)
@@ -121,7 +124,7 @@ func (a *App) claimAgentRunEvents(ctx context.Context) []notificationEvent {
 		case status == "failed" && notifyOn.Failed:
 			event.Kind, event.Message = "agent_failed", truncateRunes(runError, 300)
 		case status == "completed" && notifyOn.Completed:
-			event.Kind, event.Message = "agent_completed", truncateRunes(strings.TrimSpace(summary), 300)
+			event.Kind, event.Message = "agent_completed", truncateRunes(strings.TrimSpace(summary), agentNotifyMessageMax)
 		default:
 			continue
 		}

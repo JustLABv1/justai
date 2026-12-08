@@ -15,6 +15,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/url"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -28,7 +29,7 @@ import (
 
 // Webhooks deliver a user's notifications to other tools: as signed JSON for their own
 // systems (n8n, Zapier, scripts), or as a ready message for Slack, Microsoft Teams
-// (Workflows), Mattermost and Discord.
+// (Workflows), Mattermost, Discord and Telegram.
 
 const (
 	webhookMaxPerUser = 5
@@ -37,7 +38,73 @@ const (
 	webhookTimeout     = 10 * time.Second
 )
 
-var webhookFormats = map[string]bool{"json": true, "slack": true, "mattermost": true, "teams": true, "discord": true}
+var webhookFormats = map[string]bool{"json": true, "slack": true, "mattermost": true, "teams": true, "discord": true, "telegram": true}
+
+// Telegram bots post to https://api.telegram.org/bot<token>/sendMessage. The chat
+// travels in the stored address as ?chat_id=, so the token and chat stay encrypted
+// together, and moves into the message body when it is sent.
+const (
+	telegramHost        = "api.telegram.org"
+	telegramMessageMax  = 4096
+	telegramChatIDLimit = 64
+)
+
+// checkTelegramTarget accepts only a bot's sendMessage address with a chat and
+// returns the address and the chat, which is safe to show; the token is not.
+func checkTelegramTarget(target string) (string, string, error) {
+	parsed, err := url.Parse(target)
+	invalid := errors.New("enter the bot token from @BotFather and a chat ID")
+	if err != nil || parsed.Scheme != "https" || parsed.Host != telegramHost || parsed.User != nil || parsed.Fragment != "" {
+		return "", "", invalid
+	}
+	token, ok := strings.CutPrefix(parsed.Path, "/bot")
+	token, ok2 := strings.CutSuffix(token, "/sendMessage")
+	if !ok || !ok2 || !telegramTokenPattern.MatchString(token) {
+		return "", "", invalid
+	}
+	query := parsed.Query()
+	chat := strings.TrimSpace(query.Get("chat_id"))
+	if len(query) != 1 || chat == "" || len(chat) > telegramChatIDLimit || !telegramChatPattern.MatchString(chat) {
+		return "", "", invalid
+	}
+	return target, chat, nil
+}
+
+// telegramText renders a message as Telegram HTML within the message limit.
+func telegramText(msg webhookMessage) string {
+	escape := strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;", "\"", "&quot;")
+	head := "<b>" + escape.Replace(msg.Title) + "</b>"
+	tail := ""
+	if msg.URL != "" {
+		label := msg.LinkLabel
+		if label == "" {
+			label = msg.URL
+		}
+		// Telegram only links web addresses it can open; a local address stays text.
+		if strings.HasPrefix(msg.URL, "https://") {
+			tail = "\n\n<a href=\"" + escape.Replace(msg.URL) + "\">" + escape.Replace(label) + "</a>"
+		} else {
+			tail = "\n\n" + escape.Replace(label) + ": " + escape.Replace(msg.URL)
+		}
+	}
+	body := ""
+	if msg.Body != "" {
+		room := telegramMessageMax - len([]rune(head)) - len([]rune(tail)) - 1
+		escaped := []rune(escape.Replace(msg.Body))
+		if len(escaped) > room {
+			cut := string(escaped[:max(room-1, 0)])
+			// Don't leave half an entity such as "&am".
+			if amp := strings.LastIndex(cut, "&"); amp > strings.LastIndex(cut, ";") {
+				cut = cut[:amp]
+			}
+			escaped = []rune(cut + "…")
+		}
+		if room > 1 {
+			body = "\n" + string(escaped)
+		}
+	}
+	return head + body + tail
+}
 
 // webhookMessage is what every format is built from.
 type webhookMessage struct {
@@ -83,6 +150,8 @@ func webhookPayload(format string, msg webhookMessage) ([]byte, error) {
 			card["actions"] = []map[string]any{{"type": "Action.OpenUrl", "title": msg.LinkLabel, "url": msg.URL}}
 		}
 		return marshalPlain(map[string]any{"type": "message", "attachments": []map[string]any{{"contentType": "application/vnd.microsoft.card.adaptive", "content": card}}})
+	case "telegram":
+		return marshalPlain(map[string]any{"text": telegramText(msg), "parse_mode": "HTML", "link_preview_options": map[string]any{"is_disabled": true}})
 	case "discord":
 		embed := map[string]any{"title": truncateRunes(msg.Title, 256), "description": truncateRunes(msg.Body, 4000)}
 		if msg.URL != "" {
@@ -130,6 +199,11 @@ func (a *App) postWebhook(ctx context.Context, format, target, secret string, ms
 	if err != nil {
 		return err
 	}
+	if format == "telegram" {
+		if target, body, err = telegramRequest(target, body); err != nil {
+			return err
+		}
+	}
 	request, err := http.NewRequestWithContext(ctx, http.MethodPost, target, bytes.NewReader(body))
 	if err != nil {
 		return errors.New("the webhook address is invalid")
@@ -159,6 +233,25 @@ func (a *App) postWebhook(ctx context.Context, format, target, secret string, ms
 		return fmt.Errorf("the webhook answered with HTTP %d", response.StatusCode)
 	}
 	return nil
+}
+
+// telegramRequest takes the chat out of a stored Telegram address and adds it to
+// the message, so the address the bot is called on carries only its token.
+func telegramRequest(target string, body []byte) (string, []byte, error) {
+	_, chat, err := checkTelegramTarget(target)
+	if err != nil {
+		return "", nil, errors.New("the Telegram bot settings are invalid; enter them again")
+	}
+	var payload map[string]any
+	if err := json.Unmarshal(body, &payload); err != nil {
+		return "", nil, err
+	}
+	payload["chat_id"] = chat
+	merged, err := marshalPlain(payload)
+	if err != nil {
+		return "", nil, err
+	}
+	return strings.SplitN(target, "?", 2)[0], merged, nil
 }
 
 type storedWebhook struct {
@@ -284,6 +377,19 @@ func (a *App) listWebhooks(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"webhooks": items, "max": webhookMaxPerUser})
 }
 
+// checkWebhookTargetFor validates an address for a format. A Telegram address is
+// only ever the bot API, and its hint names the chat rather than the host.
+func (a *App) checkWebhookTargetFor(format, raw string) (string, string, error) {
+	if format != "telegram" {
+		return a.checkWebhookTarget(raw)
+	}
+	target, chat, err := checkTelegramTarget(strings.TrimSpace(raw))
+	if err != nil {
+		return "", "", err
+	}
+	return target, "Chat " + chat, nil
+}
+
 // checkWebhookTarget validates an address the user entered.
 func (a *App) checkWebhookTarget(raw string) (string, string, error) {
 	target := strings.TrimSpace(raw)
@@ -309,10 +415,10 @@ func (a *App) createWebhook(c *gin.Context) {
 	}
 	name := strings.TrimSpace(request.Name)
 	if name == "" || len([]rune(name)) > 80 || !webhookFormats[request.Format] {
-		writeError(c, http.StatusBadRequest, fmt.Errorf("give a name of up to 80 characters and a format: json, slack, mattermost, teams or discord"))
+		writeError(c, http.StatusBadRequest, fmt.Errorf("give a name of up to 80 characters and a format: json, slack, mattermost, teams, discord or telegram"))
 		return
 	}
-	target, hint, err := a.checkWebhookTarget(request.URL)
+	target, hint, err := a.checkWebhookTargetFor(request.Format, request.URL)
 	if err != nil {
 		writeError(c, http.StatusBadRequest, err)
 		return
@@ -383,7 +489,12 @@ func (a *App) updateWebhook(c *gin.Context) {
 	var urlCiphertext []byte
 	var hint sql.NullString
 	if request.URL != nil {
-		target, host, err := a.checkWebhookTarget(*request.URL)
+		var format string
+		if err := a.DB.QueryRowContext(c, `SELECT format FROM notification_webhooks WHERE id = $1 AND user_id = $2`, id, principal.UserID).Scan(&format); err != nil {
+			writeError(c, http.StatusNotFound, fmt.Errorf("webhook not found"))
+			return
+		}
+		target, host, err := a.checkWebhookTargetFor(format, *request.URL)
 		if err != nil {
 			writeError(c, http.StatusBadRequest, err)
 			return
@@ -456,3 +567,8 @@ func (a *App) testWebhook(c *gin.Context) {
 	}
 	c.JSON(http.StatusOK, gin.H{"ok": true})
 }
+
+var (
+	telegramTokenPattern = regexp.MustCompile(`^[0-9]{5,16}:[A-Za-z0-9_-]{30,64}$`)
+	telegramChatPattern  = regexp.MustCompile(`^(-?[0-9]{1,20}|@[A-Za-z][A-Za-z0-9_]{4,31})$`)
+)

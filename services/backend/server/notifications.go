@@ -328,9 +328,12 @@ func (a *App) deliverNotification(ctx context.Context, recipient notificationRec
 			slog.Warn("notification e-mail failed", "notificationId", id, "error", err)
 		}
 	}
-	a.pushToUser(ctx, recipient.UserID, map[string]string{"title": title, "body": body, "url": link, "tag": id.String()})
+	// Push services cap a message at about 4 KB, encrypted.
+	a.pushToUser(ctx, recipient.UserID, map[string]string{"title": title, "body": truncateRunes(body, pushBodyMax), "url": link, "tag": id.String()})
 	a.deliverWebhooks(ctx, recipient.UserID, webhookMessage{ID: id.String(), Type: kind, Title: title, Body: body, URL: link, LinkLabel: linkLabel, CreatedAt: time.Now().UTC()})
 }
+
+const pushBodyMax = 500
 
 // pushToUser sends a message to every browser the user subscribed. It returns how
 // many browsers accepted it.

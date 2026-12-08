@@ -5353,8 +5353,8 @@ export const de = {
   "Last delivered {value0}": "Zuletzt zugestellt {value0}",
   "Not used yet": "Noch nicht verwendet",
   Webhooks: "Webhooks",
-  "Sends your notifications to other tools: Slack, Mattermost, Microsoft Teams, Discord, or as signed JSON to your own systems.":
-    "Schickt deine Benachrichtigungen an andere Dienste: Slack, Mattermost, Microsoft Teams, Discord oder als signiertes JSON an eigene Systeme.",
+  "Sends your notifications to other tools: Slack, Mattermost, Microsoft Teams, Discord, Telegram, or as signed JSON to your own systems.":
+    "Schickt deine Benachrichtigungen an andere Dienste: Slack, Mattermost, Microsoft Teams, Discord, Telegram oder als signiertes JSON an eigene Systeme.",
   "In Mattermost, open Integrations, Incoming Webhooks, add one for a channel and copy its URL (https://your-server/hooks/…).":
     "Öffne in Mattermost „Integrationen“ und dann „Eingehende Webhooks“, lege einen für einen Kanal an und kopiere seine URL (https://dein-server/hooks/…).",
   "Add webhook": "Webhook hinzufügen",
@@ -6118,4 +6118,18 @@ export const de = {
     "Die Aufgabe konnte nicht gestartet werden.",
   "{value0} steps in parallel": "{value0} Schritte parallel",
   "{value0} of {value1} returned": "{value0} von {value1} zurück",
+  "{value0} tools": "{value0} Tools",
+  "Personal server: only for private agents":
+    "Persönlicher Server: nur für private Agenten",
+  "The agent can use these tools in tasks, tests, delegations and routines. Anything that changes data waits for your approval first.":
+    "Der Agent kann diese Tools in Aufgaben, Tests, Delegationen und Routinen nutzen. Alles, was Daten verändert, wartet vorher auf deine Freigabe.",
+  "Connect an MCP server in the settings to give agents tools.":
+    "Verbinde in den Einstellungen einen MCP-Server, um Agenten Tools zu geben.",
+  "Create a bot with @BotFather and copy its token. Send your bot a message, then open https://api.telegram.org/bot<token>/getUpdates and copy chat.id. For a group or channel, add the bot there first.":
+    "Lege mit @BotFather einen Bot an und kopiere seinen Token. Schreib deinem Bot eine Nachricht, öffne dann https://api.telegram.org/bot<token>/getUpdates und kopiere chat.id. Für eine Gruppe oder einen Kanal füge den Bot dort zuerst hinzu.",
+  "Bot token": "Bot-Token",
+  "Chat ID": "Chat-ID",
+  "Stored encrypted and never shown again.":
+    "Wird verschlüsselt gespeichert und nicht wieder angezeigt.",
+  "e.g. 123456789 or @mychannel": "z. B. 123456789 oder @meinkanal",
 } as const

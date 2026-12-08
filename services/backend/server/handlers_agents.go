@@ -61,6 +61,10 @@ type agentRequest struct {
 	DeepContext        *bool    `json:"deepContext"`
 	ConnectionID       *string  `json:"connectionId"`
 	DelegationAgentIDs []string `json:"delegationAgentIds"`
+	Tools              *struct {
+		MCPServerIDs []string `json:"mcpServerIds"`
+		MCPTools     []string `json:"mcpTools"`
+	} `json:"tools"`
 }
 
 func (a *App) listAgentConnections(c *gin.Context) {
@@ -791,7 +795,7 @@ func (a *App) listAgents(c *gin.Context) {
 	rows, err := a.DB.QueryContext(c, `
 		SELECT a.id,a.agent_kind,a.name,a.description,a.icon,a.visibility,
 		       v.id,v.version,v.instructions,v.endpoint_id,v.model,v.use_memory,v.deep_context,
-		       a.connection_id,a.delegation_agent_ids,COALESCE(c.agent_card,'{}'::jsonb),
+		       a.connection_id,a.delegation_agent_ids,COALESCE(v.tool_scope,'{}'::jsonb),COALESCE(c.agent_card,'{}'::jsonb),
 		       COALESCE(c.agent_card->'capabilities','{}'::jsonb),COALESCE(c.agent_card->'skills','[]'::jsonb),
 		       CASE WHEN a.agent_kind='remote' AND (c.enabled IS FALSE OR c.id IS NULL) THEN 'disabled'
 		            WHEN a.agent_kind='remote' AND COALESCE(c.last_error,'')<>'' THEN 'degraded' ELSE 'ready' END,
@@ -1054,6 +1058,20 @@ func (a *App) createOrUpdateAgent(c *gin.Context, principal middleware.Principal
 		}
 	}
 	delegationRaw, _ := json.Marshal(delegation)
+	tools := models.AgentToolScope{MCPServerIDs: []uuid.UUID{}, MCPTools: []string{}}
+	if updating {
+		tools = current.Tools
+	}
+	if request.Tools != nil {
+		tools, err = a.validateAgentTools(c, kind, visibility, request.Tools.MCPServerIDs, request.Tools.MCPTools, principal.UserID, organizationID)
+		if err != nil {
+			return current, err
+		}
+	}
+	if kind != "native" {
+		tools = models.AgentToolScope{MCPServerIDs: []uuid.UUID{}, MCPTools: []string{}}
+	}
+	toolsRaw, _ := json.Marshal(tools)
 	transaction, err := a.DB.BeginTx(c, nil)
 	if err != nil {
 		return current, err
@@ -1063,7 +1081,7 @@ func (a *App) createOrUpdateAgent(c *gin.Context, principal middleware.Principal
 		if err := transaction.QueryRowContext(c, `INSERT INTO saved_assistants (user_id,organization_id,name,description,icon,visibility,current_version,agent_kind,connection_id,delegation_agent_ids) VALUES ($1,$2,$3,$4,$5,$6,1,$7,$8,$9) RETURNING id`, principal.UserID, organizationID, name, description, icon, visibility, kind, connectionID, delegationRaw).Scan(&id); err != nil {
 			return current, err
 		}
-		if _, err := transaction.ExecContext(c, `INSERT INTO saved_assistant_versions (assistant_id,version,instructions,endpoint_id,model,use_memory,deep_context,created_by) VALUES ($1,1,$2,$3,$4,$5,$6,$7)`, id, instructions, endpointID, model, useMemory, deepContext, principal.UserID); err != nil {
+		if _, err := transaction.ExecContext(c, `INSERT INTO saved_assistant_versions (assistant_id,version,instructions,endpoint_id,model,use_memory,deep_context,created_by,tool_scope) VALUES ($1,1,$2,$3,$4,$5,$6,$7,$8)`, id, instructions, endpointID, model, useMemory, deepContext, principal.UserID, toolsRaw); err != nil {
 			return current, err
 		}
 	} else {
@@ -1074,7 +1092,7 @@ func (a *App) createOrUpdateAgent(c *gin.Context, principal middleware.Principal
 		if _, err := transaction.ExecContext(c, `UPDATE saved_assistants SET name=$2,description=$3,icon=$4,visibility=$5,current_version=$6,agent_kind=$7,connection_id=$8,delegation_agent_ids=$9,updated_at=now() WHERE id=$1 AND organization_id=$10`, id, name, description, icon, visibility, version, kind, connectionID, delegationRaw, organizationID); err != nil {
 			return current, err
 		}
-		if _, err := transaction.ExecContext(c, `INSERT INTO saved_assistant_versions (assistant_id,version,instructions,endpoint_id,model,use_memory,deep_context,created_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`, id, version, instructions, endpointID, model, useMemory, deepContext, principal.UserID); err != nil {
+		if _, err := transaction.ExecContext(c, `INSERT INTO saved_assistant_versions (assistant_id,version,instructions,endpoint_id,model,use_memory,deep_context,created_by,tool_scope) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`, id, version, instructions, endpointID, model, useMemory, deepContext, principal.UserID, toolsRaw); err != nil {
 			return current, err
 		}
 	}
@@ -1082,6 +1100,55 @@ func (a *App) createOrUpdateAgent(c *gin.Context, principal middleware.Principal
 		return current, err
 	}
 	return a.AgentWorker.loadAgent(c, id, principal.UserID, organizationID, nil)
+}
+
+// validateAgentTools checks an agent's MCP grants: the servers must be
+// enabled and visible to the author, and a workspace agent may only use
+// workspace servers, since anyone in the workspace can run it. Tool entries
+// must name one of the granted servers.
+func (a *App) validateAgentTools(c *gin.Context, kind, visibility string, rawServers, rawTools []string, userID, organizationID uuid.UUID) (models.AgentToolScope, error) {
+	tools := models.AgentToolScope{MCPServerIDs: []uuid.UUID{}, MCPTools: []string{}}
+	if kind != "native" {
+		return tools, nil
+	}
+	if len(rawServers) > maxAgentContextItems {
+		return tools, fmt.Errorf("an agent cannot use more than %d MCP servers", maxAgentContextItems)
+	}
+	if len(rawTools) > maxAgentContextTools {
+		return tools, fmt.Errorf("an agent cannot be limited to more than %d MCP tools", maxAgentContextTools)
+	}
+	granted := map[string]bool{}
+	for _, raw := range rawServers {
+		id, err := uuid.Parse(strings.TrimSpace(raw))
+		if err != nil {
+			return tools, fmt.Errorf("invalid MCP server id")
+		}
+		if granted[id.String()] {
+			continue
+		}
+		var scopeType string
+		if err := a.DB.QueryRowContext(c, `SELECT scope_type FROM mcp_servers WHERE id=$1 AND enabled=TRUE AND ((scope_type='organization' AND scope_id=$2) OR (scope_type='user' AND scope_id=$3))`, id, organizationID, userID).Scan(&scopeType); err != nil {
+			return tools, fmt.Errorf("MCP server is not available")
+		}
+		if visibility == "workspace" && scopeType != "organization" {
+			return tools, fmt.Errorf("workspace agents can only use workspace MCP servers")
+		}
+		granted[id.String()] = true
+		tools.MCPServerIDs = append(tools.MCPServerIDs, id)
+	}
+	seen := map[string]bool{}
+	for _, raw := range rawTools {
+		entry := strings.TrimSpace(raw)
+		server, name, ok := strings.Cut(entry, ":")
+		if !ok || !granted[server] || strings.TrimSpace(name) == "" {
+			return tools, fmt.Errorf("MCP tool %q must belong to a selected server", entry)
+		}
+		if !seen[entry] {
+			seen[entry] = true
+			tools.MCPTools = append(tools.MCPTools, entry)
+		}
+	}
+	return tools, nil
 }
 
 func (a *App) authorizeAgentManage(c *gin.Context, id, userID, organizationID uuid.UUID) error {
