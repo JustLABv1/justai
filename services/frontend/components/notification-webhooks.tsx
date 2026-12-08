@@ -22,8 +22,10 @@ import {
 import { Switch } from "@/components/panelui/switch"
 import { api } from "@/lib/api"
 import { notifyError, notifySuccess } from "@/lib/feedback"
+import { telegramAddress } from "@/lib/telegram"
 
-type WebhookFormat = "slack" | "mattermost" | "teams" | "discord" | "json"
+type WebhookFormat =
+  "slack" | "mattermost" | "teams" | "discord" | "telegram" | "json"
 
 type Webhook = {
   id: string
@@ -45,6 +47,7 @@ const formatLabels: Record<WebhookFormat, string> = {
   mattermost: "Mattermost",
   teams: "Microsoft Teams",
   discord: "Discord",
+  telegram: "Telegram",
   json: "JSON (signed)",
 }
 
@@ -57,6 +60,8 @@ const formatHints: Record<WebhookFormat, string> = {
     "In a Teams channel, open Workflows, choose “Post to a channel when a webhook request is received” and copy the URL.",
   discord:
     "In Discord, open the channel settings, Integrations, Webhooks, create one and copy its URL.",
+  telegram:
+    "Create a bot with @BotFather and copy its token. Send your bot a message, then open https://api.telegram.org/bot<token>/getUpdates and copy chat.id. For a group or channel, add the bot there first.",
   json: "JustAI posts JSON to this address. Each request is signed: X-JustAI-Signature is sha256= followed by the HMAC-SHA256 of “timestamp.body” with your secret, and X-JustAI-Timestamp holds the timestamp.",
 }
 
@@ -192,7 +197,7 @@ export function NotificationWebhooks() {
         <Frame.Title>{t("Webhooks")}</Frame.Title>
         <Frame.Description>
           {t(
-            "Sends your notifications to other tools: Slack, Mattermost, Microsoft Teams, Discord, or as signed JSON to your own systems."
+            "Sends your notifications to other tools: Slack, Mattermost, Microsoft Teams, Discord, Telegram, or as signed JSON to your own systems."
           )}
         </Frame.Description>
         <Frame.Action>
@@ -294,10 +299,17 @@ function AddWebhookDialog({
   const [name, setName] = useState("")
   const [format, setFormat] = useState<WebhookFormat>("slack")
   const [url, setUrl] = useState("")
+  const [token, setToken] = useState("")
+  const [chat, setChat] = useState("")
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState("")
   const [secret, setSecret] = useState("")
   const [copied, setCopied] = useState(false)
+
+  const telegram = format === "telegram"
+  const ready = telegram
+    ? Boolean(token.trim() && chat.trim())
+    : Boolean(url.trim())
 
   const save = async () => {
     setSaving(true)
@@ -306,7 +318,7 @@ function AddWebhookDialog({
       const hook = await api.post<Webhook>("/api/v1/notifications/webhooks", {
         name: name.trim() || formatLabels[format],
         format,
-        url: url.trim(),
+        url: telegram ? telegramAddress(token, chat) : url.trim(),
       })
       onAdded({ ...hook, secret: undefined })
       if (hook.secret) setSecret(hook.secret)
@@ -381,16 +393,43 @@ function AddWebhookDialog({
                 </Select>
                 <Field.Description>{t(formatHints[format])}</Field.Description>
               </Field>
-              <Field disabled={saving}>
-                <Field.Label>{t("Webhook URL")}</Field.Label>
-                <Input
-                  autoComplete="off"
-                  onChange={(event) => setUrl(event.target.value)}
-                  placeholder="https://…"
-                  type="url"
-                  value={url}
-                />
-              </Field>
+              {telegram ? (
+                <>
+                  <Field disabled={saving}>
+                    <Field.Label>{t("Bot token")}</Field.Label>
+                    <Input
+                      autoComplete="off"
+                      onChange={(event) => setToken(event.target.value)}
+                      placeholder="123456789:AA…"
+                      type="password"
+                      value={token}
+                    />
+                    <Field.Description>
+                      {t("Stored encrypted and never shown again.")}
+                    </Field.Description>
+                  </Field>
+                  <Field disabled={saving}>
+                    <Field.Label>{t("Chat ID")}</Field.Label>
+                    <Input
+                      autoComplete="off"
+                      onChange={(event) => setChat(event.target.value)}
+                      placeholder={t("e.g. 123456789 or @mychannel")}
+                      value={chat}
+                    />
+                  </Field>
+                </>
+              ) : (
+                <Field disabled={saving}>
+                  <Field.Label>{t("Webhook URL")}</Field.Label>
+                  <Input
+                    autoComplete="off"
+                    onChange={(event) => setUrl(event.target.value)}
+                    placeholder="https://…"
+                    type="url"
+                    value={url}
+                  />
+                </Field>
+              )}
               <Field disabled={saving}>
                 <Field.Label>{t("Name")}</Field.Label>
                 <Input
@@ -417,7 +456,7 @@ function AddWebhookDialog({
                 {t("Cancel")}
               </Button>
               <Button
-                disabled={saving || !url.trim()}
+                disabled={saving || !ready}
                 loading={saving}
                 onClick={() => void save()}
               >

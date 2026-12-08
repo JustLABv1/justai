@@ -1133,6 +1133,7 @@ export function AgentsView({
         endpoints={endpoints}
         error={error}
         form={nativeForm}
+        mcpServers={mcpServers}
         onFormChange={setNativeForm}
         onOpenChange={setNativeOpen}
         onSave={() => void saveNative()}

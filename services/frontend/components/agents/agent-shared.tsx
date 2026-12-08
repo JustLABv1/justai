@@ -2,6 +2,7 @@
 
 import { RefreshCw } from "lucide-react"
 import type {
+  AgentTools,
   Agent,
   AgentConnection,
   AgentContextScope,
@@ -38,6 +39,7 @@ export type NativeAgentForm = {
   useMemory: boolean
   deepContext: boolean
   delegationAgentIds: string[]
+  tools: AgentTools
 }
 
 export type RemoteAgentForm = {
@@ -105,6 +107,7 @@ export const emptyNativeForm: NativeAgentForm = {
   useMemory: true,
   deepContext: false,
   delegationAgentIds: [],
+  tools: { mcpServerIds: [], mcpTools: [] },
 }
 
 export const emptyRemoteForm: RemoteAgentForm = {

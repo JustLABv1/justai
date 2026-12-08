@@ -2,9 +2,17 @@
 
 import Link from "next/link"
 import { type ReactNode, useCallback, useRef, useState } from "react"
-import { Brain, CircleDot, ExternalLink, Layers, Play } from "lucide-react"
+import {
+  Brain,
+  CircleDot,
+  ExternalLink,
+  Layers,
+  Play,
+  Plug,
+} from "lucide-react"
 
 import { AgentAvatar } from "@/components/agent-avatar"
+import { MCPToolPicker } from "@/components/agent-context-pickers"
 import {
   type NativeAgentForm,
   visibilityLabel,
@@ -41,6 +49,7 @@ import type {
   AgentRun,
   AgentRunEvent,
   Endpoint,
+  MCPServer,
 } from "@/lib/types"
 import { cn } from "@/lib/utils"
 
@@ -59,6 +68,10 @@ export function nativeFormFromAgent(agent: Agent): NativeAgentForm {
     useMemory: agent.useMemory,
     deepContext: agent.deepContext,
     delegationAgentIds: agent.delegationAgentIds ?? [],
+    tools: {
+      mcpServerIds: agent.tools?.mcpServerIds ?? [],
+      mcpTools: agent.tools?.mcpTools ?? [],
+    },
   }
 }
 
@@ -67,12 +80,21 @@ function sameForm(left: NativeAgentForm, right: NativeAgentForm) {
     JSON.stringify({
       ...left,
       delegationAgentIds: [...left.delegationAgentIds].sort(),
+      tools: sortedTools(left),
     }) ===
     JSON.stringify({
       ...right,
       delegationAgentIds: [...right.delegationAgentIds].sort(),
+      tools: sortedTools(right),
     })
   )
+}
+
+function sortedTools(form: NativeAgentForm) {
+  return {
+    mcpServerIds: [...form.tools.mcpServerIds].sort(),
+    mcpTools: [...form.tools.mcpTools].sort(),
+  }
 }
 
 /**
@@ -88,6 +110,7 @@ export function AgentBuilder({
   onFormChange,
   agents,
   endpoints,
+  mcpServers,
   saving,
   error,
   onSave,
@@ -100,6 +123,7 @@ export function AgentBuilder({
   onFormChange: (form: NativeAgentForm) => void
   agents: Agent[]
   endpoints: Endpoint[]
+  mcpServers: MCPServer[]
   saving: boolean
   error: string
   onSave: () => void
@@ -175,6 +199,7 @@ export function AgentBuilder({
                     agent={agent}
                     agents={agents}
                     endpoints={endpoints}
+                    mcpServers={mcpServers}
                     form={form}
                     onFormChange={onFormChange}
                   />
@@ -277,6 +302,7 @@ function ToggleTile({
   title,
   description,
   checked,
+  disabled = false,
   onCheckedChange,
 }: {
   id: string
@@ -284,6 +310,7 @@ function ToggleTile({
   title: string
   description: string
   checked: boolean
+  disabled?: boolean
   onCheckedChange: (checked: boolean) => void
 }) {
   return (
@@ -309,7 +336,12 @@ function ToggleTile({
           {description}
         </span>
       </label>
-      <Switch checked={checked} id={id} onCheckedChange={onCheckedChange} />
+      <Switch
+        checked={checked}
+        disabled={disabled}
+        id={id}
+        onCheckedChange={onCheckedChange}
+      />
     </div>
   )
 }
@@ -318,12 +350,14 @@ function Configure({
   agent,
   agents,
   endpoints,
+  mcpServers,
   form,
   onFormChange,
 }: {
   agent: Agent | null
   agents: Agent[]
   endpoints: Endpoint[]
+  mcpServers: MCPServer[]
   form: NativeAgentForm
   onFormChange: (form: NativeAgentForm) => void
 }) {
@@ -336,6 +370,27 @@ function Configure({
   const delegates = agents.filter((item) => item.id !== agent?.id)
   const capabilitiesOn = [form.useMemory, form.deepContext].filter(Boolean)
   const number = (value: number) => value.toLocaleString(locale)
+  // Agents run with workspace and personal servers. Disabled ones can't
+  // run; keep showing one the agent already has so it can be removed.
+  const servers = mcpServers.filter(
+    (server) =>
+      (server.scopeType === "organization" || server.scopeType === "user") &&
+      (server.enabled || form.tools.mcpServerIds.includes(server.id))
+  )
+  const toggleServer = (id: string, checked: boolean) =>
+    update({
+      tools: checked
+        ? {
+            ...form.tools,
+            mcpServerIds: [...form.tools.mcpServerIds, id],
+          }
+        : {
+            mcpServerIds: form.tools.mcpServerIds.filter((item) => item !== id),
+            mcpTools: form.tools.mcpTools.filter(
+              (entry) => !entry.startsWith(`${id}:`)
+            ),
+          },
+    })
 
   return (
     <>
@@ -489,6 +544,86 @@ function Configure({
             title={t("Deep context")}
           />
         </div>
+      </Section>
+
+      <Section
+        aside={
+          servers.length
+            ? t("{value0} of {value1} on", {
+                value0: servers.filter((server) =>
+                  form.tools.mcpServerIds.includes(server.id)
+                ).length,
+                value1: servers.length,
+              })
+            : undefined
+        }
+        title={t("Tools")}
+      >
+        {servers.length ? (
+          <>
+            <div className="grid sm:grid-cols-2 sm:gap-x-8">
+              {servers.map((server) => {
+                const personal = server.scopeType === "user"
+                const blocked =
+                  (personal && form.visibility === "workspace") ||
+                  !server.enabled
+                const checked = form.tools.mcpServerIds.includes(server.id)
+                return (
+                  <ToggleTile
+                    checked={checked}
+                    description={
+                      !server.enabled
+                        ? t("Disabled")
+                        : personal && form.visibility === "workspace"
+                          ? t("Personal server: only for private agents")
+                          : server.toolCount
+                            ? t("{value0} tools", { value0: server.toolCount })
+                            : t(personal ? "Personal" : "Workspace")
+                    }
+                    disabled={blocked && !checked}
+                    icon={
+                      server.iconUrl ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          alt=""
+                          className="size-5 rounded"
+                          src={server.iconUrl}
+                        />
+                      ) : (
+                        <Plug aria-hidden="true" />
+                      )
+                    }
+                    id={`builder-mcp-${server.id}`}
+                    key={server.id}
+                    onCheckedChange={(next) => toggleServer(server.id, next)}
+                    title={server.name}
+                  />
+                )
+              })}
+            </div>
+            {servers
+              .filter((server) => form.tools.mcpServerIds.includes(server.id))
+              .map((server) => (
+                <MCPToolPicker
+                  key={server.id}
+                  onChange={(mcpTools) =>
+                    update({ tools: { ...form.tools, mcpTools } })
+                  }
+                  server={server}
+                  value={form.tools.mcpTools}
+                />
+              ))}
+            <p className="text-xs text-muted-foreground">
+              {t(
+                "The agent can use these tools in tasks, tests, delegations and routines. Anything that changes data waits for your approval first."
+              )}
+            </p>
+          </>
+        ) : (
+          <p className="text-sm text-muted-foreground">
+            {t("Connect an MCP server in the settings to give agents tools.")}
+          </p>
+        )}
       </Section>
 
       <Section
