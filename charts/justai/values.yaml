@@ -131,6 +131,27 @@ backend:
     requests:
       cpu: 100m
       memory: 256Mi
+  # Horizontal scaling. Several backend replicas need shared transcription
+  # media storage: config.transcription.storageDriver=s3, or an uploads volume
+  # with ReadWriteMany access. The chart refuses other multi-replica setups.
+  # Live events reach viewers on every replica via Postgres LISTEN/NOTIFY, and
+  # each live stream source is captured by exactly one replica (DB lease).
+  autoscaling:
+    enabled: false
+    minReplicas: 2
+    maxReplicas: 4
+    targetCPUUtilizationPercentage: 75
+    # Optional; leave empty to scale on CPU only.
+    targetMemoryUtilizationPercentage: ""
+    # Native HorizontalPodAutoscaler behavior (scaleUp/scaleDown policies).
+    behavior: {}
+  podDisruptionBudget:
+    enabled: false
+    maxUnavailable: 1
+  # Prefer placing replicas on different nodes (soft constraint).
+  spreadAcrossNodes: true
+  # Additional native topologySpreadConstraints for this workload.
+  topologySpreadConstraints: []
 
 frontend:
   replicaCount: 1
@@ -153,6 +174,23 @@ frontend:
     requests:
       cpu: 100m
       memory: 256Mi
+  # The frontend is stateless and scales without further requirements.
+  autoscaling:
+    enabled: false
+    minReplicas: 2
+    maxReplicas: 4
+    targetCPUUtilizationPercentage: 75
+    # Optional; leave empty to scale on CPU only.
+    targetMemoryUtilizationPercentage: ""
+    # Native HorizontalPodAutoscaler behavior (scaleUp/scaleDown policies).
+    behavior: {}
+  podDisruptionBudget:
+    enabled: false
+    maxUnavailable: 1
+  # Prefer placing replicas on different nodes (soft constraint).
+  spreadAcrossNodes: true
+  # Additional native topologySpreadConstraints for this workload.
+  topologySpreadConstraints: []
 
 # Speaker diarization is an optional, heavyweight service. It downloads a
 # gated Hugging Face model on first start and should only be enabled for
@@ -428,9 +466,11 @@ meetingBot:
 ingress:
   enabled: true
   className: ""
-  # SSE and its corresponding HTTP audio/control uploads keep in-memory
-  # realtime state on one backend replica. These ingress-nginx annotations
-  # preserve that affinity when the backend is scaled horizontally.
+  # A browser's realtime capture (SSE plus its HTTP audio/control uploads),
+  # SSE resume tokens and backup uploads keep per-connection state on one
+  # backend replica. These ingress-nginx annotations pin a browser to one
+  # replica when the backend is scaled horizontally. With another ingress
+  # controller, configure equivalent cookie-based session affinity.
   annotations:
     nginx.ingress.kubernetes.io/affinity: cookie
     nginx.ingress.kubernetes.io/proxy-body-size: "20m"
@@ -453,6 +493,10 @@ uploads:
   persistence:
     enabled: false
     storageClassName: ""
+    # Use ReadWriteMany for local transcription storage with several backend
+    # replicas (or switch to S3 storage).
+    accessModes:
+      - ReadWriteOnce
     size: 10Gi
 
 postgresql:

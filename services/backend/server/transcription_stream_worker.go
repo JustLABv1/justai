@@ -97,7 +97,18 @@ func (m *TranscriptionManager) startConfiguredStreamSources(ctx context.Context)
 
 func (m *TranscriptionManager) startStreamSource(sessionID, sourceID uuid.UUID) {
 	m.mu.Lock()
+	_, running := m.streamCancels[sourceID]
+	m.mu.Unlock()
+	if running {
+		return
+	}
+	// Every replica schedules stream sources; only the lease holder captures.
+	if !m.claimStreamSourceLease(sourceID) {
+		return
+	}
+	m.mu.Lock()
 	if _, running := m.streamCancels[sourceID]; running {
+		// Started concurrently by this replica, which also holds the lease.
 		m.mu.Unlock()
 		return
 	}
@@ -110,7 +121,12 @@ func (m *TranscriptionManager) startStreamSource(sessionID, sourceID uuid.UUID) 
 	m.mu.Unlock()
 
 	go func() {
+		leaseDone := make(chan struct{})
+		go m.keepStreamSourceLease(ctx, sourceID, cancel, leaseDone)
 		defer func() {
+			cancel()
+			<-leaseDone
+			m.releaseStreamSourceLease(sourceID)
 			m.mu.Lock()
 			delete(m.streamCancels, sourceID)
 			m.mu.Unlock()

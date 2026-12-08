@@ -97,6 +97,38 @@ For Kubernetes, provide a Secret containing `database-url`, `jwt-secret`, and
 `encryption-key`, then install `charts/justai`. Set
 `postgresql.enabled=true` only when using the bundled pgvector database.
 
+### Scaling on Kubernetes
+
+The frontend holds no state; raise `frontend.replicaCount` or enable
+`frontend.autoscaling`. The backend runs with several replicas as well:
+
+- Transcription media must be shared. Use
+  `config.transcription.storageDriver=s3`, or local storage on an uploads volume
+  with `uploads.persistence.accessModes: [ReadWriteMany]`. The chart refuses a
+  multi-replica backend on an `emptyDir` or `ReadWriteOnce` volume.
+- Keep cookie-based session affinity on the ingress (the chart's ingress-nginx
+  defaults do this). A browser's capture stream, SSE resume tokens and backup
+  uploads stay on the replica that started them.
+- Background jobs claim work in PostgreSQL, each live stream source is captured
+  by exactly one replica under a renewable lease, and live transcription events
+  reach viewers on every replica via PostgreSQL `LISTEN/NOTIFY`. No additional
+  message broker is needed.
+
+```yaml
+backend:
+  autoscaling: { enabled: true, minReplicas: 2, maxReplicas: 4 }
+  podDisruptionBudget: { enabled: true }
+frontend:
+  autoscaling: { enabled: true, minReplicas: 2, maxReplicas: 4 }
+  podDisruptionBudget: { enabled: true }
+config:
+  transcription:
+    storageDriver: s3
+```
+
+Each backend replica opens up to 12 database connections plus one listener
+connection; size PostgreSQL's `max_connections` for the maximum replica count.
+
 ## Product boundaries
 
 - Provider keys and MCP credentials are encrypted and stay in the Go backend.

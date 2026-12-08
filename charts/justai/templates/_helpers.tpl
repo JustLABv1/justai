@@ -321,3 +321,67 @@ app.kubernetes.io/instance: {{ .Release.Name }}
       key: {{ include "justai.secretRefKey" (dict "root" . "ref" "metricsToken") | quote }}
 {{- end }}
 {{- end }}
+
+{{/* The largest number of backend processes the release can run at once. */}}
+{{- define "justai.backendMaxReplicas" -}}
+{{- if eq .Values.deploymentMode "monolith" -}}
+{{- .Values.replicaCount | int -}}
+{{- else if .Values.backend.autoscaling.enabled -}}
+{{- .Values.backend.autoscaling.maxReplicas | int -}}
+{{- else -}}
+{{- .Values.backend.replicaCount | int -}}
+{{- end -}}
+{{- end }}
+
+{{- define "justai.validateAutoscaling" -}}
+{{- $name := .name -}}
+{{- $a := .autoscaling -}}
+{{- if $a.enabled -}}
+{{- if lt (int $a.minReplicas) 1 -}}
+{{- fail (printf "%s.autoscaling.minReplicas must be at least 1" $name) -}}
+{{- end -}}
+{{- if lt (int $a.maxReplicas) (int $a.minReplicas) -}}
+{{- fail (printf "%s.autoscaling.maxReplicas must not be below minReplicas" $name) -}}
+{{- end -}}
+{{- if and (not $a.targetCPUUtilizationPercentage) (not $a.targetMemoryUtilizationPercentage) -}}
+{{- fail (printf "%s.autoscaling needs targetCPUUtilizationPercentage or targetMemoryUtilizationPercentage" $name) -}}
+{{- end -}}
+{{- end -}}
+{{- end }}
+
+{{/*
+Several backend replicas must share transcription media. Local storage on an
+emptyDir or a ReadWriteOnce volume would split recordings across pods.
+*/}}
+{{- define "justai.validateScaling" -}}
+{{- include "justai.validateAutoscaling" (dict "name" "backend" "autoscaling" .Values.backend.autoscaling) -}}
+{{- include "justai.validateAutoscaling" (dict "name" "frontend" "autoscaling" .Values.frontend.autoscaling) -}}
+{{- if and (eq .Values.deploymentMode "monolith") (or .Values.backend.autoscaling.enabled .Values.frontend.autoscaling.enabled) -}}
+{{- fail "autoscaling is only supported with deploymentMode=microservices; set replicaCount for the monolith" -}}
+{{- end -}}
+{{- if and (gt (include "justai.backendMaxReplicas" . | int) 1) (eq (lower .Values.config.transcription.storageDriver) "local") -}}
+{{- if not .Values.uploads.persistence.enabled -}}
+{{- fail "several backend replicas cannot share local transcription storage on an emptyDir; set config.transcription.storageDriver=s3 or enable uploads.persistence with accessModes [ReadWriteMany]" -}}
+{{- end -}}
+{{- if not (has "ReadWriteMany" (.Values.uploads.persistence.accessModes | default list)) -}}
+{{- fail "several backend replicas need shared transcription storage; set config.transcription.storageDriver=s3 or uploads.persistence.accessModes to [ReadWriteMany]" -}}
+{{- end -}}
+{{- end -}}
+{{- end }}
+
+{{/* Topology spread for a scalable workload: a soft per-node spread plus custom constraints. */}}
+{{- define "justai.topologySpread" -}}
+{{- $component := .component -}}
+{{- $values := .values -}}
+{{- $root := .root -}}
+{{- $constraints := list -}}
+{{- if $values.spreadAcrossNodes -}}
+{{- $selector := merge (dict "app.kubernetes.io/component" $component) (include "justai.selectorLabels" $root | fromYaml) -}}
+{{- $constraints = append $constraints (dict "maxSkew" 1 "topologyKey" "kubernetes.io/hostname" "whenUnsatisfiable" "ScheduleAnyway" "labelSelector" (dict "matchLabels" $selector)) -}}
+{{- end -}}
+{{- $constraints = concat $constraints ($values.topologySpreadConstraints | default list) -}}
+{{- if $constraints }}
+topologySpreadConstraints:
+  {{- toYaml $constraints | nindent 2 }}
+{{- end }}
+{{- end }}

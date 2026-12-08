@@ -3,6 +3,7 @@
 {{- include "justai.validateStreamRelays" . -}}
 {{- include "justai.validateCodeRunner" . -}}
 {{- include "justai.validateMeetingBot" . -}}
+{{- include "justai.validateScaling" . -}}
 {{- $root := . -}}
 {{- $databaseURLName := include "justai.secretRefName" (dict "root" . "ref" "databaseURL") -}}
 {{- $databaseURLKey := include "justai.secretRefKey" (dict "root" . "ref" "databaseURL") -}}
@@ -222,7 +223,9 @@ metadata:
     {{- include "justai.labels" . | nindent 4 }}
     app.kubernetes.io/component: backend
 spec:
+  {{- if not .Values.backend.autoscaling.enabled }}
   replicas: {{ .Values.backend.replicaCount }}
+  {{- end }}
   selector:
     matchLabels:
       {{- include "justai.selectorLabels" . | nindent 6 }}
@@ -367,6 +370,7 @@ spec:
                 path: ca.crt
           {{- end }}
         {{- end }}
+      {{- include "justai.topologySpread" (dict "root" . "component" "backend" "values" .Values.backend) | nindent 6 }}
       {{- with .Values.nodeSelector }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}
@@ -388,7 +392,9 @@ metadata:
     {{- include "justai.labels" . | nindent 4 }}
     app.kubernetes.io/component: frontend
 spec:
+  {{- if not .Values.frontend.autoscaling.enabled }}
   replicas: {{ .Values.frontend.replicaCount }}
+  {{- end }}
   selector:
     matchLabels:
       {{- include "justai.selectorLabels" . | nindent 6 }}
@@ -476,6 +482,7 @@ spec:
                 path: ca.crt
           {{- end }}
       {{- end }}
+      {{- include "justai.topologySpread" (dict "root" . "component" "frontend" "values" .Values.frontend) | nindent 6 }}
       {{- with .Values.nodeSelector }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}
