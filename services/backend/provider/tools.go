@@ -63,12 +63,26 @@ func SupportsToolCalling(endpoint Endpoint) bool {
 		}
 		return true
 	}
+	if endpoint.ProviderType == ChatGPTProviderType {
+		// The ChatGPT plan route accepts function tools; an explicit false flag
+		// is still an opt-out.
+		if enabled, declared := endpoint.Capabilities["tool-calling"]; declared {
+			return enabled
+		}
+		return true
+	}
 	return endpoint.ProviderType == "openai-compatible" && endpoint.Capabilities["tool-calling"]
 }
 
 // StreamChatWithTools streams an OpenAI Chat Completions response and
 // normalizes streamed text and tool calls for the server turn runner.
 func StreamChatWithTools(ctx context.Context, endpoint Endpoint, options ToolChatOptions, onEvent func(ToolChatEvent) error) error {
+	if endpoint.ProviderType == ChatGPTProviderType {
+		if !SupportsToolCalling(endpoint) {
+			return fmt.Errorf("provider %s does not expose compatible tool calling", endpoint.ProviderType)
+		}
+		return streamChatGPTResponses(ctx, endpoint, options, onEvent, true)
+	}
 	delivered := false
 	err := streamChatWithToolsOnce(ctx, endpoint, options, func(event ToolChatEvent) error {
 		delivered = true

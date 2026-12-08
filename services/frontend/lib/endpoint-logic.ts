@@ -60,6 +60,11 @@ export type ProviderDetails = {
   baseUrl: string
   capabilities: string[]
   endpointKinds: EndpointKind[]
+  /** A hosted API at a fixed address: the base URL is an advanced override. */
+  hosted?: boolean
+  /** Where people create an API key for this provider. */
+  apiKeyUrl?: string
+  keyPlaceholder?: string
 }
 
 export const defaults: EndpointForm = {
@@ -113,7 +118,8 @@ export function timeoutForProvider(
 export const providerDetails: Record<string, ProviderDetails> = {
   openai: {
     label: "OpenAI",
-    description: "Native Chat Completions and Realtime transcription.",
+    description:
+      "GPT models, images, transcription and speech through the OpenAI API.",
     baseUrl: "https://api.openai.com/v1",
     capabilities: [
       "chat",
@@ -127,11 +133,17 @@ export const providerDetails: Record<string, ProviderDetails> = {
       "tts",
     ],
     endpointKinds: ["llm", "diarization"],
+    hosted: true,
+    apiKeyUrl: "https://platform.openai.com/api-keys",
+    keyPlaceholder: "sk-…",
   },
   gemini: {
     label: "Google Gemini",
-    description: "Native Gemini generateContent endpoint.",
+    description: "Gemini models through the Google AI API.",
     baseUrl: "https://generativelanguage.googleapis.com",
+    hosted: true,
+    apiKeyUrl: "https://aistudio.google.com/apikey",
+    keyPlaceholder: "AIza…",
     capabilities: [
       "chat",
       "vision",
@@ -144,14 +156,17 @@ export const providerDetails: Record<string, ProviderDetails> = {
   },
   anthropic: {
     label: "Anthropic",
-    description: "Native Messages API endpoint.",
+    description: "Claude models through the Anthropic API.",
     baseUrl: "https://api.anthropic.com",
+    hosted: true,
+    apiKeyUrl: "https://console.anthropic.com/settings/keys",
+    keyPlaceholder: "sk-ant-…",
     capabilities: ["chat", "vision"],
     endpointKinds: ["llm"],
   },
   ollama: {
     label: "Ollama",
-    description: "Local Ollama chat and embedding models.",
+    description: "Models running locally in Ollama, including embeddings.",
     baseUrl: "http://localhost:11434",
     capabilities: ["chat", "vision", "embeddings"],
     endpointKinds: ["llm"],
@@ -181,6 +196,14 @@ export const providerDetails: Record<string, ProviderDetails> = {
     capabilities: ["diarization"],
     endpointKinds: ["diarization"],
   },
+  chatgpt: {
+    label: "ChatGPT plan",
+    description:
+      "Your own ChatGPT plan instead of an API key: chat, images and tools, only for you.",
+    baseUrl: "https://api.openai.com/v1",
+    capabilities: ["chat", "vision", "tool-calling"],
+    endpointKinds: ["llm"],
+  },
   mock: {
     label: "JustAI demo",
     description: "A local response stream for exploring the UI.",
@@ -190,14 +213,60 @@ export const providerDetails: Record<string, ProviderDetails> = {
   },
 }
 
+/** The order providers are offered in: hosted services, then self-hosted ones. */
+export const providerOrder = [
+  "openai",
+  "anthropic",
+  "gemini",
+  "chatgpt",
+  "ollama",
+  "openai-compatible",
+  "pyannote",
+  "mock",
+]
+
+export function sortProviders(providers: SupportedProvider[]) {
+  const rank = (id: string) => {
+    const index = providerOrder.indexOf(id)
+    return index === -1 ? providerOrder.length : index
+  }
+  return [...providers].sort((left, right) => rank(left.id) - rank(right.id))
+}
+
+const capabilityHighlights: [string[], string][] = [
+  [["chat"], "Chat"],
+  [["vision"], "Images"],
+  [["tool-calling"], "Tools"],
+  [["embeddings"], "Embeddings"],
+  [
+    ["transcription", "realtime-transcription", "chunked-transcription"],
+    "Transcription",
+  ],
+  [["tts"], "Speech"],
+  [["diarization"], "Speakers"],
+]
+
+/** Short labels for what a provider can do, for provider cards. */
+export function providerHighlights(capabilities: string[], limit = 4) {
+  const labels = capabilityHighlights
+    .filter(([ids]) => ids.some((id) => capabilities.includes(id)))
+    .map(([, label]) => label)
+  return labels.length > limit
+    ? [...labels.slice(0, limit), `+${labels.length - limit}`]
+    : labels
+}
+
+// The ChatGPT plan is opt-in, so it is offered only when the server lists it.
 export const fallbackSupportedProviders: SupportedProvider[] = Object.entries(
   providerDetails
-).map(([id, details]) => ({
-  id,
-  name: details.label,
-  capabilities: details.capabilities,
-  endpointKinds: details.endpointKinds,
-}))
+)
+  .filter(([id]) => id !== "chatgpt")
+  .map(([id, details]) => ({
+    id,
+    name: details.label,
+    capabilities: details.capabilities,
+    endpointKinds: details.endpointKinds,
+  }))
 
 export function isWhisperGateway(providerType: string, model: string) {
   return providerType === "openai-compatible" && /whisper/i.test(model)

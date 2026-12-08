@@ -40,6 +40,9 @@ type Endpoint struct {
 	// persisted with endpoint settings, so an endpoint administrator cannot use
 	// it as an SSRF bypass.
 	AllowPrivate bool
+	// ChatGPTPlan, when set on a ChatGPT plan endpoint, receives the tokens
+	// each request used and whether the plan's usage limit stopped it.
+	ChatGPTPlan func(ChatGPTPlanEvent)
 }
 
 type Message struct {
@@ -121,6 +124,8 @@ func StreamChat(ctx context.Context, endpoint Endpoint, options ChatOptions, onD
 			})
 		}
 		return err
+	case ChatGPTProviderType:
+		return streamChatGPT(ctx, endpoint, options, onDelta)
 	case "ollama":
 		return streamOllama(ctx, endpoint, options, onDelta)
 	case "gemini":

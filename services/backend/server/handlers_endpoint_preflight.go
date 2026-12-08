@@ -31,6 +31,12 @@ func (a *App) preflightEndpoint(c *gin.Context) {
 		return
 	}
 	input.Credential = strings.TrimSpace(input.Credential)
+	// A new ChatGPT sign-in arrives as a flow handle; remember it before the
+	// stored credential is hydrated below.
+	chatGPTHandle := ""
+	if _, ok := parseChatGPTFlowHandle(input.Credential); ok {
+		chatGPTHandle = input.Credential
+	}
 
 	principal, _ := middleware.GetPrincipal(c)
 	organizationID, _ := middleware.GetOrganizationID(c)
@@ -118,6 +124,28 @@ func (a *App) preflightEndpoint(c *gin.Context) {
 		AllowPrivate:       a.Config.AllowPrivate,
 	}
 	c.Header("Cache-Control", "no-store")
+	if input.ProviderType == provider.ChatGPTProviderType {
+		token, err := a.preflightChatGPTToken(c, principal, input, chatGPTHandle)
+		if err != nil {
+			status := chatGPTErrorStatus(err)
+			if status >= http.StatusInternalServerError {
+				writeError(c, status, err)
+				return
+			}
+			c.JSON(http.StatusOK, gin.H{
+				"ok":           false,
+				"endpointKind": input.EndpointKind,
+				"providerType": input.ProviderType,
+				"models":       []provider.ChatModel{},
+				"checks": gin.H{
+					"connection": endpointPreflightCheck{OK: false, Message: safePreflightMessage(err)},
+				},
+			})
+			return
+		}
+		endpoint.Credential = token
+		endpoint.AllowPrivate = false
+	}
 
 	probeContext, cancel := context.WithTimeout(c, 30*time.Second)
 	defer cancel()
@@ -246,4 +274,19 @@ func modelCheckMessage(providerType string, count int) string {
 		suffix = ""
 	}
 	return fmt.Sprintf("Found %d available model%s.", count, suffix)
+}
+
+// preflightChatGPTToken resolves the access token for checking a ChatGPT
+// endpoint: a sign-in that is about to be saved, or the endpoint's stored one.
+func (a *App) preflightChatGPTToken(c *gin.Context, principal middleware.Principal, input endpointPreflightRequest, handle string) (string, error) {
+	if !a.platformCapabilityEnabled(c, "chatgpt") {
+		return "", errChatGPTDisabled
+	}
+	if handle != "" {
+		return a.chatGPTFlowAccessToken(c, principal.UserID, handle)
+	}
+	if id, err := uuid.Parse(input.EndpointID); err == nil {
+		return a.chatGPTEndpointAccessToken(c, id)
+	}
+	return "", publicError("chatgpt_sign_in_required", "Sign in with ChatGPT to check this endpoint.")
 }

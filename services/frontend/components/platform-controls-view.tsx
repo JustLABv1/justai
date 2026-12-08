@@ -91,6 +91,11 @@ export function PlatformControlsView({
       "Bundestag",
       "Past sittings from the official plenary protocols, debate search, matching recorded sittings with their protocols, and topic subscriptions. Fetches public data from bundestag.de while enabled.",
     ],
+    [
+      "chatgptEnabled",
+      "ChatGPT plan",
+      "Let people connect their own ChatGPT plan as a personal model endpoint through Sign in with ChatGPT. Turning this off stops all ChatGPT endpoints without deleting them.",
+    ],
   ]
   return (
     <div className="flex flex-col gap-5">
@@ -125,7 +130,7 @@ export function PlatformControlsView({
           title: "Optional modules",
           description:
             "Features for particular uses. They are off until you turn them on.",
-          keys: ["bundestagEnabled"],
+          keys: ["bundestagEnabled", "chatgptEnabled"],
         },
       ].map((group) => (
         <Frame key={group.title}>
@@ -205,7 +210,9 @@ export function PlatformControlsView({
               <Switch
                 size="sm"
                 checked={settings.maintenanceEnabled}
-                disabled={savingControl !== null || savingMaintenance || linksInvalid}
+                disabled={
+                  savingControl !== null || savingMaintenance || linksInvalid
+                }
                 pending={savingMaintenance}
                 id="platform-control-maintenanceEnabled"
                 aria-describedby="platform-control-maintenanceEnabled-description"
@@ -223,7 +230,10 @@ export function PlatformControlsView({
                   placeholder={t("We’ll be right back")}
                   value={settings.maintenanceTitle}
                   onChange={(event) =>
-                    onChange({ ...settings, maintenanceTitle: event.target.value })
+                    onChange({
+                      ...settings,
+                      maintenanceTitle: event.target.value,
+                    })
                   }
                 />
               </Field>
@@ -244,9 +254,7 @@ export function PlatformControlsView({
                   value={settings.maintenanceMessage}
                 />
                 <Field.Description>
-                  {t(
-                    "Also shown to anyone who hits a disabled capability."
-                  )}
+                  {t("Also shown to anyone who hits a disabled capability.")}
                 </Field.Description>
               </Field>
               <div className="flex flex-col gap-2">
@@ -256,12 +264,9 @@ export function PlatformControlsView({
                     size="sm"
                     variant="ghost"
                     disabled={
-                      savingMaintenance ||
-                      links.length >= MAX_MAINTENANCE_LINKS
+                      savingMaintenance || links.length >= MAX_MAINTENANCE_LINKS
                     }
-                    onClick={() =>
-                      setLinks([...links, { label: "", url: "" }])
-                    }
+                    onClick={() => setLinks([...links, { label: "", url: "" }])}
                   >
                     <Plus aria-hidden="true" className="size-4" />
                     {t("Add link")}
@@ -309,7 +314,9 @@ export function PlatformControlsView({
                               variant="ghost"
                               disabled={savingMaintenance}
                               onClick={() =>
-                                setLinks(links.filter((_, item) => item !== index))
+                                setLinks(
+                                  links.filter((_, item) => item !== index)
+                                )
                               }
                             >
                               <Trash2 aria-hidden="true" className="size-4" />
@@ -345,7 +352,9 @@ export function PlatformControlsView({
         </Frame.Panel>
         <Frame.Footer className="flex justify-end">
           <Button
-            disabled={savingMaintenance || savingControl !== null || linksInvalid}
+            disabled={
+              savingMaintenance || savingControl !== null || linksInvalid
+            }
             loading={savingMaintenance}
             onClick={onSave}
           >

@@ -40,6 +40,8 @@ func DiscoverChatModels(ctx context.Context, endpoint Endpoint) ([]ChatModel, er
 		return configuredModelFallback(endpoint, "justai-demo"), nil
 	case "openai", "openai-compatible":
 		return discoverOpenAIModels(ctx, endpoint)
+	case ChatGPTProviderType:
+		return discoverChatGPTModels(ctx, endpoint)
 	case "ollama":
 		return discoverOllamaModels(ctx, endpoint)
 	case "gemini":

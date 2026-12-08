@@ -44,7 +44,7 @@ type endpointRequest struct {
 }
 
 func (a *App) supportedProviders(c *gin.Context) {
-	c.JSON(http.StatusOK, gin.H{"providers": []gin.H{
+	providers := []gin.H{
 		{"id": "openai", "name": "OpenAI", "kind": "native", "endpointKinds": []string{"llm", "diarization"}, "capabilities": []string{"chat", "vision", "image-generation", "embeddings", "transcription", "realtime-transcription", "diarization", "tool-calling", "tts"}},
 		{"id": "gemini", "name": "Google Gemini", "kind": "native", "endpointKinds": []string{"llm", "diarization"}, "capabilities": []string{"chat", "vision", "embeddings", "transcription", "realtime-transcription", "diarization"}},
 		{"id": "anthropic", "name": "Anthropic", "kind": "native", "endpointKinds": []string{"llm"}, "capabilities": []string{"chat", "vision"}},
@@ -52,7 +52,13 @@ func (a *App) supportedProviders(c *gin.Context) {
 		{"id": "openai-compatible", "name": "OpenAI-compatible", "kind": "gateway", "endpointKinds": []string{"llm", "diarization"}, "examples": []string{"LiteLLM", "vLLM", "LM Studio", "OpenRouter"}, "capabilities": []string{"chat", "vision", "image-generation", "embeddings", "transcription", "realtime-transcription", "chunked-transcription", "diarization", "tool-calling", "tts"}},
 		{"id": "pyannote", "name": "Pyannote", "kind": "self-hosted", "endpointKinds": []string{"diarization"}, "capabilities": []string{"diarization"}},
 		{"id": "mock", "name": "JustAI demo", "kind": "local", "endpointKinds": []string{"llm"}, "capabilities": []string{"chat"}},
-	}})
+	}
+	// The ChatGPT plan integration is opt-in, so it is offered only while a
+	// platform administrator has it turned on.
+	if a.platformCapabilityEnabled(c, "chatgpt") {
+		providers = append(providers, gin.H{"id": provider.ChatGPTProviderType, "name": "ChatGPT plan", "kind": "subscription", "endpointKinds": []string{"llm"}, "scopeTypes": []string{"user"}, "capabilities": []string{"chat", "vision", "tool-calling"}})
+	}
+	c.JSON(http.StatusOK, gin.H{"providers": providers})
 }
 
 func (a *App) listEndpoints(c *gin.Context) {
@@ -114,6 +120,10 @@ func (a *App) listEndpoints(c *gin.Context) {
 		}
 		result = append(result, item)
 	}
+	if err := a.attachChatGPTPlanStatus(c, result); err != nil {
+		writeError(c, http.StatusInternalServerError, err)
+		return
+	}
 	if err := a.attachEndpointLogos(c, result); err != nil {
 		writeError(c, http.StatusInternalServerError, err)
 		return
@@ -148,6 +158,19 @@ func (a *App) createEndpoint(c *gin.Context) {
 		return
 	}
 	var credential []byte
+	var chatGPTFlow uuid.UUID
+	if request.ProviderType == provider.ChatGPTProviderType {
+		if status, err := a.authorizeChatGPTEndpoint(c, scopeType, scopeID, principal); err != nil {
+			writeError(c, status, err)
+			return
+		}
+		chatGPTFlow, credential, err = a.chatGPTFlowCredential(c, principal.UserID, request.Credential)
+		if err != nil {
+			writeError(c, chatGPTErrorStatus(err), err)
+			return
+		}
+		request.Credential = ""
+	}
 	if strings.TrimSpace(request.Credential) != "" {
 		credential, err = a.Secrets.Encrypt(strings.TrimSpace(request.Credential))
 		if err != nil {
@@ -214,6 +237,7 @@ func (a *App) createEndpoint(c *gin.Context) {
 		writeError(c, http.StatusInternalServerError, err)
 		return
 	}
+	a.discardChatGPTFlow(c, chatGPTFlow)
 	item, err := a.getEndpoint(c, id)
 	if err != nil {
 		writeError(c, http.StatusInternalServerError, err)
@@ -294,6 +318,21 @@ func (a *App) updateEndpoint(c *gin.Context) {
 		return
 	}
 	var encrypted []byte
+	var chatGPTFlow uuid.UUID
+	if request.ProviderType == provider.ChatGPTProviderType {
+		if current.ProviderType != provider.ChatGPTProviderType || request.Credential != "" {
+			if status, err := a.authorizeChatGPTEndpoint(c, current.ScopeType, current.ScopeID, principal); err != nil {
+				writeError(c, status, err)
+				return
+			}
+			chatGPTFlow, encrypted, err = a.chatGPTFlowCredential(c, principal.UserID, request.Credential)
+			if err != nil {
+				writeError(c, chatGPTErrorStatus(err), err)
+				return
+			}
+		}
+		request.Credential = ""
+	}
 	if request.Credential != "" {
 		value, err := a.Secrets.Encrypt(request.Credential)
 		if err != nil {
@@ -336,7 +375,10 @@ func (a *App) updateEndpoint(c *gin.Context) {
 	if isDefault && !enabled {
 		isDefault = false
 	}
-	clearCredential := request.Credential == "" && !sameEndpointOrigin(current.BaseURL, request.BaseURL)
+	// A ChatGPT sign-in record must never be sent as another provider's API key,
+	// and an API key must never be read as a sign-in record.
+	switchedChatGPT := (current.ProviderType == provider.ChatGPTProviderType) != (request.ProviderType == provider.ChatGPTProviderType)
+	clearCredential := len(encrypted) == 0 && (!sameEndpointOrigin(current.BaseURL, request.BaseURL) || switchedChatGPT)
 	transaction, err := a.DB.BeginTx(c, nil)
 	if err != nil {
 		writeError(c, http.StatusInternalServerError, err)
@@ -366,6 +408,7 @@ func (a *App) updateEndpoint(c *gin.Context) {
 		writeError(c, http.StatusInternalServerError, err)
 		return
 	}
+	a.discardChatGPTFlow(c, chatGPTFlow)
 	item, err := a.getEndpoint(c, id)
 	if err != nil {
 		writeError(c, http.StatusInternalServerError, err)
@@ -584,6 +627,9 @@ func (a *App) getEndpoint(ctx context.Context, id uuid.UUID) (models.Endpoint, e
 		return item, err
 	}
 	items := []models.Endpoint{item}
+	if err := a.attachChatGPTPlanStatus(ctx, items); err != nil {
+		return item, err
+	}
 	if err := a.attachEndpointLogos(ctx, items); err != nil {
 		return item, err
 	}
@@ -637,6 +683,16 @@ func (a *App) providerEndpoint(ctx context.Context, id uuid.UUID) (provider.Endp
 	}
 	endpoint.AllowPrivate = a.Config.AllowPrivate
 	_ = json.Unmarshal(capabilities, &endpoint.Capabilities)
+	if endpoint.ProviderType == provider.ChatGPTProviderType {
+		// Turning the integration off stops every ChatGPT endpoint at once.
+		if !a.platformCapabilityEnabled(ctx, "chatgpt") {
+			return endpoint, errChatGPTDisabled
+		}
+		endpoint.AllowPrivate = false
+		endpoint.ChatGPTPlan = a.chatGPTPlanRecorder(id)
+		endpoint.Credential, err = a.chatGPTEndpointAccessToken(ctx, id)
+		return endpoint, err
+	}
 	if len(credential) > 0 {
 		endpoint.Credential, err = a.Secrets.Decrypt(credential)
 		if err != nil {
@@ -720,12 +776,19 @@ func validateEndpointRequest(request *endpointRequest) error {
 }
 
 func validateEndpointRequestWithPolicy(request *endpointRequest, allowPrivate bool) error {
-	supported := map[string]bool{"mock": true, "openai": true, "openai-compatible": true, "gemini": true, "anthropic": true, "ollama": true, "pyannote": true}
+	supported := map[string]bool{"mock": true, "openai": true, "openai-compatible": true, "gemini": true, "anthropic": true, "ollama": true, "pyannote": true, provider.ChatGPTProviderType: true}
 	if !supported[request.ProviderType] {
 		return fmt.Errorf("unsupported provider type")
 	}
 	if request.Name == "" {
 		return fmt.Errorf("endpoint name is required")
+	}
+	if request.ProviderType == provider.ChatGPTProviderType {
+		// The access token is only ever sent to OpenAI. A configurable URL would
+		// let an endpoint editor redirect a person's ChatGPT token elsewhere.
+		request.BaseURL = provider.ChatGPTBaseURL
+		request.APIPath = ""
+		request.APIVersion = ""
 	}
 	if request.BaseURL == "" {
 		switch request.ProviderType {
@@ -805,6 +868,7 @@ func validateProviderCapabilities(providerType string, capabilities map[string]b
 		"anthropic":         {"chat": true, "vision": true},
 		"ollama":            {"chat": true, "vision": true, "embeddings": true},
 		"pyannote":          {"diarization": true},
+		"chatgpt":           {"chat": true, "vision": true, "tool-calling": true},
 	}
 	for capability, enabled := range capabilities {
 		if enabled && !allowed[providerType][capability] {

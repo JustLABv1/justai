@@ -45,6 +45,7 @@ const (
 // restore empties them.
 var backupExcludedTables = []string{
 	"api_rate_limit_buckets",
+	"chatgpt_auth_flows",
 	"mcp_oauth_states",
 	"oidc_auth_states",
 	"stream_tickets",

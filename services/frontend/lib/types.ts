@@ -54,6 +54,8 @@ export type PlatformSettings = {
   agentsEnabled: boolean
   /** Opt-in: past sittings, debate search, protocol matching, topic subscriptions. */
   bundestagEnabled: boolean
+  /** Opt-in: personal endpoints that use a person's own ChatGPT plan. */
+  chatgptEnabled: boolean
   knowledgeEnabled: boolean
   attachmentsEnabled: boolean
   maintenanceMessage: string
@@ -248,7 +250,7 @@ export type AuthConfig = {
   controlsUnavailable?: boolean
   banners: PlatformBanner[]
   /** Opt-in features the interface offers only when they are on. */
-  features?: { bundestag?: boolean }
+  features?: { bundestag?: boolean; chatgpt?: boolean }
 }
 
 export type PlatformSession = {
@@ -332,6 +334,20 @@ export type AccountIdentity = {
   createdAt: string
 }
 
+export type ChatGPTPlanUsageTotal = {
+  requests: number
+  inputTokens: number
+  outputTokens: number
+}
+
+/** JustAI's own use of a ChatGPT plan; OpenAI does not report what is left. */
+export type ChatGPTPlanStatus = {
+  limitReachedAt?: string
+  today: ChatGPTPlanUsageTotal
+  last7Days: ChatGPTPlanUsageTotal
+  last30Days: ChatGPTPlanUsageTotal
+}
+
 export type Endpoint = {
   id: string
   scopeType: "global" | "organization" | "user"
@@ -357,6 +373,7 @@ export type Endpoint = {
   timeoutSeconds: number
   maxOutputTokens: number
   temperature: number
+  chatgptPlan?: ChatGPTPlanStatus
   lastTestedAt?: string | null
   lastTestOk?: boolean | null
   lastTestError?: string
