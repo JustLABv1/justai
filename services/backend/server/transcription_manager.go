@@ -18,6 +18,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/google/uuid"
@@ -72,6 +73,8 @@ type TranscriptionManager struct {
 	videoDiarizationMu      sync.Mutex
 	videoDiarizationCancels map[uuid.UUID]videoDiarizationCancellation
 	videoDiarizationToken   uint64
+
+	fanout atomic.Pointer[liveFanout]
 }
 
 func NewTranscriptionManager(cfg config.Config, db *sql.DB, secrets *security.SecretBox) *TranscriptionManager {
@@ -101,6 +104,7 @@ func (m *TranscriptionManager) Start(ctx context.Context) {
 	m.mu.Lock()
 	m.rootCtx = ctx
 	m.mu.Unlock()
+	m.startLiveFanout(ctx)
 	go m.cleanupLoop(ctx)
 	m.startVideoWorker(ctx)
 	if m.app != nil {
@@ -232,7 +236,14 @@ func (m *TranscriptionManager) unregister(sessionID uuid.UUID, client *transcrip
 	}
 }
 
+// broadcast sends an event to every realtime client of the session, on this
+// replica and, through the live fanout, on every other backend replica.
 func (m *TranscriptionManager) broadcast(sessionID uuid.UUID, eventType string, data any) {
+	m.deliverBroadcast(sessionID, eventType, data)
+	m.publishLive(liveFanoutEvent{Kind: liveFanoutBroadcast, SessionID: sessionID, Type: eventType}, data)
+}
+
+func (m *TranscriptionManager) deliverBroadcast(sessionID uuid.UUID, eventType string, data any) {
 	m.mu.Lock()
 	hub := m.hubs[sessionID]
 	m.mu.Unlock()
@@ -278,6 +289,12 @@ func (m *TranscriptionManager) closeSession(sessionID uuid.UUID) {
 		_, _ = m.DB.Exec(`UPDATE transcription_stream_sources stream SET status = 'stopped', last_error = '', updated_at = now() FROM transcription_sources source WHERE source.id = stream.source_id AND source.session_id = $1`, sessionID)
 		_, _ = m.DB.Exec(`UPDATE transcription_bot_sources bot SET status = 'stopped', updated_at = now() FROM transcription_sources source WHERE source.id = bot.source_id AND source.session_id = $1`, sessionID)
 	}
+	m.closeSessionClients(sessionID)
+	m.publishLive(liveFanoutEvent{Kind: liveFanoutCloseSession, SessionID: sessionID}, nil)
+}
+
+// closeSessionClients closes this replica's capture connections of a session.
+func (m *TranscriptionManager) closeSessionClients(sessionID uuid.UUID) {
 	m.mu.Lock()
 	hub := m.hubs[sessionID]
 	m.mu.Unlock()
@@ -304,6 +321,12 @@ func (m *TranscriptionManager) closeSession(sessionID uuid.UUID) {
 }
 
 func (m *TranscriptionManager) closeSource(sessionID, sourceID uuid.UUID) {
+	m.closeSourceClients(sessionID, sourceID)
+	m.publishLive(liveFanoutEvent{Kind: liveFanoutCloseSource, SessionID: sessionID, SourceID: sourceID}, nil)
+}
+
+// closeSourceClients closes this replica's capture connections of one source.
+func (m *TranscriptionManager) closeSourceClients(sessionID, sourceID uuid.UUID) {
 	m.mu.Lock()
 	hub := m.hubs[sessionID]
 	m.mu.Unlock()

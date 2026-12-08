@@ -11,7 +11,7 @@ spec:
   storageClassName: {{ .Values.uploads.persistence.storageClassName }}
   {{- end }}
   accessModes:
-    - ReadWriteOnce
+    {{- toYaml (.Values.uploads.persistence.accessModes | default (list "ReadWriteOnce")) | nindent 4 }}
   resources:
     requests:
       storage: {{ .Values.uploads.persistence.size }}
