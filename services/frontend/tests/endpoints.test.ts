@@ -6,6 +6,9 @@ import {
   defaults,
   endpointKindFor,
   fallbackSupportedProviders,
+  providerDetails,
+  providerHighlights,
+  sortProviders,
   providerSupportsKind,
   providersForKind,
   type EndpointForm,
@@ -103,4 +106,31 @@ test("uses stored endpoint kind and safely falls back for legacy data", () => {
     } as never),
     "llm"
   )
+})
+
+test("the opt-in ChatGPT plan is offered only when the server lists it", () => {
+  assert.ok(providerDetails.chatgpt)
+  assert.equal(
+    fallbackSupportedProviders.some((provider) => provider.id === "chatgpt"),
+    false
+  )
+})
+
+test("provider cards list hosted services first and summarize capabilities", () => {
+  const sorted = sortProviders([
+    { id: "mock", capabilities: [] },
+    { id: "custom-gateway", capabilities: [] },
+    { id: "ollama", capabilities: [] },
+    { id: "openai", capabilities: [] },
+  ]).map((provider) => provider.id)
+  assert.deepEqual(sorted, ["openai", "ollama", "mock", "custom-gateway"])
+  assert.deepEqual(providerHighlights(providerDetails.openai.capabilities, 3), [
+    "Chat",
+    "Images",
+    "Tools",
+    "+4",
+  ])
+  assert.deepEqual(providerHighlights(["realtime-transcription"]), [
+    "Transcription",
+  ])
 })

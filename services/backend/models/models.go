@@ -419,8 +419,26 @@ type Endpoint struct {
 	LastTestOK           *bool           `json:"lastTestOk,omitempty"`
 	LastTestError        string          `json:"lastTestError,omitempty"`
 	LastTestResults      json.RawMessage `json:"lastTestResults,omitempty"`
-	CreatedAt            time.Time       `json:"createdAt"`
-	UpdatedAt            time.Time       `json:"updatedAt"`
+	// ChatGPTPlan is set only on ChatGPT plan endpoints.
+	ChatGPTPlan *ChatGPTPlanStatus `json:"chatgptPlan,omitempty"`
+	CreatedAt   time.Time          `json:"createdAt"`
+	UpdatedAt   time.Time          `json:"updatedAt"`
+}
+
+// ChatGPTPlanStatus is what JustAI knows about a ChatGPT plan's use: OpenAI
+// does not report the remaining quota, so these are JustAI's own requests and
+// the last time OpenAI refused one because the usage limit was reached.
+type ChatGPTPlanStatus struct {
+	LimitReachedAt *time.Time            `json:"limitReachedAt,omitempty"`
+	Today          ChatGPTPlanUsageTotal `json:"today"`
+	Last7Days      ChatGPTPlanUsageTotal `json:"last7Days"`
+	Last30Days     ChatGPTPlanUsageTotal `json:"last30Days"`
+}
+
+type ChatGPTPlanUsageTotal struct {
+	Requests     int64 `json:"requests"`
+	InputTokens  int64 `json:"inputTokens"`
+	OutputTokens int64 `json:"outputTokens"`
 }
 
 type TranscriptionSession struct {

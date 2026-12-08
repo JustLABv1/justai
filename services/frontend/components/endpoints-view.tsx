@@ -6,15 +6,12 @@ import { useTranslations } from "@/components/locale-provider"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import {
   CheckCircle2,
-  CircleAlert,
   LockKeyhole,
   MoreHorizontal,
   Pencil,
   Plus,
   Radio,
-  Server,
   Search,
-  Sparkles,
   Trash2,
 } from "lucide-react"
 
@@ -61,6 +58,8 @@ import { Switch } from "@/components/panelui/switch"
 import { Menu } from "@/components/panelui/menu"
 import { EndpointCreationWizard } from "@/components/endpoint-creation-wizard"
 import { EndpointBadge } from "@/components/endpoint-badge"
+import { ChatGPTPlanUsage } from "@/components/chatgpt-plan-usage"
+import { ProviderLogo } from "@/components/provider-logo"
 
 type Props = {
   endpoints: Endpoint[]
@@ -227,7 +226,14 @@ export function EndpointsView({
         ? current.diarizationModel || "pyannote/speaker-diarization-3.1"
         : current.diarizationModel,
       timeoutSeconds: timeoutForProvider(provider, current.timeoutSeconds),
-      toolCalling: provider === "openai",
+      toolCalling: provider === "openai" || provider === "chatgpt",
+      // A ChatGPT plan belongs to one person, so it is always a personal
+      // endpoint, and a typed API key is never reused as its sign-in.
+      ...(provider === "chatgpt"
+        ? { scopeType: "user", scopeId: "", credential: "", vision: true }
+        : current.providerType === "chatgpt"
+          ? { credential: "" }
+          : {}),
     }))
   }
 
@@ -906,7 +912,7 @@ function EndpointTable({
                       name={endpoint.name}
                       logoUrl={endpoint.logoUrl}
                       fallback={
-                        <ProviderIcon provider={endpoint.providerType} />
+                        <ProviderLogo provider={endpoint.providerType} />
                       }
                       className="size-10 shrink-0 rounded-xl bg-muted text-muted-foreground [&_svg]:size-5"
                     />
@@ -1024,7 +1030,11 @@ function EndpointTable({
                     >
                       {status.label}
                     </Badge>
-
+                    {endpoint.chatgptPlan?.limitReachedAt && (
+                      <Badge dot size="sm" variant="destructive">
+                        {t("Limit reached")}
+                      </Badge>
+                    )}
                     {capabilities.slice(0, 4).map((capability) => (
                       <Badge key={capability} size="sm" variant="secondary">
                         {capabilityLabel(capability)}
@@ -1043,6 +1053,9 @@ function EndpointTable({
                       </Badge>
                     )}
                   </div>
+                  {endpoint.chatgptPlan && (
+                    <ChatGPTPlanUsage plan={endpoint.chatgptPlan} />
+                  )}
                 </Card.Content>
                 <Card.Footer variant="panel">
                   <div className="flex w-full flex-wrap items-center justify-between gap-2">
@@ -1175,15 +1188,5 @@ function EndpointTable({
         </p>
       )}
     </div>
-  )
-}
-
-function ProviderIcon({ provider }: { provider: string }) {
-  if (provider === "ollama") return <Server aria-hidden="true" />
-  if (provider === "mock") return <Sparkles aria-hidden="true" />
-  return provider === "anthropic" ? (
-    <CircleAlert aria-hidden="true" />
-  ) : (
-    <CheckCircle2 aria-hidden="true" />
   )
 }

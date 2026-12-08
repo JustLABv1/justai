@@ -615,31 +615,40 @@ export const de = {
   Reasoning: "Reasoning",
   "In use": "Ausgewählt",
   "Use this model": "Dieses Modell verwenden",
-  "Maintenance": "Wartung",
+  Maintenance: "Wartung",
   "We’ll be right back": "Wir sind gleich zurück",
-  "JustAI is undergoing maintenance. Please check back soon.": "JustAI wird gerade gewartet. Bitte schau bald wieder vorbei.",
+  "JustAI is undergoing maintenance. Please check back soon.":
+    "JustAI wird gerade gewartet. Bitte schau bald wieder vorbei.",
   "Administrator sign-in": "Anmeldung für Administratoren",
   "Maintenance mode": "Wartungsmodus",
-  "Maintenance mode is on. Only platform administrators can use JustAI.": "Der Wartungsmodus ist aktiv. Nur Plattform-Administratoren können JustAI nutzen.",
-  "Replace JustAI with a maintenance page for everyone except platform administrators.": "Zeigt allen außer Plattform-Administratoren eine Wartungsseite statt JustAI.",
+  "Maintenance mode is on. Only platform administrators can use JustAI.":
+    "Der Wartungsmodus ist aktiv. Nur Plattform-Administratoren können JustAI nutzen.",
+  "Replace JustAI with a maintenance page for everyone except platform administrators.":
+    "Zeigt allen außer Plattform-Administratoren eine Wartungsseite statt JustAI.",
   "Show maintenance page": "Wartungsseite anzeigen",
-  "On: users see the page below and cannot sign in. You can keep working.": "An: Nutzer sehen die Seite unten und können sich nicht anmelden. Du kannst weiterarbeiten.",
-  "Off: turning it on publishes the page below, including unsaved changes.": "Aus: Beim Einschalten wird die Seite unten veröffentlicht, inklusive ungespeicherter Änderungen.",
-  "Also shown to anyone who hits a disabled capability.": "Wird auch angezeigt, wenn jemand eine deaktivierte Funktion aufruft.",
-  "Links": "Links",
+  "On: users see the page below and cannot sign in. You can keep working.":
+    "An: Nutzer sehen die Seite unten und können sich nicht anmelden. Du kannst weiterarbeiten.",
+  "Off: turning it on publishes the page below, including unsaved changes.":
+    "Aus: Beim Einschalten wird die Seite unten veröffentlicht, inklusive ungespeicherter Änderungen.",
+  "Also shown to anyone who hits a disabled capability.":
+    "Wird auch angezeigt, wenn jemand eine deaktivierte Funktion aufruft.",
+  Links: "Links",
   "Add link": "Link hinzufügen",
-  "Add a status page, a support address or anything else people should reach while JustAI is down.": "Füge eine Statusseite, eine Support-Adresse oder anderes hinzu, das während der Wartung erreichbar sein soll.",
+  "Add a status page, a support address or anything else people should reach while JustAI is down.":
+    "Füge eine Statusseite, eine Support-Adresse oder anderes hinzu, das während der Wartung erreichbar sein soll.",
   "Link label": "Linktext",
   "Status page": "Statusseite",
   "Link URL": "Link-URL",
   "Remove link": "Link entfernen",
   "Add a URL for this link.": "Gib eine URL für diesen Link an.",
-  "Use an http(s), mailto: or tel: address.": "Verwende eine http(s)-, mailto:- oder tel:-Adresse.",
+  "Use an http(s), mailto: or tel: address.":
+    "Verwende eine http(s)-, mailto:- oder tel:-Adresse.",
   "Save maintenance page": "Wartungsseite speichern",
   "Maintenance page saved": "Wartungsseite gespeichert",
   "Maintenance mode enabled": "Wartungsmodus aktiviert",
   "Maintenance mode disabled": "Wartungsmodus deaktiviert",
-  "Maintenance mode could not be saved": "Wartungsmodus konnte nicht gespeichert werden",
+  "Maintenance mode could not be saved":
+    "Wartungsmodus konnte nicht gespeichert werden",
   "Approval required": "Freigabe erforderlich",
   "Connecting to voice": "Sprachverbindung wird hergestellt",
   "Voice muted": "Mikrofon stummgeschaltet",
@@ -5783,4 +5792,113 @@ export const de = {
   "Add a transcription model": "Transkriptionsmodell hinzufügen",
   "Recordings need a model that turns speech into text. Add one under AI models, or ask your administrator.":
     "Aufnahmen brauchen ein Modell, das Sprache in Text umwandelt. Füge eines unter KI-Modelle hinzu oder frag deine Administration.",
+  "ChatGPT plan": "ChatGPT-Abo",
+  "Let people connect their own ChatGPT plan as a personal model endpoint through Sign in with ChatGPT. Turning this off stops all ChatGPT endpoints without deleting them.":
+    "Erlaubt, das eigene ChatGPT-Abo über „Mit ChatGPT anmelden“ als persönlichen Modell-Endpunkt zu verbinden. Beim Ausschalten werden alle ChatGPT-Endpunkte gestoppt, aber nicht gelöscht.",
+  "Sign in with ChatGPT before continuing.":
+    "Melde dich mit ChatGPT an, bevor du fortfährst.",
+  "New ChatGPT sign-in": "Neue ChatGPT-Anmeldung",
+  "Keep ChatGPT sign-in": "ChatGPT-Anmeldung beibehalten",
+  "The ChatGPT sign-in failed.": "Die ChatGPT-Anmeldung ist fehlgeschlagen.",
+  "ChatGPT sign-in": "ChatGPT-Anmeldung",
+  "Sign in with ChatGPT": "Mit ChatGPT anmelden",
+  "Approve the sign-in in the new tab.":
+    "Bestätige die Anmeldung im neuen Tab.",
+  "Open again": "Erneut öffnen",
+  "Address after the sign-in": "Adresse nach der Anmeldung",
+  "Import a sign-in from another app":
+    "Anmeldung aus einer anderen App importieren",
+  "ChatGPT sign-in record": "ChatGPT-Anmeldedatensatz",
+  "Model & save": "Modell & Speichern",
+  "Which service do you want to connect?":
+    "Welchen Dienst möchtest du verbinden?",
+  "How does JustAI reach it, and who may use it?":
+    "Wie erreicht JustAI ihn, und wer darf ihn nutzen?",
+  "Choose the model, check the connection, then save.":
+    "Wähle das Modell, prüfe die Verbindung und speichere.",
+  "Connected · {count} models found": "Verbunden · {count} Modelle gefunden",
+  "You can pick one of the models in the next step.":
+    "Im nächsten Schritt kannst du eines der Modelle auswählen.",
+  "Optional now: JustAI also checks it when you continue.":
+    "Jetzt optional – JustAI prüft sie auch, wenn du fortfährst.",
+  "Change it only for a proxy or a regional address.":
+    "Nur für einen Proxy oder eine regionale Adresse ändern.",
+  "Where JustAI reaches the service, for example {example}.":
+    "Wo JustAI den Dienst erreicht, zum Beispiel {example}.",
+  "Shown in the model picker. Click the icon to upload your own logo (PNG, JPEG, GIF, WebP or ICO, max. 2 MB).":
+    "Wird in der Modellauswahl angezeigt. Klicke auf das Symbol, um ein eigenes Logo hochzuladen (PNG, JPEG, GIF, WebP oder ICO, max. 2 MB).",
+  "API key or token (optional)": "API-Schlüssel oder Token (optional)",
+  "Leave empty to keep the stored key.":
+    "Leer lassen, um den gespeicherten Schlüssel zu behalten.",
+  "Stored encrypted; it is never shown again.":
+    "Wird verschlüsselt gespeichert und nie wieder angezeigt.",
+  "Leave empty for local runtimes without authentication.":
+    "Für lokale Laufzeiten ohne Anmeldung leer lassen.",
+  "Create an API key": "API-Schlüssel erstellen",
+  "Who can use it?": "Wer darf ihn nutzen?",
+  "A personal endpoint for your own chats.":
+    "Ein persönlicher Endpunkt für deine eigenen Chats.",
+  "Everyone in this workspace can use it.":
+    "Alle in diesem Workspace können ihn nutzen.",
+  "This cannot be changed after the endpoint is created.":
+    "Das lässt sich nach dem Anlegen nicht mehr ändern.",
+  "GPT models, images, transcription and speech through the OpenAI API.":
+    "GPT-Modelle, Bilder, Transkription und Sprachausgabe über die OpenAI-API.",
+  "Gemini models through the Google AI API.":
+    "Gemini-Modelle über die Google-AI-API.",
+  "Claude models through the Anthropic API.":
+    "Claude-Modelle über die Anthropic-API.",
+  "Models running locally in Ollama, including embeddings.":
+    "Lokal in Ollama laufende Modelle, auch für Embeddings.",
+  "A local response stream for exploring the UI.":
+    "Ein lokaler Antwort-Stream zum Ausprobieren der Oberfläche.",
+  "Pyannote (self-hosted)": "Pyannote (selbst gehostet)",
+  "Test now": "Jetzt testen",
+  "Signed in as {email}": "Angemeldet als {email}",
+  "Signed in with ChatGPT": "Mit ChatGPT angemeldet",
+  "Connected to ChatGPT": "Mit ChatGPT verbunden",
+  "Connect your ChatGPT account": "ChatGPT-Konto verbinden",
+  "Save the endpoint to keep this sign-in.":
+    "Speichere den Endpunkt, um die Anmeldung zu übernehmen.",
+  "Sign in again only to switch accounts or renew it.":
+    "Nur erneut anmelden, um das Konto zu wechseln oder die Anmeldung zu erneuern.",
+  "Uses your plan instead of an API key.":
+    "Nutzt dein Abo statt eines API-Schlüssels.",
+  "Sign in again": "Erneut anmelden",
+  "The tab then says the connection was refused. That is fine: OpenAI may only send the sign-in back to 127.0.0.1, where nothing runs, but the code JustAI needs is in that page's address.":
+    "Danach meldet der Tab, dass die Verbindung abgelehnt wurde. Das passt so: OpenAI darf die Anmeldung nur an 127.0.0.1 zurückschicken, wo nichts läuft – der Code, den JustAI braucht, steht aber in der Adresse dieser Seite.",
+  "Copy the complete address from the address bar of that tab and paste it here:":
+    "Kopiere die komplette Adresse aus der Adresszeile dieses Tabs und füge sie hier ein:",
+  "This is not the right address. It starts with http://127.0.0.1:1455/auth/callback and contains code= and state=.":
+    "Das ist nicht die richtige Adresse. Sie beginnt mit http://127.0.0.1:1455/auth/callback und enthält code= und state=.",
+  "No address bar in that window? Copy the sign-in link, open it in a normal browser tab and continue there.":
+    "Keine Adresszeile in dem Fenster? Kopiere den Anmeldelink, öffne ihn in einem normalen Browser-Tab und mach dort weiter.",
+  "Copy sign-in link": "Anmeldelink kopieren",
+  "7 days": "7 Tage",
+  "30 days": "30 Tage",
+  "Limit reached": "Limit erreicht",
+  "Usage limit reached {time}.": "Nutzungslimit erreicht am {time}.",
+  "OpenAI does not say when it resets; the marker clears after the next request that goes through.":
+    "OpenAI verrät nicht, wann es zurückgesetzt wird; die Markierung verschwindet nach der nächsten erfolgreichen Anfrage.",
+  "Usage in ChatGPT": "Nutzung in ChatGPT",
+  "Tokens JustAI used of your plan":
+    "Von JustAI verbrauchte Tokens deines Abos",
+  "{input} in · {output} out · {requests} requests":
+    "{input} Eingabe · {output} Ausgabe · {requests} Anfragen",
+  "{count} req.": "{count} Anfr.",
+  "Copying failed. Use “Open again” and copy the link there.":
+    "Kopieren fehlgeschlagen. Nutze „Erneut öffnen“ und kopiere den Link dort.",
+  "JustAI renews it at once and manages it from then on; stop using it in the other app.":
+    "JustAI erneuert sie sofort und verwaltet sie ab dann selbst – nutze sie nicht mehr in der anderen App.",
+  Import: "Importieren",
+  "Your own ChatGPT plan instead of an API key: chat, images and tools, only for you.":
+    "Dein eigenes ChatGPT-Abo statt eines API-Schlüssels: Chat, Bilder und Tools – nur für dich.",
+  "How the endpoint is called in JustAI.": "Wie der Endpunkt in JustAI heißt.",
+  "How JustAI reaches the service.": "Wie JustAI den Dienst erreicht.",
+  "Click the icon to use your own logo.":
+    "Klicke auf das Symbol, um ein eigenes Logo zu verwenden.",
+  "Available across the platform.": "Auf der ganzen Plattform verfügbar.",
+  "No model chosen yet": "Noch kein Modell gewählt",
+  "Pick the model below, then save.":
+    "Wähle unten das Modell und speichere dann.",
 } as const

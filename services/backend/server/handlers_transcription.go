@@ -1863,7 +1863,7 @@ func endpointSupportsModel(endpoint models.Endpoint, capability string) bool {
 		}
 		return endpoint.ProviderType == "openai" || endpoint.ProviderType == "gemini"
 	}
-	return (capability == "chat" && (endpoint.ProviderType == "openai" || endpoint.ProviderType == "openai-compatible" || endpoint.ProviderType == "ollama" || endpoint.ProviderType == "gemini" || endpoint.ProviderType == "anthropic")) || (capability == "realtime-transcription" && (endpoint.ProviderType == "openai" || endpoint.ProviderType == "gemini")) || (capability == "diarization" && (endpoint.ProviderType == "openai" || endpoint.ProviderType == "gemini" || endpoint.ProviderType == "pyannote")) || (capability == "tts" && (endpoint.ProviderType == "openai" || endpoint.ProviderType == "openai-compatible"))
+	return (capability == "chat" && (endpoint.ProviderType == "chatgpt" || endpoint.ProviderType == "openai" || endpoint.ProviderType == "openai-compatible" || endpoint.ProviderType == "ollama" || endpoint.ProviderType == "gemini" || endpoint.ProviderType == "anthropic")) || (capability == "realtime-transcription" && (endpoint.ProviderType == "openai" || endpoint.ProviderType == "gemini")) || (capability == "diarization" && (endpoint.ProviderType == "openai" || endpoint.ProviderType == "gemini" || endpoint.ProviderType == "pyannote")) || (capability == "tts" && (endpoint.ProviderType == "openai" || endpoint.ProviderType == "openai-compatible"))
 }
 
 func endpointSupports(endpoint provider.Endpoint, capability string) bool {
@@ -1883,7 +1883,7 @@ func endpointSupports(endpoint provider.Endpoint, capability string) bool {
 	case "tts":
 		return endpoint.ProviderType == "openai" || endpoint.ProviderType == "openai-compatible"
 	case "chat":
-		return endpoint.ProviderType == "openai" || endpoint.ProviderType == "openai-compatible" || endpoint.ProviderType == "ollama" || endpoint.ProviderType == "gemini" || endpoint.ProviderType == "anthropic"
+		return endpoint.ProviderType == "chatgpt" || endpoint.ProviderType == "openai" || endpoint.ProviderType == "openai-compatible" || endpoint.ProviderType == "ollama" || endpoint.ProviderType == "gemini" || endpoint.ProviderType == "anthropic"
 	default:
 		return false
 	}

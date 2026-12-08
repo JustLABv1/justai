@@ -39,6 +39,7 @@ type platformSettingsRequest struct {
 	AttachmentsEnabled   *bool              `json:"attachmentsEnabled"`
 	AgentsEnabled        *bool              `json:"agentsEnabled"`
 	BundestagEnabled     *bool              `json:"bundestagEnabled"`
+	ChatGPTEnabled       *bool              `json:"chatgptEnabled"`
 	MaintenanceMessage   *string            `json:"maintenanceMessage"`
 	MaintenanceEnabled   *bool              `json:"maintenanceEnabled"`
 	MaintenanceTitle     *string            `json:"maintenanceTitle"`
@@ -170,6 +171,9 @@ func (a *App) putPlatformSettings(c *gin.Context) {
 	if request.BundestagEnabled != nil {
 		current.BundestagEnabled = *request.BundestagEnabled
 	}
+	if request.ChatGPTEnabled != nil {
+		current.ChatGPTEnabled = *request.ChatGPTEnabled
+	}
 	if request.MaintenanceMessage != nil {
 		current.MaintenanceMessage = strings.TrimSpace(*request.MaintenanceMessage)
 		if len([]rune(current.MaintenanceMessage)) > maxMaintenanceMessageLen {
@@ -196,10 +200,10 @@ func (a *App) putPlatformSettings(c *gin.Context) {
 		current.MaintenanceLinks = links
 	}
 	principal, _ := middleware.GetPrincipal(c)
-	args := []any{current.LoginEnabled, current.LocalAuthEnabled, current.SignupEnabled, current.AIEnabled, current.VoiceEnabled, current.TranscriptionEnabled, current.MCPEnabled, current.KnowledgeEnabled, current.AttachmentsEnabled, current.AgentsEnabled, current.MaintenanceMessage, principal.UserID, current.BundestagEnabled, current.MaintenanceEnabled, current.MaintenanceTitle, current.MaintenanceLinks}
-	query := `UPDATE platform_settings SET login_enabled = $1, local_auth_enabled = $2, signup_enabled = $3, ai_enabled = $4, voice_enabled = $5, transcription_enabled = $6, mcp_enabled = $7, knowledge_enabled = $8, attachments_enabled = $9, agents_enabled = $10, maintenance_message = $11, updated_by = $12, bundestag_enabled = $13, maintenance_enabled = $14, maintenance_title = $15, maintenance_links = $16::jsonb, updated_at = now() WHERE id = TRUE`
+	args := []any{current.LoginEnabled, current.LocalAuthEnabled, current.SignupEnabled, current.AIEnabled, current.VoiceEnabled, current.TranscriptionEnabled, current.MCPEnabled, current.KnowledgeEnabled, current.AttachmentsEnabled, current.AgentsEnabled, current.MaintenanceMessage, principal.UserID, current.BundestagEnabled, current.MaintenanceEnabled, current.MaintenanceTitle, current.MaintenanceLinks, current.ChatGPTEnabled}
+	query := `UPDATE platform_settings SET login_enabled = $1, local_auth_enabled = $2, signup_enabled = $3, ai_enabled = $4, voice_enabled = $5, transcription_enabled = $6, mcp_enabled = $7, knowledge_enabled = $8, attachments_enabled = $9, agents_enabled = $10, maintenance_message = $11, updated_by = $12, bundestag_enabled = $13, maintenance_enabled = $14, maintenance_title = $15, maintenance_links = $16::jsonb, chatgpt_enabled = $17, updated_at = now() WHERE id = TRUE`
 	if request.ExpectedUpdatedAt != nil {
-		query = `UPDATE platform_settings SET login_enabled = $1, local_auth_enabled = $2, signup_enabled = $3, ai_enabled = $4, voice_enabled = $5, transcription_enabled = $6, mcp_enabled = $7, knowledge_enabled = $8, attachments_enabled = $9, agents_enabled = $10, maintenance_message = $11, updated_by = $12, bundestag_enabled = $13, maintenance_enabled = $14, maintenance_title = $15, maintenance_links = $16::jsonb, updated_at = now() WHERE id = TRUE AND updated_at = $17`
+		query = `UPDATE platform_settings SET login_enabled = $1, local_auth_enabled = $2, signup_enabled = $3, ai_enabled = $4, voice_enabled = $5, transcription_enabled = $6, mcp_enabled = $7, knowledge_enabled = $8, attachments_enabled = $9, agents_enabled = $10, maintenance_message = $11, updated_by = $12, bundestag_enabled = $13, maintenance_enabled = $14, maintenance_title = $15, maintenance_links = $16::jsonb, chatgpt_enabled = $17, updated_at = now() WHERE id = TRUE AND updated_at = $18`
 		args = append(args, *request.ExpectedUpdatedAt)
 	}
 	result, err := a.DB.ExecContext(c, query, args...)
@@ -233,6 +237,7 @@ func (a *App) putPlatformSettings(c *gin.Context) {
 	addChange("attachmentsEnabled", previous.AttachmentsEnabled, current.AttachmentsEnabled, request.AttachmentsEnabled != nil)
 	addChange("agentsEnabled", previous.AgentsEnabled, current.AgentsEnabled, request.AgentsEnabled != nil)
 	addChange("bundestagEnabled", previous.BundestagEnabled, current.BundestagEnabled, request.BundestagEnabled != nil)
+	addChange("chatgptEnabled", previous.ChatGPTEnabled, current.ChatGPTEnabled, request.ChatGPTEnabled != nil)
 	addChange("maintenanceMessage", previous.MaintenanceMessage, current.MaintenanceMessage, request.MaintenanceMessage != nil)
 	addChange("maintenanceEnabled", previous.MaintenanceEnabled, current.MaintenanceEnabled, request.MaintenanceEnabled != nil)
 	addChange("maintenanceTitle", previous.MaintenanceTitle, current.MaintenanceTitle, request.MaintenanceTitle != nil)

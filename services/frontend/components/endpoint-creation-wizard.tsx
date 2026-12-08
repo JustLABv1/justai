@@ -18,6 +18,7 @@ import {
   CheckCircle2,
   ChevronDown,
   CircleAlert,
+  ExternalLink,
   ImagePlus,
   KeyRound,
   MessageSquare,
@@ -25,17 +26,24 @@ import {
   RefreshCw,
   Sparkles,
   Trash2,
+  User,
+  Users,
 } from "lucide-react"
 
 import { api } from "@/lib/api"
 import { EndpointBadge } from "@/components/endpoint-badge"
+import { ChatGPTSignIn, chatGPTFlowPrefix } from "@/components/chatgpt-sign-in"
+import { ProviderLogo } from "@/components/provider-logo"
 import type { Endpoint, EndpointKind } from "@/lib/types"
 import {
   buildEndpointCapabilities,
+  defaults,
   isWhisperGateway,
   providerDetails,
+  providerHighlights,
   providerSupports,
   providersForKind,
+  sortProviders,
   timeoutForProvider,
   type DiscoveredChatModel,
   type EndpointForm,
@@ -51,16 +59,9 @@ import {
 } from "@/components/ui/collapsible"
 import { Sheet } from "@/components/panelui/sheet"
 import { Button } from "@/components/panelui/button"
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from "@/components/panelui/card"
 import { Dialog } from "@/components/panelui/dialog"
 import { Field } from "@/components/panelui/field"
 import { Frame } from "@/components/panelui/frame"
-import { RadioGroup } from "@/components/panelui/radio-group"
 import { Input } from "@/components/panelui/input"
 import {
   Select,
@@ -72,7 +73,7 @@ import {
 import { Spinner } from "@/components/panelui/spinner"
 import { Switch } from "@/components/panelui/switch"
 
-type WizardStep = "type" | "connection" | "review"
+type WizardStep = "provider" | "connection" | "review"
 
 type PreflightState = "idle" | "checking" | "passed" | "failed"
 
@@ -109,10 +110,17 @@ type Props = {
   onClose: () => void
 }
 
-const stepOrder: WizardStep[] = ["type", "connection", "review"]
+const stepOrder: WizardStep[] = ["provider", "connection", "review"]
 
 function displayProvider(provider: SupportedProvider) {
   return provider.name ?? providerDetails[provider.id]?.label ?? provider.id
+}
+
+function providerLabel(providers: SupportedProvider[], id: string) {
+  const provider = providers.find((item) => item.id === id)
+  return provider
+    ? displayProvider(provider)
+    : (providerDetails[id]?.label ?? id)
 }
 
 function modelOptions(models: DiscoveredChatModel[], configured: string) {
@@ -219,7 +227,7 @@ export function EndpointCreationWizard({
   const { t } = useTranslations()
 
   const [step, setStep] = useState<WizardStep>(
-    editingEndpoint ? "review" : "type"
+    editingEndpoint ? "review" : "provider"
   )
   const formRef = useRef<HTMLFormElement>(null)
   const pendingAutoSave = useRef(false)
@@ -234,7 +242,11 @@ export function EndpointCreationWizard({
 
   const isEditing = Boolean(editingEndpoint)
   const availableProviders = useMemo(() => {
-    const matching = providersForKind(providers, form.endpointKind)
+    // A ChatGPT plan is personal; the platform catalog only holds shared
+    // endpoints.
+    const matching = providersForKind(providers, form.endpointKind).filter(
+      (provider) => provider.id !== "chatgpt" || !isPlatformCatalog
+    )
     if (matching.some((provider) => provider.id === form.providerType)) {
       return matching
     }
@@ -242,7 +254,7 @@ export function EndpointCreationWizard({
       (provider) => provider.id === form.providerType
     )
     return selected ? [selected, ...matching] : matching
-  }, [form.endpointKind, form.providerType, providers])
+  }, [form.endpointKind, form.providerType, isPlatformCatalog, providers])
   const supports = useCallback(
     (provider: string, capability: string) =>
       providerSupports(providers, provider, capability),
@@ -270,13 +282,32 @@ export function EndpointCreationWizard({
   const selectedProvider =
     providerDetails[form.providerType] ?? providerDetails["openai-compatible"]
 
+  /** The provider's name in the current language, used as the default name. */
+  function nameFor(providerType: string) {
+    return t(providerLabel(providers, providerType))
+  }
+
+  /** Whether the name is still a default, so choosing a provider may replace it. */
+  function nameUntouched(name: string) {
+    const previous = providerLabel(providers, form.providerType)
+    return (
+      !name.trim() ||
+      name === defaults.name ||
+      name === previous ||
+      name === t(previous)
+    )
+  }
+
   function selectKind(endpointKind: EndpointKind) {
     if (isEditing) return
-    const firstProvider = providersForKind(providers, endpointKind)[0]
+    const firstProvider = sortProviders(
+      providersForKind(providers, endpointKind)
+    )[0]
     const providerType = firstProvider?.id ?? form.providerType
     const provider = providerDetails[providerType]
     setForm((current) => ({
       ...current,
+      name: nameUntouched(current.name) ? nameFor(providerType) : current.name,
       endpointKind,
       providerType,
       baseUrl: provider?.baseUrl ?? current.baseUrl,
@@ -287,8 +318,34 @@ export function EndpointCreationWizard({
     }))
   }
 
+  /**
+   * Picks a provider and names the endpoint after it, unless the name was
+   * already changed by hand.
+   */
+  function chooseProvider(providerType: string) {
+    onSelectProvider(providerType)
+    setForm((current) =>
+      nameUntouched(current.name)
+        ? { ...current, name: nameFor(providerType) }
+        : current
+    )
+  }
+
   function goTo(nextStep: WizardStep) {
+    setValidationMessage("")
     setStep(nextStep)
+    if (nextStep === "connection" && nameUntouched(form.name)) {
+      update("name", nameFor(form.providerType))
+    }
+    // Check the connection in the background while the person looks at the
+    // last step, so the provider's models are ready to pick.
+    if (
+      nextStep === "review" &&
+      !verificationIsCurrent &&
+      preflightState !== "checking"
+    ) {
+      void checkConnection()
+    }
   }
 
   function nextStep() {
@@ -310,6 +367,17 @@ export function EndpointCreationWizard({
     }
     if (!form.baseUrl.trim()) {
       setValidationMessage("Add the provider base URL before continuing.")
+      return false
+    }
+    if (
+      form.providerType === "chatgpt" &&
+      !form.credential.startsWith(chatGPTFlowPrefix) &&
+      !(
+        editingEndpoint?.providerType === "chatgpt" &&
+        editingEndpoint.credentialConfigured
+      )
+    ) {
+      setValidationMessage("Sign in with ChatGPT before continuing.")
       return false
     }
     return true
@@ -479,10 +547,12 @@ export function EndpointCreationWizard({
     isPlatformCatalog,
     isEditing,
     existingLogoUrl: logoRemoved ? undefined : editingEndpoint?.logoUrl,
+    editingEndpoint,
     logoFile,
     onLogoChange,
     onLogoRemove,
     onSelectProvider,
+    onChangeProvider: isEditing ? undefined : () => goTo("provider"),
   }
   const advancedSettings = (
     <Collapsible>
@@ -528,7 +598,15 @@ export function EndpointCreationWizard({
     <ReviewStep
       form={form}
       endpointKind={form.endpointKind}
-      providerLabel={selectedProvider.label}
+      providerLabel={t(
+        displayProvider(
+          providers.find((provider) => provider.id === form.providerType) ?? {
+            id: form.providerType,
+            capabilities: [],
+          }
+        )
+      )}
+      logoUrl={logoRemoved ? undefined : editingEndpoint?.logoUrl}
       isEditing={isEditing}
       preflightState={preflightState}
       preflightMessage={preflightMessage}
@@ -542,14 +620,14 @@ export function EndpointCreationWizard({
     />
   )
   const stepLabels: Record<WizardStep, string> = {
-    type: t("Endpoint type"),
+    provider: t("Provider"),
     connection: t("Connection"),
-    review: t("Check & save"),
+    review: t("Model & save"),
   }
   const stepDescriptions: Record<WizardStep, string> = {
-    type: t("What do you want to connect?"),
-    connection: t("Where is it, and who may use it?"),
-    review: t("Check the connection, then save."),
+    provider: t("Which service do you want to connect?"),
+    connection: t("How does JustAI reach it, and who may use it?"),
+    review: t("Choose the model, check the connection, then save."),
   }
 
   const validationAlert = validationMessage &&
@@ -583,10 +661,7 @@ export function EndpointCreationWizard({
             >
               <Sheet.Body className="flex flex-col gap-7">
                 {validationAlert}
-                <section className="flex flex-col gap-4">
-                  <h3 className="text-sm font-semibold">{t("Connection")}</h3>
-                  <ConnectionStep part="core" {...connectionProps} />
-                </section>
+                <ConnectionStep part="core" {...connectionProps} />
                 {
                   <section className="flex flex-col gap-4">
                     <h3 className="text-sm font-semibold">{t("Models")}</h3>
@@ -684,45 +759,99 @@ export function EndpointCreationWizard({
             className="contents"
           >
             <Dialog.Body>
-              <div
+              <nav
                 aria-label={t(
                   "Endpoint setup progress: step {value0} of {value1}",
                   { value0: currentIndex + 1, value1: stepOrder.length }
                 )}
-                className="flex items-center gap-3"
-                role="group"
               >
-                <div className="flex flex-1 gap-1.5">
-                  {stepOrder.map((item, index) => (
-                    <span
-                      aria-hidden="true"
-                      className={cn(
-                        "h-1 flex-1 rounded-full bg-muted transition-colors",
-                        index <= currentIndex && "bg-primary"
-                      )}
-                      key={item}
-                    />
-                  ))}
-                </div>
-                <span className="text-xs text-muted-foreground">
-                  <span className="font-medium text-foreground">
-                    {t("Step")} {currentIndex + 1} {t("of")} {stepOrder.length}
-                  </span>
-                  {" · "}
-                  {stepLabels[step]}
-                </span>
-              </div>
+                <ol className="grid grid-cols-3 gap-2">
+                  {stepOrder.map((item, index) => {
+                    const done = index < currentIndex
+                    const current = index === currentIndex
+                    return (
+                      <li key={item}>
+                        <button
+                          type="button"
+                          disabled={!done}
+                          aria-current={current ? "step" : undefined}
+                          onClick={() => goTo(item)}
+                          className={cn(
+                            "group flex w-full flex-col gap-1.5 rounded-lg text-start outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                            done && "cursor-pointer"
+                          )}
+                        >
+                          <span
+                            aria-hidden="true"
+                            className={cn(
+                              "h-1 w-full rounded-full bg-muted transition-colors",
+                              index <= currentIndex && "bg-primary"
+                            )}
+                          />
+                          <span
+                            className={cn(
+                              "flex items-center gap-1.5 text-xs text-muted-foreground",
+                              current && "font-medium text-foreground",
+                              done && "group-hover:text-foreground"
+                            )}
+                          >
+                            <span
+                              className={cn(
+                                "flex size-4 items-center justify-center rounded-full bg-muted text-[10px] tabular-nums",
+                                (done || current) &&
+                                  "bg-primary text-primary-foreground"
+                              )}
+                            >
+                              {done ? (
+                                <CheckCircle2
+                                  aria-hidden="true"
+                                  className="size-3"
+                                />
+                              ) : (
+                                index + 1
+                              )}
+                            </span>
+                            <span className="truncate">{stepLabels[item]}</span>
+                          </span>
+                        </button>
+                      </li>
+                    )
+                  })}
+                </ol>
+              </nav>
               {validationAlert}
-              {step === "type" ? (
-                <TypeStep
+              {step === "provider" ? (
+                <ProviderStep
                   endpointKind={form.endpointKind}
-                  locked={isEditing}
-                  onSelect={selectKind}
+                  providers={sortProviders(
+                    providersForKind(providers, form.endpointKind).filter(
+                      (provider) =>
+                        provider.id !== "chatgpt" || !isPlatformCatalog
+                    )
+                  )}
+                  providerType={form.providerType}
+                  onSelectKind={selectKind}
+                  onSelectProvider={chooseProvider}
+                  onConfirm={() => goTo("connection")}
                 />
               ) : step === "connection" ? (
-                <ConnectionStep part="core" {...connectionProps} />
+                <>
+                  <ConnectionStep part="core" {...connectionProps} />
+                  {/* A ChatGPT endpoint can only be checked once signed in. */}
+                  {(form.providerType !== "chatgpt" ||
+                    form.credential.startsWith(chatGPTFlowPrefix)) && (
+                    <ConnectionCheck
+                      state={preflightState}
+                      current={verificationIsCurrent}
+                      message={preflightMessage}
+                      modelCount={preflightModels.length}
+                      onCheck={() => void checkConnection()}
+                    />
+                  )}
+                </>
               ) : (
                 <>
+                  {verification}
                   <ConfigureStep
                     compact
                     form={form}
@@ -733,7 +862,6 @@ export function EndpointCreationWizard({
                     update={update}
                   />
                   <AvailabilitySettings form={form} update={update} />
-                  {verification}
                   {advancedSettings}
                 </>
               )}
@@ -780,45 +908,185 @@ export function EndpointCreationWizard({
   )
 }
 
-function TypeStep({
+function ProviderStep({
   endpointKind,
-  locked,
-  onSelect,
+  providers,
+  providerType,
+  onSelectKind,
+  onSelectProvider,
+  onConfirm,
 }: {
   endpointKind: EndpointKind
-  locked: boolean
-  onSelect: (kind: EndpointKind) => void
+  providers: SupportedProvider[]
+  providerType: string
+  onSelectKind: (kind: EndpointKind) => void
+  onSelectProvider: (provider: string) => void
+  onConfirm: () => void
 }) {
   const { t } = useTranslations()
 
   return (
-    <ChoiceCards
-      aria-label={t("What are you connecting?")}
-      aspect="16 / 5"
-      columns={2}
-      disabled={locked}
-      onValueChange={(value) => onSelect(value as EndpointKind)}
-      value={endpointKind}
-    >
-      <ChoiceCards.Item value="llm">
-        <ChoiceCards.Media>
-          <MessageSquare aria-hidden="true" className="size-8" />
-        </ChoiceCards.Media>
-        <ChoiceCards.Label>{t("Language model")}</ChoiceCards.Label>
-        <ChoiceCards.Description>
-          {t("Chat, vision, embeddings, images, transcription and speech.")}
-        </ChoiceCards.Description>
-      </ChoiceCards.Item>
-      <ChoiceCards.Item value="diarization">
-        <ChoiceCards.Media>
-          <Mic2 aria-hidden="true" className="size-8" />
-        </ChoiceCards.Media>
-        <ChoiceCards.Label>{t("Speaker separation")}</ChoiceCards.Label>
-        <ChoiceCards.Description>
-          {t("Tells speakers apart in transcriptions.")}
-        </ChoiceCards.Description>
-      </ChoiceCards.Item>
-    </ChoiceCards>
+    <div className="flex flex-col gap-5">
+      <ChoiceCards
+        aria-label={t("What are you connecting?")}
+        aspect="16 / 4"
+        columns={2}
+        onValueChange={(value) => onSelectKind(value as EndpointKind)}
+        value={endpointKind}
+      >
+        <ChoiceCards.Item value="llm">
+          <ChoiceCards.Media>
+            <MessageSquare aria-hidden="true" className="size-6" />
+          </ChoiceCards.Media>
+          <ChoiceCards.Label>{t("Language model")}</ChoiceCards.Label>
+          <ChoiceCards.Description>
+            {t("Chat, vision, embeddings, images, transcription and speech.")}
+          </ChoiceCards.Description>
+        </ChoiceCards.Item>
+        <ChoiceCards.Item value="diarization">
+          <ChoiceCards.Media>
+            <Mic2 aria-hidden="true" className="size-6" />
+          </ChoiceCards.Media>
+          <ChoiceCards.Label>{t("Speaker separation")}</ChoiceCards.Label>
+          <ChoiceCards.Description>
+            {t("Tells speakers apart in transcriptions.")}
+          </ChoiceCards.Description>
+        </ChoiceCards.Item>
+      </ChoiceCards>
+
+      <div className="flex flex-col gap-2">
+        <p className="text-sm font-medium">{t("Provider")}</p>
+        <ChoiceCards
+          aria-label={t("Provider")}
+          aspect="16 / 7"
+          className="grid-cols-2 sm:grid-cols-3"
+          onValueChange={(value) => onSelectProvider(String(value))}
+          value={providerType}
+        >
+          {providers.map((provider) => {
+            const details = providerDetails[provider.id]
+            const highlights = providerHighlights(
+              provider.capabilities ?? details?.capabilities ?? [],
+              3
+            )
+            return (
+              <ChoiceCards.Item
+                key={provider.id}
+                value={provider.id}
+                onDoubleClick={onConfirm}
+              >
+                <ChoiceCards.Media>
+                  <ProviderLogo provider={provider.id} className="size-8" />
+                </ChoiceCards.Media>
+                <ChoiceCards.Label>
+                  {t(displayProvider(provider))}
+                </ChoiceCards.Label>
+                <ChoiceCards.Description className="line-clamp-2">
+                  {highlights.map((label) => t(label)).join(" · ")}
+                </ChoiceCards.Description>
+              </ChoiceCards.Item>
+            )
+          })}
+        </ChoiceCards>
+        <p className="text-xs text-muted-foreground">
+          {t(
+            providerDetails[providerType]?.description ??
+              "Choose the service this endpoint connects to."
+          )}
+        </p>
+      </div>
+    </div>
+  )
+}
+
+function ConnectionCheck({
+  state,
+  current,
+  message,
+  modelCount,
+  onCheck,
+  onSkip,
+  successHint,
+  idleHint,
+}: {
+  state: PreflightState
+  current: boolean
+  message: string
+  modelCount: number
+  onCheck: () => void
+  onSkip?: () => void
+  successHint?: string
+  idleHint?: string
+}) {
+  const { t } = useTranslations()
+  const passed = state === "passed" && current
+  const failed = state === "failed" && current
+  return (
+    <Frame aria-live="polite">
+      <Frame.Panel>
+        <Frame.Row className="gap-3 py-3">
+          <Frame.Media
+            className={cn(
+              "size-9 rounded-lg bg-muted text-muted-foreground",
+              passed && "bg-success/10 text-success-foreground",
+              failed && "bg-destructive/10 text-destructive"
+            )}
+          >
+            {state === "checking" ? (
+              <Spinner className="size-4" />
+            ) : passed ? (
+              <CheckCircle2 aria-hidden="true" className="size-4" />
+            ) : failed ? (
+              <CircleAlert aria-hidden="true" className="size-4" />
+            ) : (
+              <RefreshCw aria-hidden="true" className="size-4" />
+            )}
+          </Frame.Media>
+          <Frame.Content>
+            <Frame.Title as="p">
+              {state === "checking"
+                ? t("Checking provider and looking for models…")
+                : passed
+                  ? modelCount > 0
+                    ? t("Connected · {count} models found", {
+                        count: modelCount,
+                      })
+                    : t("Connected")
+                  : failed
+                    ? t("The provider could not be verified.")
+                    : t("Not checked yet")}
+            </Frame.Title>
+            <Frame.Description className="overflow-visible! text-clip! whitespace-normal!">
+              {failed
+                ? message
+                : passed
+                  ? (successHint ??
+                    t("You can pick one of the models in the next step."))
+                  : (idleHint ??
+                    t(
+                      "Optional now: JustAI also checks it when you continue."
+                    ))}
+            </Frame.Description>
+          </Frame.Content>
+          <Frame.Actions>
+            {failed && onSkip && (
+              <Button type="button" size="sm" variant="ghost" onClick={onSkip}>
+                {t("Continue without verification")}
+              </Button>
+            )}
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={onCheck}
+              disabled={state === "checking"}
+            >
+              {passed || failed ? t("Check again") : t("Test now")}
+            </Button>
+          </Frame.Actions>
+        </Frame.Row>
+      </Frame.Panel>
+    </Frame>
   )
 }
 
@@ -833,10 +1101,12 @@ function ConnectionStep({
   isPlatformCatalog,
   isEditing,
   existingLogoUrl,
+  editingEndpoint,
   logoFile,
   onLogoChange,
   onLogoRemove,
   onSelectProvider,
+  onChangeProvider,
 }: {
   part: "core" | "advanced"
   form: EndpointForm
@@ -848,10 +1118,12 @@ function ConnectionStep({
   isPlatformCatalog: boolean
   isEditing: boolean
   existingLogoUrl?: string
+  editingEndpoint?: Endpoint | null
   logoFile: File | null
   onLogoChange: (file: File | null) => void
   onLogoRemove: () => void
   onSelectProvider: (value: string | null) => void
+  onChangeProvider?: () => void
 }) {
   const { t } = useTranslations()
   const logoInputRef = useRef<HTMLInputElement>(null)
@@ -875,62 +1147,26 @@ function ConnectionStep({
     : ""
   const shownLogo = logoPreview || existingLogoUrl
 
-  const logoField = (
-    <Frame>
-      <Frame.Header>
-        <Frame.Title>{t("Logo")}</Frame.Title>
-      </Frame.Header>
-      <Frame.Panel>
-        <Frame.Row>
-          <EndpointBadge
-            name={form.name || "?"}
-            logoUrl={shownLogo}
-            className="size-12 shrink-0"
-          />
-          <Frame.Content>
-            <input
-              ref={logoInputRef}
-              id="endpoint-logo"
-              aria-label={t("Logo")}
-              type="file"
-              className="sr-only"
-              accept="image/png,image/jpeg,image/gif,image/webp,image/x-icon,image/vnd.microsoft.icon"
-              onChange={(event) => {
-                onLogoChange(event.target.files?.[0] ?? null)
-                event.target.value = ""
-              }}
-            />
-            <p className="text-xs text-muted-foreground">
-              {t(
-                "Shown in the model picker. Without a logo, initials are used. PNG, JPEG, GIF, WebP, or ICO · Max 2 MB"
-              )}
-            </p>
-            <div className="flex flex-wrap gap-2 pt-1.5">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => logoInputRef.current?.click()}
-              >
-                <ImagePlus data-icon="inline-start" aria-hidden="true" />
-                {shownLogo ? t("Replace logo") : t("Choose logo")}
-              </Button>
-              {shownLogo && (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={onLogoRemove}
-                >
-                  <Trash2 data-icon="inline-start" aria-hidden="true" />
-                  {t("Remove logo")}
-                </Button>
-              )}
-            </div>
-          </Frame.Content>
-        </Frame.Row>
-      </Frame.Panel>
-    </Frame>
+  const hosted = Boolean(selectedProvider.hosted)
+  const chatgpt = form.providerType === "chatgpt"
+  const baseUrlField = (
+    <Field>
+      <Field.Label>{t("Base URL")}</Field.Label>
+      <Input
+        id="endpoint-url"
+        value={form.baseUrl}
+        onChange={(event) => update("baseUrl", event.target.value)}
+        placeholder={selectedProvider.baseUrl}
+        required
+      />
+      <Field.Description>
+        {hosted
+          ? t("Change it only for a proxy or a regional address.")
+          : t("Where JustAI reaches the service, for example {example}.", {
+              example: selectedProvider.baseUrl,
+            })}
+      </Field.Description>
+    </Field>
   )
 
   if (part === "advanced") {
@@ -947,6 +1183,7 @@ function ConnectionStep({
           </Frame.Header>
           <Frame.Panel className="p-4">
             <div className="grid gap-4 sm:grid-cols-2">
+              {hosted && <div className="sm:col-span-2">{baseUrlField}</div>}
               <Field>
                 <Field.Label>{t("API path (optional)")}</Field.Label>
                 <Input
@@ -978,165 +1215,317 @@ function ConnectionStep({
     )
   }
 
+  const visibilityLabel =
+    form.scopeType === "organization"
+      ? t("Workspace")
+      : form.scopeType === "user"
+        ? t("Only me")
+        : t("Global (platform admin)")
+  const chooseVisibility =
+    !isEditing && !isPlatformCatalog && !chatgpt && canManageOrganization
+  const currentProvider = providers.find(
+    (provider) => provider.id === form.providerType
+  ) ?? { id: form.providerType, capabilities: [] }
+  const needsKey = !chatgpt && form.providerType !== "mock"
+  const showBaseUrl = !hosted && !chatgpt && form.providerType !== "mock"
+  const showAccess =
+    !chatgpt ||
+    (platformAdmin && isPlatformCatalog && form.scopeType !== "global")
+
   return (
-    <div className="flex flex-col gap-5">
-      <div className="flex flex-col gap-4">
-        {logoField}
-        <div className="grid gap-4 sm:grid-cols-2">
+    <div className="flex flex-col gap-4">
+      <Frame>
+        <Frame.Panel>
+          <Frame.Row className="gap-3 py-3">
+            <Frame.Media className="size-10 rounded-xl bg-muted">
+              <ProviderLogo provider={form.providerType} className="size-6" />
+            </Frame.Media>
+            <Frame.Content>
+              <Frame.Title as="p">
+                {t(displayProvider(currentProvider))}
+              </Frame.Title>
+              <Frame.Description className="overflow-visible! text-clip! whitespace-normal!">
+                {t(selectedProvider.description)}
+              </Frame.Description>
+            </Frame.Content>
+            <Frame.Actions>
+              {isEditing ? (
+                <Select
+                  value={form.providerType}
+                  onValueChange={onSelectProvider}
+                >
+                  <SelectTrigger
+                    id="endpoint-provider"
+                    aria-label={t("Provider")}
+                    className="w-44"
+                  >
+                    <SelectValue>{t("Change")}</SelectValue>
+                  </SelectTrigger>
+                  <SelectContent>
+                    {sortProviders(providers).map((provider) => (
+                      <SelectItem key={provider.id} value={provider.id}>
+                        <span className="flex items-center gap-2">
+                          <ProviderLogo
+                            provider={provider.id}
+                            className="size-4"
+                          />
+                          {t(displayProvider(provider))}
+                        </span>
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              ) : (
+                onChangeProvider && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={onChangeProvider}
+                  >
+                    {t("Change")}
+                  </Button>
+                )
+              )}
+            </Frame.Actions>
+          </Frame.Row>
+        </Frame.Panel>
+      </Frame>
+
+      <Frame>
+        <Frame.Header>
+          <Frame.Title>{t("Connection")}</Frame.Title>
+          <Frame.Description>
+            {chatgpt
+              ? t("How the endpoint is called in JustAI.")
+              : t("How JustAI reaches the service.")}
+          </Frame.Description>
+        </Frame.Header>
+        <Frame.Panel className="flex flex-col gap-4 p-4">
           <Field>
             <Field.Label>{t("Display name")}</Field.Label>
-            <Input
-              id="endpoint-name"
-              value={form.name}
-              onChange={(event) => update("name", event.target.value)}
-              placeholder={
-                form.endpointKind === "diarization"
-                  ? t("Speaker service")
-                  : t("Team GPT")
-              }
-              required
-            />
-          </Field>
-          <Field>
-            <Field.Label>{t("Provider")}</Field.Label>
-            <Select value={form.providerType} onValueChange={onSelectProvider}>
-              <SelectTrigger id="endpoint-provider" className="w-full">
-                <SelectValue>
-                  {displayProvider(
-                    providers.find(
-                      (provider) => provider.id === form.providerType
-                    ) ?? { id: form.providerType, capabilities: [] }
-                  )}
-                </SelectValue>
-              </SelectTrigger>
-              <SelectContent>
-                {providers.map((provider) => (
-                  <SelectItem key={provider.id} value={provider.id}>
-                    {displayProvider(provider)}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <Field.Description>
-              {t(selectedProvider.description)}
-              {providers.find((provider) => provider.id === form.providerType)
-                ?.examples?.length
-                ? t(" Examples: {value0}.", {
-                    value0: providers
-                      .find((provider) => provider.id === form.providerType)
-                      ?.examples?.join(", "),
-                  })
-                : ""}
-            </Field.Description>
-          </Field>
-        </div>
-        <Field>
-          <Field.Label>{t("Base URL")}</Field.Label>
-          <Input
-            id="endpoint-url"
-            value={form.baseUrl}
-            onChange={(event) => update("baseUrl", event.target.value)}
-            placeholder={selectedProvider.baseUrl}
-            required
-          />
-          <Field.Description>
-            {selectedProvider.baseUrl}{" "}
-            {t(
-              "is the suggested default; local services and gateways can use their own URL."
-            )}
-          </Field.Description>
-        </Field>
-        <Field>
-          <Field.Label>{t("API key or token")}</Field.Label>
-          <div className="relative">
-            <KeyRound
-              className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground"
-              aria-hidden="true"
-            />
-            <Input
-              id="endpoint-key"
-              className="pl-8"
-              type="password"
-              value={form.credential}
-              onChange={(event) => update("credential", event.target.value)}
-              placeholder={t("Stored encrypted by JustAI")}
-              autoComplete="off"
-            />
-          </div>
-          <Field.Description>
-            {t(
-              "Leave empty for local runtimes. When editing, an empty field keeps the stored credential."
-            )}
-          </Field.Description>
-        </Field>
-        <Field>
-          <Field.Label>{t("Visibility")}</Field.Label>
-          {isEditing || isPlatformCatalog ? (
-            <p className="text-sm">
-              {form.scopeType === "organization"
-                ? t("Workspace")
-                : form.scopeType === "user"
-                  ? t("Only me")
-                  : t("Global (platform admin)")}
-            </p>
-          ) : (
-            <RadioGroup
-              aria-label={t("Visibility")}
-              className="sm:grid sm:grid-cols-2"
-              value={form.scopeType}
-              onValueChange={(value) => update("scopeType", value)}
-            >
-              <RadioGroup.Card
-                value="user"
-                appearance="filled"
-                aria-label={t("Only me")}
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => logoInputRef.current?.click()}
+                className="group relative shrink-0 rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                aria-label={shownLogo ? t("Replace logo") : t("Choose logo")}
+                title={t(
+                  "Shown in the model picker. Click the icon to upload your own logo (PNG, JPEG, GIF, WebP or ICO, max. 2 MB)."
+                )}
               >
-                <RadioGroup.CardBody>
-                  <RadioGroup.CardTitle>{t("Only me")}</RadioGroup.CardTitle>
-                </RadioGroup.CardBody>
-              </RadioGroup.Card>
-              {canManageOrganization && (
-                <RadioGroup.Card
-                  value="organization"
-                  appearance="filled"
-                  aria-label={t("Workspace")}
+                <EndpointBadge
+                  name={form.name || "?"}
+                  logoUrl={shownLogo}
+                  className="size-9 bg-muted"
+                  fallback={
+                    <ProviderLogo
+                      provider={form.providerType}
+                      className="size-4"
+                    />
+                  }
+                />
+                <span className="absolute inset-0 flex items-center justify-center rounded-full bg-black/50 text-white opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
+                  <ImagePlus aria-hidden="true" className="size-4" />
+                </span>
+              </button>
+              <Input
+                id="endpoint-name"
+                className="min-w-0 flex-1"
+                value={form.name}
+                onChange={(event) => update("name", event.target.value)}
+                placeholder={
+                  form.endpointKind === "diarization"
+                    ? t("Speaker service")
+                    : t("Team GPT")
+                }
+                required
+              />
+              {shownLogo && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={onLogoRemove}
+                  aria-label={t("Remove logo")}
                 >
-                  <RadioGroup.CardBody>
-                    <RadioGroup.CardTitle>
-                      {t("Workspace")}
-                    </RadioGroup.CardTitle>
-                  </RadioGroup.CardBody>
-                </RadioGroup.Card>
+                  <Trash2 aria-hidden="true" />
+                </Button>
               )}
-            </RadioGroup>
-          )}
-          <Field.Description>
-            {t(
-              "Choose who can use this endpoint. Its scope cannot be changed after creation."
-            )}
-          </Field.Description>
-        </Field>
-        {platformAdmin && isPlatformCatalog && form.scopeType !== "global" && (
-          <Field>
-            <Field.Label>{t("Scope ID")}</Field.Label>
-            <Input
-              id="endpoint-scope-id"
-              value={form.scopeId}
-              onChange={(event) => update("scopeId", event.target.value)}
-              placeholder={t("Organization or user UUID")}
-              required
-              readOnly={isEditing}
+            </div>
+            <input
+              ref={logoInputRef}
+              id="endpoint-logo"
+              aria-label={t("Logo")}
+              type="file"
+              className="sr-only"
+              accept="image/png,image/jpeg,image/gif,image/webp,image/x-icon,image/vnd.microsoft.icon"
+              onChange={(event) => {
+                onLogoChange(event.target.files?.[0] ?? null)
+                event.target.value = ""
+              }}
             />
             <Field.Description>
-              {isEditing
-                ? t("An endpoint's scope is fixed after creation.")
-                : t(
-                    "Platform administrators can assign this endpoint to a specific organization or user."
-                  )}
+              {t("Click the icon to use your own logo.")}
             </Field.Description>
           </Field>
-        )}
-      </div>
+
+          {showBaseUrl && baseUrlField}
+
+          {needsKey && (
+            <Field>
+              <div className="flex items-center justify-between gap-3">
+                <Field.Label>
+                  {hosted ? t("API key") : t("API key or token (optional)")}
+                </Field.Label>
+                {selectedProvider.apiKeyUrl && (
+                  <a
+                    className="inline-flex items-center gap-1 text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
+                    href={selectedProvider.apiKeyUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    {t("Create an API key")}
+                    <ExternalLink aria-hidden="true" className="size-3" />
+                  </a>
+                )}
+              </div>
+              <div className="relative">
+                <KeyRound
+                  className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground"
+                  aria-hidden="true"
+                />
+                <Input
+                  id="endpoint-key"
+                  className="pl-8"
+                  type="password"
+                  value={form.credential}
+                  onChange={(event) => update("credential", event.target.value)}
+                  placeholder={
+                    isEditing && editingEndpoint?.credentialConfigured
+                      ? "••••••••"
+                      : (selectedProvider.keyPlaceholder ??
+                        t("Stored encrypted by JustAI"))
+                  }
+                  autoComplete="off"
+                />
+              </div>
+              <Field.Description>
+                {isEditing
+                  ? t("Leave empty to keep the stored key.")
+                  : hosted
+                    ? t("Stored encrypted; it is never shown again.")
+                    : t(
+                        "Leave empty for local runtimes without authentication."
+                      )}
+              </Field.Description>
+            </Field>
+          )}
+        </Frame.Panel>
+      </Frame>
+
+      {chatgpt && (
+        <ChatGPTSignIn
+          endpointId={
+            editingEndpoint?.providerType === "chatgpt"
+              ? editingEndpoint.id
+              : undefined
+          }
+          credential={form.credential}
+          storedSignIn={Boolean(
+            editingEndpoint?.providerType === "chatgpt" &&
+            editingEndpoint.credentialConfigured
+          )}
+          onChange={(credential) => update("credential", credential)}
+        />
+      )}
+
+      {showAccess && (
+        <Frame>
+          <Frame.Header>
+            <Frame.Title>{t("Who can use it?")}</Frame.Title>
+            <Frame.Description>
+              {t("This cannot be changed after the endpoint is created.")}
+            </Frame.Description>
+          </Frame.Header>
+          {chooseVisibility ? (
+            <Frame.Panel className="p-2">
+              <ChoiceCards
+                aria-label={t("Visibility")}
+                aspect="16 / 4"
+                columns={2}
+                value={form.scopeType}
+                onValueChange={(value) => update("scopeType", String(value))}
+              >
+                <ChoiceCards.Item value="user">
+                  <ChoiceCards.Media>
+                    <User aria-hidden="true" className="size-5" />
+                  </ChoiceCards.Media>
+                  <ChoiceCards.Label>{t("Only me")}</ChoiceCards.Label>
+                  <ChoiceCards.Description>
+                    {t("A personal endpoint for your own chats.")}
+                  </ChoiceCards.Description>
+                </ChoiceCards.Item>
+                <ChoiceCards.Item value="organization">
+                  <ChoiceCards.Media>
+                    <Users aria-hidden="true" className="size-5" />
+                  </ChoiceCards.Media>
+                  <ChoiceCards.Label>{t("Workspace")}</ChoiceCards.Label>
+                  <ChoiceCards.Description>
+                    {t("Everyone in this workspace can use it.")}
+                  </ChoiceCards.Description>
+                </ChoiceCards.Item>
+              </ChoiceCards>
+            </Frame.Panel>
+          ) : (
+            <Frame.Panel>
+              <Frame.Row className="gap-3 py-3">
+                <Frame.Media className="size-9 rounded-lg bg-muted text-muted-foreground">
+                  {form.scopeType === "organization" ? (
+                    <Users aria-hidden="true" className="size-4" />
+                  ) : (
+                    <User aria-hidden="true" className="size-4" />
+                  )}
+                </Frame.Media>
+                <Frame.Content>
+                  <Frame.Title as="p">{visibilityLabel}</Frame.Title>
+                  <Frame.Description className="overflow-visible! text-clip! whitespace-normal!">
+                    {form.scopeType === "organization"
+                      ? t("Everyone in this workspace can use it.")
+                      : form.scopeType === "user"
+                        ? t("A personal endpoint for your own chats.")
+                        : t("Available across the platform.")}
+                  </Frame.Description>
+                </Frame.Content>
+              </Frame.Row>
+            </Frame.Panel>
+          )}
+          {platformAdmin &&
+            isPlatformCatalog &&
+            form.scopeType !== "global" && (
+              <Frame.Panel className="p-4">
+                <Field>
+                  <Field.Label>{t("Scope ID")}</Field.Label>
+                  <Input
+                    id="endpoint-scope-id"
+                    value={form.scopeId}
+                    onChange={(event) => update("scopeId", event.target.value)}
+                    placeholder={t("Organization or user UUID")}
+                    required
+                    readOnly={isEditing}
+                  />
+                  <Field.Description>
+                    {isEditing
+                      ? t("An endpoint's scope is fixed after creation.")
+                      : t(
+                          "Platform administrators can assign this endpoint to a specific organization or user."
+                        )}
+                  </Field.Description>
+                </Field>
+              </Frame.Panel>
+            )}
+        </Frame>
+      )}
     </div>
   )
 }
@@ -1719,6 +2108,7 @@ function ReviewStep({
   form,
   endpointKind,
   providerLabel,
+  logoUrl,
   isEditing,
   preflightState,
   preflightMessage,
@@ -1733,6 +2123,7 @@ function ReviewStep({
   form: EndpointForm
   endpointKind: EndpointKind
   providerLabel: string
+  logoUrl?: string
   isEditing: boolean
   preflightState: PreflightState
   preflightMessage: string
@@ -1745,21 +2136,28 @@ function ReviewStep({
   onContinueWithoutVerification: () => void
 }) {
   const { t } = useTranslations()
-
+  const skipped = verificationOverride && verificationIsCurrent
   const modelLabel =
     endpointKind === "diarization"
-      ? form.diarizationModel || "Service-selected pipeline"
-      : form.chatModel || "Selected at request time"
-  const credentialLabel = form.credential.trim()
-    ? isEditing
-      ? t("Replace stored credential")
-      : t("New credential entered")
-    : isEditing
-      ? t("Keep stored credential")
-      : t("No credential (local or no auth)")
+      ? form.diarizationModel || t("Service-selected pipeline")
+      : form.chatModel || t("No model chosen yet")
+  const credentialLabel =
+    form.providerType === "chatgpt"
+      ? form.credential.trim()
+        ? t("New ChatGPT sign-in")
+        : t("Keep ChatGPT sign-in")
+      : form.providerType === "mock"
+        ? ""
+        : form.credential.trim()
+          ? isEditing
+            ? t("Replace stored credential")
+            : t("New credential entered")
+          : isEditing
+            ? t("Keep stored credential")
+            : t("No credential (local or no auth)")
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-4">
       {notice && <ToastFeedback message={notice} type={"destructive"} />}
 
       {validationMessage && (
@@ -1772,160 +2170,69 @@ function ReviewStep({
         </PuAlert>
       )}
 
-      <Card size="sm">
-        <CardHeader>
-          <CardTitle>{t("Setup summary")}</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
-            <SummaryItem label={t("Name")} value={form.name} />
-            <SummaryItem label={t("Provider")} value={providerLabel} />
-            <SummaryItem
-              label={t("Visibility")}
-              value={t(scopeLabel(form.scopeType))}
-            />
-            <SummaryItem label={t("Primary model")} value={t(modelLabel)} />
-            <SummaryItem label={t("Base URL")} value={form.baseUrl} wide />
-            <SummaryItem label={t("Credential")} value={credentialLabel} />
-          </dl>
-        </CardContent>
-      </Card>
-
-      <Frame variant="plain">
-        <Frame.Header>
-          <Frame.Title>{t("Connection check")}</Frame.Title>
-          <Frame.Description>
-            {modelCount > 0
-              ? t("{count} models discovered from the provider.", {
-                  count: modelCount,
-                })
-              : t(
-                  "Saving checks the connection first. You can also test it here."
-                )}
-          </Frame.Description>
-          <Frame.Action>
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              onClick={onCheck}
-              disabled={preflightState === "checking"}
-            >
-              {preflightState === "checking" && <Spinner className="size-4" />}
-              {t(
-                preflightState === "checking"
-                  ? "Checking…"
-                  : preflightState === "passed"
-                    ? "Check again"
-                    : "Check connection"
-              )}
-            </Button>
-          </Frame.Action>
-        </Frame.Header>
-        <div className="flex flex-col gap-3">
-          {preflightState === "passed" && verificationIsCurrent && (
-            <PuAlert tone="success" variant="plain">
-              <PuAlert.Icon>
-                <CheckCircle2 />
-              </PuAlert.Icon>
-              <PuAlert.Title>{t("Provider verified")}</PuAlert.Title>
-              <PuAlert.Description>
-                {t(preflightMessage || "Provider is reachable.")}
-              </PuAlert.Description>
-            </PuAlert>
+      <Frame>
+        <Frame.Panel>
+          <Frame.Row className="gap-3 py-3">
+            <Frame.Media className="size-10 rounded-xl bg-muted">
+              <EndpointBadge
+                name={form.name || "?"}
+                logoUrl={logoUrl}
+                className="size-10 rounded-xl"
+                fallback={
+                  <ProviderLogo
+                    provider={form.providerType}
+                    className="size-6"
+                  />
+                }
+              />
+            </Frame.Media>
+            <Frame.Content>
+              <Frame.Title as="p">{form.name}</Frame.Title>
+              <Frame.Description className="overflow-visible! text-clip! whitespace-normal!">
+                {[providerLabel, t(scopeLabel(form.scopeType)), credentialLabel]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </Frame.Description>
+            </Frame.Content>
+            <Frame.Actions>
+              <span
+                className="max-w-40 truncate rounded-md bg-muted px-2 py-1 font-mono text-xs text-muted-foreground"
+                title={modelLabel}
+              >
+                {modelLabel}
+              </span>
+            </Frame.Actions>
+          </Frame.Row>
+          {form.baseUrl && form.providerType !== "mock" && (
+            <Frame.Row className="py-2.5">
+              <Frame.Content>
+                <Frame.Description className="font-mono text-xs">
+                  {form.baseUrl}
+                </Frame.Description>
+              </Frame.Content>
+            </Frame.Row>
           )}
-          {preflightState === "passed" && !verificationIsCurrent && (
-            <PuAlert variant="plain">
-              <PuAlert.Icon>
-                <CircleAlert />
-              </PuAlert.Icon>
-              <PuAlert.Title>
-                {t("Setup changed after verification")}
-              </PuAlert.Title>
-              <PuAlert.Description>
-                {t(
-                  "Check the connection again to verify the updated provider or model settings."
-                )}
-              </PuAlert.Description>
-            </PuAlert>
-          )}
-          {preflightState === "failed" && (
-            <PuAlert
-              tone={
-                verificationOverride && verificationIsCurrent
-                  ? "warning"
-                  : "destructive"
-              }
-              variant="plain"
-            >
-              <PuAlert.Icon>
-                <CircleAlert />
-              </PuAlert.Icon>
-              <PuAlert.Title>
-                {t(
-                  verificationOverride && verificationIsCurrent
-                    ? "Verification skipped"
-                    : "Verification needs attention"
-                )}
-              </PuAlert.Title>
-              <PuAlert.Description>
-                {t(preflightMessage || "The provider could not be reached.")}
-              </PuAlert.Description>
-            </PuAlert>
-          )}
-          {preflightState === "checking" && (
-            <div className="flex items-center gap-2 rounded-xl bg-muted/50 px-3 py-2 text-xs text-muted-foreground">
-              <Spinner aria-hidden="true" />{" "}
-              {t("Checking provider and looking for models…")}
-            </div>
-          )}
-          {preflightMessage &&
-            preflightState !== "passed" &&
-            preflightState !== "failed" && (
-              <p className="text-xs text-destructive">{preflightMessage}</p>
-            )}
-          <div className="flex flex-wrap gap-2">
-            {preflightState === "failed" &&
-              (!verificationOverride || !verificationIsCurrent) && (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  onClick={onContinueWithoutVerification}
-                >
-                  {t("Continue without verification")}
-                </Button>
-              )}
-          </div>
-          {verificationOverride && verificationIsCurrent && (
-            <p className="text-xs text-muted-foreground">
-              {t(
-                "Verification was skipped by choice. Saving will use the connection exactly as entered."
-              )}
-            </p>
-          )}
-        </div>
+        </Frame.Panel>
       </Frame>
-    </div>
-  )
-}
 
-function SummaryItem({
-  label,
-  value,
-  wide = false,
-}: {
-  label: string
-  value: string
-  wide?: boolean
-}) {
-  return (
-    <div className={wide ? "sm:col-span-2" : ""}>
-      <dt className="text-[10px] font-medium tracking-wide text-muted-foreground uppercase">
-        {label}
-      </dt>
-      <dd className="mt-1 truncate text-xs" title={value}>
-        {value}
-      </dd>
+      <ConnectionCheck
+        state={preflightState}
+        current={verificationIsCurrent}
+        message={
+          skipped
+            ? t(
+                "Verification was skipped by choice. Saving will use the connection exactly as entered."
+              )
+            : t(preflightMessage || "The provider could not be reached.")
+        }
+        modelCount={modelCount}
+        onCheck={onCheck}
+        onSkip={skipped ? undefined : onContinueWithoutVerification}
+        successHint={t("Pick the model below, then save.")}
+        idleHint={t(
+          "Saving checks the connection first. You can also test it here."
+        )}
+      />
     </div>
   )
 }

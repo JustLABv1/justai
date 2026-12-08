@@ -266,6 +266,9 @@ func (a *App) Router() *gin.Engine {
 	protected.GET("/endpoints/:id/logo", a.serveEndpointLogo)
 	org.POST("/endpoints/:id/test", a.platformFeature("ai"), a.testEndpoint)
 	org.GET("/endpoints/:id/models", a.platformFeature("ai"), a.discoverEndpointModels)
+	org.POST("/providers/chatgpt/authorize", a.platformFeature("ai"), a.platformFeature("chatgpt"), a.scopedRateLimit("chatgpt-sign-in", 30), a.startChatGPTSignIn)
+	org.POST("/providers/chatgpt/complete", a.platformFeature("ai"), a.platformFeature("chatgpt"), a.scopedRateLimit("chatgpt-sign-in", 30), a.completeChatGPTSignIn)
+	org.POST("/providers/chatgpt/import", a.platformFeature("ai"), a.platformFeature("chatgpt"), a.scopedRateLimit("chatgpt-sign-in", 30), a.importChatGPTSignIn)
 	org.POST("/stream-tickets", a.platformFeature("ai"), a.scopedRateLimit("stream-ticket", 120), a.createStreamTicket)
 	org.POST("/voice/speech", a.platformFeature("voice"), a.synthesizeVoiceSpeech)
 	org.GET("/transcription/sessions", a.platformFeature("transcription"), a.listTranscriptionSessions)
@@ -705,7 +708,7 @@ func (a *App) authConfig(c *gin.Context) {
 		"banners":             a.activePlatformBanners(c),
 		"controlsUnavailable": controlsUnavailable,
 		// Opt-in features the interface offers only when they are on.
-		"features": gin.H{"bundestag": settings.BundestagEnabled},
+		"features": gin.H{"bundestag": settings.BundestagEnabled, "chatgpt": settings.ChatGPTEnabled},
 	})
 }
 

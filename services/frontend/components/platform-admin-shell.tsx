@@ -107,6 +107,7 @@ const emptySettings: PlatformSettings = {
   mcpEnabled: true,
   agentsEnabled: true,
   bundestagEnabled: false,
+  chatgptEnabled: false,
   knowledgeEnabled: true,
   attachmentsEnabled: true,
   maintenanceMessage: "",

@@ -96,6 +96,7 @@ import { BrandMark } from "@/components/brand-mark"
 import { ThinkingOrbs, type ThinkingOrbsState } from "@/components/panelui/thinking-orbs"
 import { ChatBrandMark } from "@/components/chat-brand-mark"
 import { EndpointBadge } from "@/components/endpoint-badge"
+import { ProviderLogo } from "@/components/provider-logo"
 import { Button } from "@/components/ui/button"
 import { UsageIndicator } from "@/components/usage-indicator"
 import { Progress } from "@/components/ui/progress"
@@ -2002,6 +2003,12 @@ export function ModelEndpointPicker({
             name={item.name}
             logoUrl={item.logoUrl}
             className="size-4 shrink-0 text-[8px] in-[[role=toolbar]]:size-8 in-[[role=toolbar]]:text-xs"
+            fallback={
+              <ProviderLogo
+                provider={item.providerType}
+                className="size-full in-[[role=toolbar]]:size-5"
+              />
+            }
           />
         ),
       })),
