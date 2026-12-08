@@ -31,7 +31,7 @@ export function parseJustAIAction(value: unknown) {
     }
   const tabs: Record<string, string[]> = {
     "/": [],
-    "/agents": ["agents", "workflows", "runs"],
+    "/agents": ["tasks", "approvals", "routines", "agents"],
     "/knowledge": [],
     "/templates": [],
     "/live-transcription": [],

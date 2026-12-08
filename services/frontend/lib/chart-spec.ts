@@ -78,10 +78,50 @@ export function parseChartSpec(text: string): ParsedChart {
     ok: true,
     spec: {
       type,
-      title: typeof raw.title === "string" ? raw.title.slice(0, 200) : undefined,
+      title:
+        typeof raw.title === "string" ? raw.title.slice(0, 200) : undefined,
       x,
       series,
       data,
     },
   }
+}
+
+const isoDatePattern = /^(\d{4})-(\d{2})(?:-(\d{2}))?(?:[T ](\d{2}):(\d{2}))?/
+const yearPattern = /^\d{4}$/
+
+/**
+ * The chart's x values as local dates, in row order, when every one of them is
+ * an ISO date (`2024-05`, `2024-05-17`, `2024-05-17T08:30`) or a bare year;
+ * otherwise `null`. Time-series charts need dates; anything else is drawn as
+ * categories.
+ */
+export function chartDates(spec: ChartSpec): Date[] | null {
+  const dates: Date[] = []
+  for (const row of spec.data) {
+    const value = String(row[spec.x] ?? "").trim()
+    const match = isoDatePattern.exec(value)
+    let date: Date
+    if (match) {
+      const [, year, month, day = "1", hour = "0", minute = "0"] = match
+      date = new Date(
+        Number(year),
+        Number(month) - 1,
+        Number(day),
+        Number(hour),
+        Number(minute)
+      )
+    } else if (yearPattern.test(value)) {
+      date = new Date(Number(value), 0, 1)
+    } else {
+      return null
+    }
+    if (Number.isNaN(date.getTime())) return null
+    dates.push(date)
+  }
+  // Time axes need the rows in order.
+  for (let index = 1; index < dates.length; index += 1) {
+    if (dates[index].getTime() <= dates[index - 1].getTime()) return null
+  }
+  return dates
 }

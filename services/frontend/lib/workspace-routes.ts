@@ -60,7 +60,13 @@ const adminTabs: AdminTab[] = [
   "backup",
 ]
 
-const agentTabs: AgentTab[] = ["agents", "workflows", "runs"]
+const agentTabs: AgentTab[] = ["tasks", "approvals", "routines", "agents"]
+
+/** Tab names before the agent area was reorganised, still found in old links. */
+const legacyAgentTabs: Record<string, AgentTab> = {
+  runs: "tasks",
+  workflows: "routines",
+}
 
 function isUUID(value: string | null): value is string {
   return Boolean(
@@ -84,9 +90,10 @@ function parseAdminTab(value: string | null | undefined): AdminTab {
 }
 
 function parseAgentTab(value: string | null | undefined): AgentTab {
+  if (value && legacyAgentTabs[value]) return legacyAgentTabs[value]
   return value && agentTabs.includes(value as AgentTab)
     ? (value as AgentTab)
-    : "agents"
+    : "tasks"
 }
 
 function decodeSegment(value: string | undefined) {
@@ -105,7 +112,7 @@ export function workspacePath(
   sessionId: string | null = null,
   settingsTab: SettingsTab = "workspace",
   adminTab: AdminTab = "overview",
-  agentTab: AgentTab = "agents"
+  agentTab: AgentTab = "tasks"
 ) {
   if (view === "chat") {
     return conversationId ? `/${encodeURIComponent(conversationId)}` : "/"
@@ -133,7 +140,7 @@ export function workspacePath(
   }
 
   if (view === "agents") {
-    return agentTab === "agents"
+    return agentTab === "tasks"
       ? "/agents"
       : `/agents?tab=${encodeURIComponent(agentTab)}`
   }
@@ -309,7 +316,7 @@ export function parseWorkspaceRoute(
       settingsTab: "workspace",
       adminTab: "overview",
       agentTab: "agents",
-      legacyRedirect: "/agents",
+      legacyRedirect: "/agents?tab=agents",
     }
   }
 
@@ -320,8 +327,8 @@ export function parseWorkspaceRoute(
       sessionId: null,
       settingsTab: "workspace",
       adminTab: "overview",
-      agentTab: "workflows",
-      legacyRedirect: "/agents?tab=workflows",
+      agentTab: "routines",
+      legacyRedirect: "/agents?tab=routines",
     }
   }
 
@@ -399,9 +406,9 @@ export function parseWorkspaceRoute(
   const view = queryView && validViews.includes(queryView) ? queryView : "chat"
   const legacyRedirect =
     rawQueryView === "assistants"
-      ? "/agents"
+      ? "/agents?tab=agents"
       : rawQueryView === "automations"
-        ? "/agents?tab=workflows"
+        ? "/agents?tab=routines"
         : rawQueryView === "notes"
           ? "/knowledge?type=note"
           : rawQueryView === "memory"
@@ -418,7 +425,11 @@ export function parseWorkspaceRoute(
     settingsTab: parseSettingsTab(searchParams.get("tab")),
     adminTab: parseAdminTab(searchParams.get("tab")),
     agentTab: parseAgentTab(
-      rawQueryView === "automations" ? "workflows" : searchParams.get("tab")
+      rawQueryView === "automations"
+        ? "routines"
+        : rawQueryView === "assistants"
+          ? "agents"
+          : searchParams.get("tab")
     ),
     legacyRedirect,
   }

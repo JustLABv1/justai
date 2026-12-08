@@ -9,12 +9,17 @@ import { workspaceActivityDays } from "@/lib/workspace-activity"
 import { compactNumber } from "@/components/admin-usage-charts"
 import { Avatar } from "@/components/panelui/avatar"
 import { Badge } from "@/components/panelui/badge"
-import { BarChart } from "@/components/panelui/bar-chart"
 import { Button } from "@/components/panelui/button"
 import { Card } from "@/components/panelui/card"
 import { Frame } from "@/components/panelui/frame"
-import { Stat } from "@/components/panelui/stat"
 import { Skeleton } from "@/components/ui/skeleton"
+import {
+  halfOverHalfTrend,
+  requestHalves,
+  StatCard,
+  weeklyPoints,
+} from "@/components/stat-card"
+import { UsageBarChart } from "@/components/usage-bar-chart"
 import type {
   AdminAnalyticsResponse,
   Endpoint,
@@ -63,27 +68,36 @@ function WorkspaceActivity({
   const total = data.reduce((sum, day) => sum + day.requests, 0)
   return (
     <Card className="min-w-0">
+      <Card.Header>
+        <Card.Title>{t("Usage trends")}</Card.Title>
+        <Card.Description>
+          {t("Workspace runs over the last 90 days.")}
+        </Card.Description>
+        {!loading && total > 0 && (
+          <Card.Action>
+            <span className="text-lg font-semibold tabular-nums">
+              {compactNumber(total, locale)}
+            </span>
+          </Card.Action>
+        )}
+      </Card.Header>
       <Card.Content>
         {loading ? (
           <Skeleton className="h-56 w-full rounded-xl" />
         ) : total > 0 ? (
-          <BarChart
-            aspectRatio={3}
+          <UsageBarChart
             data={data}
+            formatValue={(value) => compactNumber(value, locale)}
             label={t("Workspace runs over the last 90 days.")}
+            series={[
+              {
+                key: "requests",
+                label: t("AI runs · 90d"),
+                color: "var(--chart-1)",
+              },
+            ]}
             xDataKey="name"
-          >
-            <BarChart.Header
-              caption={t("Workspace runs over the last 90 days.")}
-              title={t("Usage trends")}
-              value={compactNumber(total, locale)}
-            />
-            <BarChart.Grid rows={4} />
-            <BarChart.Bar color="info" dataKey="requests" />
-            <BarChart.XAxis ticks={7} />
-            <BarChart.YAxis />
-            <BarChart.Tooltip labels={{ requests: t("AI runs · 90d") }} />
-          </BarChart>
+          />
         ) : (
           <div className="flex h-56 items-center justify-center text-sm text-muted-foreground">
             {t("No activity for this period.")}
@@ -116,25 +130,58 @@ export function WorkspaceSettingsDashboard({
     ? Math.round(((analytics?.summary.succeeded ?? 0) / requests) * 100)
     : null
 
+  // 90 daily values are mostly idle spikes; weekly sums read as a trend.
+  const runSeries = weeklyPoints(
+    workspaceActivityDays(analytics?.timeSeries ?? []).map((day) => ({
+      date: day.date,
+      value: day.requests,
+    }))
+  )
+  const byDate = new Map(
+    (analytics?.timeSeries ?? []).map((day) => [day.date, day])
+  )
+  const halves = requestHalves(
+    workspaceActivityDays(analytics?.timeSeries ?? []).map((day) => ({
+      requests: day.requests,
+      succeeded: byDate.get(day.date)?.succeeded ?? 0,
+      averageLatencyMs: 0,
+    }))
+  )
+  const successTrend = halves
+    ? (halves[1].succeeded / halves[1].requests -
+        halves[0].succeeded / halves[0].requests) *
+      100
+    : null
+  const weekOf = new Intl.DateTimeFormat(locale, {
+    day: "numeric",
+    month: "short",
+    timeZone: "UTC",
+  })
+
   const stats = [
     {
       label: t("Members"),
-      value: membersLoading ? null : memberCount,
+      value: membersLoading ? undefined : memberCount,
       icon: Users,
     },
     {
       label: t("AI runs · 90d"),
-      value: analyticsLoading ? null : requests,
+      value: analyticsLoading ? undefined : requests,
       icon: Bot,
+      series: runSeries,
+      trend: halfOverHalfTrend(runSeries.map((point) => point.value)),
+      formatPoint: (date: string) =>
+        t("Week of {value0}", {
+          value0: weekOf.format(new Date(`${date}T00:00:00Z`)),
+        }),
     },
     {
       label: t("Success rate"),
-      value: analyticsLoading
-        ? null
-        : successRate === null
-          ? "—"
-          : `${successRate}%`,
+      value: analyticsLoading ? undefined : successRate,
       icon: ShieldCheck,
+      suffix: "%",
+      trend: successTrend,
+      trendUnit: "points" as const,
     },
     { label: t("Connected tools"), value: enabledServers, icon: Plug },
   ]
@@ -168,34 +215,24 @@ export function WorkspaceSettingsDashboard({
         </Card.Content>
       </Card>
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {stats.map(({ label, value, icon: Icon }) => (
-          <Card key={label}>
-            <Card.Content className="flex items-start justify-between gap-3">
-              <Stat>
-                <Stat.Content>
-                  <Stat.Label>{label}</Stat.Label>
-                  <Stat.Value size="md">
-                    {value === null ? (
-                      <Skeleton className="h-7 w-14" />
-                    ) : typeof value === "number" ? (
-                      compactNumber(value, locale)
-                    ) : (
-                      value
-                    )}
-                  </Stat.Value>
-                </Stat.Content>
-              </Stat>
-              <Icon
-                aria-hidden="true"
-                className="size-4 shrink-0 text-muted-foreground"
-              />
-            </Card.Content>
-          </Card>
+      <div className="grid grid-cols-2 gap-3 @4xl:grid-cols-4">
+        {stats.map((stat) => (
+          <StatCard
+            key={stat.label}
+            format={{ notation: "compact", maximumFractionDigits: 1 }}
+            formatPoint={stat.formatPoint}
+            icon={stat.icon}
+            series={stat.series}
+            suffix={stat.suffix}
+            title={stat.label}
+            trend={stat.trend}
+            trendUnit={stat.trendUnit}
+            value={stat.value}
+          />
         ))}
       </div>
 
-      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,2fr)_minmax(16rem,1fr)]">
+      <div className="grid items-start gap-5 @5xl:grid-cols-[minmax(0,2fr)_minmax(16rem,1fr)]">
         {canManage && (
           <WorkspaceActivity analytics={analytics} loading={analyticsLoading} />
         )}

@@ -1,7 +1,18 @@
 "use client"
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { useState, type ReactNode } from "react"
-import { Activity, AlertTriangle, CheckCircle2 } from "lucide-react"
+import {
+  Activity,
+  AlertTriangle,
+  AudioLines,
+  Bot,
+  CheckCircle2,
+  Cpu,
+  Database,
+  Plug,
+  Search,
+  Workflow,
+} from "lucide-react"
 import { useTranslations } from "@/components/locale-provider"
 import { Alert } from "@/components/panelui/alert"
 import { Badge } from "@/components/panelui/badge"
@@ -17,8 +28,11 @@ function healthState(value: any): HealthState {
   if (!value || typeof value !== "object") return "unknown"
 
   const failures = Number(value.recentFailures ?? value.failures ?? 0)
+  // The backend clears `ok` on any recent failure; while something is still
+  // enabled that is a degraded service, not an unavailable one.
+  const enabled = value.enabled == null ? null : Number(value.enabled)
+  if (failures > 0 && enabled !== 0) return "warning"
   if (value.ok === false) return "down"
-  if (failures > 0) return "warning"
   if (value.ok === true) return "healthy"
 
   const signals = Object.values(value).filter(
@@ -61,51 +75,32 @@ function HealthStatusBadge({ state }: { state: HealthState }) {
   )
 }
 
-function HealthMetric({
-  label,
-  value,
-  detail,
-}: {
-  label: string
-  value: string
-  detail?: string
-}) {
-  const { t } = useTranslations()
-  return (
-    <div className="min-w-0 py-1">
-      <p className="text-xs text-muted-foreground">{t(label)}</p>
-      <p className="mt-1 text-base font-semibold tracking-tight">{t(value)}</p>
-      {detail && (
-        <p className="mt-0.5 text-xs text-muted-foreground">{t(detail)}</p>
-      )}
-    </div>
-  )
-}
-
-function HealthPanel({
+function HealthRow({
+  icon: Icon,
   title,
-  description,
+  detail,
   state,
-  children,
 }: {
+  icon: typeof Activity
   title: string
-  description: string
+  detail: ReactNode
   state: HealthState
-  children: ReactNode
 }) {
   return (
-    <Frame variant="band">
-      <Frame.Header>
-        <Frame.Title>{title}</Frame.Title>
+    <Frame.Row>
+      <Frame.Media>
+        <Icon aria-hidden />
+      </Frame.Media>
+      <Frame.Content>
+        <Frame.Title as="p">{title}</Frame.Title>
         <Frame.Description className="overflow-visible! text-clip! whitespace-normal!">
-          {description}
+          {detail}
         </Frame.Description>
-        <Frame.Action>
-          <HealthStatusBadge state={state} />
-        </Frame.Action>
-      </Frame.Header>
-      <Frame.Panel className="p-4">{children}</Frame.Panel>
-    </Frame>
+      </Frame.Content>
+      <Frame.Actions>
+        <HealthStatusBadge state={state} />
+      </Frame.Actions>
+    </Frame.Row>
   )
 }
 
@@ -172,180 +167,182 @@ export function PlatformHealthView({
   const totalProviders = Number(providers.total ?? 0)
   const enabledMcp = Number(mcp.enabled ?? 0)
   const totalMcp = Number(mcp.total ?? 0)
-  const workerDetails = Array.isArray(workers.details) ? workers.details : []
+  const workerDetails: any[] = Array.isArray(workers.details)
+    ? workers.details
+    : []
   const workerEntries = [
-    ["RAG worker", workers.rag],
-    ["Transcription worker", workers.transcription],
-    ["Agent worker", workers.agents],
+    ["rag", "RAG worker", workers.rag, Search],
+    [
+      "transcription",
+      "Transcription worker",
+      workers.transcription,
+      AudioLines,
+    ],
+    ["agent", "Agent worker", workers.agents, Workflow],
   ] as const
+  const join = (...parts: Array<string | false>) =>
+    parts.filter(Boolean).join(" · ")
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="grid items-start gap-5 @4xl:grid-cols-2">
       <Frame>
         <Frame.Header>
-          <div>
-            <Frame.Title>{t("Service health")}</Frame.Title>
+          <Frame.Title>{t("Services")}</Frame.Title>
+          {checkedLabel && (
             <Frame.Description>
-              {t(
-                "Runtime checks for the platform services and background workers."
-              )}
+              {t("Checked at")} {checkedLabel}
             </Frame.Description>
-          </div>
-          <Frame.Action className="flex flex-col items-end gap-1.5">
+          )}
+          <Frame.Action>
             <HealthStatusBadge state={overallState} />
-            {checkedLabel && (
-              <span className="text-xs text-muted-foreground">
-                {t("Checked at")} {checkedLabel}
-              </span>
-            )}
           </Frame.Action>
         </Frame.Header>
+        <Frame.Panel>
+          <HealthRow
+            detail={join(
+              "PostgreSQL",
+              t(
+                typeof database.ok === "boolean"
+                  ? database.ok
+                    ? "Connected"
+                    : "Unavailable"
+                  : "Unknown"
+              )
+            )}
+            icon={Database}
+            state={healthState(database)}
+            title={t("Database")}
+          />
+          <HealthRow
+            detail={join(
+              t("{value0} of {value1} enabled", {
+                value0: enabledProviders,
+                value1: totalProviders,
+              }),
+              providerFailures > 0 &&
+                t(
+                  providerFailures === 1
+                    ? "{count} failure in the last hour"
+                    : "{count} failures in the last hour",
+                  { count: providerFailures }
+                )
+            )}
+            icon={Cpu}
+            state={healthState(providers)}
+            title={t("Providers")}
+          />
+          <HealthRow
+            detail={join(
+              t("{value0} of {value1} enabled", {
+                value0: enabledMcp,
+                value1: totalMcp,
+              }),
+              mcpFailures > 0 &&
+                t(mcpFailures === 1 ? "{count} failure" : "{count} failures", {
+                  count: mcpFailures,
+                })
+            )}
+            icon={Plug}
+            state={healthState(mcp)}
+            title="MCP"
+          />
+          <HealthRow
+            detail={join(
+              t("{count} configured", { count: Number(agents.total ?? 0) }),
+              t("{count} active runs", {
+                count: Number(agents.activeRuns ?? 0),
+              }),
+              t("{count} pending approvals", {
+                count: Number(agents.pendingApprovals ?? 0),
+              })
+            )}
+            icon={Bot}
+            state={healthState(agents)}
+            title={t("Agents")}
+          />
+        </Frame.Panel>
       </Frame>
 
-      <div className="grid gap-4 sm:grid-cols-2">
-        <HealthPanel
-          description={t("PostgreSQL connectivity and readiness.")}
-          state={healthState(database)}
-          title={t("Database")}
-        >
-          <HealthMetric
-            detail="Primary application store"
-            label={t("Connection")}
-            value={
-              typeof database.ok === "boolean"
-                ? database.ok
-                  ? "Connected"
-                  : "Unavailable"
-                : "Unknown"
-            }
-          />
-        </HealthPanel>
-        <HealthPanel
-          description={t(
-            "Configured model endpoints and recent request failures."
+      <Frame>
+        <Frame.Header>
+          <Frame.Title>{t("Background workers")}</Frame.Title>
+          <Frame.Description>
+            {t("Jobs that keep retrieval, transcription and agents moving.")}
+          </Frame.Description>
+          {workerDetails.length > 0 && (
+            <Frame.Action>
+              <WorkerDiagnostics workers={workerDetails} />
+            </Frame.Action>
           )}
-          state={healthState(providers)}
-          title={t("Providers")}
-        >
-          <div className="grid gap-2 sm:grid-cols-2">
-            <HealthMetric
-              detail={t("{count} configured", { count: totalProviders })}
-              label={t("Enabled")}
-              value={`${enabledProviders} / ${totalProviders}`}
-            />
-            <HealthMetric
-              detail="Last hour"
-              label={t("Recent failures")}
-              value={String(providerFailures)}
-            />
-          </div>
-        </HealthPanel>
-        <HealthPanel
-          description={t("Connected tool servers and MCP execution.")}
-          state={healthState(mcp)}
-          title="MCP"
-        >
-          <div className="grid gap-2 sm:grid-cols-2">
-            <HealthMetric
-              detail={t("{count} configured", { count: totalMcp })}
-              label={t("Enabled")}
-              value={`${enabledMcp} / ${totalMcp}`}
-            />
-            <HealthMetric
-              detail="Across configured servers"
-              label={t("Failures")}
-              value={String(mcpFailures)}
-            />
-          </div>
-        </HealthPanel>
-        <HealthPanel
-          description={t(
-            "Agent execution, durable runs, and approval backlog."
-          )}
-          state={healthState(agents)}
-          title={t("Agents")}
-        >
-          <div className="grid gap-2 sm:grid-cols-3">
-            <HealthMetric
-              detail="Native and remote"
-              label={t("Configured")}
-              value={String(agents.total ?? 0)}
-            />
-            <HealthMetric
-              detail="Currently active"
-              label={t("Runs")}
-              value={String(agents.activeRuns ?? 0)}
-            />
-            <HealthMetric
-              detail="Awaiting a decision"
-              label={t("Approvals")}
-              value={String(agents.pendingApprovals ?? 0)}
-            />
-          </div>
-        </HealthPanel>
-        <HealthPanel
-          description={t(
-            "Background jobs that keep retrieval and transcription moving."
-          )}
-          state={healthState(workers)}
-          title={t("Workers")}
-        >
-          <Frame variant="plain">
-            <Frame.Panel>
-              {workerEntries.map(([label, value]) => (
-                <Frame.Row key={label}>
-                  <Frame.Content>
-                    <Frame.Title as="p">{t(label)}</Frame.Title>
-                  </Frame.Content>
-                  <Frame.Actions>
-                    <Badge
-                      variant={
-                        typeof value !== "boolean"
-                          ? "secondary"
-                          : value
-                            ? "success"
-                            : "destructive"
-                      }
-                    >
-                      {t(
+        </Frame.Header>
+        <Frame.Panel>
+          {workerEntries.map(([name, label, value, Icon]) => {
+            const instances = workerDetails.filter(
+              (worker) => String(worker.name) === name
+            )
+            const freshest = instances
+              .map((worker) => worker.heartbeatAgeSeconds)
+              .filter(
+                (age): age is number =>
+                  typeof age === "number" && Number.isFinite(age) && age >= 0
+              )
+              .sort((first, second) => first - second)[0]
+            return (
+              <HealthRow
+                detail={
+                  instances.length > 0
+                    ? join(
+                        t(
+                          instances.length === 1
+                            ? "{count} instance"
+                            : "{count} instances",
+                          { count: instances.length }
+                        ),
+                        freshest !== undefined &&
+                          t("last heartbeat {value0}", {
+                            value0: relativeAge(freshest, locale),
+                          })
+                      )
+                    : t(
                         typeof value !== "boolean"
                           ? "Unknown"
                           : value
                             ? "Online"
                             : "Offline"
-                      )}
-                    </Badge>
-                  </Frame.Actions>
-                </Frame.Row>
-              ))}
-            </Frame.Panel>
-          </Frame>
-          {workerDetails.length > 0 && (
-            <WorkerDiagnostics workers={workerDetails} />
-          )}
-        </HealthPanel>
-      </div>
-
-      {(providerFailures > 0 || mcpFailures > 0) && (
-        <Alert tone="destructive" variant="plain">
-          <Alert.Title>{t("Recent service failures")}</Alert.Title>
-          <Alert.Description>
-            {providerFailures > 0 &&
-              t("{value0} provider {value1} recorded in the last hour.", {
-                value0: providerFailures,
-                value1: t(providerFailures === 1 ? "failure" : "failures"),
-              })}
-            {providerFailures > 0 && mcpFailures > 0 && " "}
-            {mcpFailures > 0 &&
-              t("{value0} MCP {value1} reported.", {
-                value0: mcpFailures,
-                value1: t(mcpFailures === 1 ? "failure" : "failures"),
-              })}
-          </Alert.Description>
-        </Alert>
-      )}
+                      )
+                }
+                icon={Icon}
+                key={name}
+                state={
+                  typeof value !== "boolean"
+                    ? "unknown"
+                    : value
+                      ? "healthy"
+                      : "down"
+                }
+                title={t(label)}
+              />
+            )
+          })}
+        </Frame.Panel>
+      </Frame>
     </div>
   )
+}
+
+function relativeAge(seconds: number, locale: string) {
+  const [divisor, unit] =
+    seconds >= 86400
+      ? ([86400, "day"] as const)
+      : seconds >= 3600
+        ? ([3600, "hour"] as const)
+        : seconds >= 60
+          ? ([60, "minute"] as const)
+          : ([1, "second"] as const)
+  return new Intl.RelativeTimeFormat(locale, {
+    numeric: "auto",
+    style: "long",
+  }).format(-Math.floor(seconds / divisor), unit)
 }
 
 function WorkerDiagnostics({ workers }: { workers: any[] }) {
@@ -402,16 +399,8 @@ function WorkerDiagnostics({ workers }: { workers: any[] }) {
   }
   return (
     <>
-      <Button
-        variant="outline"
-        size="sm"
-        className="mt-4 w-full"
-        onClick={() => setOpen(true)}
-      >
+      <Button variant="ghost" size="sm" onClick={() => setOpen(true)}>
         {t("Heartbeat diagnostics")}
-        <span className="ml-auto text-muted-foreground tabular-nums">
-          {workers.length}
-        </span>
       </Button>
       <Sheet side="right" open={open} onOpenChange={setOpen}>
         <Sheet.Content className="w-[min(42rem,calc(100vw-2*var(--sheet-gap)))]!">

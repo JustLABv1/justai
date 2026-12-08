@@ -1,16 +1,42 @@
 "use client"
 
+import { CircleAlert, CircleCheck, Info, TriangleAlert } from "lucide-react"
+
 import { useTranslations } from "@/components/locale-provider"
-import { Alert } from "@/components/panelui/alert"
 import { Badge } from "@/components/panelui/badge"
-import { BarChart } from "@/components/panelui/bar-chart"
 import { Button } from "@/components/panelui/button"
 import { Card } from "@/components/panelui/card"
 import { Frame } from "@/components/panelui/frame"
-import { Kpi } from "@/components/panelui/kpi"
 import { Skeleton } from "@/components/ui/skeleton"
+import {
+  halfOverHalfTrend,
+  requestHalves,
+  StatCard,
+} from "@/components/stat-card"
+import { UsageBarChart } from "@/components/usage-bar-chart"
 import { workspaceActivityDays } from "@/lib/workspace-activity"
 import type { AdminDashboardResponse, AdminTab } from "@/lib/types"
+
+const attentionTones: Record<
+  string,
+  {
+    icon: typeof CircleAlert
+    className: string
+    badge: "destructive" | "warning" | "info"
+  }
+> = {
+  critical: {
+    icon: CircleAlert,
+    className: "text-destructive",
+    badge: "destructive",
+  },
+  warning: {
+    icon: TriangleAlert,
+    className: "text-warning",
+    badge: "warning",
+  },
+  info: { icon: Info, className: "text-info", badge: "info" },
+}
 
 export function PlatformAdminDashboard({
   dashboard,
@@ -28,7 +54,7 @@ export function PlatformAdminDashboard({
         aria-busy="true"
       >
         <Skeleton className="h-12 w-full rounded-xl" />
-        <div className="grid gap-4 sm:grid-cols-3">
+        <div className="grid gap-4 @2xl:grid-cols-3">
           {[0, 1, 2].map((key) => (
             <Skeleton key={key} className="h-32 rounded-xl" />
           ))}
@@ -52,25 +78,68 @@ export function PlatformAdminDashboard({
     day: "numeric",
     timeZone: "UTC",
   })
-  const data = workspaceActivityDays(usage.timeSeries, generatedAt)
-    .slice(-30)
-    .map((day) => ({
-      name: formatDay.format(new Date(`${day.date}T00:00:00Z`)),
-      requests: day.requests,
-    }))
+  const days = workspaceActivityDays(usage.timeSeries, generatedAt).slice(-30)
+  const data = days.map((day) => ({
+    name: formatDay.format(new Date(`${day.date}T00:00:00Z`)),
+    requests: day.requests,
+  }))
+  const requestSeries = days.map((day) => ({
+    date: day.date,
+    value: day.requests,
+  }))
+  const hasRequests = usage.summary.requests > 0
+  const byDate = new Map(usage.timeSeries.map((day) => [day.date, day]))
+  const halves = requestHalves(
+    days.map((day) => {
+      const recorded = byDate.get(day.date)
+      return {
+        requests: recorded?.requests ?? 0,
+        succeeded: recorded?.succeeded ?? 0,
+        averageLatencyMs: recorded?.averageLatencyMs ?? 0,
+      }
+    })
+  )
+  // Rates compare in percentage points; latency as a request-weighted change.
+  const successTrend = halves
+    ? (halves[1].succeeded / halves[1].requests -
+        halves[0].succeeded / halves[0].requests) *
+      100
+    : null
+  const latencyBefore = halves
+    ? halves[0].latencyWeight / halves[0].requests
+    : 0
+  const latencyTrend =
+    halves && latencyBefore > 0
+      ? ((halves[1].latencyWeight / halves[1].requests - latencyBefore) /
+          latencyBefore) *
+        100
+      : null
   const metrics = [
-    { label: "Requests", value: number.format(usage.summary.requests) },
+    {
+      label: "Requests",
+      value: usage.summary.requests,
+      series: requestSeries,
+      trend: halfOverHalfTrend(requestSeries.map((point) => point.value)),
+      color: "var(--chart-1)",
+    },
     {
       label: "Success rate",
-      value: usage.summary.requests
-        ? `${Math.round((usage.summary.succeeded / usage.summary.requests) * 100)}%`
-        : "—",
+      value: hasRequests
+        ? (usage.summary.succeeded / usage.summary.requests) * 100
+        : null,
+      suffix: "%",
+      format: { maximumFractionDigits: 0 },
+      trend: successTrend,
+      trendUnit: "points" as const,
+      color: "var(--success)",
     },
     {
       label: "Average latency",
-      value: usage.summary.requests
-        ? `${number.format(Math.round(usage.summary.averageLatencyMs))} ms`
-        : "—",
+      value: hasRequests ? Math.round(usage.summary.averageLatencyMs) : null,
+      suffix: " ms",
+      trend: latencyTrend,
+      invertTrend: true,
+      color: "var(--chart-3)",
     },
   ]
   const inventory: Array<{ key: string; label: string; tab: AdminTab }> = [
@@ -81,73 +150,94 @@ export function PlatformAdminDashboard({
   ]
   return (
     <div className="flex min-w-0 flex-col gap-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-3">
-          <Badge variant={operational ? "success" : "destructive"}>
-            {t(
-              operational
-                ? "All systems operational"
-                : "Some systems need attention"
-            )}
-          </Badge>
-          <span className="text-xs text-muted-foreground">
+      <Frame>
+        <Frame.Header>
+          <Frame.Title>{t("System status")}</Frame.Title>
+          <Frame.Description>
             {t("Updated {value0}", {
               value0: generatedAt.toLocaleTimeString(locale, {
                 hour: "2-digit",
                 minute: "2-digit",
               }),
             })}
-          </span>
-        </div>
-        <Button size="sm" variant="ghost" onClick={() => onTabChange("health")}>
-          {t("View system health")}
-        </Button>
-      </div>
-      <div className="grid min-w-0 gap-4 sm:grid-cols-3">
+          </Frame.Description>
+          <Frame.Action>
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => onTabChange("health")}
+            >
+              {t("View system health")}
+            </Button>
+          </Frame.Action>
+        </Frame.Header>
+        <Frame.Panel>
+          {attention.length === 0 && (
+            <Frame.Row chevron onClick={() => onTabChange("health")}>
+              <Frame.Media>
+                {operational ? (
+                  <CircleCheck aria-hidden className="text-success" />
+                ) : (
+                  <TriangleAlert aria-hidden className="text-warning" />
+                )}
+              </Frame.Media>
+              <Frame.Content>
+                <Frame.Title as="p">
+                  {t(
+                    operational
+                      ? "All systems operational"
+                      : "Some systems need attention"
+                  )}
+                </Frame.Title>
+              </Frame.Content>
+            </Frame.Row>
+          )}
+          {attention.map((item) => {
+            const tone = attentionTones[item.severity] ?? attentionTones.info
+            const Icon = tone.icon
+            return (
+              <Frame.Row
+                key={item.id}
+                chevron
+                onClick={() => onTabChange(item.tab)}
+              >
+                <Frame.Media>
+                  <Icon aria-hidden className={tone.className} />
+                </Frame.Media>
+                <Frame.Content>
+                  <Frame.Title as="p">{t(item.title)}</Frame.Title>
+                  <Frame.Description>{t(item.description)}</Frame.Description>
+                </Frame.Content>
+                {item.metric != null && (
+                  <Frame.Actions>
+                    <Badge size="sm" variant={tone.badge}>
+                      {number.format(item.metric)}
+                    </Badge>
+                  </Frame.Actions>
+                )}
+              </Frame.Row>
+            )
+          })}
+        </Frame.Panel>
+      </Frame>
+      <div className="grid min-w-0 gap-4 @2xl:grid-cols-3">
         {metrics.map((metric) => (
-          <Kpi key={metric.label} surface>
-            <Kpi.Title>{t(metric.label)}</Kpi.Title>
-            <Kpi.Value>{metric.value}</Kpi.Value>
-            <Kpi.Footer>{t("Last 30 days")}</Kpi.Footer>
-          </Kpi>
+          <StatCard
+            key={metric.label}
+            caption={t("Last 30 days")}
+            color={metric.color}
+            format={metric.format}
+            invertTrend={metric.invertTrend}
+            trendUnit={metric.trendUnit}
+            series={metric.series}
+            suffix={metric.suffix}
+            title={t(metric.label)}
+            trend={metric.trend}
+            value={metric.value}
+          />
         ))}
       </div>
-      {attention.length > 0 && (
-        <section
-          aria-label={t("Attention required")}
-          className="flex flex-col gap-3"
-        >
-          {attention.map((item) => (
-            <Alert
-              key={item.id}
-              tone={
-                item.severity === "critical"
-                  ? "destructive"
-                  : item.severity === "warning"
-                    ? "warning"
-                    : "info"
-              }
-              variant="plain"
-            >
-              <Alert.Title>
-                {t(item.title)}
-                {item.metric != null && ` · ${number.format(item.metric)}`}
-              </Alert.Title>
-              <Alert.Description>{t(item.description)}</Alert.Description>
-              <Alert.Actions>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => onTabChange(item.tab)}
-                >
-                  {t("Review")}
-                </Button>
-              </Alert.Actions>
-            </Alert>
-          ))}
-        </section>
-      )}
-      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,2fr)_minmax(15rem,1fr)]">
+      <div className="grid items-start gap-5 @4xl:grid-cols-[minmax(0,2fr)_minmax(15rem,1fr)]">
         <Card className="min-w-0">
           <Card.Header>
             <Card.Title>{t("Request activity")}</Card.Title>
@@ -166,18 +256,21 @@ export function PlatformAdminDashboard({
           </Card.Header>
           <Card.Content>
             {data.some((day) => day.requests > 0) ? (
-              <BarChart
+              <UsageBarChart
+                aspectRatio="2.6 / 1"
                 data={data}
-                xDataKey="name"
-                aspectRatio={2.6}
+                formatValue={(value) => number.format(value)}
                 label={t("Daily platform requests over the last 30 days")}
-              >
-                <BarChart.Grid rows={4} />
-                <BarChart.Bar color="info" dataKey="requests" />
-                <BarChart.XAxis ticks={6} />
-                <BarChart.YAxis />
-                <BarChart.Tooltip labels={{ requests: t("Requests") }} />
-              </BarChart>
+                maxLabels={6}
+                series={[
+                  {
+                    key: "requests",
+                    label: t("Requests"),
+                    color: "var(--chart-1)",
+                  },
+                ]}
+                xDataKey="name"
+              />
             ) : (
               <div className="flex h-56 items-center justify-center text-sm text-muted-foreground">
                 {t("No activity for this period.")}

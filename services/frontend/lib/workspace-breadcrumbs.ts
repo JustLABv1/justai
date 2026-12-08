@@ -67,8 +67,17 @@ export function workspaceBreadcrumbs(
     child = { label: settingsBreadcrumbLabels[route.settingsTab] }
   if (route.view === "admin")
     child = { label: adminBreadcrumbLabels[route.adminTab] }
-  if (route.view === "agents" && route.agentTab !== "agents") {
-    child = { label: route.agentTab === "workflows" ? "Workflows" : "Runs" }
+  if (route.view === "agents") {
+    child = {
+      label:
+        route.agentTab === "routines"
+          ? "Routines"
+          : route.agentTab === "approvals"
+            ? "Approvals"
+            : route.agentTab === "agents"
+              ? "Agents"
+              : "Tasks",
+    }
   }
   if (route.view === "chat" && route.conversationId) {
     child =

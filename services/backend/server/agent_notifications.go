@@ -31,7 +31,7 @@ type agentNotifyOn struct {
 
 var defaultAgentNotifyOn = agentNotifyOn{Approval: true, Failed: true}
 
-func agentRunLink(runID uuid.UUID) string { return "/agents?tab=runs&run=" + runID.String() }
+func agentRunLink(runID uuid.UUID) string { return "/agents?tab=tasks&run=" + runID.String() }
 
 func agentNotifyTool() provider.ToolDefinition {
 	return provider.ToolDefinition{

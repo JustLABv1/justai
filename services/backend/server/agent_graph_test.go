@@ -157,3 +157,33 @@ func TestValidateAgentContextIDsUsesSharedScopeParameters(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestAgentTrialDefinitionIsValid(t *testing.T) {
+	definition := agentTrialDefinition(uuid.New(), "Sag hallo")
+	if err := ValidateAgentWorkflowDefinition(definition); err != nil {
+		t.Fatalf("trial definition is invalid: %v", err)
+	}
+	if node := definition.Nodes[0]; node.Instruction != "Sag hallo" || node.ApprovalMode != "read_only_auto" {
+		t.Fatalf("trial node = %+v", node)
+	}
+}
+
+func TestFinalAgentRunSummaryUsesEndSteps(t *testing.T) {
+	output := func(summary string) json.RawMessage {
+		raw, _ := json.Marshal(map[string]string{"summary": summary})
+		return raw
+	}
+	definition := models.AgentWorkflowDefinition{
+		Nodes: []models.AgentWorkflowNode{{ID: "pro"}, {ID: "contra"}, {ID: "fazit"}},
+		Edges: []models.AgentWorkflowEdge{{From: "pro", To: "fazit"}, {From: "contra", To: "fazit"}},
+	}
+	// Rows arrive in no graph order: a parallel step may come last.
+	nodes := []models.AgentRunNode{
+		{NodeKey: "fazit", Status: "completed", Output: output("Fazit")},
+		{NodeKey: "pro", Status: "completed", Output: output("Pro")},
+		{NodeKey: "contra", Status: "completed", Output: output("Contra")},
+	}
+	if got := finalAgentRunSummary(definition, nodes); got != "Fazit" {
+		t.Fatalf("summary = %q, want the end step's result", got)
+	}
+}

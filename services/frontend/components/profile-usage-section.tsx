@@ -4,17 +4,19 @@ import { useEffect, useState } from "react"
 import { Gauge } from "lucide-react"
 
 import { useTranslations } from "@/components/locale-provider"
-import { BarChart } from "@/components/panelui/bar-chart"
 import {
   Card,
+  CardAction,
   CardContent,
   CardDescription,
   CardHeader,
+  CardTitle,
 } from "@/components/panelui/card"
 import { PageSection } from "@/components/ui/page"
 import { Kpi } from "@/components/panelui/kpi"
-import { Stat } from "@/components/panelui/stat"
 import { Skeleton } from "@/components/ui/skeleton"
+import { StatCard } from "@/components/stat-card"
+import { UsageBarChart } from "@/components/usage-bar-chart"
 import { api } from "@/lib/api"
 import type { UsageDay } from "@/lib/usage"
 import { useUsage } from "@/lib/use-usage"
@@ -65,6 +67,14 @@ export function ProfileUsageSection() {
     input: day.inputTokens,
     output: day.outputTokens,
   }))
+  const tokenSeries = (days ?? []).map((day) => ({
+    date: day.date,
+    value: day.totalTokens,
+  }))
+  const requestSeries = (days ?? []).map((day) => ({
+    date: day.date,
+    value: day.requests,
+  }))
   const activeDays = (days ?? []).filter((day) => day.totalTokens > 0).length
   const total30 = (days ?? []).reduce((sum, day) => sum + day.totalTokens, 0)
 
@@ -75,59 +85,43 @@ export function ProfileUsageSection() {
     >
       {usage ? (
         <div className="grid gap-3 sm:grid-cols-3">
-          <Card size="sm">
-            <CardHeader>
-              <CardDescription>{t("Tokens this month")}</CardDescription>
-            </CardHeader>
-            <CardContent className="grid gap-2">
-              <Stat>
-                <Stat.Value size="sm">
-                  {number.format(usage.totalTokens)}
-                </Stat.Value>
-              </Stat>
-              {limit !== null ? (
-                <>
-                  <Kpi.Progress
-                    aria-label={t("Used of the monthly limit")}
-                    className="gap-0"
-                    value={share}
-                  />
-                  <p className="text-xs text-muted-foreground">
-                    {t("of {value0} · resets on {value1}", {
-                      value0: number.format(limit),
-                      value1: resets,
-                    })}
-                  </p>
-                </>
-              ) : (
+          <StatCard
+            color="var(--chart-1)"
+            series={tokenSeries}
+            title={t("Tokens this month")}
+            value={usage.totalTokens}
+          >
+            {limit !== null ? (
+              <>
+                <Kpi.Progress
+                  aria-label={t("Used of the monthly limit")}
+                  className="mt-2 gap-0"
+                  value={share}
+                />
                 <p className="text-xs text-muted-foreground">
-                  {t("No limit · resets on {value0}", { value0: resets })}
+                  {t("of {value0} · resets on {value1}", {
+                    value0: number.format(limit),
+                    value1: resets,
+                  })}
                 </p>
-              )}
-            </CardContent>
-          </Card>
-          <Card size="sm">
-            <CardHeader>
-              <CardDescription>{t("Requests this month")}</CardDescription>
-            </CardHeader>
-            <CardContent className="flex items-center gap-2">
-              <Stat>
-                <Stat.Value size="sm">
-                  {number.format(usage.requests)}
-                </Stat.Value>
-              </Stat>
-            </CardContent>
-          </Card>
-          <Card size="sm">
-            <CardHeader>
-              <CardDescription>{t("Active days (last 30)")}</CardDescription>
-            </CardHeader>
-            <CardContent className="flex items-center gap-2">
-              <Stat>
-                <Stat.Value size="sm">{days ? activeDays : "–"}</Stat.Value>
-              </Stat>
-            </CardContent>
-          </Card>
+              </>
+            ) : (
+              <p className="text-xs text-muted-foreground">
+                {t("No limit · resets on {value0}", { value0: resets })}
+              </p>
+            )}
+          </StatCard>
+          <StatCard
+            color="var(--chart-2)"
+            series={requestSeries}
+            title={t("Requests this month")}
+            value={usage.requests}
+          />
+          <StatCard
+            caption={t("Last 30 days")}
+            title={t("Active days (last 30)")}
+            value={days ? activeDays : undefined}
+          />
         </div>
       ) : (
         <div className="grid gap-3 sm:grid-cols-3">
@@ -137,6 +131,17 @@ export function ProfileUsageSection() {
         </div>
       )}
       <Card size="sm">
+        <CardHeader>
+          <CardTitle>{t("Tokens per day")}</CardTitle>
+          <CardDescription>{t("Last 30 days")}</CardDescription>
+          {total30 > 0 && (
+            <CardAction>
+              <span className="text-lg font-semibold tabular-nums">
+                {compact.format(total30)}
+              </span>
+            </CardAction>
+          )}
+        </CardHeader>
         <CardContent>
           {days === null ? (
             <Skeleton className="h-56 rounded-xl" />
@@ -146,35 +151,27 @@ export function ProfileUsageSection() {
               {t("No usage in the last 30 days.")}
             </p>
           ) : (
-            <BarChart
-              aspectRatio={3}
+            <UsageBarChart
               data={chartData}
+              formatValue={(value) => compact.format(value)}
               label={t("Tokens per day, last 30 days")}
+              legend
+              maxLabels={6}
+              series={[
+                {
+                  key: "input",
+                  label: t("Input tokens"),
+                  color: "var(--chart-1)",
+                },
+                {
+                  key: "output",
+                  label: t("Output tokens"),
+                  color: "var(--chart-2)",
+                },
+              ]}
               stacked
               xDataKey="name"
-            >
-              <BarChart.Header
-                caption={t("Last 30 days")}
-                labels={{
-                  input: t("Input tokens"),
-                  output: t("Output tokens"),
-                }}
-                legend
-                title={t("Tokens per day")}
-                value={compact.format(total30)}
-              />
-              <BarChart.Grid rows={4} />
-              <BarChart.Bar color="info" dataKey="input" />
-              <BarChart.Bar color="success" dataKey="output" />
-              <BarChart.XAxis ticks={6} />
-              <BarChart.YAxis />
-              <BarChart.Tooltip
-                labels={{
-                  input: t("Input tokens"),
-                  output: t("Output tokens"),
-                }}
-              />
-            </BarChart>
+            />
           )}
         </CardContent>
       </Card>

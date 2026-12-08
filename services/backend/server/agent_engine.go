@@ -495,7 +495,7 @@ func (e *AgentEngine) executeRun(ctx context.Context, runID uuid.UUID) {
 			return
 		}
 		if allAgentNodesFinished(current.Nodes) {
-			summary := finalAgentRunSummary(current.Nodes)
+			summary := finalAgentRunSummary(definition, current.Nodes)
 			e.completeRun(persistContext, runID, summary)
 			return
 		}
@@ -627,18 +627,49 @@ func allAgentNodesFinished(nodes []models.AgentRunNode) bool {
 	return true
 }
 
-func finalAgentRunSummary(nodes []models.AgentRunNode) string {
+// finalAgentRunSummary is the result of the workflow's end steps: the nodes
+// nothing else depends on. Several end steps are joined in definition order.
+// Node rows are not ordered by the graph, so the last row is not the result.
+func finalAgentRunSummary(definition models.AgentWorkflowDefinition, nodes []models.AgentRunNode) string {
+	hasSuccessor := map[string]bool{}
+	for _, edge := range definition.Edges {
+		hasSuccessor[edge.From] = true
+	}
+	byKey := map[string]models.AgentRunNode{}
+	for _, node := range nodes {
+		byKey[node.NodeKey] = node
+	}
+	var parts []string
+	for _, step := range definition.Nodes {
+		if hasSuccessor[step.ID] {
+			continue
+		}
+		if summary := completedNodeSummary(byKey[step.ID]); summary != "" {
+			parts = append(parts, summary)
+		}
+	}
+	if len(parts) > 0 {
+		return strings.Join(parts, "\n\n")
+	}
 	for index := len(nodes) - 1; index >= 0; index-- {
-		if nodes[index].Status == "completed" {
-			var value struct {
-				Summary string `json:"summary"`
-			}
-			if json.Unmarshal(nodes[index].Output, &value) == nil && strings.TrimSpace(value.Summary) != "" {
-				return value.Summary
-			}
+		if summary := completedNodeSummary(nodes[index]); summary != "" {
+			return summary
 		}
 	}
 	return "Agent workflow completed."
+}
+
+func completedNodeSummary(node models.AgentRunNode) string {
+	if node.Status != "completed" {
+		return ""
+	}
+	var value struct {
+		Summary string `json:"summary"`
+	}
+	if json.Unmarshal(node.Output, &value) != nil {
+		return ""
+	}
+	return strings.TrimSpace(value.Summary)
 }
 
 func (e *AgentEngine) executeNode(ctx context.Context, run models.AgentRun, definition models.AgentWorkflowDefinition, node models.AgentWorkflowNode) error {

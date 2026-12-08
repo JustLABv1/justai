@@ -3120,6 +3120,8 @@ export const de = {
     "Agentenausführung, gespeicherte Ausführungen und offene Freigaben.",
   Configured: "Konfiguriert",
   Approvals: "Freigaben",
+  Tasks: "Aufgaben",
+  Routines: "Routinen",
   "Background jobs that keep retrieval and transcription moving.":
     "Hintergrundaufgaben für Suche und Transkription.",
   Workers: "Worker",
@@ -5901,4 +5903,219 @@ export const de = {
   "No model chosen yet": "Noch kein Modell gewählt",
   "Pick the model below, then save.":
     "Wähle unten das Modell und speichere dann.",
+  Monitoring: "Überwachung",
+  "People & access": "Personen & Zugriff",
+  "AI & integrations": "KI & Integrationen",
+  "AI & tools": "KI & Tools",
+  "Platform activity, alerts, and inventory at a glance.":
+    "Plattformaktivität, Warnungen und Bestand auf einen Blick.",
+  "Status of the database, providers, MCP servers, and agents.":
+    "Zustand von Datenbank, Anbietern, MCP-Servern und Agenten.",
+  "Requests, usage, and reliability across all workspaces.":
+    "Anfragen, Nutzung und Zuverlässigkeit über alle Workspaces.",
+  "Who changed what, and when.": "Wer hat was wann geändert.",
+  "Find people, change their roles, and suspend accounts.":
+    "Personen finden, Rollen ändern und Konten sperren.",
+  "Every workspace on the platform and its members.":
+    "Alle Workspaces der Plattform und ihre Mitglieder.",
+  "Sign-in methods and single sign-on providers.":
+    "Anmeldemethoden und Single-Sign-on-Anbieter.",
+  "Model providers available to every workspace.":
+    "Modellanbieter, die allen Workspaces zur Verfügung stehen.",
+  "Tool servers available to every workspace.":
+    "Tool-Server, die allen Workspaces zur Verfügung stehen.",
+  "Turn features on or off and manage maintenance mode.":
+    "Funktionen ein- und ausschalten und den Wartungsmodus verwalten.",
+  "Outgoing mail server for invitations and notifications.":
+    "Ausgangsserver für Einladungen und Benachrichtigungen.",
+  "Messages shown to people across the platform.":
+    "Hinweise, die auf der ganzen Plattform angezeigt werden.",
+  "Export and restore platform data.":
+    "Plattformdaten exportieren und wiederherstellen.",
+  Chart: "Diagramm",
+  "Week of {value0}": "Woche ab {value0}",
+  pp: "Pp.",
+  "Compared with the first half of the period":
+    "Verglichen mit der ersten Hälfte des Zeitraums",
+  "Database unavailable": "Datenbank nicht erreichbar",
+  "The platform cannot confirm database connectivity.":
+    "Die Plattform kann die Datenbankverbindung nicht bestätigen.",
+  "RAG worker is offline": "RAG-Worker ist offline",
+  "Knowledge indexing and retrieval jobs may be delayed.":
+    "Indexierung und Abruf von Wissen können sich verzögern.",
+  "Transcription worker is offline": "Transkriptions-Worker ist offline",
+  "Live and video transcription processing may be unavailable.":
+    "Live- und Video-Transkription sind möglicherweise nicht verfügbar.",
+  "Agent worker is offline": "Agenten-Worker ist offline",
+  "Scheduled workflows and queued agent runs may be delayed.":
+    "Geplante Workflows und wartende Agentenläufe können sich verzögern.",
+  "Transcription capacity is saturated":
+    "Transkriptionskapazität ist ausgelastet",
+  "All video worker slots are occupied; new videos are waiting in the queue.":
+    "Alle Video-Worker sind belegt; neue Videos warten in der Warteschlange.",
+  "No enabled model endpoints": "Keine aktiven Modell-Endpunkte",
+  "New AI requests have no enabled provider available for routing.":
+    "Für neue KI-Anfragen steht kein aktiver Anbieter zur Verfügung.",
+  "Provider failures detected": "Anbieterfehler erkannt",
+  "One or more model requests failed in the last hour.":
+    "In der letzten Stunde sind Modellanfragen fehlgeschlagen.",
+  "MCP failures detected": "MCP-Fehler erkannt",
+  "One or more configured MCP servers reported a recent error.":
+    "Mindestens ein MCP-Server hat kürzlich einen Fehler gemeldet.",
+  "AI chat is disabled": "KI-Chat ist deaktiviert",
+  "Model requests are currently blocked by platform controls.":
+    "Modellanfragen sind derzeit über die Plattformsteuerung gesperrt.",
+  "Login is disabled": "Anmeldung ist deaktiviert",
+  "Existing sessions may continue, but new sign-ins are blocked.":
+    "Bestehende Sitzungen laufen weiter, neue Anmeldungen sind gesperrt.",
+  "System status": "Systemstatus",
+  Services: "Dienste",
+  "{count} failure in the last hour": "{count} Fehler in der letzten Stunde",
+  "{count} failures in the last hour": "{count} Fehler in der letzten Stunde",
+  "{count} failure": "{count} Fehler",
+  "{count} failures": "{count} Fehler",
+  "{count} active runs": "{count} aktive Ausführungen",
+  "{count} pending approvals": "{count} offene Freigaben",
+  "Background workers": "Hintergrund-Worker",
+  "Jobs that keep retrieval, transcription and agents moving.":
+    "Aufgaben für Suche, Transkription und Agenten.",
+  "{count} instance": "{count} Instanz",
+  "{count} instances": "{count} Instanzen",
+  "last heartbeat {value0}": "letzter Heartbeat {value0}",
+  "Agent unavailable": "Agent nicht verfügbar",
+  Approve: "Freigeben",
+  Delegation: "Delegation",
+  "Delete task": "Aufgabe löschen",
+  "Delete this task?": "Diese Aufgabe löschen?",
+  "Every recorded event of this run, for troubleshooting and audit.":
+    "Alle aufgezeichneten Ereignisse dieses Laufs, für Fehlersuche und Nachvollziehbarkeit.",
+  "Expires {value0}": "Läuft ab {value0}",
+  "Filter tasks": "Aufgaben filtern",
+  "Load older tasks": "Ältere Aufgaben laden",
+  "Loading task…": "Aufgabe wird geladen…",
+  "No tasks match this view.": "Keine Aufgaben in dieser Ansicht.",
+  "No tasks yet": "Noch keine Aufgaben",
+  "Nothing runs until you approve.":
+    "Nichts wird ausgeführt, bevor du freigibst.",
+  "Run a routine or delegate from chat and its progress will appear here.":
+    "Starte eine Routine oder delegiere aus dem Chat, dann erscheint der Fortschritt hier.",
+  "Run a tool": "Tool ausführen",
+  "Run tool {value0}": "Tool {value0} ausführen",
+  "Search tasks": "Aufgaben durchsuchen",
+  "Search tasks…": "Aufgaben durchsuchen…",
+  "Start agent step": "Agent-Schritt starten",
+  Steps: "Schritte",
+  "Steps, approvals and the result of this task.":
+    "Schritte, Freigaben und Ergebnis dieser Aufgabe.",
+  "Task details": "Aufgabendetails",
+  "Task pagination": "Seiten der Aufgabenliste",
+  "The result will appear here when the run completes.":
+    "Das Ergebnis erscheint hier, sobald der Lauf fertig ist.",
+  "Waiting for you": "Wartet auf dich",
+  "attempt {value0}": "Versuch {value0}",
+  "{value0} of {value1} done": "{value0} von {value1} fertig",
+  "{value0} tool calls": "{value0} Tool-Aufrufe",
+  "{value0} · {value1} tool calls": "{value0} · {value1} Tool-Aufrufe",
+  "Loading approvals…": "Freigaben werden geladen…",
+  Move: "Wechseln",
+  "No decisions yet.": "Noch keine Entscheidungen.",
+  "Nothing waiting for you": "Nichts wartet auf dich",
+  "Open task": "Aufgabe öffnen",
+  Resolved: "Erledigt",
+  "When an agent needs your OK before it acts, the request appears here.":
+    "Wenn ein Agent vor einer Aktion dein OK braucht, erscheint die Anfrage hier.",
+  "{value0} pending": "{value0} offen",
+  "Run again": "Erneut ausführen",
+  "{value0} events": "{value0} Ereignisse",
+  "{value0} of {value1} on schedule":
+    "{value0} von {value1} nach Zeitplan aktiv",
+  "Workflows you start yourself or on a schedule.":
+    "Workflows, die du selbst oder nach Zeitplan startest.",
+  "Search routines": "Routinen durchsuchen",
+  "Search routines…": "Routinen durchsuchen…",
+  "New routine": "Neue Routine",
+  "No routines yet. Create one, or start from a template below.":
+    "Noch keine Routinen. Lege eine an oder starte unten mit einer Vorlage.",
+  "No routines match your search.": "Keine Routine passt zu deiner Suche.",
+  "Next run {value0}": "Nächster Lauf {value0}",
+  "1 step": "1 Schritt",
+  "Run {value0} on schedule": "{value0} nach Zeitplan ausführen",
+  "Last run {value0}": "Letzter Lauf {value0}",
+  "Not run yet": "Noch nicht ausgeführt",
+  "Recent runs": "Letzte Läufe",
+  "Routine could not be resumed": "Routine konnte nicht fortgesetzt werden",
+  "Routine could not be paused": "Routine konnte nicht pausiert werden",
+  "The schedule could not be changed.":
+    "Der Zeitplan konnte nicht geändert werden.",
+  "All changes saved": "Alle Änderungen gespeichert",
+  "Answers every request to this agent":
+    "Beantwortet jede Anfrage an diesen Agenten",
+  "Leave empty to use the endpoint's default model":
+    "Leer lassen, um das Standardmodell des Endpunkts zu nutzen",
+  "Name and instructions are required.":
+    "Name und Anweisungen sind erforderlich.",
+  "New agent": "Neuer Agent",
+  "Run test": "Test starten",
+  "Save version": "Version speichern",
+  "Selected endpoint": "Ausgewählter Endpunkt",
+  "Tests use the saved version. Save to test your changes.":
+    "Tests nutzen die gespeicherte Version. Speichere, um deine Änderungen zu testen.",
+  "Tests version {value0}. Tools that change data still ask first.":
+    "Testet Version {value0}. Tools, die Daten ändern, fragen weiterhin vorher nach.",
+  "The run appears here, step by step, as soon as it starts.":
+    "Der Lauf erscheint hier Schritt für Schritt, sobald er startet.",
+  "Try it on a task": "An einer Aufgabe ausprobieren",
+  "Unsaved changes": "Ungespeicherte Änderungen",
+  "What should {value0} do?": "Was soll {value0} tun?",
+  "Who can use and run this agent":
+    "Wer diesen Agenten nutzen und ausführen darf",
+  "{value0} of {value1} on": "{value0} von {value1} an",
+  "Test run could not be started": "Testlauf konnte nicht gestartet werden",
+  "The test run could not be started.":
+    "Der Testlauf konnte nicht gestartet werden.",
+  "Test run could not be updated": "Testlauf konnte nicht aktualisiert werden",
+  "The test run could not be updated.":
+    "Der Testlauf konnte nicht aktualisiert werden.",
+  Research: "Recherche",
+  Writing: "Schreiben",
+  "Research assistant": "Rechercheassistent",
+  "Investigates a question in your workspace and answers with sources.":
+    "Recherchiert eine Frage in deinem Workspace und antwortet mit Quellen.",
+  "Data analyst": "Datenanalyst",
+  "Reads tables and exports, explains trends and outliers.":
+    "Liest Tabellen und Exporte, erklärt Trends und Ausreißer.",
+  "Meeting summarizer": "Meeting-Zusammenfasser",
+  "Turns a transcript into decisions, owners and next steps.":
+    "Macht aus einem Transkript Entscheidungen, Zuständige und nächste Schritte.",
+  "Meeting prep": "Meeting-Vorbereitung",
+  "Briefs you on a topic and its history before a meeting.":
+    "Bereitet dich vor einem Meeting auf ein Thema und seine Vorgeschichte vor.",
+  Editor: "Lektor",
+  "Tightens drafts for clarity and tone without changing facts.":
+    "Schärft Entwürfe in Klarheit und Ton, ohne Fakten zu ändern.",
+  Translator: "Übersetzer",
+  "Translates between German and English and keeps the formatting.":
+    "Übersetzt zwischen Deutsch und Englisch und behält die Formatierung bei.",
+  "Request triage": "Anfragen-Triage",
+  "Sorts incoming requests and drafts a first reply.":
+    "Sortiert eingehende Anfragen und entwirft eine erste Antwort.",
+  "Status reporter": "Statusbericht",
+  "Writes a weekly status update from notes and transcripts.":
+    "Schreibt aus Notizen und Transkripten ein wöchentliches Status-Update.",
+  "Agent templates": "Agenten-Vorlagen",
+  "Routine templates": "Routinen-Vorlagen",
+  "Ready-made agents to start from. Adjust them before saving.":
+    "Fertige Agenten als Ausgangspunkt. Passe sie vor dem Speichern an.",
+  "Ready-made routines. Pick agents and a schedule, then save.":
+    "Fertige Routinen. Wähle Agenten und einen Zeitplan, dann speichern.",
+  "No templates match your search.": "Keine Vorlage passt zu deiner Suche.",
+  "Meeting action plan": "Maßnahmenplan aus Meetings",
+  "Not saved yet": "Noch nicht gespeichert",
+  "Describe a task": "Aufgabe beschreiben",
+  "Describe a task…": "Beschreibe eine Aufgabe…",
+  "Task could not be started": "Aufgabe konnte nicht gestartet werden",
+  "The task could not be started.":
+    "Die Aufgabe konnte nicht gestartet werden.",
+  "{value0} steps in parallel": "{value0} Schritte parallel",
+  "{value0} of {value1} returned": "{value0} von {value1} zurück",
 } as const

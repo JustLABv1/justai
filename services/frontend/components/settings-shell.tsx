@@ -4,6 +4,7 @@ import { useTranslations } from "@/components/locale-provider"
 import { useState } from "react"
 import {
   Cpu,
+  LayoutDashboard,
   Plug,
   Plus,
   ShieldCheck,
@@ -19,7 +20,10 @@ import { PrivacyView } from "@/components/privacy-view"
 import { SettingsView } from "@/components/settings-view"
 import { Button } from "@/components/panelui/button"
 import { Page, PageActions, PageTitle } from "@/components/ui/page"
-import { Tabs } from "@/components/panelui/tabs"
+import {
+  SettingsLayout,
+  type SettingsNavGroup,
+} from "@/components/ui/settings-layout"
 import type {
   Endpoint,
   MCPServer,
@@ -46,15 +50,32 @@ type SettingsShellProps = {
   onRetryResource?: () => void
 }
 
-const tabs: Array<{ id: SettingsTab; label: string; icon: typeof Settings2 }> =
-  [
-    { id: "workspace", label: "Overview", icon: Settings2 },
-    { id: "endpoints", label: "AI models", icon: Cpu },
-    { id: "mcp", label: "Tools", icon: Plug },
-    { id: "members", label: "Members", icon: Users },
-    { id: "privacy", label: "Data & privacy", icon: ShieldCheck },
-    { id: "lifecycle", label: "Management", icon: Settings2 },
-  ]
+const navGroups: Array<{
+  label: string
+  items: Array<{ id: SettingsTab; label: string; icon: typeof Settings2 }>
+}> = [
+  {
+    label: "Workspace",
+    items: [
+      { id: "workspace", label: "Overview", icon: LayoutDashboard },
+      { id: "members", label: "Members", icon: Users },
+    ],
+  },
+  {
+    label: "AI & tools",
+    items: [
+      { id: "endpoints", label: "AI models", icon: Cpu },
+      { id: "mcp", label: "Tools", icon: Plug },
+    ],
+  },
+  {
+    label: "Administration",
+    items: [
+      { id: "privacy", label: "Data & privacy", icon: ShieldCheck },
+      { id: "lifecycle", label: "Management", icon: Settings2 },
+    ],
+  },
+]
 
 export function SettingsShell({
   activeTab,
@@ -78,7 +99,6 @@ export function SettingsShell({
   const activeOrganization =
     organizations.find((item) => item.id === activeOrganizationId) ??
     organizations[0]
-  const visibleTabs = tabs.map((tab) => ({ ...tab, label: t(tab.label) }))
   const pageMeta = {
     lifecycle: {
       eyebrow: t("Management"),
@@ -138,7 +158,16 @@ export function SettingsShell({
     SettingsTab,
     { eyebrow: string; title: string; description: string }
   >
-  const currentPage = pageMeta[activeTab]
+  const visibleGroups: Array<SettingsNavGroup<SettingsTab>> = navGroups.map(
+    (group) => ({
+      label: t(group.label),
+      items: group.items.map((item) => ({
+        ...item,
+        label: pageMeta[item.id].title,
+        description: pageMeta[item.id].description,
+      })),
+    })
+  )
   const [endpointCreateRequest, setEndpointCreateRequest] = useState(0)
   const [mcpCreateRequest, setMcpCreateRequest] = useState(0)
   const [workspaceCreateRequest, setWorkspaceCreateRequest] = useState(0)
@@ -174,31 +203,19 @@ export function SettingsShell({
       <PageTitle>{t("Workspace settings")}</PageTitle>
       {pageAction && <PageActions>{pageAction}</PageActions>}
 
-      <Tabs
+      <SettingsLayout
+        groups={visibleGroups}
         value={activeTab}
-        onValueChange={(value) => onTabChange(value as SettingsTab)}
+        onValueChange={onTabChange}
+        label={t("Workspace settings sections")}
+        hiddenItems={(["admin", "knowledge"] as const).map((id) => ({
+          id,
+          label: pageMeta[id].title,
+          description: pageMeta[id].description,
+          icon: Settings2,
+        }))}
       >
-        <Tabs.List aria-label={t("Workspace settings sections")}>
-          {visibleTabs.map(({ id, label, icon: Icon }) => (
-            <Tabs.Trigger key={id} value={id}>
-              <Icon aria-hidden="true" />
-              {label}
-            </Tabs.Trigger>
-          ))}
-        </Tabs.List>
-
-        <Tabs.Content
-          key={activeTab}
-          value={activeTab}
-          className="min-w-0 pt-1"
-        >
-          {activeTab !== "lifecycle" && (
-            <div className="mb-4 px-1">
-              <p className="max-w-2xl text-sm text-muted-foreground">
-                {currentPage.description}
-              </p>
-            </div>
-          )}
+        <div key={activeTab} className="min-w-0">
           {activeTab === "workspace" ||
           activeTab === "members" ||
           activeTab === "lifecycle" ? (
@@ -252,8 +269,8 @@ export function SettingsShell({
               platformAdmin={user.platformAdmin}
             />
           ) : null}
-        </Tabs.Content>
-      </Tabs>
+        </div>
+      </SettingsLayout>
     </Page>
   )
 }

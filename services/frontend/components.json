@@ -27,6 +27,7 @@
     "@react-bits": "https://reactbits.dev/r/{name}.json",
     "@reui": "https://reui.io/r/{name}.json",
     "@evilcharts": "https://evilcharts.com/r/{name}.json",
-    "@panelui": "https://panelui.dev/r/web/{name}.json"
+    "@panelui": "https://panelui.dev/r/web/{name}.json",
+    "@bklit": "https://ui.bklit.com/r/{name}.json"
   }
 }

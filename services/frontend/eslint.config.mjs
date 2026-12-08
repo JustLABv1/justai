@@ -16,6 +16,9 @@ const eslintConfig = defineConfig([
     "components/reui/**",
     // Vendored PanelUI registry source; re-installed with the shadcn CLI.
     "components/panelui/**",
+    // Vendored Bklit chart registry source; re-installed with the shadcn CLI.
+    "components/charts/**",
+    "components/shimmering-text.tsx",
     "hooks/use-file-upload.ts",
   ]),
 ]);
