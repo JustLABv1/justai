@@ -1,6 +1,6 @@
 # Local builds compile the verified artifact here. CI overrides this named stage
 # with the digest-pinned image produced by docker/ffmpeg/Dockerfile.
-FROM alpine:3.24 AS ffmpeg-builder
+FROM alpine:3.25 AS ffmpeg-builder
 
 ARG FFMPEG_VERSION=9.0.1
 ARG OPENSSL_VERSION=3.5.9
@@ -84,24 +84,28 @@ RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o justai-backend
 
 # Temporary signed security backport, matching JustCD's stable-Alpine pattern.
 # Keep source checksums and package metadata so scanners see the shipped version.
-FROM alpine:3.24 AS expat-builder
+FROM alpine:3.25 AS expat-builder
 RUN apk add --no-cache alpine-sdk
 WORKDIR /src/expat
 COPY packaging/expat/APKBUILD ./
+# Alpine 3.25 moved abuild's default key directory to XDG config.
 RUN abuild-keygen -a -n \
-    && cp /root/.abuild/*.rsa.pub /etc/apk/keys/ \
+    && set -- /root/.config/abuild/*.rsa.pub \
+    && if [ ! -f "$1" ]; then set -- /root/.abuild/*.rsa.pub; fi \
+    && [ "$#" -eq 1 ] && [ -f "$1" ] \
+    && cp "$1" /etc/apk/keys/ \
     && apk update \
     && abuild -F -r -P /packages \
     && mkdir -p /out/keys \
-    && cp /root/.abuild/*.rsa.pub /out/keys/ \
+    && cp "$1" /out/keys/ \
     && find /packages -name 'libexpat-*.apk' -exec cp {} /out/ \; \
-    && rm -f /root/.abuild/*.rsa
+    && rm -f "${1%.pub}"
 
 # Optional standalone relay image; the backend remains the default final target.
 FROM builder AS relay-builder
 RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /app/justai-stream-relay ./cmd/stream-relay
 
-FROM alpine:3.24 AS stream-relay
+FROM alpine:3.25 AS stream-relay
 RUN apk upgrade --no-cache \
     && apk add --no-cache ca-certificates \
     && addgroup -S -g 1001 relay \
@@ -112,7 +116,7 @@ USER 1001:1001
 EXPOSE 8080 8443
 ENTRYPOINT ["/usr/local/bin/justai-stream-relay"]
 
-FROM alpine:3.24 AS runner
+FROM alpine:3.25 AS runner
 ARG APP_VERSION=dev
 WORKDIR /app
 

@@ -2,7 +2,7 @@ ARG SETUPTOOLS_VERSION=80.10.2
 
 # Local builds compile the verified artifact here. CI overrides this named stage
 # with the digest-pinned image produced by docker/ffmpeg/Dockerfile.
-FROM alpine:3.24 AS ffmpeg-builder
+FROM alpine:3.25 AS ffmpeg-builder
 
 ARG FFMPEG_VERSION=9.0.1
 ARG OPENSSL_VERSION=3.5.9

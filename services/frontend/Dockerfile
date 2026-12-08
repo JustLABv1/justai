@@ -17,7 +17,7 @@ ENV NEXT_TELEMETRY_DISABLED=1
 RUN pnpm run build
 
 # Copy only Node: npm, Yarn and build headers never enter runtime layers.
-FROM alpine:3.24 AS runner
+FROM alpine:3.25 AS runner
 RUN apk upgrade --no-cache \
     && apk add --no-cache ca-certificates libstdc++ libatomic \
     && addgroup -g 1000 node \
