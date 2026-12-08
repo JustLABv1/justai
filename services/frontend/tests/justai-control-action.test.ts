@@ -8,7 +8,7 @@ test("JustAI actions accept known pages and setup routes", () => {
   for (const href of [
     "/profile",
     "/admin?tab=audit",
-    "/agents?tab=runs",
+    "/agents?tab=tasks",
     "/live-transcription?create=1",
   ]) {
     assert.equal(parseJustAIAction(result(href))?.href, href)

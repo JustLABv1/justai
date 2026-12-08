@@ -24,10 +24,8 @@ import { useFolderTrail } from "@/lib/knowledge-folder-trail"
 import { ProfileView } from "@/components/profile-view"
 import { PlatformAdminShell } from "@/components/platform-admin-shell"
 import { SettingsShell } from "@/components/settings-shell"
-import { AutomationsView } from "@/components/automations-view"
 import { VideoTranscriptionView } from "@/components/video-transcription-view"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
-import { AssistantsView } from "@/components/assistants-view"
 import { AgentsView } from "@/components/agents-view"
 import {
   AlertDialog,
@@ -57,7 +55,6 @@ import type {
   SavedAssistant,
   Agent,
   AgentTab,
-  Automation,
   WorkspaceProject,
 } from "@/lib/types"
 import {
@@ -135,7 +132,6 @@ export function Workspace({
   const [notes, setNotes] = useState<Note[]>([])
   const [savedAssistants, setSavedAssistants] = useState<SavedAssistant[]>([])
   const [agents, setAgents] = useState<Agent[]>([])
-  const [automations, setAutomations] = useState<Automation[]>([])
   const [projects, setProjects] = useState<WorkspaceProject[]>([])
   const [draftAssistantId, setDraftAssistantId] = useState<string | null>(null)
   const [actionError, setActionError] = useState("")
@@ -368,7 +364,6 @@ export function Workspace({
                 api.get<{ notes: Note[] }>("/api/v1/notes"),
                 api.get<{ assistants: SavedAssistant[] }>("/api/v1/assistants"),
                 api.get<{ projects: WorkspaceProject[] }>("/api/v1/projects"),
-                api.get<{ automations: Automation[] }>("/api/v1/automations"),
                 api.get<{ agents: Agent[]; agentsEnabled?: boolean }>(
                   "/api/v1/agents"
                 ),
@@ -442,14 +437,10 @@ export function Workspace({
           9,
           "projects"
         )
-        const automationResult = valueAt<{ automations: Automation[] }>(
-          10,
-          "automations"
-        )
         const agentResult = valueAt<{
           agents: Agent[]
           agentsEnabled?: boolean
-        }>(11, "agents")
+        }>(10, "agents")
         if (conversationResult)
           setConversations(conversationResult.conversations)
         if (archivedConversationResult)
@@ -464,7 +455,6 @@ export function Workspace({
         if (notesResult) setNotes(notesResult.notes)
         if (assistantResult) setSavedAssistants(assistantResult.assistants)
         if (projectResult) setProjects(projectResult.projects)
-        if (automationResult) setAutomations(automationResult.automations)
         if (agentResult) {
           setAgents(agentResult.agents)
           if (agentResult.agentsEnabled === false) {
@@ -750,7 +740,7 @@ export function Workspace({
       sessionId: string | null = null,
       settingsTab: import("@/lib/types").SettingsTab = "workspace",
       adminTab: AdminTab = "overview",
-      agentTab: AgentTab = "agents"
+      agentTab: AgentTab = "tasks"
     ) => {
       if (view !== "chat") {
         setConversationRouteTarget(null)
@@ -1544,13 +1534,6 @@ export function Workspace({
                   transcriptionSessions={transcriptionSessions}
                 />
               ))}
-            {activeView === "assistants" && (
-              <AssistantsView
-                assistants={savedAssistants}
-                endpoints={endpoints}
-                onChange={setSavedAssistants}
-              />
-            )}
             {activeView === "agents" && (
               <AgentsView
                 activeTab={route.agentTab}
@@ -1571,14 +1554,6 @@ export function Workspace({
                     tab
                   )
                 }
-              />
-            )}
-            {activeView === "automations" && (
-              <AutomationsView
-                automations={automations}
-                assistants={savedAssistants}
-                servers={servers}
-                onChange={setAutomations}
               />
             )}
             {activeView === "admin" && (

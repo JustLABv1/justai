@@ -200,7 +200,7 @@ function AgentRunPart({ data }: { data: unknown }) {
         {runId && (
           <Link
             className="inline-flex items-center gap-1 text-primary hover:underline"
-            href="/agents?tab=runs"
+            href={`/agents?tab=tasks&run=${runId}`}
           >
             {t("Open run")}{" "}
             <ExternalLink className="size-3" aria-hidden="true" />

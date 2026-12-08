@@ -58,12 +58,15 @@ test("details preserve entity titles and link back to their list", () => {
   assert.equal(trail("/chat/example").at(-1)?.label, "Conversation")
 })
 test("agent tabs, legacy routes and storage resolve their actual hierarchy", () => {
-  assert.deepEqual(trail("/agents?tab=workflows"), [
+  assert.deepEqual(trail("/agents?tab=routines"), [
     { label: "Create" },
     { label: "Agents", href: "/agents" },
-    { label: "Workflows" },
+    { label: "Routines" },
   ])
-  assert.equal(trail("/agents?tab=runs").at(-1)?.label, "Runs")
+  assert.equal(trail("/agents?tab=workflows").at(-1)?.label, "Routines")
+  assert.equal(trail("/agents?tab=runs").at(-1)?.label, "Tasks")
+  assert.equal(trail("/agents").at(-1)?.label, "Tasks")
+  assert.equal(trail("/agents?tab=approvals").at(-1)?.label, "Approvals")
   assert.equal(trail("/endpoints").at(-1)?.label, "AI models")
   assert.deepEqual(trail("/knowledge"), [{ label: "Storage" }])
   assert.deepEqual(trail("/profile"), [{ label: "Profile" }])

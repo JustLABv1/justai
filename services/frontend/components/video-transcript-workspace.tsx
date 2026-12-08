@@ -4160,7 +4160,7 @@ export function TranscriptWorkspace({
                   {t("No saved workflows are available. Create one in")}{" "}
                   <Link
                     className="text-primary underline"
-                    href="/agents?tab=workflows"
+                    href="/agents?tab=routines"
                   >
                     {t("Agent workflows")}
                   </Link>
@@ -4258,7 +4258,7 @@ export function TranscriptWorkspace({
                 <Link
                   className="text-primary underline"
                   href={
-                    "/agents?tab=runs&run=" + encodeURIComponent(workflowRunId)
+                    "/agents?tab=tasks&run=" + encodeURIComponent(workflowRunId)
                   }
                 >
                   {t("Open run")}

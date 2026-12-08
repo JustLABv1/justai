@@ -41,7 +41,7 @@ export type AdminTab =
   | "audit"
   | "backup"
 
-export type AgentTab = "agents" | "workflows" | "runs"
+export type AgentTab = "tasks" | "approvals" | "routines" | "agents"
 
 export type PlatformSettings = {
   loginEnabled: boolean
@@ -752,6 +752,19 @@ export type AgentApproval = {
   expiresAt: string
   decidedAt?: string | null
   createdAt: string
+}
+
+/** An approval with the run and step it belongs to, for the approvals inbox. */
+export type AgentApprovalInboxItem = AgentApproval & {
+  runStatus: string
+  runInput: Record<string, unknown>
+  runStartedAt: string
+  sourceType: string
+  workflowId?: string | null
+  workflowName?: string
+  rootAgentId?: string | null
+  nodeKey?: string
+  agentId?: string | null
 }
 
 export type AgentArtifact = {
