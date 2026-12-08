@@ -1,25 +1,27 @@
 "use client"
 
 import { useEffect, useMemo, useState } from "react"
+import { curveMonotoneX } from "d3-shape"
+
+import { Area, AreaChart } from "@/components/charts/area-chart"
+import { Grid } from "@/components/charts/grid"
 import {
-  Area,
-  AreaChart,
-  Bar,
-  BarChart,
-  CartesianGrid,
   Legend,
-  Line,
-  LineChart,
-  Pie,
-  PieChart,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts"
+  LegendItem,
+  LegendLabel,
+  LegendMarker,
+} from "@/components/charts/legend"
+import { Line, LineChart } from "@/components/charts/line-chart"
+import { PieCenter } from "@/components/charts/pie-center"
+import { PieChart } from "@/components/charts/pie-chart"
+import { PieSlice } from "@/components/charts/pie-slice"
+import { ChartTooltip } from "@/components/charts/tooltip"
+import { XAxis } from "@/components/charts/x-axis"
+import { YAxis } from "@/components/charts/y-axis"
+import { UsageBarChart } from "@/components/usage-bar-chart"
 
 import { useTranslations } from "@/components/locale-provider"
-import { parseChartSpec } from "@/lib/chart-spec"
+import { chartDates, parseChartSpec } from "@/lib/chart-spec"
 import { cn } from "@/lib/utils"
 
 const chartColors = [
@@ -29,8 +31,6 @@ const chartColors = [
   "var(--chart-4)",
   "var(--chart-5)",
 ]
-
-const axisTick = { fill: "var(--muted-foreground)", fontSize: 12 }
 
 /** Renders Graphviz/DOT source to an <img>, so the SVG can never run scripts. */
 export function GraphvizPreview({ code }: { code: string }) {
@@ -64,14 +64,20 @@ export function GraphvizPreview({ code }: { code: string }) {
 
   if (result.code !== code) {
     return (
-      <p className="rounded-xl bg-muted/50 p-3 text-muted-foreground" role="status">
+      <p
+        className="rounded-xl bg-muted/50 p-3 text-muted-foreground"
+        role="status"
+      >
         {t("Loading…")}
       </p>
     )
   }
   if (!result.src) {
     return (
-      <p className="rounded-xl bg-destructive/10 p-3 text-destructive" role="alert">
+      <p
+        className="rounded-xl bg-destructive/10 p-3 text-destructive"
+        role="alert"
+      >
         {t("The diagram could not be rendered.")}
       </p>
     )
@@ -93,7 +99,10 @@ export function ChartPreview({ code }: { code: string }) {
 
   if (!parsed.ok) {
     return (
-      <p className="rounded-xl bg-destructive/10 p-3 text-destructive" role="alert">
+      <p
+        className="rounded-xl bg-destructive/10 p-3 text-destructive"
+        role="alert"
+      >
         {t("This chart definition is not valid.")}
       </p>
     )
@@ -101,91 +110,117 @@ export function ChartPreview({ code }: { code: string }) {
 
   const { spec } = parsed
   const color = (index: number) => chartColors[index % chartColors.length]
-  const shared = { data: spec.data, margin: { top: 8, right: 8, bottom: 0, left: 0 } }
-  const axes = (
+  const series = spec.series.map((key, index) => ({
+    key,
+    label: key,
+    color: color(index),
+  }))
+  const labels = spec.data.map((row) => String(row[spec.x]))
+  // Lines and areas need a time axis; categories are drawn as bars instead.
+  const dates =
+    spec.type === "line" || spec.type === "area" ? chartDates(spec) : null
+  const timeData = dates
+    ? spec.data.map((row, index) => ({ ...row, date: dates[index] }))
+    : []
+  const format = (value: number) => value.toLocaleString()
+  const legend = (items: Array<{ label: string; color: string }>) =>
+    items.length > 1 && (
+      <Legend
+        className="mt-3 flex-row flex-wrap justify-center gap-x-4 gap-y-1"
+        items={items.map((item) => ({ ...item, value: 0 }))}
+      >
+        <LegendItem className="flex items-center gap-1.5 text-xs text-muted-foreground">
+          <LegendMarker />
+          <LegendLabel />
+        </LegendItem>
+      </Legend>
+    )
+  const timeChildren = (
     <>
-      <CartesianGrid stroke="var(--border)" strokeDasharray="3 3" />
-      <XAxis dataKey={spec.x} tick={axisTick} />
-      <YAxis tick={axisTick} width={48} />
+      <Grid horizontal numTicksRows={4} />
+      {series.map((item) =>
+        spec.type === "area" ? (
+          <Area
+            curve={curveMonotoneX}
+            dataKey={item.key}
+            fill={item.color}
+            key={item.key}
+            stroke={item.color}
+            strokeWidth={2}
+          />
+        ) : (
+          <Line
+            curve={curveMonotoneX}
+            dataKey={item.key}
+            key={item.key}
+            stroke={item.color}
+            strokeWidth={2}
+          />
+        )
+      )}
+      <XAxis labels={labels} numTicks={6} />
+      <YAxis formatValue={format} numTicks={4} />
+      <ChartTooltip
+        dateLabels={labels}
+        rows={(point) =>
+          series.map((item) => ({
+            color: item.color,
+            label: item.label,
+            value: format(Number(point[item.key] ?? 0)),
+          }))
+        }
+      />
     </>
   )
-  const tooltip = (
-    <Tooltip
-      contentStyle={{
-        background: "var(--popover)",
-        border: "1px solid var(--border)",
-        borderRadius: 8,
-        color: "var(--foreground)",
-      }}
-    />
-  )
+  const timeMargin = { top: 12, right: 12, bottom: 32, left: 48 }
+  const pieData = spec.data.map((row, index) => ({
+    label: String(row[spec.x]),
+    value: Number(row[spec.series[0]]),
+    color: color(index),
+  }))
 
   return (
     <figure className="rounded-xl bg-muted/30 p-3">
       {spec.title && (
-        <figcaption className="mb-2 text-sm font-medium">{spec.title}</figcaption>
+        <figcaption className="mb-2 text-sm font-medium">
+          {spec.title}
+        </figcaption>
       )}
-      <div className="h-72 w-full">
-        <ResponsiveContainer>
-          {spec.type === "pie" ? (
-            <PieChart>
-              <Pie
-                data={spec.data.map((row, index) => ({
-                  name: String(row[spec.x]),
-                  value: Number(row[spec.series[0]]),
-                  fill: color(index),
-                }))}
-                dataKey="value"
-                label
-                nameKey="name"
-              />
-              {tooltip}
-              <Legend />
-            </PieChart>
-          ) : spec.type === "line" ? (
-            <LineChart {...shared}>
-              {axes}
-              {tooltip}
-              <Legend />
-              {spec.series.map((key, index) => (
-                <Line
-                  dataKey={key}
-                  dot={false}
-                  key={key}
-                  stroke={color(index)}
-                  strokeWidth={2}
-                  type="monotone"
-                />
-              ))}
-            </LineChart>
-          ) : spec.type === "area" ? (
-            <AreaChart {...shared}>
-              {axes}
-              {tooltip}
-              <Legend />
-              {spec.series.map((key, index) => (
-                <Area
-                  dataKey={key}
-                  fill={color(index)}
-                  fillOpacity={0.25}
-                  key={key}
-                  stroke={color(index)}
-                  type="monotone"
-                />
-              ))}
-            </AreaChart>
-          ) : (
-            <BarChart {...shared}>
-              {axes}
-              {tooltip}
-              <Legend />
-              {spec.series.map((key, index) => (
-                <Bar dataKey={key} fill={color(index)} key={key} radius={[4, 4, 0, 0]} />
-              ))}
-            </BarChart>
-          )}
-        </ResponsiveContainer>
-      </div>
+      {spec.type === "pie" ? (
+        <div className="flex flex-col items-center">
+          <PieChart data={pieData} innerRadius={70} size={260}>
+            {pieData.map((slice, index) => (
+              <PieSlice index={index} key={`${slice.label}-${index}`} />
+            ))}
+            <PieCenter defaultLabel={spec.series[0]} />
+          </PieChart>
+          {legend(pieData)}
+        </div>
+      ) : dates && spec.type === "area" ? (
+        <>
+          <AreaChart className="h-72" data={timeData} margin={timeMargin}>
+            {timeChildren}
+          </AreaChart>
+          {legend(series)}
+        </>
+      ) : dates ? (
+        <>
+          <LineChart className="h-72" data={timeData} margin={timeMargin}>
+            {timeChildren}
+          </LineChart>
+          {legend(series)}
+        </>
+      ) : (
+        <UsageBarChart
+          aspectRatio="2 / 1"
+          data={spec.data}
+          formatValue={format}
+          label={spec.title ?? t("Chart")}
+          legend
+          series={series}
+          xDataKey={spec.x}
+        />
+      )}
     </figure>
   )
 }

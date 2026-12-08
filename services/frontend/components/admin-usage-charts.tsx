@@ -1,21 +1,25 @@
 "use client"
 
+import { curveMonotoneX } from "d3-shape"
+
 import {
   useTranslations,
   useTranslatedConfig,
 } from "@/components/locale-provider"
+import { Area } from "@/components/charts/area-chart"
+import { ComposedChart } from "@/components/charts/composed-chart"
+import { Grid } from "@/components/charts/grid"
 import {
-  Area,
-  ComposedChart,
-  Bar,
-  BarChart,
-  CartesianGrid,
-  Line,
-  LineChart,
-  XAxis,
-  YAxis,
-} from "recharts"
-
+  Legend,
+  LegendItem,
+  LegendLabel,
+  LegendMarker,
+} from "@/components/charts/legend"
+import { Line } from "@/components/charts/line-chart"
+import { ChartTooltip } from "@/components/charts/tooltip"
+import { XAxis } from "@/components/charts/x-axis"
+import { YAxis } from "@/components/charts/y-axis"
+import { UsageBarChart } from "@/components/usage-bar-chart"
 import { adminChartDays, type AnalyticsRange } from "@/lib/admin-chart-data"
 import type { AdminAnalyticsResponse } from "@/lib/types"
 import {
@@ -25,27 +29,21 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
-import {
-  ChartContainer,
-  ChartLegend,
-  ChartLegendContent,
-  ChartTooltip,
-  ChartTooltipContent,
-  type ChartConfig,
-} from "@/components/ui/chart"
 
-const requestConfigMessages: ChartConfig = {
+type SeriesConfig = Record<string, { label: string; color: string }>
+
+const requestConfigMessages: SeriesConfig = {
   succeeded: { label: "Successful", color: "var(--chart-1)" },
   failed: { label: "Errors", color: "var(--destructive)" },
   cancelled: { label: "Cancelled", color: "var(--chart-4)" },
 }
 
-const tokenConfigMessages: ChartConfig = {
+const tokenConfigMessages: SeriesConfig = {
   inputTokens: { label: "Input tokens", color: "var(--chart-2)" },
   outputTokens: { label: "Output tokens", color: "var(--chart-1)" },
 }
 
-const latencyConfigMessages: ChartConfig = {
+const latencyConfigMessages: SeriesConfig = {
   averageLatencyMs: { label: "Average latency", color: "var(--chart-5)" },
   toolCalls: { label: "Tool calls", color: "var(--chart-4)" },
 }
@@ -79,12 +77,28 @@ function chartData(
 ) {
   return adminChartDays(analytics.timeSeries, range).map((item) => ({
     ...item,
+    // Local midnight, so the time axis does not shift the day west of UTC.
+    date: new Date(`${item.date}T00:00:00`),
     label: formatDay(item.date, locale),
     inputTokens: item.inputTokens ?? 0,
     outputTokens: item.outputTokens ?? 0,
     averageLatencyMs:
       item.averageLatencyMs === null ? null : Math.round(item.averageLatencyMs),
   }))
+}
+
+function SeriesLegend({ config }: { config: SeriesConfig }) {
+  return (
+    <Legend
+      className="mt-3 flex-row flex-wrap justify-center gap-x-4 gap-y-1"
+      items={Object.values(config).map((item) => ({ ...item, value: 0 }))}
+    >
+      <LegendItem className="flex items-center gap-1.5 text-xs text-muted-foreground">
+        <LegendMarker />
+        <LegendLabel />
+      </LegendItem>
+    </Legend>
+  )
 }
 
 export function AdminUsageCharts({
@@ -119,7 +133,9 @@ export function AdminUsageCharts({
   }
 
   const data = chartData(analytics, locale, range)
+  const labels = data.map((item) => item.label)
   const hasTokens = analytics.summary.totalTokens != null
+  const compact = (value: number) => compactNumber(value, locale)
 
   return (
     <div className="grid gap-4 xl:grid-cols-2">
@@ -131,84 +147,44 @@ export function AdminUsageCharts({
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <div className="h-64">
-            <ChartContainer config={requestConfig}>
-              <ComposedChart
-                data={data}
-                margin={{ left: -18, right: 8, top: 8 }}
-              >
-                <defs>
-                  <linearGradient
-                    id="admin-success"
-                    x1="0"
-                    x2="0"
-                    y1="0"
-                    y2="1"
-                  >
-                    <stop
-                      offset="5%"
-                      stopColor="var(--chart-1)"
-                      stopOpacity={0.3}
-                    />
-                    <stop
-                      offset="95%"
-                      stopColor="var(--chart-1)"
-                      stopOpacity={0}
-                    />
-                  </linearGradient>
-                </defs>
-                <CartesianGrid stroke="var(--border)" vertical={false} />
-                <XAxis
-                  dataKey="label"
-                  tick={{ fill: "var(--muted-foreground)", fontSize: 11 }}
-                  axisLine={false}
-                  tickLine={false}
-                  minTickGap={24}
-                />
-                <YAxis
-                  allowDecimals={false}
-                  tick={{ fill: "var(--muted-foreground)", fontSize: 11 }}
-                  axisLine={false}
-                  tickLine={false}
-                  tickFormatter={(value) => compactNumber(value, locale)}
-                />
-                <ChartTooltip
-                  content={
-                    <ChartTooltipContent
-                      formatter={(value) =>
-                        compactNumber(Number(value), locale)
-                      }
-                    />
-                  }
-                />
-                <ChartLegend content={<ChartLegendContent />} />
-                <Area
-                  dataKey="succeeded"
-                  type="monotone"
-                  stroke="var(--chart-1)"
-                  strokeWidth={2}
-                  fill="url(#admin-success)"
-                  isAnimationActive={false}
-                />
-                <Line
-                  dataKey="failed"
-                  type="monotone"
-                  stroke="var(--destructive)"
-                  strokeWidth={2}
-                  dot={false}
-                  isAnimationActive={false}
-                />
-                <Line
-                  dataKey="cancelled"
-                  type="monotone"
-                  stroke="var(--chart-4)"
-                  strokeWidth={2}
-                  dot={false}
-                  isAnimationActive={false}
-                />
-              </ComposedChart>
-            </ChartContainer>
-          </div>
+          <ComposedChart
+            className="h-64"
+            data={data}
+            margin={{ top: 12, right: 12, bottom: 32, left: 44 }}
+          >
+            <Grid horizontal numTicksRows={4} />
+            <Area
+              curve={curveMonotoneX}
+              dataKey="succeeded"
+              fill={requestConfig.succeeded.color}
+              stroke={requestConfig.succeeded.color}
+              strokeWidth={2}
+            />
+            <Line
+              curve={curveMonotoneX}
+              dataKey="failed"
+              stroke={requestConfig.failed.color}
+              strokeWidth={2}
+            />
+            <Line
+              curve={curveMonotoneX}
+              dataKey="cancelled"
+              stroke={requestConfig.cancelled.color}
+              strokeWidth={2}
+            />
+            <XAxis labels={labels} numTicks={6} />
+            <YAxis formatValue={compact} numTicks={4} />
+            <ChartTooltip
+              dateLabels={labels}
+              rows={(point) =>
+                Object.entries(requestConfig).map(([key, item]) => ({
+                  ...item,
+                  value: compact(Number(point[key] ?? 0)),
+                }))
+              }
+            />
+          </ComposedChart>
+          <SeriesLegend config={requestConfig} />
         </CardContent>
       </Card>
 
@@ -221,51 +197,20 @@ export function AdminUsageCharts({
         </CardHeader>
         <CardContent>
           {hasTokens ? (
-            <div className="h-64">
-              <ChartContainer config={tokenConfig}>
-                <BarChart data={data} margin={{ left: -18, right: 8, top: 8 }}>
-                  <CartesianGrid stroke="var(--border)" vertical={false} />
-                  <XAxis
-                    dataKey="label"
-                    tick={{ fill: "var(--muted-foreground)", fontSize: 11 }}
-                    axisLine={false}
-                    tickLine={false}
-                    minTickGap={24}
-                  />
-                  <YAxis
-                    allowDecimals={false}
-                    tick={{ fill: "var(--muted-foreground)", fontSize: 11 }}
-                    axisLine={false}
-                    tickLine={false}
-                    tickFormatter={(value) => compactNumber(value, locale)}
-                  />
-                  <ChartTooltip
-                    content={
-                      <ChartTooltipContent
-                        formatter={(value) =>
-                          compactNumber(Number(value), locale)
-                        }
-                      />
-                    }
-                  />
-                  <ChartLegend content={<ChartLegendContent />} />
-                  <Bar
-                    stackId="tokens"
-                    isAnimationActive={false}
-                    dataKey="inputTokens"
-                    fill="var(--chart-2)"
-                    radius={[3, 3, 0, 0]}
-                  />
-                  <Bar
-                    stackId="tokens"
-                    isAnimationActive={false}
-                    dataKey="outputTokens"
-                    fill="var(--chart-1)"
-                    radius={[3, 3, 0, 0]}
-                  />
-                </BarChart>
-              </ChartContainer>
-            </div>
+            <UsageBarChart
+              aspectRatio="2 / 1"
+              data={data}
+              formatValue={compact}
+              label={t("Token consumption")}
+              legend
+              maxLabels={6}
+              series={Object.entries(tokenConfig).map(([key, item]) => ({
+                key,
+                ...item,
+              }))}
+              stacked
+              xDataKey="label"
+            />
           ) : (
             <div className="flex min-h-56 items-center justify-center text-sm text-muted-foreground">
               {t("Token telemetry is unavailable for this period.")}
@@ -283,65 +228,57 @@ export function AdminUsageCharts({
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <div className="h-64">
-              <ChartContainer config={latencyConfig}>
-                <LineChart data={data} margin={{ left: -18, right: 8, top: 8 }}>
-                  <CartesianGrid stroke="var(--border)" vertical={false} />
-                  <XAxis
-                    dataKey="label"
-                    tick={{ fill: "var(--muted-foreground)", fontSize: 11 }}
-                    axisLine={false}
-                    tickLine={false}
-                    minTickGap={24}
-                  />
-                  <YAxis
-                    yAxisId="latency"
-                    tick={{ fill: "var(--muted-foreground)", fontSize: 11 }}
-                    axisLine={false}
-                    tickLine={false}
-                    tickFormatter={(value) => `${value} ms`}
-                  />
-                  <YAxis
-                    yAxisId="tools"
-                    orientation="right"
-                    tick={{ fill: "var(--muted-foreground)", fontSize: 11 }}
-                    axisLine={false}
-                    tickLine={false}
-                    tickFormatter={(value) => compactNumber(value, locale)}
-                  />
-                  <ChartTooltip
-                    content={
-                      <ChartTooltipContent
-                        formatter={(value, key) =>
-                          key === "averageLatencyMs"
-                            ? `${compactNumber(Number(value), locale)} ms`
-                            : compactNumber(Number(value), locale)
-                        }
-                      />
-                    }
-                  />
-                  <ChartLegend content={<ChartLegendContent />} />
-                  <Line
-                    dataKey="averageLatencyMs"
-                    yAxisId="latency"
-                    type="monotone"
-                    stroke="var(--chart-5)"
-                    strokeWidth={2}
-                    dot={false}
-                    isAnimationActive={false}
-                  />
-                  <Line
-                    dataKey="toolCalls"
-                    yAxisId="tools"
-                    type="monotone"
-                    stroke="var(--chart-4)"
-                    strokeWidth={2}
-                    dot={false}
-                    isAnimationActive={false}
-                  />
-                </LineChart>
-              </ChartContainer>
-            </div>
+            <ComposedChart
+              className="h-64"
+              data={data}
+              margin={{ top: 12, right: 52, bottom: 32, left: 60 }}
+            >
+              <Grid horizontal numTicksRows={4} yAxisId="latency" />
+              <Line
+                connectNulls={false}
+                curve={curveMonotoneX}
+                dataKey="averageLatencyMs"
+                stroke={latencyConfig.averageLatencyMs.color}
+                strokeWidth={2}
+                yAxisId="latency"
+              />
+              <Line
+                curve={curveMonotoneX}
+                dataKey="toolCalls"
+                stroke={latencyConfig.toolCalls.color}
+                strokeWidth={2}
+                yAxisId="tools"
+              />
+              <XAxis labels={labels} numTicks={6} />
+              <YAxis
+                formatValue={(value) => `${compact(value)} ms`}
+                numTicks={4}
+                yAxisId="latency"
+              />
+              <YAxis
+                formatValue={compact}
+                numTicks={4}
+                orientation="right"
+                yAxisId="tools"
+              />
+              <ChartTooltip
+                dateLabels={labels}
+                rows={(point) => [
+                  {
+                    ...latencyConfig.averageLatencyMs,
+                    value:
+                      point.averageLatencyMs == null
+                        ? "—"
+                        : `${compact(Number(point.averageLatencyMs))} ms`,
+                  },
+                  {
+                    ...latencyConfig.toolCalls,
+                    value: compact(Number(point.toolCalls ?? 0)),
+                  },
+                ]}
+              />
+            </ComposedChart>
+            <SeriesLegend config={latencyConfig} />
           </CardContent>
         </Card>
       )}

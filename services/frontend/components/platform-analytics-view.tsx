@@ -19,10 +19,10 @@ import {
   type ActivityEntry,
   type AnalyticsInsights,
 } from "@/lib/analytics-insights"
-import { BarChart } from "@/components/panelui/bar-chart"
+import { UsageBarChart } from "@/components/usage-bar-chart"
+import { halfOverHalfTrend, StatCard } from "@/components/stat-card"
 import { Frame } from "@/components/panelui/frame"
 import { Stat } from "@/components/panelui/stat"
-import { Kpi } from "@/components/panelui/kpi"
 import { AnalyticsEntityFilter } from "@/components/analytics-entity-filter"
 import { PlatformTranscriptionWorkers } from "@/components/platform-transcription-workers"
 import { Alert } from "@/components/panelui/alert"
@@ -455,7 +455,7 @@ export function PlatformAnalyticsView({
       {!data ? (
         !error && (
           <div aria-busy="true" className="flex flex-col gap-4">
-            <div className="grid gap-4 md:grid-cols-3">
+            <div className="grid gap-4 @3xl:grid-cols-3">
               {[1, 2, 3].map((key) => (
                 <Skeleton key={key} className="h-40 w-full" />
               ))}
@@ -470,43 +470,48 @@ export function PlatformAnalyticsView({
               {
                 title: "Active users",
                 value: data.summary.activeUsers,
-                points: days.map((day) => day.activeUsers),
-                color: "success" as const,
+                points: days.map((day) => ({
+                  date: day.date,
+                  value: day.activeUsers,
+                })),
+                // Daily active users overlap, so compare the average day.
+                trend: halfOverHalfTrend(
+                  days.map((day) => day.activeUsers),
+                  "mean"
+                ),
+                color: "var(--success)",
               },
               {
                 title: "Model requests",
                 value: data.summary.chatRuns,
-                points: days.map((day) => day.chatRuns),
-                color: "primary" as const,
+                points: days.map((day) => ({
+                  date: day.date,
+                  value: day.chatRuns,
+                })),
+                trend: halfOverHalfTrend(days.map((day) => day.chatRuns)),
+                color: "var(--primary)",
               },
               {
                 title: "MCP tool calls",
                 value: data.summary.mcpCalls,
-                points: days.map((day) => day.mcpCalls),
-                color: "info" as const,
+                points: days.map((day) => ({
+                  date: day.date,
+                  value: day.mcpCalls,
+                })),
+                trend: halfOverHalfTrend(days.map((day) => day.mcpCalls)),
+                color: "var(--info)",
               },
             ].map((item) => (
-              <Frame key={item.title} variant="band">
-                <Frame.Panel className="p-4">
-                  <Stat>
-                    <Stat.Content>
-                      <Stat.Label>{t(item.title)}</Stat.Label>
-                      <Stat.Value size="md">{number(item.value)}</Stat.Value>
-                    </Stat.Content>
-                  </Stat>
-                  <p className="mt-2 text-xs text-muted-foreground">
-                    {rangeLabel}
-                  </p>
-                  <Kpi.Chart
-                    className="mt-4"
-                    data={item.points}
-                    color={item.color}
-                    height={48}
-                    filled
-                    aria-label={t(item.title)}
-                  />
-                </Frame.Panel>
-              </Frame>
+              <StatCard
+                key={item.title}
+                caption={rangeLabel}
+                color={item.color}
+                formatPoint={formatDay}
+                series={item.points}
+                title={t(item.title)}
+                trend={item.trend}
+                value={item.value}
+              />
             ))}
           </div>
           <div className="flex flex-wrap gap-x-6 gap-y-2 px-1 text-xs text-muted-foreground">
@@ -561,7 +566,7 @@ export function PlatformAnalyticsView({
               ))}
             </Tabs.List>
             <Tabs.Content value="overview" className="flex flex-col gap-5">
-              <div className="grid min-w-0 gap-5 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+              <div className="grid min-w-0 gap-5 @4xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
                 <Frame>
                   <Frame.Header>
                     <Frame.Title>{t("Activity over time")}</Frame.Title>
@@ -578,30 +583,37 @@ export function PlatformAnalyticsView({
                           day.transcriptions >
                         0
                     ) ? (
-                      <BarChart
+                      <UsageBarChart
+                        aspectRatio="2.4 / 1"
                         data={days}
-                        xDataKey="label"
-                        stacked
-                        aspectRatio={2.4}
+                        formatValue={(value) => number(value)}
                         label={t("Activity over time")}
-                        animationDuration={0}
-                      >
-                        <BarChart.Header legend labels={trendLabels} />
-                        <BarChart.Grid />
-                        <BarChart.XAxis />
-                        <BarChart.YAxis format={(value) => number(value)} />
-                        <BarChart.Bar dataKey="chatRuns" color="chart-1" />
-                        <BarChart.Bar dataKey="mcpCalls" color="chart-2" />
-                        <BarChart.Bar dataKey="agentRuns" color="chart-3" />
-                        <BarChart.Bar
-                          dataKey="transcriptions"
-                          color="chart-4"
-                        />
-                        <BarChart.Tooltip
-                          labels={trendLabels}
-                          formatValue={(value) => number(value)}
-                        />
-                      </BarChart>
+                        legend
+                        series={[
+                          {
+                            key: "chatRuns",
+                            label: trendLabels.chatRuns,
+                            color: "var(--chart-1)",
+                          },
+                          {
+                            key: "mcpCalls",
+                            label: trendLabels.mcpCalls,
+                            color: "var(--chart-2)",
+                          },
+                          {
+                            key: "agentRuns",
+                            label: trendLabels.agentRuns,
+                            color: "var(--chart-3)",
+                          },
+                          {
+                            key: "transcriptions",
+                            label: trendLabels.transcriptions,
+                            color: "var(--chart-4)",
+                          },
+                        ]}
+                        stacked
+                        xDataKey="label"
+                      />
                     ) : (
                       <AnalyticsEmpty
                         text={t("No recorded usage in this period.")}
@@ -618,22 +630,21 @@ export function PlatformAnalyticsView({
                   </Frame.Header>
                   <Frame.Panel className="p-4">
                     {features.some((feature) => feature.value > 0) ? (
-                      <BarChart
+                      <UsageBarChart
+                        aspectRatio="1.3 / 1"
                         data={features}
-                        xDataKey="label"
-                        orientation="horizontal"
-                        aspectRatio={1.3}
+                        formatValue={(value) => number(value)}
                         label={t("Feature adoption")}
-                        animationDuration={0}
-                      >
-                        <BarChart.Grid />
-                        <BarChart.Bar dataKey="value" color="primary" />
-                        <BarChart.YAxis />
-                        <BarChart.Tooltip
-                          labels={{ value: t("Operations") }}
-                          formatValue={(value) => number(value)}
-                        />
-                      </BarChart>
+                        orientation="horizontal"
+                        series={[
+                          {
+                            key: "value",
+                            label: t("Operations"),
+                            color: "var(--primary)",
+                          },
+                        ]}
+                        xDataKey="label"
+                      />
                     ) : (
                       <AnalyticsEmpty
                         text={t("No recorded usage in this period.")}
@@ -642,7 +653,7 @@ export function PlatformAnalyticsView({
                   </Frame.Panel>
                 </Frame>
               </div>
-              <div className="grid gap-5 xl:grid-cols-2">
+              <div className="grid gap-5 @4xl:grid-cols-2">
                 <Frame>
                   <Frame.Header>
                     <Frame.Title>{t("Most active people")}</Frame.Title>

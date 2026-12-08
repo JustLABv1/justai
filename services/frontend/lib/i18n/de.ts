@@ -5901,4 +5901,83 @@ export const de = {
   "No model chosen yet": "Noch kein Modell gewählt",
   "Pick the model below, then save.":
     "Wähle unten das Modell und speichere dann.",
+  Monitoring: "Überwachung",
+  "People & access": "Personen & Zugriff",
+  "AI & integrations": "KI & Integrationen",
+  "AI & tools": "KI & Tools",
+  "Platform activity, alerts, and inventory at a glance.":
+    "Plattformaktivität, Warnungen und Bestand auf einen Blick.",
+  "Status of the database, providers, MCP servers, and agents.":
+    "Zustand von Datenbank, Anbietern, MCP-Servern und Agenten.",
+  "Requests, usage, and reliability across all workspaces.":
+    "Anfragen, Nutzung und Zuverlässigkeit über alle Workspaces.",
+  "Who changed what, and when.": "Wer hat was wann geändert.",
+  "Find people, change their roles, and suspend accounts.":
+    "Personen finden, Rollen ändern und Konten sperren.",
+  "Every workspace on the platform and its members.":
+    "Alle Workspaces der Plattform und ihre Mitglieder.",
+  "Sign-in methods and single sign-on providers.":
+    "Anmeldemethoden und Single-Sign-on-Anbieter.",
+  "Model providers available to every workspace.":
+    "Modellanbieter, die allen Workspaces zur Verfügung stehen.",
+  "Tool servers available to every workspace.":
+    "Tool-Server, die allen Workspaces zur Verfügung stehen.",
+  "Turn features on or off and manage maintenance mode.":
+    "Funktionen ein- und ausschalten und den Wartungsmodus verwalten.",
+  "Outgoing mail server for invitations and notifications.":
+    "Ausgangsserver für Einladungen und Benachrichtigungen.",
+  "Messages shown to people across the platform.":
+    "Hinweise, die auf der ganzen Plattform angezeigt werden.",
+  "Export and restore platform data.":
+    "Plattformdaten exportieren und wiederherstellen.",
+  Chart: "Diagramm",
+  "Week of {value0}": "Woche ab {value0}",
+  pp: "Pp.",
+  "Compared with the first half of the period":
+    "Verglichen mit der ersten Hälfte des Zeitraums",
+  "Database unavailable": "Datenbank nicht erreichbar",
+  "The platform cannot confirm database connectivity.":
+    "Die Plattform kann die Datenbankverbindung nicht bestätigen.",
+  "RAG worker is offline": "RAG-Worker ist offline",
+  "Knowledge indexing and retrieval jobs may be delayed.":
+    "Indexierung und Abruf von Wissen können sich verzögern.",
+  "Transcription worker is offline": "Transkriptions-Worker ist offline",
+  "Live and video transcription processing may be unavailable.":
+    "Live- und Video-Transkription sind möglicherweise nicht verfügbar.",
+  "Agent worker is offline": "Agenten-Worker ist offline",
+  "Scheduled workflows and queued agent runs may be delayed.":
+    "Geplante Workflows und wartende Agentenläufe können sich verzögern.",
+  "Transcription capacity is saturated":
+    "Transkriptionskapazität ist ausgelastet",
+  "All video worker slots are occupied; new videos are waiting in the queue.":
+    "Alle Video-Worker sind belegt; neue Videos warten in der Warteschlange.",
+  "No enabled model endpoints": "Keine aktiven Modell-Endpunkte",
+  "New AI requests have no enabled provider available for routing.":
+    "Für neue KI-Anfragen steht kein aktiver Anbieter zur Verfügung.",
+  "Provider failures detected": "Anbieterfehler erkannt",
+  "One or more model requests failed in the last hour.":
+    "In der letzten Stunde sind Modellanfragen fehlgeschlagen.",
+  "MCP failures detected": "MCP-Fehler erkannt",
+  "One or more configured MCP servers reported a recent error.":
+    "Mindestens ein MCP-Server hat kürzlich einen Fehler gemeldet.",
+  "AI chat is disabled": "KI-Chat ist deaktiviert",
+  "Model requests are currently blocked by platform controls.":
+    "Modellanfragen sind derzeit über die Plattformsteuerung gesperrt.",
+  "Login is disabled": "Anmeldung ist deaktiviert",
+  "Existing sessions may continue, but new sign-ins are blocked.":
+    "Bestehende Sitzungen laufen weiter, neue Anmeldungen sind gesperrt.",
+  "System status": "Systemstatus",
+  Services: "Dienste",
+  "{count} failure in the last hour": "{count} Fehler in der letzten Stunde",
+  "{count} failures in the last hour": "{count} Fehler in der letzten Stunde",
+  "{count} failure": "{count} Fehler",
+  "{count} failures": "{count} Fehler",
+  "{count} active runs": "{count} aktive Ausführungen",
+  "{count} pending approvals": "{count} offene Freigaben",
+  "Background workers": "Hintergrund-Worker",
+  "Jobs that keep retrieval, transcription and agents moving.":
+    "Aufgaben für Suche, Transkription und Agenten.",
+  "{count} instance": "{count} Instanz",
+  "{count} instances": "{count} Instanzen",
+  "last heartbeat {value0}": "letzter Heartbeat {value0}",
 } as const

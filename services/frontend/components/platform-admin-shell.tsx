@@ -21,6 +21,7 @@ import {
   Network,
   Plus,
   RefreshCw,
+  ScrollText,
   ShieldCheck,
   UsersRound,
   Wrench,
@@ -53,28 +54,113 @@ import { PlatformAnnouncementsView } from "@/components/platform-announcements-v
 import { PlatformAuthenticationView } from "@/components/platform-authentication-view"
 import { PlatformEmailView } from "@/components/platform-email-view"
 import { Page, PageActions, PageTitle } from "@/components/ui/page"
-import { Tabs } from "@/components/panelui/tabs"
+import {
+  SettingsLayout,
+  type SettingsNavGroup,
+} from "@/components/ui/settings-layout"
 import { Button as PanelButton } from "@/components/panelui/button"
 import { Alert as PanelAlert } from "@/components/panelui/alert"
 import { PlatformAnalyticsView } from "@/components/platform-analytics-view"
-const tabsMessages: Array<{
-  id: AdminTab
-  label: string
-  icon: typeof ShieldCheck
-}> = [
-  { id: "overview", label: "Overview", icon: Activity },
-  { id: "users", label: "Users", icon: UsersRound },
-  { id: "workspaces", label: "Workspaces", icon: Network },
-  { id: "endpoints", label: "Endpoints", icon: Globe2 },
-  { id: "mcp", label: "MCP", icon: Wrench },
-  { id: "controls", label: "Platform controls", icon: ShieldCheck },
-  { id: "authentication", label: "Authentication", icon: KeyRound },
-  { id: "email", label: "E-mail", icon: Mail },
-  { id: "announcements", label: "Announcements", icon: Megaphone },
-  { id: "health", label: "Health", icon: Database },
-  { id: "analytics", label: "Analytics", icon: BarChart3 },
-  { id: "audit", label: "Audit", icon: KeyRound },
-  { id: "backup", label: "Backup", icon: Archive },
+const navGroupMessages: Array<SettingsNavGroup<AdminTab>> = [
+  {
+    label: "Monitoring",
+    items: [
+      {
+        id: "overview",
+        label: "Overview",
+        icon: Activity,
+        description: "Platform activity, alerts, and inventory at a glance.",
+      },
+      {
+        id: "health",
+        label: "Health",
+        icon: Database,
+        description:
+          "Status of the database, providers, MCP servers, and agents.",
+      },
+      {
+        id: "analytics",
+        label: "Analytics",
+        icon: BarChart3,
+        description: "Requests, usage, and reliability across all workspaces.",
+      },
+      {
+        id: "audit",
+        label: "Audit",
+        icon: ScrollText,
+        description: "Who changed what, and when.",
+      },
+    ],
+  },
+  {
+    label: "People & access",
+    items: [
+      {
+        id: "users",
+        label: "Users",
+        icon: UsersRound,
+        description: "Find people, change their roles, and suspend accounts.",
+      },
+      {
+        id: "workspaces",
+        label: "Workspaces",
+        icon: Network,
+        description: "Every workspace on the platform and its members.",
+      },
+      {
+        id: "authentication",
+        label: "Authentication",
+        icon: KeyRound,
+        description: "Sign-in methods and single sign-on providers.",
+      },
+    ],
+  },
+  {
+    label: "AI & integrations",
+    items: [
+      {
+        id: "endpoints",
+        label: "Endpoints",
+        icon: Globe2,
+        description: "Model providers available to every workspace.",
+      },
+      {
+        id: "mcp",
+        label: "MCP",
+        icon: Wrench,
+        description: "Tool servers available to every workspace.",
+      },
+    ],
+  },
+  {
+    label: "Platform",
+    items: [
+      {
+        id: "controls",
+        label: "Platform controls",
+        icon: ShieldCheck,
+        description: "Turn features on or off and manage maintenance mode.",
+      },
+      {
+        id: "email",
+        label: "E-mail",
+        icon: Mail,
+        description: "Outgoing mail server for invitations and notifications.",
+      },
+      {
+        id: "announcements",
+        label: "Announcements",
+        icon: Megaphone,
+        description: "Messages shown to people across the platform.",
+      },
+      {
+        id: "backup",
+        label: "Backup",
+        icon: Archive,
+        description: "Export and restore platform data.",
+      },
+    ],
+  },
 ]
 
 function settingLabel(key: string) {
@@ -121,7 +207,7 @@ export function PlatformAdminShell({
   onTabChange,
   user,
 }: PlatformAdminShellProps) {
-  const tabs = useTranslatedConfig(tabsMessages)
+  const navGroups = useTranslatedConfig(navGroupMessages)
 
   const { t } = useTranslations()
 
@@ -465,26 +551,17 @@ export function PlatformAdminShell({
         </PanelButton>
       </PageActions>
 
-      <Tabs
+      <SettingsLayout
+        groups={navGroups}
         value={activeTab}
         onValueChange={(value) => {
-          if (!value) return
           setListPage(1)
           setListStatus("")
-          onTabChange(value as AdminTab)
+          onTabChange(value)
         }}
-        className="gap-6"
+        label={t("Platform administration")}
       >
-        <Tabs.List aria-label={t("Platform administration")}>
-          {tabs.map(({ id, label, icon: Icon }) => (
-            <Tabs.Trigger key={id} value={id}>
-              <Icon aria-hidden="true" className="size-4" />
-              {label}
-            </Tabs.Trigger>
-          ))}
-        </Tabs.List>
-
-        <Tabs.Content key={activeTab} value={activeTab} className="min-w-0">
+        <div key={activeTab} className="min-w-0">
           {error && <ToastFeedback message={error} type={"destructive"} />}
 
           {activeTab === "overview" && (
@@ -607,8 +684,8 @@ export function PlatformAdminShell({
               onPageChange={setListPage}
             />
           )}
-        </Tabs.Content>
-      </Tabs>
+        </div>
+      </SettingsLayout>
     </Page>
   )
 }
