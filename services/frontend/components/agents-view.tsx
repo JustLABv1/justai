@@ -1,6 +1,7 @@
 "use client"
 
 import { ToastFeedback } from "@/components/toast-feedback"
+import { HelpLink } from "@/components/help-link"
 import { useTranslations } from "@/components/locale-provider"
 import { useCallback, useEffect, useMemo, useState } from "react"
 import {
@@ -965,6 +966,7 @@ export function AgentsView({
           )}
         </PageHeading>
         <PageActions>
+          {!editingWorkflow && <HelpLink article="user/agents" />}
           {activeTab === "agents" && !disabled && (
             <div className="flex flex-wrap gap-2">
               <Button onClick={() => openRemote()} variant="outline">

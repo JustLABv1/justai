@@ -22,6 +22,7 @@ import {
 import { useRouter } from "next/navigation"
 import { useCallback, useEffect, useId, useState } from "react"
 
+import { HelpLink } from "@/components/help-link"
 import { useTranslations } from "@/components/locale-provider"
 import { Micro } from "@/components/panelui/micro"
 import { Badge } from "@/components/panelui/badge"
@@ -302,6 +303,7 @@ export function LiveTranscriptionTopics({
                 tone="info"
               />
             </Micro>
+            <HelpLink anchor="topic-list" article="user/bundestag" />
             <SessionNotifyToggle sessionId={sessionId} />
             {topics.some((topic) => topic.startedOffsetMs !== undefined) ? (
               <TopicExportMenu

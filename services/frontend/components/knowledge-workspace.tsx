@@ -1,4 +1,5 @@
 "use client"
+import { HelpLink } from "@/components/help-link"
 import { Mascot } from "@/components/mascot"
 import { ToastFeedback } from "@/components/toast-feedback"
 
@@ -1504,6 +1505,7 @@ export function KnowledgeWorkspace({
           <PageTitle>{t("Storage")}</PageTitle>
         </PageHeading>
         <PageActions>
+          <HelpLink article="user/storage-and-templates" />
           <Button
             variant="outline"
             disabled={busy}

@@ -1,33 +1,35 @@
-# Speaker names from video captions
+# Speaker names from video captions: internals
 
-In the video upload dialog, enable **Speaker separation**, then **Names from
-video captions**. Select a vision endpoint/model, image budget, and whether
-consistent matches should be applied automatically. These browser preferences
-are remembered per workspace; the API validates endpoint access again for each
-upload. Migration `060_video_caption_pipeline.sql` stores the chosen settings
-and durable caption job link on the upload.
+How to start a caption analysis and review its suggestions is covered in the
+in-app help (*Using JustAI → Video transcription → Names from video captions*).
+This page documents the pipeline, the decision rules and the deployment.
 
-The pipeline order is Upload → Transcription → Speaker separation → Speaker
-names → Grammar polish → Finalization. Disabled name recognition is skipped.
-The names step displays analyzed/selected image counts, waits for its durable
-background job, and reuses that job after a video-worker restart. A failed names
-step can be retried independently without repeating ASR or diarization.
-Cancelling the video also cancels and fences its name analysis. Reprocessing an
-earlier stage clears the previous name-analysis link because audio labels can
-change. Automatically applied names still require three matching images across
-two speech turns; uncertain matches remain reviewable suggestions.
+## Pipeline
 
-After a video has completed transcription and diarization, open **Speakers →
-Read name captions**. Select an enabled vision endpoint, optionally override its
-vision model, choose a maximum of 12, 24, or 48 images, and start the analysis.
-The default is 24 images and manual confirmation of suggestions.
+Caption analysis runs after speaker separation. The video pipeline order is
+Upload → Transcription → Speaker separation → Speaker names → Grammar polish →
+Finalization; disabled name recognition is skipped. The upload stores the chosen
+endpoint, model, image budget and auto-apply setting, plus a durable link to its
+caption job. The browser remembers these preferences per workspace; the API
+validates endpoint access again for each upload.
+
+The names step waits for its durable background job and reuses that job after a
+video-worker restart. A failed names step can be retried independently without
+repeating ASR or diarization. Cancelling the video also cancels and fences its
+name analysis. Reprocessing an earlier stage clears the previous name-analysis
+link because audio labels can change.
 
 The backend reads printed names in sampled video frames and matches their
 timestamps to existing audio speaker labels. It starts with a lower-half crop
-and can retry with a sharper crop or a full frame. It does not identify
-faces. Each analyzed image is sent to the selected endpoint as one vision request.
-No new OCR service, Python dependency, or Helm workload is required. The backend
-uses the existing FFmpeg binary and S3 video storage/processing origin.
+and can retry with a sharper crop or a full frame. It does not identify faces.
+Each analyzed image is sent to the selected endpoint as one vision request. No
+OCR service, Python dependency or Helm workload is required: the backend uses the
+existing FFmpeg binary and the S3 video storage/processing origin.
+
+Manual scans ("Read name here") capture the current playback timestamp. The scan
+must fall inside an unambiguous, unprotected speaker turn and always produces a
+reviewable suggestion, even when automatic application is enabled. Evidence
+previews use the same crop or full-frame view that was analyzed.
 
 ## Sampling and decisions
 
@@ -52,18 +54,6 @@ uses the existing FFmpeg binary and S3 video storage/processing origin.
   Review results to see image evidence and seek to its video timestamp.
   Conflicting captions expose both matching and conflicting images.
 
-To scan a known caption, seek the video to the visible name and click **Read name
-here** directly below the video player on the **Speakers** tab. The video pauses and the dialog opens
-with the exact playback timestamp selected. The same mode is available in
-**Read name captions**. This captures the current timestamp;
-the scan must fall inside an unambiguous, unprotected speaker turn. Manual scans
-always produce reviewable suggestions, even if automatic application is enabled.
-Evidence previews use the same crop or full-frame view that was analyzed.
-
-The results dialog offers name/label search, status filters, and eight speakers
-per page. Evidence is collapsed by default and groups alternate image views by
-timestamp. Explanations and evidence text wrap instead of truncating.
-
 Results explain missing captions, uncertain text, conflicting names, image/model
 failures, missing clear turns, changed speaker assignments, and speakers not
 covered by the budget. Failed readings do not clear existing names or suggestions.
@@ -72,16 +62,14 @@ views of the same moment and samples less than two seconds apart do not count as
 independent matching observations.
 
 Sampling remains bounded, so a short-lived caption can still be missed. Increasing
-the budget expands coverage and retries; the old four-image-per-speaker cap no
-longer applies. A person speaking only once receives a suggestion rather than
+the budget expands coverage and retries. A person speaking only once receives a suggestion rather than
 automatic naming. Correct audio diarization is still required; a caption cannot
 reliably repair a merged audio speaker label.
 
 ## Background execution and deployment
 
-Migration `059_speaker_video_captions.sql` creates durable analysis runs. Deploy
-backend and frontend together; the normal backend migration runner applies migrations 059 and 060.
-The worker starts with the transcription manager. Jobs continue after navigation
+Analysis runs are stored durably in PostgreSQL; the normal backend migration
+runner creates the tables. Deploy backend and frontend together. The worker starts with the transcription manager. Jobs continue after navigation
 and resume saved observations and retry queues after a pod restart. A database advisory lock and
 90-second renewable lease limit active analysis to one job across replicas;
 lease tokens fence progress and final writes. An expired job is retried at most
@@ -102,7 +90,7 @@ Endpoint scope and session access are checked before starting and again by the
 worker. Images are processed by the selected endpoint under that endpoint's data
 handling policy.
 
-## Verification
+## Tests
 
 Run the normal frontend checks and the backend speaker-caption tests. The
 integration test is opt-in and must point to a **dedicated test database**:

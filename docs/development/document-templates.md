@@ -1,23 +1,20 @@
-# Reusable document templates
+# Document templates: internals
 
-Open **Templates** in the sidebar. Upload an original file once, name it and
-optionally describe required inputs, cell locations and business rules. Templates
-are private to their owner within the current workspace. They are available across
-conversations without reuploading. Edit instructions or replace the original from
-the same screen. Downloading the original never changes it.
+How to upload and use templates is covered in the in-app help (*Using JustAI →
+Storage and templates*). This page documents the formats, the processor and its
+limits.
 
-In a chat with a tool-capable model or native agent, ask e.g.:
+Templates are private to their owner within a workspace and are stored with
+their original bytes and the inspected structure. In a chat with a tool-capable
+model or native agent, the assistant can list templates, read one with its
+revision and complete target map, read full attachment text in ordered pages, and
+fill a new downloadable copy. No search snippets are used to read the template
+itself.
 
-> Use my Travel expenses template with these receipts. Ask me for missing details.
-
-The assistant can list templates, read one with its revision and complete target
-map, read full attachment text in ordered pages, and fill a new downloadable copy.
-No search snippets are used to read the template itself. Existing custom agent
-instructions can refer to a template by name for reuse in later conversations.
-A native workflow without a conversation can use templates and its selected source
-context; conversation attachment tools are available only when a conversation is
-associated with the run. Remote A2A services do not automatically gain these local
-tools: use a native coordinator and explicitly pass the needed input.
+A native workflow without a conversation can use templates and its selected
+source context; conversation attachment tools are available only when a
+conversation is associated with the run. Remote A2A services do not gain these
+local tools: use a native coordinator and pass the needed input explicitly.
 
 ## Formats and behavior
 
@@ -49,9 +46,8 @@ tax calculations and approval processes are not provided by the template rendere
 
 ## Runtime and limits
 
-Migration `055_document_templates.sql` stores original bytes and the inspected
-structure. Existing generated file downloads retain their user/workspace checks.
-Both Docker images include Python and pinned pypdf. For a local Go server:
+Generated file downloads keep their user/workspace checks. Both Docker images
+include Python and a pinned pypdf. For a local Go server:
 
 ```sh
 python3 -m venv .venv-templates
@@ -67,7 +63,7 @@ Linux workers additionally have memory and CPU limits. Download links require th
 original user and workspace. Replacing a template increments its revision; callers
 must reread it before generating from the new version.
 
-Tests:
+## Tests
 
 ```sh
 python -m unittest discover -s services/backend/server/templates -v

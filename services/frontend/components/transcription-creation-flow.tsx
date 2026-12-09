@@ -15,9 +15,12 @@ export function TranscriptionCreationFlow({
   busy = false,
   children,
   footer,
+  actions,
 }: {
   title: string
   description: string
+  /** Shown next to the title, such as a link to the help. */
+  actions?: ReactNode
   steps: readonly CreationStep[]
   step: number
   onStepChange: (step: number) => void
@@ -65,9 +68,12 @@ export function TranscriptionCreationFlow({
       }}
     >
       <header className="mx-auto flex w-full max-w-2xl flex-col gap-2">
-        <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">
-          {title}
-        </h1>
+        <div className="flex items-start justify-between gap-3">
+          <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">
+            {title}
+          </h1>
+          {actions}
+        </div>
         <p className="max-w-xl text-sm text-muted-foreground">{description}</p>
       </header>
       <div className="mx-auto flex w-full max-w-2xl min-w-0 flex-col gap-6">

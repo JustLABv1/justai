@@ -1,6 +1,6 @@
 # Live transcription ingress
 
-JustAI now accepts three kinds of live audio:
+JustAI accepts three kinds of live audio:
 
 1. Browser microphone or browser tab/system audio.
 2. A server-side network media source.
@@ -10,20 +10,25 @@ All three sources become ordinary `transcription_sources`. They use the same
 PCM framing, provider transport, transcript events, source recordings, and
 rolling diarization pipeline.
 
+This page documents the sources, their API and the scheduling rules. How users
+start sessions and use the Bundestag module is covered in the in-app help
+(*Using JustAI → Live transcription* and *Bundestag*); deployment and the stream
+relay are in the [transcription and Bundestag guide](../guide/transcription-and-bundestag.md).
+What happens to the text and audio after capture is described in
+[transcription processing](transcription-processing.md).
+
 ## Browser tab or system audio
 
-When creating a live session, select **Browser tab or system audio** as the
-host audio source. The browser opens its native screen-share picker. Select a
-tab, window, or screen and enable **Share audio**. The video track is used only
-to keep the browser capture alive; JustAI sends the selected audio track to the
-transcription stream over bounded HTTP audio uploads. You can also select **External stream or meeting bot**
-to create the room without requesting browser permissions, then add one of the
-server-side sources below.
+The browser opens its native screen-share picker; the user selects a tab, window
+or screen with **Share audio**. The video track only keeps the browser capture
+alive; JustAI sends the selected audio track to the transcription stream over
+bounded HTTP audio uploads. A session created with **External stream or meeting
+bot** requests no browser permissions and takes one of the server-side sources
+below.
 
 This is the supported way to transcribe a YouTube or TV livestream from a
-browser: open the authorized stream in a tab and share that tab's audio. A
-browser cannot capture protected media or another application's audio unless
-the operating system/browser exposes it through the picker.
+browser. A browser cannot capture protected media or another application's
+audio unless the operating system/browser exposes it through the picker.
 
 ## Direct network streams
 
@@ -43,7 +48,7 @@ The backend:
 
 Private or loopback media targets are rejected unless the operator explicitly
 sets `JUSTAI_ALLOW_PRIVATE_TARGETS=true`. FFmpeg must be installed in the
-backend image, which is already a readiness requirement.
+backend image; it is a readiness requirement.
 
 The API endpoints are:
 
@@ -79,10 +84,32 @@ an end time, a clean stream end completes the capture immediately. Unexpected
 disconnects are retried for 15 minutes before the capture is completed; the
 configured maximum session duration remains the final safety limit.
 
+## Livestream webpage links
+
+The livestream link field checks the source before allowing scheduling. The
+resolver accepts direct network media, public HTML audio/video/source elements,
+Open Graph media, embedded HLS/DASH/audio URLs, and a single embedded player
+(up to two iframe hops). Pages with multiple candidate streams are rejected
+rather than choosing a channel silently. JavaScript-only players, login and DRM
+are not supported by the general resolver.
+
+The Bundestag `/mediathek/live` page uses a dedicated adapter: it follows the
+MP3 source published on the official plenary audio page. This adapter captures
+plenary audio, not arbitrary committee channels.
+
+`POST /api/v1/transcription/stream-sources/resolve` accepts `{ "url": "..." }`
+and returns a source name and kind, without exposing resolved media URLs.
+Creation validates the source again. The original URL remains encrypted at rest
+and is resolved on capture start and each reconnect, so temporary media URLs
+are not frozen at scheduling time. Resolution uses the existing public-target
+and redirect policy, bounded page sizes and request timeouts. A source that
+cannot be resolved at capture time retries during the reconnect grace period
+and then shows a failed status.
+
 ## Scheduled capture when the broadcaster changes its plan
 
 A fixed start time breaks when a broadcaster reschedules. Livestream sources
-therefore support three layers of protection.
+support three layers of protection.
 
 **1. Edit the schedule.** While a capture has not started, change its times
 (`PATCH /api/v1/transcription/stream-sources/:id/schedule`, or **Edit schedule**
@@ -152,9 +179,8 @@ finished are never reopened by a repeated mention.
 
 Limits: boundaries are as exact as the chair's announcement is recognised, and a
 topic is finished only when the next one is called up, so there is a short delay. The
-announcement detector works on text patterns and has been tested against typical
-phrasings and the real plan, not yet against a recorded sitting. Check the first live
-sitting and use **Start now** / **Finish** where it differs.
+announcement detector works on text patterns, so check boundaries against the
+sitting and use **Start now** / **Finish** where they differ.
 
 ### Recording only selected topics
 
@@ -183,11 +209,10 @@ topic boundaries stay consistent across pauses and backend restarts. The eight-h
 Speech is told from music by cheap audio features (no model), calibrated on the
 Bundestag music programme and synthetic German speech. It can be fooled by heavy
 background noise: at about 15 dB signal-to-noise (white noise) it no longer
-recognised speech in testing. The design is therefore defensive: detection only
+recognises speech. The design is therefore defensive: detection only
 decides when to *start* and when to *stop*, it never drops audio during a capture,
 the silence limit is armed only once speech was heard, and plan-following sources
-have the time-based fallback above. Check the first live captures against the
-real stream. The eight-hour `transcription.max_session_hours` limit still applies
+have the time-based fallback above. The eight-hour `transcription.max_session_hours` limit still applies
 from the moment capture starts; raise it for long plenary days.
 
 ## Meeting-bot ingress
@@ -222,11 +247,11 @@ configuration and source identity; they do not make the backend log in to a
 third-party meeting. Joining belongs in a separately deployed adapter or desktop
 companion with the organization's platform credentials and consent flow.
 
-[`services/meeting-bot`](../services/meeting-bot/README.md) is such an adapter for
+[`services/meeting-bot`](../../services/meeting-bot/README.md) is such an adapter for
 meetings that guests can join in a browser, built for the Cisco Meeting Server
 web app: it joins with headless Chromium under a visible bot name, forwards the
 other participants' WebRTC audio through this ingress, and leaves when the
-meeting ends. It has been tested against local stand-ins only so far.
+meeting ends.
 
 After the SSE stream emits `transport.ready`, the adapter POSTs this JSON to
 the returned stream's `/events` endpoint:
@@ -271,81 +296,3 @@ POST /api/v1/transcription/bot-sources/:sourceId/stop
 ```
 
 Stop the source or the whole session when the meeting ends.
-# Transcription reliability
-
-Browser capture forwards continuous mono PCM16 audio, including silence. The
-backend retains silence for providers with their own voice activity detection;
-explicit-commit transports finalize turns locally. The local energy threshold is
-not a speech classifier: music and background noise can still reach the model.
-
-Live browser and direct-stream results use the same conservative repetition
-cleanup. Raw provider text is retained separately from the displayed final text.
-Cleanup does not recover missing speech or establish factual accuracy. When a
-chunk contains a detected repetition loop, prompt carry-over is disabled for the
-remaining stream to avoid feeding the loop back into the decoder.
-
-Rolling-window overlap is retained while flushing the final tail, and reset for
-the next utterance. Streaming delta fields are appended verbatim; complete text
-fields replace the partial result.
-
-Before changing models or chunk durations, replay the same recorded speech
-through the configured endpoint and compare raw responses, displayed results,
-word error rate, omissions, repetitions, and finalization latency. Include quiet
-speech, music, silence, interruptions, repeated words, and mixed-language speech.
-The default 2.5-second window favors latency; longer windows must be evaluated
-against actual audio and the deployed model rather than assumed to be better.
-
-## Livestream webpage links
-
-The livestream link field checks the source before allowing scheduling. The
-resolver accepts direct network media, public HTML audio/video/source elements,
-Open Graph media, embedded HLS/DASH/audio URLs, and a single embedded player
-(up to two iframe hops). Pages with multiple candidate streams are rejected
-rather than choosing a channel silently. JavaScript-only players, login and DRM
-are not supported by the general resolver.
-
-The Bundestag `/mediathek/live` page uses a dedicated adapter: it follows the
-MP3 source published on the official plenary audio page. This adapter captures
-plenary audio, not arbitrary committee channels.
-
-`POST /api/v1/transcription/stream-sources/resolve` accepts `{ "url": "..." }`
-and returns a source name and kind, without exposing resolved media URLs.
-Creation validates the source again. The original URL remains encrypted at rest
-and is resolved on capture start and each reconnect, so temporary media URLs
-are not frozen at scheduling time. Resolution uses the existing public-target
-and redirect policy, bounded page sizes and request timeouts. A source that
-cannot be resolved at capture time retries during the reconnect grace period
-and then shows a failed status.
-
-## Processing after live capture
-
-New live sessions can select speaker separation (including Pyannote) and/or
-polish. Selecting speaker separation enables audio recording automatically.
-Before a scheduled capture starts, **Processing settings** can change these
-choices. The backend rejects changes once capture has begun.
-
-A persisted `transcription_live_processing` job waits for session completion,
-stopped stream workers, and finalized recordings. Speaker separation runs
-first, followed by polish; neither stage reruns ASR. Completed steps are retained
-on retry. Failed steps can be retried or skipped in the transcript workspace.
-Manual polish is blocked while this pipeline is active or waiting for a failed
-speaker step. The job has a 35-minute lease and a 30-minute execution deadline;
-expired leases are reclaimed after restarts.
-
-Pyannote receives a signed URL to a temporary WAV assembled from the encrypted
-recordings. This requires configured S3 processing storage even when recordings
-normally use local storage. The temporary object and local plaintext file are
-deleted after processing. A reclaimed attempt removes previous temporary objects
-for the session. Other diarization providers use bounded audio windows. Sources
-are labelled separately to avoid merging unrelated source-local speaker IDs.
-Original transcript text and timestamps are retained.
-
-## Livestream capture through a file-inspecting proxy
-
-An optional standalone HTTPS relay converts approved MP3 streams into completed
-five-second WAV files. Set `JUSTAI_STREAM_RELAY_URL` and
-`JUSTAI_STREAM_RELAY_TOKEN_FILE` on the backend, then use the relay source URL in
-the existing livestream field. See [installation and security boundaries](../deploy/stream-relay/README.md).
-The relay uses operator-configured sources, TLS, backend-only bearer authentication,
-public-address dial validation, and bounded in-memory retention. It is not an open
-forward proxy and does not require incoming connections to the application.

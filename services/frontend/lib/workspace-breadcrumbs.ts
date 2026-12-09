@@ -1,5 +1,6 @@
 import type { AdminTab, SettingsTab, ViewId } from "./types.ts"
 import type { WorkspaceRoute } from "./workspace-routes.ts"
+import { findHelpArticle } from "./help-articles.ts"
 
 export const settingsBreadcrumbLabels: Record<SettingsTab, string> = {
   workspace: "Overview",
@@ -49,6 +50,7 @@ const pages: Record<ViewId, { label: string; href: string; group?: string }> = {
   settings: { label: "Workspace settings", href: "/workspace-settings" },
   admin: { label: "Platform admin", href: "/admin" },
   profile: { label: "Profile", href: "/profile" },
+  help: { label: "Help", href: "/help" },
   endpoints: { label: "AI models", href: "/workspace-settings?tab=endpoints" },
   mcp: { label: "Tools", href: "/workspace-settings?tab=mcp" },
 }
@@ -99,6 +101,9 @@ export function workspaceBreadcrumbs(
     child = detailTitle
       ? { label: detailTitle, literal: true }
       : { label: "Transcript" }
+  }
+  if (route.view === "help" && route.targetId) {
+    child = { label: findHelpArticle(route.targetId)?.title ?? "Help topic" }
   }
   if (child) {
     crumbs[crumbs.length - 1].href = page.href

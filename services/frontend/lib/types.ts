@@ -15,6 +15,7 @@ export type ViewId =
   | "settings"
   | "admin"
   | "profile"
+  | "help"
 
 export type SettingsTab =
   | "lifecycle"

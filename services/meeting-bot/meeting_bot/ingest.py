@@ -1,6 +1,6 @@
 """Client for JustAI's meeting-bot ingress.
 
-Flow (docs/transcription-ingress.md): exchange the source's ingest token for a
+Flow (docs/development/transcription-ingress.md): exchange the source's ingest token for a
 one-use ticket, open the SSE stream, wait for ``transport.ready`` (stream id and
 upload/resume tokens) and ``transcription.ready`` (the provider is connected), then
 upload audio batches and sequenced JSON controls. A dropped SSE connection is

@@ -9,6 +9,7 @@ import {
   SelectGroup,
   SelectItem,
 } from "@/components/panelui/select"
+import { HelpLink } from "@/components/help-link"
 import { useTranslations } from "@/components/locale-provider"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import {
@@ -60,6 +61,7 @@ import {
 } from "@/components/panelui/card"
 import {
   Page,
+  PageActions,
   PageDescription,
   PageHeader,
   PageHeading,
@@ -544,6 +546,9 @@ export function ProfileView({
             {t("Your identity, activity, and creative footprint in JustAI.")}
           </PageDescription>
         </PageHeading>
+        <PageActions>
+          <HelpLink article="user/profile" />
+        </PageActions>
       </PageHeader>
       <Card>
         <CardContent className="flex flex-col gap-5 sm:flex-row sm:items-center">

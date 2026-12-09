@@ -6132,4 +6132,84 @@ export const de = {
   "Stored encrypted and never shown again.":
     "Wird verschlüsselt gespeichert und nicht wieder angezeigt.",
   "e.g. 123456789 or @mychannel": "z. B. 123456789 oder @meinkanal",
+  Help: "Hilfe",
+  "Help for this page": "Hilfe zu dieser Seite",
+  "Guides for everything you can do in JustAI, for your role.":
+    "Anleitungen zu allem, was du in JustAI tun kannst – passend zu deiner Rolle.",
+  "All help topics": "Alle Hilfethemen",
+  "Help topics": "Hilfethemen",
+  "More help topics": "Weitere Hilfethemen",
+  "This help topic is not available for your role.":
+    "Dieses Hilfethema ist für deine Rolle nicht verfügbar.",
+  "This help topic does not exist.": "Dieses Hilfethema gibt es nicht.",
+  "This help topic could not be loaded.":
+    "Dieses Hilfethema konnte nicht geladen werden.",
+  "On this page": "Auf dieser Seite",
+  "Help topic": "Hilfethema",
+  "Using JustAI": "JustAI nutzen",
+  "Chat, transcription, the Bundestag, storage and agents.":
+    "Chat, Transkription, Bundestag, Speicher und Agenten.",
+  "Managing a workspace": "Einen Workspace verwalten",
+  "Members, AI models, tools, defaults and limits.":
+    "Mitglieder, KI-Modelle, Tools, Standards und Limits.",
+  "Running the platform": "Die Plattform betreiben",
+  "Users, sign-in, platform controls, monitoring and backup.":
+    "Benutzer, Anmeldung, Plattformsteuerung, Überwachung und Backup.",
+  "Getting started": "Erste Schritte",
+  "Signing in, navigation, workspaces and roles.":
+    "Anmelden, Navigation, Workspaces und Rollen.",
+  "Record sittings, capture selected topics, find past debates and subscribe to topics.":
+    "Sitzungen aufzeichnen, ausgewählte Themen mitschneiden, vergangene Debatten finden und Themen abonnieren.",
+  "Microphone, browser tab, livestream or meeting bot.":
+    "Mikrofon, Browser-Tab, Livestream oder Meeting-Bot.",
+  "Upload recordings and have them transcribed.":
+    "Aufnahmen hochladen und transkribieren lassen.",
+  "Working with transcripts": "Mit Transkripten arbeiten",
+  "Speakers, summaries, asking the AI, sharing and exporting.":
+    "Sprecher, Zusammenfassungen, KI-Fragen, Teilen und Exportieren.",
+  "Models, attachments, tools, web search, image studio and voice.":
+    "Modelle, Anhänge, Tools, Websuche, Bildstudio und Spracheingabe.",
+  "Storage, knowledge and templates": "Speicher, Wissen und Vorlagen",
+  "Store files, cite them in the chat and fill document templates.":
+    "Dateien ablegen, im Chat zitieren und Dokumentvorlagen ausfüllen.",
+  "Tasks, approvals and routines.": "Aufgaben, Freigaben und Routinen.",
+  "Profile, notifications and privacy":
+    "Profil, Benachrichtigungen und Datenschutz",
+  "Notifications, devices, retention and data export.":
+    "Benachrichtigungen, Geräte, Aufbewahrung und Datenexport.",
+  "Overview for workspace owners": "Überblick für Workspace-Inhaber",
+  "Owner and admin rights, and a checklist for a new workspace.":
+    "Rechte von Inhabern und Administratoren und eine Checkliste für neue Workspaces.",
+  "Workspace and members": "Workspace und Mitglieder",
+  "Create and name workspaces, add members and assign roles.":
+    "Workspaces anlegen und benennen, Mitglieder hinzufügen und Rollen vergeben.",
+  "AI models and tools": "KI-Modelle und Tools",
+  "Endpoints and MCP servers for the workspace.":
+    "Endpunkte und MCP-Server für den Workspace.",
+  "Defaults, usage and limits": "Standards, Nutzung und Limits",
+  "Chat defaults, analytics and monthly token limits.":
+    "Chat-Standards, Analysen und monatliche Token-Limits.",
+  "Data and lifecycle": "Daten und Lebenszyklus",
+  "Retention, archiving, transferring and deleting.":
+    "Aufbewahrung, Archivieren, Übertragen und Löschen.",
+  "Overview for platform admins": "Überblick für die Plattformverwaltung",
+  "Structure of the platform admin, roles and a checklist.":
+    "Aufbau der Plattformverwaltung, Rollen und eine Checkliste.",
+  "Users and workspaces": "Benutzer und Workspaces",
+  "Accounts, platform admins, sessions and workspaces.":
+    "Konten, Plattformadministratoren, Sitzungen und Workspaces.",
+  "Sign-in and e-mail": "Anmeldung und E-Mail",
+  "Password sign-in, OIDC single sign-on and SMTP.":
+    "Passwortanmeldung, OIDC-Single-Sign-on und SMTP.",
+  "Features, optional modules, maintenance mode and announcements.":
+    "Funktionen, optionale Module, Wartungsmodus und Ankündigungen.",
+  "AI models and integrations": "KI-Modelle und Integrationen",
+  "Global endpoints, global MCP servers and platform defaults.":
+    "Globale Endpunkte, globale MCP-Server und Plattform-Standards.",
+  "Running transcription": "Transkription betreiben",
+  "Endpoints, workers, Bundestag streams and troubleshooting.":
+    "Endpunkte, Worker, Bundestag-Streams und Fehlersuche.",
+  "Monitoring and backup": "Überwachung und Backup",
+  "Health, analytics, audit, backup and restore.":
+    "Zustand, Analysen, Prüfprotokoll, Backup und Wiederherstellung.",
 } as const

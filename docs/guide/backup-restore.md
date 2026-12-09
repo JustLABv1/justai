@@ -2,7 +2,9 @@
 
 Platform administrators can save a whole JustAI instance as one ZIP archive
 and restore it on the same or another instance. Both live in
-**Administration → Backup**.
+**Platform admin → Backup**. The in-app help article *Running the platform →
+Monitoring and backup* walks through the page; this guide covers what an
+operator needs to know around it.
 
 ## What a backup contains
 
@@ -33,7 +35,7 @@ A restore **replaces all data** on the instance. Everyone is signed out,
 including the administrator who starts it.
 
 1. Stop live transcriptions and agent runs.
-2. Open **Administration → Backup** and upload the archive. It is sent in
+2. Open **Platform admin → Backup** and upload the archive. It is sent in
    16 MB chunks, the same size as video upload parts, so any archive size works
    behind a proxy that accepts requests of that size. The Helm chart sets
    `nginx.ingress.kubernetes.io/proxy-body-size` to `20m` for ingress-nginx.
