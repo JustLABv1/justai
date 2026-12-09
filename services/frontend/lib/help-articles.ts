@@ -102,6 +102,12 @@ export const helpArticles: HelpArticle[] = [
     summary: "Notifications, devices, retention and data export.",
   },
   {
+    id: "user/api",
+    section: "user",
+    title: "API access",
+    summary: "Personal API tokens and the OpenAI-compatible API.",
+  },
+  {
     id: "owner/overview",
     section: "owner",
     title: "Overview for workspace owners",

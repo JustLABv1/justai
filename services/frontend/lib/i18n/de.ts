@@ -3914,8 +3914,6 @@ export const de = {
     "Dies löscht auch {value0} eigene Workspaces. Gib zum Fortfahren DELETE ein.",
   "This permanently removes {value0}. Type DELETE to continue.":
     "Dies entfernt {value0} endgültig. Gib zum Fortfahren DELETE ein.",
-  "Every active session for {value0} will need to sign in again.":
-    "Jede aktive Sitzung von {value0} erfordert eine erneute Anmeldung.",
   "Choose logo for {value0}": "Logo für {value0} wählen",
   "Permanently delete {value0}? Type DELETE to confirm. This cannot be undone.":
     "{value0} endgültig löschen? Gib zur Bestätigung DELETE ein. Dies kann nicht rückgängig gemacht werden.",
@@ -6212,4 +6210,97 @@ export const de = {
   "Monitoring and backup": "Überwachung und Backup",
   "Health, analytics, audit, backup and restore.":
     "Zustand, Analysen, Prüfprotokoll, Backup und Wiederherstellung.",
+  API: "API",
+  Example: "Beispiel",
+  "No expiry": "Kein Ablauf",
+  "90 days": "90 Tage",
+  "1 year": "1 Jahr",
+  "API access": "API-Zugang",
+  "Let people create personal API tokens and use the OpenAI-compatible API from scripts and tools. Requests count toward their usage limits. Turning this off stops all tokens without deleting them.":
+    "Erlaubt persönliche API-Tokens und die OpenAI-kompatible API für Skripte und Tools. Anfragen zählen zu den Nutzungslimits. Ausschalten stoppt alle Tokens, ohne sie zu löschen.",
+  "Copying failed. Select the text and copy it manually.":
+    "Kopieren fehlgeschlagen. Markiere den Text und kopiere ihn von Hand.",
+  "API tokens could not be loaded.": "API-Tokens konnten nicht geladen werden.",
+  "The API token could not be created.":
+    "Das API-Token konnte nicht erstellt werden.",
+  "API token revoked.": "API-Token widerrufen.",
+  "The API token could not be revoked.":
+    "Das API-Token konnte nicht widerrufen werden.",
+  "API access is not enabled on this platform. A platform administrator can turn it on under Platform admin → Controls.":
+    "Der API-Zugang ist auf dieser Plattform nicht aktiviert. Ein Plattform-Admin kann ihn unter Plattform-Admin → Steuerung einschalten.",
+  "OpenAI-compatible API": "OpenAI-kompatible API",
+  "Use JustAI from scripts, IDE plugins and tools such as n8n that speak the OpenAI API. Requests run as you, use your workspace's models and count toward your usage.":
+    "Nutze JustAI aus Skripten, IDE-Plugins und Tools wie n8n, die die OpenAI-API sprechen. Anfragen laufen unter deinem Konto, nutzen die Modelle deines Workspaces und zählen zu deiner Nutzung.",
+  "Copy base URL": "Basis-URL kopieren",
+  "Copy example": "Beispiel kopieren",
+  "Use the model “default” for your workspace's default model, or pick one from GET /models. Tool calling is not available through the API.":
+    "Mit dem Modell „default“ nutzt du das Standardmodell deines Workspaces, alle anderen findest du über GET /models. Tool-Aufrufe sind über die API nicht verfügbar.",
+  "API tokens": "API-Tokens",
+  "A token works like your password for the API. Each token belongs to one workspace.":
+    "Ein Token wirkt für die API wie dein Passwort. Jedes Token gehört zu genau einem Workspace.",
+  "You have no API tokens yet.": "Du hast noch keine API-Tokens.",
+  "Last used {value0}": "Zuletzt genutzt am {value0}",
+  "Never used": "Noch nie genutzt",
+  "Create token": "Token erstellen",
+  "Copy your API token": "API-Token kopieren",
+  "This is the only time the token is shown. Store it somewhere safe, such as a password manager or your tool's credential store.":
+    "Das Token wird nur jetzt angezeigt. Bewahre es sicher auf, etwa in einem Passwort-Manager oder im Zugangsdaten-Speicher deines Tools.",
+  "Copy token": "Token kopieren",
+  "Create API token": "API-Token erstellen",
+  "The token can use the models of {value0}.":
+    "Das Token kann die Modelle von {value0} nutzen.",
+  "For example n8n or VS Code": "Zum Beispiel n8n oder VS Code",
+  "Expires after": "Läuft ab nach",
+  "Tools that use “{value0}” lose access immediately. This cannot be undone.":
+    "Tools, die „{value0}“ nutzen, verlieren sofort den Zugriff. Das lässt sich nicht rückgängig machen.",
+  "Revoke API token?": "API-Token widerrufen?",
+  "Personal API tokens and the OpenAI-compatible API.":
+    "Persönliche API-Tokens und die OpenAI-kompatible API.",
+  "Every active session for {value0} will need to sign in again, and their API tokens stop working.":
+    "Alle aktiven Sitzungen von {value0} müssen sich neu anmelden, und die API-Tokens hören auf zu funktionieren.",
+  "No requests in the last 30 days": "Keine Anfragen in den letzten 30 Tagen",
+  "{value0} requests": "{value0} Anfragen",
+  "{value0} tokens": "{value0} Tokens",
+  "{value0} errors": "{value0} Fehler",
+  "(30 days)": "(30 Tage)",
+  Tokens: "Tokens",
+  "{value0}% of requests": "{value0} % der Anfragen",
+  "No model requests yet.": "Noch keine Modellanfragen.",
+  Clients: "Clients",
+  "Addresses and programs that used the token":
+    "Adressen und Programme, die das Token genutzt haben",
+  "The token has not been used yet.": "Das Token wurde noch nicht genutzt.",
+  "Unknown address": "Unbekannte Adresse",
+  "last {value0}": "zuletzt {value0}",
+  "Usage log": "Nutzungsprotokoll",
+  "Every request with this token, including refused ones. Kept for {value0} days.":
+    "Jede Anfrage mit diesem Token, auch abgelehnte. Wird {value0} Tage aufbewahrt.",
+  "No requests recorded.": "Keine Anfragen protokolliert.",
+  Request: "Anfrage",
+  stream: "Stream",
+  "Load older requests": "Ältere Anfragen laden",
+  History: "Verlauf",
+  "When the token was created and revoked, and by whom":
+    "Wann das Token erstellt und widerrufen wurde und von wem",
+  "by the owner": "durch den Inhaber",
+  "by {value0} (platform admin)": "durch {value0} (Plattform-Admin)",
+  "an administrator": "einen Admin",
+  "Unknown client": "Unbekannter Client",
+  "Revoked by an administrator": "Von einem Admin widerrufen",
+  "Revoked {value0}": "Widerrufen am {value0}",
+  "Revoked tokens ({value0})": "Widerrufene Tokens ({value0})",
+  "API access is turned off under Platform controls. Tokens are kept but cannot be used, and nobody can create new ones.":
+    "Der API-Zugang ist unter Plattform-Steuerung ausgeschaltet. Tokens bleiben erhalten, funktionieren aber nicht, und niemand kann neue erstellen.",
+  "{value0} people": "{value0} Personen",
+  "Active tokens": "Aktive Tokens",
+  "Personal tokens for the OpenAI-compatible API, with their owner, workspace and usage.":
+    "Persönliche Tokens für die OpenAI-kompatible API mit Inhaber, Workspace und Nutzung.",
+  "Search API tokens": "API-Tokens durchsuchen",
+  "Search by token, person or workspace…":
+    "Nach Token, Person oder Workspace suchen…",
+  "No API tokens found.": "Keine API-Tokens gefunden.",
+  "“{value0}” of {value1} stops working immediately. The owner sees that an administrator revoked it.":
+    "„{value0}“ von {value1} funktioniert sofort nicht mehr. Der Inhaber sieht, dass ein Admin es widerrufen hat.",
+  "Personal API tokens, their usage, and revoking them.":
+    "Persönliche API-Tokens, ihre Nutzung und Widerruf.",
 } as const

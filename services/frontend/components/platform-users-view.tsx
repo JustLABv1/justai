@@ -713,7 +713,7 @@ export function PlatformUsersView({
             <Dialog.Title>{t("Revoke active sessions")}</Dialog.Title>
             <Dialog.Description>
               {t(
-                "Every active session for {value0} will need to sign in again.",
+                "Every active session for {value0} will need to sign in again, and their API tokens stop working.",
                 { value0: revokeCandidate?.displayName ?? "this user" }
               )}
             </Dialog.Description>

@@ -219,20 +219,14 @@ export async function uploadVideoParts({
       partSize,
       file.size - (part.partNumber - 1) * partSize
     )
-    if (
-      part.sizeBytes !== undefined &&
-      part.sizeBytes !== expectedBytes
-    ) {
+    if (part.sizeBytes !== undefined && part.sizeBytes !== expectedBytes) {
       throw new Error("The backend returned an invalid uploaded part size.")
     }
     results.set(part.partNumber, part)
     partBytes.set(part.partNumber, expectedBytes)
   }
 
-  const partNumbers = Array.from(
-    { length: partCount },
-    (_, index) => index + 1
-  )
+  const partNumbers = Array.from({ length: partCount }, (_, index) => index + 1)
   const missingPartNumbers = partNumbers.filter(
     (partNumber) => !results.has(partNumber)
   )
@@ -327,10 +321,7 @@ export async function uploadVideoParts({
     await Promise.all(
       Array.from(
         {
-          length: Math.max(
-            1,
-            Math.min(concurrency, missingPartNumbers.length)
-          ),
+          length: Math.max(1, Math.min(concurrency, missingPartNumbers.length)),
         },
         () => worker()
       )

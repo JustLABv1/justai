@@ -51,8 +51,16 @@ export function remarkCitations() {
       if (node.type !== "footnoteDefinition" || !node.identifier) continue
       const paragraph = node.children?.[0]
       const link = paragraph?.children?.[0]
-      if (paragraph?.children?.length === 1 && link?.type === "link" && link.url && safeURL(link.url)) {
-        sources.set(`footnote:${node.identifier}`, { title: text(link), url: link.url })
+      if (
+        paragraph?.children?.length === 1 &&
+        link?.type === "link" &&
+        link.url &&
+        safeURL(link.url)
+      ) {
+        sources.set(`footnote:${node.identifier}`, {
+          title: text(link),
+          url: link.url,
+        })
         footers.add(node)
       }
     }
@@ -62,34 +70,54 @@ export function remarkCitations() {
       const source = sources.get(id)!
       used.add(id)
       return {
-        type: "link", url: source.url, title: source.title,
+        type: "link",
+        url: source.url,
+        title: source.title,
         children: [{ type: "text", value: source.title }],
         data: { hProperties: { "data-justai-citation": id } },
       }
     }
     const visit = (node: CitationNode) => {
-      if (footers.has(node) || ["code", "inlineCode", "link", "inlineMath", "math"].includes(node.type)) return
+      if (
+        footers.has(node) ||
+        ["code", "inlineCode", "link", "inlineMath", "math"].includes(node.type)
+      )
+        return
       if (!node.children) return
       node.children = node.children.flatMap((child): CitationNode[] => {
-        if (child.type === "footnoteReference" && sources.has(`footnote:${child.identifier}`)) {
+        if (
+          child.type === "footnoteReference" &&
+          sources.has(`footnote:${child.identifier}`)
+        ) {
           return [cite(`footnote:${child.identifier}`)]
         }
-        if (child.type !== "text") { visit(child); return [child] }
+        if (child.type !== "text") {
+          visit(child)
+          return [child]
+        }
         const value = child.value ?? ""
         const result: CitationNode[] = []
         let start = 0
         for (const match of value.matchAll(/\[(\d+)\]|[⁰¹²³⁴⁵⁶⁷⁸⁹]+/g)) {
           // A single-letter variable or a unit followed by a power is math.
-          if (!match[1] && /(?:^|[\s(=])[\p{L}\d]$|\d$/u.test(value.slice(0, match.index))) continue
-          const id = match[1] ?? [...match[0]].map((digit) => superscripts.indexOf(digit)).join("")
+          if (
+            !match[1] &&
+            /(?:^|[\s(=])[\p{L}\d]$|\d$/u.test(value.slice(0, match.index))
+          )
+            continue
+          const id =
+            match[1] ??
+            [...match[0]].map((digit) => superscripts.indexOf(digit)).join("")
           if (!sources.has(id)) continue
           const index = match.index!
-          if (index > start) result.push({ type: "text", value: value.slice(start, index) })
+          if (index > start)
+            result.push({ type: "text", value: value.slice(start, index) })
           result.push(cite(id))
           start = index + match[0].length
         }
         if (!start) return [child]
-        if (start < value.length) result.push({ type: "text", value: value.slice(start) })
+        if (start < value.length)
+          result.push({ type: "text", value: value.slice(start) })
         return result
       })
     }

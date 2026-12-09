@@ -41,6 +41,7 @@ export type AdminTab =
   | "analytics"
   | "audit"
   | "backup"
+  | "api-tokens"
 
 export type AgentTab = "tasks" | "approvals" | "routines" | "agents"
 
@@ -57,6 +58,8 @@ export type PlatformSettings = {
   bundestagEnabled: boolean
   /** Opt-in: personal endpoints that use a person's own ChatGPT plan. */
   chatgptEnabled: boolean
+  /** Opt-in: personal API tokens and the OpenAI-compatible API. */
+  apiAccessEnabled: boolean
   knowledgeEnabled: boolean
   attachmentsEnabled: boolean
   maintenanceMessage: string

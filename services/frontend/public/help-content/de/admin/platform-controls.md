@@ -52,6 +52,27 @@ Nutzung zählt gegen das Kontingent ihres Abos. Diese Endpunkte unterstützen Ch
 Bilder und Tool-Aufrufe, aber keine Transkription, Sprachausgabe oder
 Embeddings. Ausschalten stoppt alle ChatGPT-Endpunkte, ohne sie zu löschen.
 
+### API-Zugang {#api}
+
+Erlaubt Benutzern, unter **Profil → API** persönliche API-Tokens zu erstellen
+und JustAI über die OpenAI-kompatible API unter `/api/v1/openai` aus Skripten
+und Tools zu nutzen. Jedes Token gehört zu einem Workspace; es gelten dessen
+Endpunkte, Standardmodell und Nutzungslimits, und jede Anfrage erscheint in der
+Nutzungsstatistik. Tool-Aufrufe sind über die API nicht möglich, und
+ChatGPT-Abo-Endpunkte werden dort nicht angeboten. Erstellen und Widerrufen von
+Tokens steht im Audit-Log. **Sitzungen widerrufen** bei einem Benutzer widerruft
+auch seine Tokens. Ausschalten stoppt alle Tokens, ohne sie zu
+löschen.
+
+Unter **Plattform-Admin → API-Tokens** siehst du alle Tokens der Plattform mit
+Inhaber, Workspace, letzter Nutzung (inklusive Adresse) und den Anfragen,
+Tokens und Fehlern der letzten 30 Tage, oben zusammengefasst für die ganze
+Plattform. **Nutzung** zeigt zu einem Token Tagesverlauf, Modelle, Clients, das
+Nutzungsprotokoll (jede Anfrage, auch abgelehnte; 180 Tage aufbewahrt) und den
+Verlauf. Mit **Widerrufen** beendest du ein Token sofort, etwa wenn es
+missbraucht wird; der Inhaber sieht, dass ein Admin es widerrufen hat. Der
+Widerruf steht im Audit-Log. Details für Benutzer: [API-Zugang](/help/user/api).
+
 ## Wartungsmodus
 
 Mit **Wartungsseite anzeigen** sehen alle Benutzer statt JustAI eine

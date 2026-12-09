@@ -96,6 +96,11 @@ export function PlatformControlsView({
       "ChatGPT plan",
       "Let people connect their own ChatGPT plan as a personal model endpoint through Sign in with ChatGPT. Turning this off stops all ChatGPT endpoints without deleting them.",
     ],
+    [
+      "apiAccessEnabled",
+      "API access",
+      "Let people create personal API tokens and use the OpenAI-compatible API from scripts and tools. Requests count toward their usage limits. Turning this off stops all tokens without deleting them.",
+    ],
   ]
   return (
     <div className="flex flex-col gap-5">
@@ -130,7 +135,7 @@ export function PlatformControlsView({
           title: "Optional modules",
           description:
             "Features for particular uses. They are off until you turn them on.",
-          keys: ["bundestagEnabled", "chatgptEnabled"],
+          keys: ["bundestagEnabled", "chatgptEnabled", "apiAccessEnabled"],
         },
       ].map((group) => (
         <Frame key={group.title}>

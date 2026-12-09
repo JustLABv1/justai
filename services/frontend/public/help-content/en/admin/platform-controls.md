@@ -49,6 +49,26 @@ These endpoints support chat, images and tool calling, but not transcription,
 speech or embeddings. Turning it off stops every ChatGPT endpoint without
 deleting it.
 
+### API access {#api}
+
+Lets people create personal API tokens under **Profile → API** and use JustAI
+from scripts and tools through the OpenAI-compatible API at `/api/v1/openai`.
+Each token belongs to one workspace; that workspace's endpoints, default model
+and usage limits apply, and every request shows up in usage statistics. Tool
+calling is not available through the API, and ChatGPT plan endpoints are not
+offered there. Creating and revoking tokens is recorded in the audit log.
+**Revoke sessions** for a user also revokes their tokens. Turning it off
+stops every token without deleting it.
+
+**Platform admin → API tokens** lists every token on the platform with its
+owner, workspace, last use (including the address) and its requests, tokens and
+errors over the last 30 days, with platform-wide totals at the top. **Usage**
+shows a token's daily figures, models, clients, its usage log (every request,
+including refused ones; kept for 180 days) and its history. **Revoke** ends a
+token immediately, for example when it is misused; the owner sees that an
+administrator revoked it. Revoking is recorded in the audit log. Details for users:
+[API access](/help/user/api).
+
 ## Maintenance mode
 
 With **Show maintenance page**, every user sees a maintenance page with **Title**,

@@ -168,6 +168,13 @@ func (a *App) Router() *gin.Engine {
 	// with the token returned when the restore started.
 	router.GET("/api/v1/backup-restores/:id/status", a.getBackupRestoreStatus)
 
+	// The OpenAI-compatible API authenticates with personal API tokens only.
+	openAI := router.Group("/api/v1/openai")
+	openAI.Use(a.requireAPIToken())
+	openAI.GET("/models", a.openAIListModels)
+	openAI.GET("/models/*id", a.openAIGetModel)
+	openAI.POST("/chat/completions", a.openAIChatCompletions)
+
 	protected := router.Group("/api/v1")
 	protected.Use(middleware.RequireAuth(a.Tokens, a.DB), a.maintenanceGate())
 	protected.GET("/auth/me", a.me)
@@ -241,6 +248,9 @@ func (a *App) Router() *gin.Engine {
 	protected.DELETE("/admin/mcp/servers/:id/icon", a.deletePlatformMCPServerIcon)
 	protected.POST("/admin/mcp/servers/:id/test", a.testPlatformMCPServer)
 	protected.GET("/admin/mcp/servers/:id/tools", a.discoverPlatformMCPTools)
+	protected.GET("/admin/api-tokens", a.listPlatformAPITokens)
+	protected.GET("/admin/api-tokens/:id/usage", a.getPlatformAPITokenUsage)
+	protected.POST("/admin/api-tokens/:id/revoke", a.revokePlatformAPIToken)
 	protected.GET("/admin/audit/options", a.listPlatformAuditOptions)
 	protected.GET("/admin/audit", a.listPlatformAudit)
 	protected.GET("/admin/health", a.getPlatformHealth)
@@ -254,6 +264,10 @@ func (a *App) Router() *gin.Engine {
 
 	org := protected.Group("")
 	org.Use(middleware.RequireOrg(a.DB))
+	org.GET("/api-tokens", a.listAPITokens)
+	org.POST("/api-tokens", a.platformFeature("api"), a.scopedRateLimit("api-token-create", 20), a.createAPIToken)
+	org.DELETE("/api-tokens/:id", a.revokeAPIToken)
+	org.GET("/api-tokens/:id/usage", a.getAPITokenUsage)
 	org.GET("/endpoints", a.listEndpoints)
 	org.GET("/usage", a.getMyUsage)
 	org.GET("/usage/history", a.getMyUsageHistory)
@@ -711,7 +725,7 @@ func (a *App) authConfig(c *gin.Context) {
 		"banners":             a.activePlatformBanners(c),
 		"controlsUnavailable": controlsUnavailable,
 		// Opt-in features the interface offers only when they are on.
-		"features": gin.H{"bundestag": settings.BundestagEnabled, "chatgpt": settings.ChatGPTEnabled},
+		"features": gin.H{"bundestag": settings.BundestagEnabled, "chatgpt": settings.ChatGPTEnabled, "apiAccess": settings.APIAccessEnabled},
 	})
 }
 
