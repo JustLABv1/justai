@@ -1022,6 +1022,17 @@ func buildConversationToolHistory(stored []storedChatMessage) []provider.ToolMes
 		}
 	}
 
+	// Results from earlier turns were already answered; the model only needs a
+	// short excerpt of them. Results of the current turn (after the latest user
+	// message, e.g. before an approval continuation) keep the larger budget.
+	currentTurnStart := 0
+	for index := len(stored) - 1; index >= 0; index-- {
+		if stored[index].Role == "user" {
+			currentTurnStart = index
+			break
+		}
+	}
+
 	history := make([]provider.ToolMessage, 0, len(stored))
 	for index := 0; index < len(stored); {
 		item := stored[index]
@@ -1038,6 +1049,10 @@ func buildConversationToolHistory(stored []storedChatMessage) []provider.ToolMes
 			// invalid without the corresponding assistant tool_calls message.
 			index++
 			continue
+		}
+		resultLimit := maxHistoryToolResultBytes
+		if index > currentTurnStart {
+			resultLimit = maxCurrentToolResultBytes
 		}
 		group := []chatToolEvent{firstEvent}
 		index++
@@ -1075,7 +1090,7 @@ func buildConversationToolHistory(stored []storedChatMessage) []provider.ToolMes
 			if content == "" {
 				content = "The MCP tool did not return a result."
 			}
-			history = append(history, provider.ToolMessage{Role: "tool", ToolCallID: event.CallID, Content: content})
+			history = append(history, provider.ToolMessage{Role: "tool", ToolCallID: event.CallID, Content: boundedToolResult(content, resultLimit)})
 		}
 	}
 	return history

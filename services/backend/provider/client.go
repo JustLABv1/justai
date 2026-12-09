@@ -76,6 +76,9 @@ type Usage struct {
 	InputTokens  int64
 	OutputTokens int64
 	TotalTokens  int64
+	// CachedInputTokens is the part of InputTokens served from the provider's
+	// prompt cache, when the provider reports it.
+	CachedInputTokens int64
 }
 
 type UsageFunc func(Usage)

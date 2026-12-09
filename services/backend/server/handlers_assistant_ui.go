@@ -893,6 +893,15 @@ func (a *App) assistantUIChat(c *gin.Context) {
 			_ = writeChunk(map[string]any{"type": "error", "errorText": historyErr.Error()})
 			return
 		}
+		latestUserText := ""
+		if latestUser != nil {
+			latestUserText = latestUser.Text
+		}
+		var deferredTools []deferredMCPServer
+		definitions, deferredTools = deferLargeMCPServerTools(definitions, bindings, latestUserText, toolNamesInHistory(toolHistory))
+		if prompt := deferredMCPToolsPrompt(deferredTools); prompt != "" {
+			toolHistory = append([]provider.ToolMessage{{Role: "system", Content: prompt}}, toolHistory...)
+		}
 		if assistantPrompt := savedAssistantInstructions(savedAssistant); assistantPrompt != "" {
 			toolHistory = append([]provider.ToolMessage{{Role: "system", Content: assistantPrompt}}, toolHistory...)
 		}
@@ -1956,6 +1965,7 @@ func (a *App) streamAssistantUIWithTools(ctx context.Context, userID, organizati
 			Messages: toolMessages,
 			Tools:    definitions,
 			Model:    endpoint.ChatModel,
+			CacheKey: "conversation:" + conversationID.String(),
 			OnUsage: func(usage provider.Usage) {
 				_ = a.recordChatRunUsage(context.Background(), runID, usage)
 			},
@@ -2097,8 +2107,8 @@ func (a *App) streamAssistantUIWithTools(ctx context.Context, userID, organizati
 					if query == "" {
 						callErr = fmt.Errorf("an MCP capability query is required")
 					} else {
-						discovered := a.discoverAutomaticMCPTools(ctx, userID, organizationID, query, bindings)
-						definitions = mergeVoiceToolDiscovery(definitions, bindings, discovered)
+						var discovered voiceToolDiscovery
+						definitions, discovered = a.discoverMCPToolsForQuery(ctx, userID, organizationID, query, definitions, bindings)
 						result = automaticMCPDiscoveryResult(discovered)
 					}
 				} else {
@@ -2134,7 +2144,7 @@ func (a *App) streamAssistantUIWithTools(ctx context.Context, userID, organizati
 			if err := writeChunk(map[string]any{"type": "tool-output-available", "toolCallId": call.ID, "output": json.RawMessage(result), "dynamic": true}); err != nil {
 				return false, err
 			}
-			toolMessages = append(toolMessages, provider.ToolMessage{Role: "tool", ToolCallID: call.ID, Content: string(result)})
+			toolMessages = append(toolMessages, provider.ToolMessage{Role: "tool", ToolCallID: call.ID, Content: boundedToolResult(string(result), maxCurrentToolResultBytes)})
 		}
 		if stopReason := toolLoopGuard.observeRound(outcomes); stopReason != chatToolLoopContinue {
 			message := chatToolLoopStopMessage(stopReason)

@@ -410,6 +410,12 @@ func streamChatGPTResponses(ctx context.Context, endpoint Endpoint, options Tool
 		"store":        false,
 		"stream":       true,
 	}
+	// Tools and instructions repeat on every round of a tool loop. A stable
+	// cache key routes those requests to the same prompt cache, and cached
+	// input counts far less against the plan's usage limit.
+	if key := strings.TrimSpace(options.CacheKey); key != "" {
+		payload["prompt_cache_key"] = key
+	}
 	if withTools && len(options.Tools) > 0 {
 		payload["tools"] = chatGPTTools(options.Tools)
 		payload["tool_choice"] = "auto"
@@ -459,9 +465,12 @@ type chatGPTStreamEvent struct {
 			Reason string `json:"reason"`
 		} `json:"incomplete_details"`
 		Usage *struct {
-			InputTokens  int64 `json:"input_tokens"`
-			OutputTokens int64 `json:"output_tokens"`
-			TotalTokens  int64 `json:"total_tokens"`
+			InputTokens        int64 `json:"input_tokens"`
+			OutputTokens       int64 `json:"output_tokens"`
+			TotalTokens        int64 `json:"total_tokens"`
+			InputTokensDetails *struct {
+				CachedTokens int64 `json:"cached_tokens"`
+			} `json:"input_tokens_details"`
 		} `json:"usage"`
 	} `json:"response"`
 }
@@ -508,7 +517,11 @@ func parseChatGPTStream(body io.Reader, onUsage UsageFunc, onEvent func(ToolChat
 			completed = true
 			if event.Response != nil && event.Response.Usage != nil && onUsage != nil {
 				usage := event.Response.Usage
-				onUsage(Usage{InputTokens: usage.InputTokens, OutputTokens: usage.OutputTokens, TotalTokens: usage.TotalTokens})
+				value := Usage{InputTokens: usage.InputTokens, OutputTokens: usage.OutputTokens, TotalTokens: usage.TotalTokens}
+				if usage.InputTokensDetails != nil {
+					value.CachedInputTokens = usage.InputTokensDetails.CachedTokens
+				}
+				onUsage(value)
 			}
 		case "response.failed":
 			var failure *chatGPTError

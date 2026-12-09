@@ -548,7 +548,7 @@ func (e *AgentEngine) nativeAgentToolLoop(ctx context.Context, request agentExec
 		}
 		var roundResponse strings.Builder
 		calls := []provider.ToolCall{}
-		err := provider.StreamChatWithTools(ctx, endpoint, provider.ToolChatOptions{Messages: messages, Tools: definitions, Model: request.Agent.Model}, func(event provider.ToolChatEvent) error {
+		err := provider.StreamChatWithTools(ctx, endpoint, provider.ToolChatOptions{Messages: messages, Tools: definitions, Model: request.Agent.Model, CacheKey: "agent-run:" + request.RunID.String()}, func(event provider.ToolChatEvent) error {
 			if event.Delta != "" {
 				response.WriteString(event.Delta)
 				roundResponse.WriteString(event.Delta)
@@ -680,7 +680,7 @@ func (e *AgentEngine) nativeAgentToolLoop(ctx context.Context, request agentExec
 				continue
 			}
 			outcomes = append(outcomes, chatToolLoopOutcome{call: call, arguments: arguments, result: string(result)})
-			messages = append(messages, provider.ToolMessage{Role: "tool", ToolCallID: call.ID, Content: string(result)})
+			messages = append(messages, provider.ToolMessage{Role: "tool", ToolCallID: call.ID, Content: boundedToolResult(string(result), maxCurrentToolResultBytes)})
 			if request.OnProgress != nil {
 				if err := request.OnProgress("\n[MCP tool completed: " + binding.ToolName + "]\n"); err != nil {
 					return agentExecutionResult{}, err

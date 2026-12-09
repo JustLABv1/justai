@@ -515,6 +515,11 @@ func (a *App) runVoiceTurn(ctx context.Context, connection realtimeConnection, s
 				return
 			}
 			toolMessages := toolHistory
+			var deferredTools []deferredMCPServer
+			definitions, deferredTools = deferLargeMCPServerTools(definitions, bindings, content, toolNamesInHistory(toolHistory))
+			if prompt := deferredMCPToolsPrompt(deferredTools); prompt != "" {
+				toolMessages = append([]provider.ToolMessage{{Role: "system", Content: prompt}}, toolMessages...)
+			}
 			toolMessages = append([]provider.ToolMessage{{Role: "system", Content: chatToolInstructions()}}, toolMessages...)
 			if len(citations) > 0 {
 				toolMessages = append([]provider.ToolMessage{{Role: "system", Content: citationPrompt(citations)}}, toolMessages...)
@@ -532,7 +537,7 @@ func (a *App) runVoiceTurn(ctx context.Context, connection realtimeConnection, s
 				}
 				response.Reset()
 				calls := []provider.ToolCall{}
-				err = provider.StreamChatWithTools(ctx, endpoint, provider.ToolChatOptions{Messages: toolMessages, Tools: definitions, Model: endpoint.ChatModel}, func(event provider.ToolChatEvent) error {
+				err = provider.StreamChatWithTools(ctx, endpoint, provider.ToolChatOptions{Messages: toolMessages, Tools: definitions, Model: endpoint.ChatModel, CacheKey: "conversation:" + conversationID.String()}, func(event provider.ToolChatEvent) error {
 					if event.Delta != "" {
 						response.WriteString(event.Delta)
 						return a.sendVoiceEvent(connection, state, models.SocketEnvelope{Type: "message.delta", RequestID: requestID, Data: gin.H{"delta": event.Delta}})
@@ -642,8 +647,8 @@ func (a *App) runVoiceTurn(ctx context.Context, connection realtimeConnection, s
 						if query == "" {
 							callErr = fmt.Errorf("an MCP capability query is required")
 						} else {
-							discovered := a.discoverAutomaticMCPTools(ctx, userID, organizationID, query, bindings)
-							definitions = mergeVoiceToolDiscovery(definitions, bindings, discovered)
+							var discovered voiceToolDiscovery
+							definitions, discovered = a.discoverMCPToolsForQuery(ctx, userID, organizationID, query, definitions, bindings)
 							result = automaticMCPDiscoveryResult(discovered)
 						}
 					} else {
@@ -666,7 +671,7 @@ func (a *App) runVoiceTurn(ctx context.Context, connection realtimeConnection, s
 					event.Error = ""
 					a.updateChatToolEvent(ctx, conversationID, messageID, event)
 					_ = a.sendVoiceEvent(connection, state, models.SocketEnvelope{Type: "tool.completed", RequestID: requestID, Data: gin.H{"approvalId": approvalID, "callId": call.ID, "toolName": binding.ToolName, "success": true}})
-					toolMessages = append(toolMessages, provider.ToolMessage{Role: "tool", ToolCallID: call.ID, Content: string(result)})
+					toolMessages = append(toolMessages, provider.ToolMessage{Role: "tool", ToolCallID: call.ID, Content: boundedToolResult(string(result), maxCurrentToolResultBytes)})
 				}
 				if stopReason := toolLoopGuard.observeRound(outcomes); stopReason != chatToolLoopContinue {
 					message := chatToolLoopStopMessage(stopReason)
