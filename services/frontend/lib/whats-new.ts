@@ -28,6 +28,19 @@ export type WhatsNewEntry = {
 
 export const whatsNewEntries: WhatsNewEntry[] = [
   {
+    id: "2026-12-git-repositories",
+    publishedAt: "2026-12-09",
+    title: "Your Git repositories in the chat",
+    summary:
+      "Connect GitHub or GitLab, including your own GitLab, and ask the chat about issues, merge requests, commits and code. Type @ to pick a repository. If you allow it, the chat can also create issues, comment, commit to a new branch and open merge requests, each after your approval.",
+    audience: "everyone",
+    action: {
+      label: "Connect GitHub or GitLab",
+      href: "/workspace-settings?tab=git",
+    },
+    helpArticle: "user/git",
+  },
+  {
     id: "2026-12-api-tokens",
     publishedAt: "2026-12-09",
     title: "Use JustAI from your own tools",

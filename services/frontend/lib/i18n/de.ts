@@ -6359,6 +6359,10 @@ export const de = {
   "Commit files": "Dateien committen",
   "Open pull or merge request": "Pull bzw. Merge Request öffnen",
   "Link issues": "Issues verknüpfen",
+  "Your Git repositories in the chat": "Deine Git-Repositorys im Chat",
+  "Connect GitHub or GitLab": "GitHub oder GitLab verbinden",
+  "Connect GitHub or GitLab, including your own GitLab, and ask the chat about issues, merge requests, commits and code. Type @ to pick a repository. If you allow it, the chat can also create issues, comment, commit to a new branch and open merge requests, each after your approval.":
+    "Verbinde GitHub oder GitLab – auch dein eigenes GitLab – und frag den Chat nach Issues, Merge Requests, Commits und Code. Mit @ wählst du ein Repository aus. Wenn du es erlaubst, kann der Chat auch Issues anlegen, kommentieren, auf einen neuen Branch committen und Merge Requests öffnen – jeweils nach deiner Freigabe.",
   "No Git account is connected yet.": "Noch kein Git-Konto verbunden.",
   "Connect account": "Konto verbinden",
   "Connect a Git account": "Git-Konto verbinden",
