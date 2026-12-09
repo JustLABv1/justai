@@ -232,7 +232,7 @@ func TestCreateOIDCProviderEncryptsSecretAndReturnsRedactedMetadata(t *testing.T
 	userID := uuid.New()
 	providerID := uuid.New()
 	mock.ExpectExec(regexp.QuoteMeta("INSERT INTO oidc_providers (id, slug, display_name, issuer, client_id, client_secret_ciphertext, scopes, redirect_url, enabled, created_by, updated_by)")).WithArgs(
-		sqlmock.AnyArg(), "company", "Company SSO", "https://login.example.com", "client-id", sqlmock.AnyArg(), "openid profile email", "https://app.example.com/oidc/company", true, userID,
+		sqlmock.AnyArg(), "company", "Company SSO", "https://login.example.com/", "client-id", sqlmock.AnyArg(), "openid profile email", "https://app.example.com/oidc/company", true, userID,
 	).WillReturnResult(sqlmock.NewResult(0, 1))
 	mock.ExpectExec(regexp.QuoteMeta("INSERT INTO audit_events (user_id, organization_id, action, resource_type, resource_id, details)")).WithArgs(
 		userID, nil, "platform.oidc_provider.created", "oidc_provider", sqlmock.AnyArg(), sqlmock.AnyArg(),
