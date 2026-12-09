@@ -87,3 +87,29 @@ JustAI verbindet sich nur ausgehend über HTTP.
 
 Welche MCP-Server neue Unterhaltungen automatisch nutzen, legst du unter
 [Standards, Nutzung und Limits](/help/owner/defaults-and-limits) fest.
+
+## Git-Repositorys {#git}
+
+Unter **Workspace-Einstellungen → Tools & Integrationen → Git** kann jede Person
+ihr eigenes GitHub- oder GitLab-Konto verbinden (auch ein selbst gehostetes
+GitLab). Owner und Admins können zusätzlich Lesezugriff auf ausgewählte
+Repositorys mit dem ganzen Workspace teilen. Der Chat beantwortet dann Fragen zu
+diesen Repositorys, ihren Issues, Pull/Merge Requests, Commits und ihrem Code.
+Tippe im Chat **@**, um ein Repository auszuwählen.
+
+- **Meine Git-Konten** gehören nur dir. Ein Token lässt sich auf ausgewählte
+  Repositorys beschränken.
+- **Mit dem Workspace geteilte** Verbindungen verwalten Owner und Admins.
+  Mitglieder nutzen sie ohne eigenes Token und sehen das Token nie.
+- Nimm ein möglichst eng gefasstes Token: ein GitHub Fine-grained Token für die
+  betreffenden Repositorys oder ein GitLab Projekt- bzw. Gruppen-Zugriffstoken
+  mit der Rolle Reporter und dem Bereich `read_api`.
+- **Aus Token laden** zeigt, was das Token sehen kann; hake die Repositorys an,
+  die du teilen willst. Über eine geteilte Verbindung sind nur diese lesbar, auch
+  wenn das Token mehr sieht. JustAI prüft die Liste bei jeder Anfrage.
+- **Nutzung** zeigt für die letzten 90 Tage, wer eine geteilte Verbindung mit
+  welchem Tool und Repository genutzt hat.
+- Kann sowohl dein eigenes Konto als auch eine geteilte Verbindung ein
+  Repository lesen, wird dein eigenes Konto genutzt.
+- Die Tools lesen nur. Sie können keine Issues anlegen, kommentieren, pushen
+  oder mergen.

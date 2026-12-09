@@ -15,10 +15,12 @@ import {
 
 import { AdminView } from "@/components/admin-view"
 import { EndpointsView } from "@/components/endpoints-view"
+import { GitIntegrationView } from "@/components/git-integration-view"
 import { MCPView } from "@/components/mcp-view"
 import { PrivacyView } from "@/components/privacy-view"
 import { SettingsView } from "@/components/settings-view"
 import { Button } from "@/components/panelui/button"
+import { Tabs } from "@/components/panelui/tabs"
 import { Page, PageActions, PageTitle } from "@/components/ui/page"
 import { HelpLink } from "@/components/help-link"
 import {
@@ -129,9 +131,17 @@ export function SettingsShell({
     },
     mcp: {
       eyebrow: t("Connected tools"),
-      title: t("Tools & MCP"),
+      title: t("Tools & integrations"),
       description: t(
-        "Manage the remote tools and integrations available to assistants."
+        "MCP servers and Git repositories that give the chat and assistants their tools."
+      ),
+    },
+    // Git is a section of the Tools & integrations page, not its own entry.
+    git: {
+      eyebrow: t("Connected tools"),
+      title: t("Tools & integrations"),
+      description: t(
+        "MCP servers and Git repositories that give the chat and assistants their tools."
       ),
     },
     members: {
@@ -210,6 +220,7 @@ export function SettingsShell({
     endpoints: ["owner/models-and-tools", "endpoints"],
     knowledge: ["user/storage-and-templates"],
     mcp: ["owner/models-and-tools", "mcp"],
+    git: ["user/git"],
     privacy: ["user/profile", "your-data"],
     admin: ["owner/defaults-and-limits"],
     lifecycle: ["owner/data-and-lifecycle"],
@@ -229,7 +240,7 @@ export function SettingsShell({
 
       <SettingsLayout
         groups={visibleGroups}
-        value={activeTab}
+        value={activeTab === "git" ? "mcp" : activeTab}
         onValueChange={onTabChange}
         label={t("Workspace settings sections")}
         hiddenItems={(["admin", "knowledge"] as const).map((id) => ({
@@ -239,7 +250,7 @@ export function SettingsShell({
           icon: Settings2,
         }))}
       >
-        <div key={activeTab} className="min-w-0">
+        <div key={activeTab === "git" ? "mcp" : activeTab} className="min-w-0">
           {activeTab === "workspace" ||
           activeTab === "members" ||
           activeTab === "lifecycle" ? (
@@ -271,6 +282,21 @@ export function SettingsShell({
               onRetryResource={onRetryResource}
             />
           ) : null}
+          {activeTab === "mcp" || activeTab === "git" ? (
+            <Tabs
+              className="mb-5"
+              onValueChange={(value) => {
+                if (value === "mcp" || value === "git") onTabChange(value)
+              }}
+              value={activeTab}
+              variant="underline"
+            >
+              <Tabs.List aria-label={t("Tools & integrations")}>
+                <Tabs.Trigger value="mcp">{t("MCP servers")}</Tabs.Trigger>
+                <Tabs.Trigger value="git">{t("Git")}</Tabs.Trigger>
+              </Tabs.List>
+            </Tabs>
+          ) : null}
           {activeTab === "mcp" ? (
             <MCPView
               servers={mcpServers}
@@ -282,6 +308,9 @@ export function SettingsShell({
               resourceError={resourceErrors.mcp}
               onRetryResource={onRetryResource}
             />
+          ) : null}
+          {activeTab === "git" ? (
+            <GitIntegrationView organizationId={activeOrganization?.id} />
           ) : null}
           {activeTab === "privacy" ? <PrivacyView /> : null}
           {activeTab === "admin" ? (

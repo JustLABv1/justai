@@ -805,6 +805,10 @@ func (a *App) assistantUIChat(c *gin.Context) {
 	bindings := map[string]voiceToolBinding{}
 	builtInTools := a.builtInToolDiscovery(c)
 	_, bundestagTools := builtInTools.Bindings["bundestag_search_debates"]
+	gitConnections, gitTools := a.gitToolsForUser(c, principal.UserID, organizationID)
+	if gitTools {
+		addGitChatTools(&builtInTools)
+	}
 	definitions = append(definitions, builtInTools.Definitions...)
 	for name, binding := range builtInTools.Bindings {
 		bindings[name] = binding
@@ -917,6 +921,9 @@ func (a *App) assistantUIChat(c *gin.Context) {
 		if bundestagTools {
 			instructions += bundestagChatInstructions
 		}
+		if gitTools {
+			instructions += gitChatInstructions(gitConnections) + gitMentionInstructions(latestUser)
+		}
 		toolHistory = append([]provider.ToolMessage{{Role: "system", Content: instructions}}, toolHistory...)
 		if len(citations) > 0 {
 			toolHistory = append([]provider.ToolMessage{{Role: "system", Content: citationPromptForMode(citations, request.DeepContext)}}, toolHistory...)
@@ -974,6 +981,9 @@ func (a *App) assistantUIChat(c *gin.Context) {
 			fallback := chatBuiltInFallbackInstructions()
 			if bundestagTools {
 				fallback += bundestagChatInstructions + ` Without native function calls use the same JSON action protocol with the bundestag_* action names and their parameters as action_input, e.g. {"action":"bundestag_upcoming_sittings","action_input":{"limit":3}}.`
+			}
+			if gitTools {
+				fallback += gitChatInstructions(gitConnections) + gitMentionInstructions(latestUser) + ` Without native function calls use the JSON action protocol with the git_* action names and their parameters as action_input, e.g. {"action":"git_search_issues","action_input":{"repository":"owner/name","query":"login"}}. Actions: git_list_repositories (query), git_search_issues (repository, query, kind issue|pull_request, state open|closed|merged|all), git_get_issue (repository, number, kind), git_list_commits (repository, ref, path, since, until), git_get_commit (repository, sha), git_read_path (repository, path, ref), git_search_code (repository, query).`
 			}
 			history = append([]provider.Message{{Role: "system", Content: fallback}}, history...)
 		}

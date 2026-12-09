@@ -5,6 +5,7 @@ import {
   Building2,
   ChevronLeft,
   ChevronRight,
+  Search,
   ShieldCheck,
 } from "lucide-react"
 import Link from "next/link"
@@ -25,6 +26,7 @@ import { useTranslations } from "@/components/locale-provider"
 import { Badge } from "@/components/panelui/badge"
 import { Button } from "@/components/panelui/button"
 import { Card } from "@/components/panelui/card"
+import { Input } from "@/components/panelui/input"
 import { Spinner } from "@/components/panelui/spinner"
 import { SectionHeading } from "@/components/section-heading"
 import { SettingsLayout } from "@/components/ui/settings-layout"
@@ -36,9 +38,11 @@ import {
   helpPath,
   visibleHelpArticles,
   visibleHelpSections,
+  type HelpArticle,
   type HelpAudience,
   type HelpSectionId,
 } from "@/lib/help-articles"
+import { searchHelp } from "@/lib/help-search"
 import type { Locale } from "@/lib/i18n/locale"
 import { cn } from "@/lib/utils"
 
@@ -78,40 +82,42 @@ export function HelpView({
           id="help-title"
           title={t("Help")}
         />
-        {sections.map((section) => {
-          const Icon = sectionIcons[section.id]
-          const items = articles.filter((item) => item.section === section.id)
-          return (
-            <Card className="gap-0 p-0" key={section.id}>
-              <div className="flex items-start gap-3 p-4 pb-2">
-                <span className="grid size-9 shrink-0 place-items-center rounded-md bg-primary/10 text-primary">
-                  <Icon aria-hidden="true" className="size-4" />
-                </span>
-                <div className="min-w-0">
-                  <h2 className="font-semibold">{t(section.title)}</h2>
-                  <p className="text-sm text-muted-foreground">
-                    {t(section.description)}
-                  </p>
+        <HelpSearch articles={articles}>
+          {sections.map((section) => {
+            const Icon = sectionIcons[section.id]
+            const items = articles.filter((item) => item.section === section.id)
+            return (
+              <Card className="gap-0 p-0" key={section.id}>
+                <div className="flex items-start gap-3 p-4 pb-2">
+                  <span className="grid size-9 shrink-0 place-items-center rounded-md bg-primary/10 text-primary">
+                    <Icon aria-hidden="true" className="size-4" />
+                  </span>
+                  <div className="min-w-0">
+                    <h2 className="font-semibold">{t(section.title)}</h2>
+                    <p className="text-sm text-muted-foreground">
+                      {t(section.description)}
+                    </p>
+                  </div>
                 </div>
-              </div>
-              <ul className="grid gap-1 p-2 pt-0 sm:grid-cols-2">
-                {items.map((item) => (
-                  <li key={item.id}>
-                    <Link
-                      className="flex h-full flex-col gap-0.5 rounded-lg px-3 py-2.5 text-sm outline-none hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring"
-                      href={helpPath(item.id)}
-                    >
-                      <span className="font-medium">{t(item.title)}</span>
-                      <span className="text-xs text-muted-foreground">
-                        {t(item.summary)}
-                      </span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </Card>
-          )
-        })}
+                <ul className="grid gap-1 p-2 pt-0 sm:grid-cols-2">
+                  {items.map((item) => (
+                    <li key={item.id}>
+                      <Link
+                        className="flex h-full flex-col gap-0.5 rounded-lg px-3 py-2.5 text-sm outline-none hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring"
+                        href={helpPath(item.id)}
+                      >
+                        <span className="font-medium">{t(item.title)}</span>
+                        <span className="text-xs text-muted-foreground">
+                          {t(item.summary)}
+                        </span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </Card>
+            )
+          })}
+        </HelpSearch>
       </section>
     )
   }
@@ -208,6 +214,144 @@ function WhatsNewButton() {
         </Badge>
       ) : null}
     </Button>
+  )
+}
+
+/**
+ * A search field over the articles this person may see. While empty it shows
+ * `children` (the index); once something is typed it loads every article and
+ * searches titles, summaries, headings and text.
+ */
+function HelpSearch({
+  articles,
+  children,
+}: {
+  articles: HelpArticle[]
+  children: ReactNode
+}) {
+  const { t, locale } = useTranslations()
+  const [query, setQuery] = useState("")
+  const [loaded, setLoaded] = useState<{
+    locale: Locale
+    contents: Record<string, string>
+  } | null>(null)
+  const [loading, setLoading] = useState<Locale | null>(null)
+  const contents = loaded?.locale === locale ? loaded.contents : null
+
+  const startLoading = () => {
+    if (contents || loading === locale) return
+    setLoading(locale)
+    void Promise.all(
+      articles.map(async (article) => {
+        try {
+          return [article.id, await loadArticle(locale, article.id)] as const
+        } catch {
+          return [article.id, ""] as const
+        }
+      })
+    ).then((entries) => {
+      setLoaded({ locale, contents: Object.fromEntries(entries) })
+      setLoading(null)
+    })
+  }
+
+  const hits = useMemo(
+    () =>
+      searchHelp(
+        articles.map((article) => ({
+          id: article.id,
+          title: t(article.title),
+          summary: t(article.summary),
+          markdown: contents?.[article.id],
+        })),
+        query
+      ),
+    [articles, contents, query, t]
+  )
+  const searching = query.trim() !== ""
+
+  return (
+    <>
+      <Input.Group>
+        <Input.Addon>
+          <Search aria-hidden="true" />
+        </Input.Addon>
+        <Input
+          aria-label={t("Search help")}
+          onChange={(event) => {
+            setQuery(event.target.value)
+            if (event.target.value.trim()) startLoading()
+          }}
+          onFocus={startLoading}
+          onKeyDown={(event) => {
+            if (event.key === "Escape") setQuery("")
+          }}
+          placeholder={t("Search help, e.g. Git, tokens or speakers")}
+          type="search"
+          value={query}
+        />
+      </Input.Group>
+      {!searching ? (
+        children
+      ) : (
+        <Card className="gap-0 p-0">
+          <p
+            aria-live="polite"
+            className="px-4 pt-4 pb-2 text-sm text-muted-foreground"
+          >
+            {hits.length === 0
+              ? contents
+                ? t("No help topic matches “{value0}”.", {
+                    value0: query.trim(),
+                  })
+                : t("Searching…")
+              : t("{value0} matching help topics", {
+                  value0: hits.length.toLocaleString(locale),
+                })}
+          </p>
+          {hits.length > 0 && (
+            <ul className="flex flex-col gap-1 p-2 pt-0">
+              {hits.map((hit) => (
+                <li key={hit.id}>
+                  <Link
+                    className="flex flex-col gap-0.5 rounded-lg px-3 py-2.5 text-sm outline-none hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring"
+                    href={helpPath(hit.id)}
+                  >
+                    <span className="font-medium">{hit.title}</span>
+                    <span className="text-xs text-muted-foreground">
+                      {hit.summary}
+                    </span>
+                  </Link>
+                  {hit.sections.some((section) => section.anchor) && (
+                    <ul className="mb-1 ml-3 flex flex-col border-l pl-2">
+                      {hit.sections
+                        .filter((section) => section.anchor)
+                        .map((section) => (
+                          <li key={section.anchor}>
+                            <Link
+                              className="flex flex-col gap-0.5 rounded-md px-2 py-1.5 text-xs outline-none hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring"
+                              href={helpPath(hit.id, section.anchor)}
+                            >
+                              <span className="font-medium">
+                                {section.heading}
+                              </span>
+                              {section.snippet && (
+                                <span className="line-clamp-2 text-muted-foreground">
+                                  {section.snippet}
+                                </span>
+                              )}
+                            </Link>
+                          </li>
+                        ))}
+                    </ul>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+      )}
+    </>
   )
 }
 

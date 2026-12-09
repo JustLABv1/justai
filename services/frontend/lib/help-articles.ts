@@ -30,7 +30,7 @@ export const helpSections: HelpSection[] = [
   {
     id: "user",
     title: "Using JustAI",
-    description: "Chat, transcription, the Bundestag, storage and agents.",
+    description: "Chat, Git, transcription, the Bundestag, storage and agents.",
   },
   {
     id: "owner",
@@ -84,6 +84,13 @@ export const helpArticles: HelpArticle[] = [
     summary: "Models, attachments, tools, web search, image studio and voice.",
   },
   {
+    id: "user/git",
+    section: "user",
+    title: "Git repositories",
+    summary:
+      "Connect GitHub or GitLab and ask the chat about repositories, issues, pull requests and code.",
+  },
+  {
     id: "user/storage-and-templates",
     section: "user",
     title: "Storage, knowledge and templates",
@@ -123,7 +130,8 @@ export const helpArticles: HelpArticle[] = [
     id: "owner/models-and-tools",
     section: "owner",
     title: "AI models and tools",
-    summary: "Endpoints and MCP servers for the workspace.",
+    summary:
+      "Endpoints, MCP servers and shared Git repositories for the workspace.",
   },
   {
     id: "owner/defaults-and-limits",

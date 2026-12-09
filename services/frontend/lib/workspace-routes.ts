@@ -40,6 +40,7 @@ const settingsTabs: SettingsTab[] = [
   "endpoints",
   "knowledge",
   "mcp",
+  "git",
   "members",
   "privacy",
   "admin",

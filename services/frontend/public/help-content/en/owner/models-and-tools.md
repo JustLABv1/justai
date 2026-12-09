@@ -79,3 +79,28 @@ connects only outbound over HTTP.
 
 Which MCP servers new conversations use automatically is set under
 [Defaults, usage and limits](/help/owner/defaults-and-limits).
+
+## Git repositories {#git}
+
+Under **Workspace settings → Tools & integrations → Git**, everyone can connect
+their own GitHub or GitLab account (including a self-hosted GitLab), and owners
+and admins can share read access to selected repositories with the whole
+workspace. The chat can then answer questions about these repositories, their
+issues, pull/merge requests, commits and code. Type **@** in the chat to pick a
+repository.
+
+- **My Git accounts** are yours alone. A token can be limited to selected
+  repositories.
+- **Shared with the workspace** connections are managed by owners and admins.
+  Members use them without a token of their own and never see the token.
+- Use a token that is as narrow as possible: a GitHub fine-grained token for the
+  repositories in question, or a GitLab project or group access token with the
+  Reporter role and the `read_api` scope.
+- **Load from token** lists what the token can see; tick the repositories to
+  share. Only those are readable through a shared connection, even if the token
+  can see more. JustAI enforces the list on every request.
+- **Usage** shows who used a shared connection, with which tool and repository,
+  for the last 90 days.
+- For a repository that both your own account and a shared connection can read,
+  your own account is used.
+- The tools only read. They cannot create issues, comment, push or merge.

@@ -6135,6 +6135,12 @@ export const de = {
   "Guides for everything you can do in JustAI, for your role.":
     "Anleitungen zu allem, was du in JustAI tun kannst – passend zu deiner Rolle.",
   "All help topics": "Alle Hilfethemen",
+  "Search help": "Hilfe durchsuchen",
+  "Search help, e.g. Git, tokens or speakers":
+    "Hilfe durchsuchen, z. B. Git, Token oder Sprecher",
+  "No help topic matches “{value0}”.": "Kein Hilfethema passt zu „{value0}“.",
+  "{value0} matching help topics": "{value0} passende Hilfethemen",
+  "Searching…": "Wird gesucht…",
   "Help topics": "Hilfethemen",
   "More help topics": "Weitere Hilfethemen",
   "This help topic is not available for your role.":
@@ -6145,8 +6151,8 @@ export const de = {
   "On this page": "Auf dieser Seite",
   "Help topic": "Hilfethema",
   "Using JustAI": "JustAI nutzen",
-  "Chat, transcription, the Bundestag, storage and agents.":
-    "Chat, Transkription, Bundestag, Speicher und Agenten.",
+  "Chat, Git, transcription, the Bundestag, storage and agents.":
+    "Chat, Git, Transkription, Bundestag, Speicher und Agenten.",
   "Managing a workspace": "Einen Workspace verwalten",
   "Members, AI models, tools, defaults and limits.":
     "Mitglieder, KI-Modelle, Tools, Standards und Limits.",
@@ -6182,8 +6188,10 @@ export const de = {
   "Create and name workspaces, add members and assign roles.":
     "Workspaces anlegen und benennen, Mitglieder hinzufügen und Rollen vergeben.",
   "AI models and tools": "KI-Modelle und Tools",
-  "Endpoints and MCP servers for the workspace.":
-    "Endpunkte und MCP-Server für den Workspace.",
+  "Endpoints, MCP servers and shared Git repositories for the workspace.":
+    "Endpunkte, MCP-Server und geteilte Git-Repositorys für den Workspace.",
+  "Connect GitHub or GitLab and ask the chat about repositories, issues, pull requests and code.":
+    "GitHub oder GitLab verbinden und den Chat zu Repositorys, Issues, Pull Requests und Code befragen.",
   "Defaults, usage and limits": "Standards, Nutzung und Limits",
   "Chat defaults, analytics and monthly token limits.":
     "Chat-Standards, Analysen und monatliche Token-Limits.",
@@ -6322,4 +6330,92 @@ export const de = {
     "Anleitungen zu allem, was du in JustAI tun kannst – passend zu deiner Rolle – findest du jetzt in der linken Leiste unter Hilfe. Auf vielen Seiten führt dich das Fragezeichen oben rechts direkt zum passenden Artikel.",
   "Open help": "Hilfe öffnen",
   New: "Neu",
+  Git: "Git",
+  "Connect GitHub or GitLab, including a self-hosted GitLab, and ask the chat about your repositories, issues, pull requests, commits and code. JustAI only reads; it never changes anything in your repositories.":
+    "Verbinde GitHub oder GitLab – auch ein selbst gehostetes GitLab – und frag den Chat nach deinen Repositorys, Issues, Pull Requests, Commits und deinem Code. JustAI liest nur und ändert nie etwas in deinen Repositorys.",
+  "No Git account is connected yet.": "Noch kein Git-Konto verbunden.",
+  "Connect account": "Konto verbinden",
+  "Connect a Git account": "Git-Konto verbinden",
+  "GitLab address": "GitLab-Adresse",
+  "Leave empty for gitlab.com. For your own GitLab enter its https address.":
+    "Für gitlab.com leer lassen. Für dein eigenes GitLab die https-Adresse eintragen.",
+  "Access token": "Zugriffstoken",
+  "Create a fine-grained token under GitHub → Settings → Developer settings with read-only access to Contents, Issues, Pull requests and Metadata for the repositories you want to use.":
+    "Erstelle unter GitHub → Settings → Developer settings ein Fine-grained Token mit Lesezugriff auf Contents, Issues, Pull requests und Metadata für die gewünschten Repositorys.",
+  "Create a personal access token under GitLab → Preferences → Access tokens with the read_api scope.":
+    "Erstelle unter GitLab → Einstellungen → Zugriffstokens ein persönliches Zugriffstoken mit dem Bereich read_api.",
+  "Name (optional)": "Name (optional)",
+  "For example Company GitLab": "Zum Beispiel Firmen-GitLab",
+  Connect: "Verbinden",
+  "Connected as {value0}.": "Verbunden als {value0}.",
+  "Git connections could not be loaded.":
+    "Die Git-Verbindungen konnten nicht geladen werden.",
+  "The chat can no longer read “{value0}”. The token is deleted from JustAI; revoke it at the provider too if you no longer need it.":
+    "Der Chat kann „{value0}“ dann nicht mehr lesen. Das Token wird aus JustAI gelöscht; widerrufe es auch beim Anbieter, wenn du es nicht mehr brauchst.",
+  "+{value0} more": "+{value0} weitere",
+  "Add a repository by name": "Repository per Name hinzufügen",
+  "All repositories the token can see":
+    "Alle Repositorys, die das Token sehen kann",
+  "Edit Git connection": "Git-Verbindung bearbeiten",
+  "Every member can then ask the chat about the repositories you choose here, and only about those. Members never see the token.":
+    "Alle Mitglieder können den Chat dann zu den hier gewählten Repositorys befragen – und nur zu diesen. Das Token sehen Mitglieder nie.",
+  "Filter repositories": "Repositorys filtern",
+  "Git connection removed.": "Git-Verbindung entfernt.",
+  "Git connection saved.": "Git-Verbindung gespeichert.",
+  "Leave empty to keep the current token.":
+    "Leer lassen, um das bisherige Token zu behalten.",
+  "Load from token": "Aus Token laden",
+  "New access token (optional)": "Neues Zugriffstoken (optional)",
+  "No Git connection is shared with this workspace yet.":
+    "Mit diesem Workspace ist noch keine Git-Verbindung geteilt.",
+  "Nobody has used it yet.": "Noch niemand hat sie genutzt.",
+  "Nobody in the workspace can read the repositories of “{value0}” through it any more. The token is deleted from JustAI; revoke it at the provider too if you no longer need it.":
+    "Niemand im Workspace kann die Repositorys von „{value0}“ dann noch darüber lesen. Das Token wird aus JustAI gelöscht; widerrufe es auch beim Anbieter, wenn du es nicht mehr brauchst.",
+  "Only the repositories selected here are shared, even if the token can see more.":
+    "Geteilt werden nur die hier gewählten Repositorys, auch wenn das Token mehr sieht.",
+  "Only use this token for selected repositories":
+    "Token nur für ausgewählte Repositorys nutzen",
+  "Remove Git connection?": "Git-Verbindung entfernen?",
+  "Share a Git connection": "Git-Verbindung teilen",
+  "Share connection": "Verbindung teilen",
+  "Share read access to selected repositories with everyone in this workspace, for example with a project access token. The chat can only read the repositories listed on a connection, members never see the token, and every use is logged.":
+    "Teile Lesezugriff auf ausgewählte Repositorys mit allen in diesem Workspace, zum Beispiel über ein Projekt-Zugriffstoken. Der Chat kann nur die Repositorys lesen, die an einer Verbindung eingetragen sind, Mitglieder sehen das Token nie, und jede Nutzung wird protokolliert.",
+  "The chat can read every repository the token can see.":
+    "Der Chat kann jedes Repository lesen, das das Token sehen kann.",
+  "The token cannot see any repositories.":
+    "Das Token sieht keine Repositorys.",
+  "The token is checked with the host, stored encrypted and only used to read.":
+    "Das Token wird beim Anbieter geprüft, verschlüsselt gespeichert und nur zum Lesen genutzt.",
+  "Usage of {value0}": "Nutzung von {value0}",
+  "Use a fine-grained token limited to the repositories you share, with read-only access to Contents, Issues, Pull requests and Metadata.":
+    "Nutze ein Fine-grained Token, das auf die geteilten Repositorys beschränkt ist, mit Lesezugriff auf Contents, Issues, Pull requests und Metadata.",
+  "Use a project or group access token with the Reporter role and the read_api scope.":
+    "Nutze ein Projekt- oder Gruppen-Zugriffstoken mit der Rolle Reporter und dem Bereich read_api.",
+  "Who used this shared connection. Kept for {value0} days.":
+    "Wer diese geteilte Verbindung genutzt hat. Wird {value0} Tage aufbewahrt.",
+  "Workspace admins share these repositories with everyone in the workspace. You can use them in the chat without your own token.":
+    "Workspace-Admins teilen diese Repositorys mit allen im Workspace. Du kannst sie im Chat ohne eigenes Token nutzen.",
+  "owner/name or group/project": "owner/name oder group/project",
+  "The Git connection could not be saved.":
+    "Die Git-Verbindung konnte nicht gespeichert werden.",
+  "The Git connection could not be removed.":
+    "Die Git-Verbindung konnte nicht entfernt werden.",
+  "The repositories could not be loaded.":
+    "Die Repositorys konnten nicht geladen werden.",
+  "Ask the chat about your repositories": "Frag den Chat zu deinen Repositorys",
+  "Connect GitHub and GitLab for the chat":
+    "GitHub und GitLab für den Chat verbinden",
+  "Connect GitHub or GitLab…": "GitHub oder GitLab verbinden…",
+  "Git repositories": "Git-Repositorys",
+  "MCP servers and Git repositories that give the chat and assistants their tools.":
+    "MCP-Server und Git-Repositorys, die Chat und Assistenten ihre Tools geben.",
+  "My Git accounts": "Meine Git-Konten",
+  "No Git connection is shared with this workspace yet. Workspace owners and admins can share one.":
+    "Mit diesem Workspace ist noch keine Git-Verbindung geteilt. Owner und Admins des Workspaces können eine teilen.",
+  "No MCP server or repository matches your search.":
+    "Kein MCP-Server und kein Repository passt zu deiner Suche.",
+  "Shared with the workspace": "Mit dem Workspace geteilt",
+  "Tools & integrations": "Tools & Integrationen",
+  "Tools and repositories": "Tools und Repositorys",
+  "{value0} · shared by the workspace": "{value0} · vom Workspace geteilt",
 } as const
