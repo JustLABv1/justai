@@ -1,0 +1,59 @@
+# Overlay: code runner for the run_code chat tool.
+# Enable with COMPOSE_FILE=compose.yaml:compose.code-runner.yaml in .env and set
+# CODE_RUNNER_TOKEN. Read services/code-runner/README.md first.
+#
+# It executes untrusted, model-written code, so keep every setting below: no
+# network (internal network only), read-only root, dropped capabilities and
+# hard resource limits.
+services:
+  backend:
+    networks:
+      - default
+      - code-runner
+    environment:
+      JUSTAI_CODE_RUNNER_URL: http://code-runner:8090
+      JUSTAI_CODE_RUNNER_TOKEN: ${CODE_RUNNER_TOKEN:?Set CODE_RUNNER_TOKEN (16+ characters) in .env}
+
+  code-runner:
+    image: ${JUSTAI_IMAGE_REPOSITORY:-ghcr.io/justlabv1/justai}:code-runner-${JUSTAI_VERSION:-latest}
+    restart: unless-stopped
+    networks:
+      - code-runner
+    environment:
+      CODE_RUNNER_TOKEN: ${CODE_RUNNER_TOKEN:?Set CODE_RUNNER_TOKEN (16+ characters) in .env}
+      CODE_RUNNER_MAX_CONCURRENT: ${CODE_RUNNER_MAX_CONCURRENT:-2}
+    read_only: true
+    tmpfs:
+      - /work:size=512m,mode=0755
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - DAC_OVERRIDE
+      - FOWNER
+      - SETUID
+      - SETGID
+      - KILL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 512
+    mem_limit: 3g
+    cpus: 2
+    # Optional stronger isolation when gVisor is installed on the host:
+    # runtime: runsc
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -I
+        - -c
+        - "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8090/healthz', timeout=2).status == 200 else 1)"
+      interval: 15s
+      timeout: 3s
+      retries: 3
+
+networks:
+  default: {}
+  # No route to the outside: the code-runner can only be reached by the backend.
+  code-runner:
+    internal: true

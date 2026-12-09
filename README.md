@@ -93,6 +93,12 @@ cp .env.example .env
 docker compose up -d
 ```
 
+The default Compose stack is minimal (database, backend, frontend, nginx).
+Pyannote diarization and the code runner are opt-in overlays; see
+[`deploy/compose/README.md`](deploy/compose/README.md). For
+[OpenShip](https://github.com/oblien/openship), use
+[`deploy/openship`](deploy/openship).
+
 For Kubernetes, provide a Secret containing `database-url`, `jwt-secret`, and
 `encryption-key`, then install `charts/justai`. Set
 `postgresql.enabled=true` only when using the bundled pgvector database.

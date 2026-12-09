@@ -1,0 +1,25 @@
+# Overlay: self-hosted pyannote speaker diarization.
+# Enable with COMPOSE_FILE=compose.yaml:compose.pyannote.yaml in .env.
+# Set PYANNOTE_IMAGE_VARIANT=pyannote-gpu for the CUDA image (needs the NVIDIA
+# container toolkit and the gpus block below).
+services:
+  pyannote-diarizer:
+    image: ${JUSTAI_IMAGE_REPOSITORY:-ghcr.io/justlabv1/justai}:${PYANNOTE_IMAGE_VARIANT:-pyannote}-${JUSTAI_VERSION:-latest}
+    restart: unless-stopped
+    environment:
+      HF_TOKEN: ${HF_TOKEN:?Set HF_TOKEN in .env}
+      PYANNOTE_MODEL_ID: ${PYANNOTE_MODEL_ID:-pyannote/speaker-diarization-3.1}
+      PYANNOTE_SERVICE_TOKEN: ${PYANNOTE_SERVICE_TOKEN:?Set PYANNOTE_SERVICE_TOKEN in .env}
+      PYANNOTE_ALLOWED_MEDIA_ORIGINS: ${PYANNOTE_ALLOWED_MEDIA_ORIGINS:-}
+      PYANNOTE_ALLOW_PRIVATE_MEDIA_ORIGINS: ${PYANNOTE_ALLOW_PRIVATE_MEDIA_ORIGINS:-}
+      PYANNOTE_DEVICE: ${PYANNOTE_DEVICE:-auto}
+      PYANNOTE_MIN_AUDIO_SECONDS: ${PYANNOTE_MIN_AUDIO_SECONDS:-1}
+      PYANNOTE_TORCH_THREADS: ${PYANNOTE_TORCH_THREADS:-2}
+      HF_HOME: /tmp/huggingface
+    volumes:
+      - pyannote-hf-cache:/tmp
+    # GPU image only:
+    # gpus: all
+
+volumes:
+  pyannote-hf-cache:

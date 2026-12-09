@@ -1,9 +1,10 @@
 # JustAI Docker Compose deployment
 
-This stack runs the JustAI backend, frontend, pgvector PostgreSQL, and an
-nginx edge proxy. The published frontend images use same-origin `/api/v1`
-requests, so nginx is the normal entry point and keeps browser traffic on one
-origin.
+The core stack (`compose.yaml`) runs only what JustAI needs: pgvector
+PostgreSQL, the backend, the frontend and an nginx edge. The published frontend
+images use same-origin `/api/v1` requests, so nginx is the normal entry point
+and keeps browser traffic on one origin. All images are pulled from GHCR;
+nothing is built locally.
 
 ```bash
 cp .env.example .env
@@ -12,6 +13,25 @@ cp .env.example .env
 docker compose up -d
 docker compose ps
 ```
+
+Optional services are overlay files next to `compose.yaml`. Enable them by
+listing them in `COMPOSE_FILE` in `.env`, so a plain `docker compose up -d`
+always starts the same set:
+
+| File | Adds |
+| --- | --- |
+| `compose.yaml` | Core stack (always first) |
+| `compose.pyannote.yaml` | Self-hosted speaker diarization (`pyannote-diarizer`) |
+| `compose.code-runner.yaml` | Sandboxed Python for the `run_code` chat tool |
+
+```bash
+# .env
+COMPOSE_FILE=compose.yaml:compose.pyannote.yaml:compose.code-runner.yaml
+```
+
+Use `;` instead of `:` as the separator on Windows. For platforms that cannot
+bind-mount files or own ports 80/443 themselves (OpenShip and similar), use
+[`deploy/openship`](../openship) instead.
 
 By default the edge listens on port 80. Set `EDGE_HTTP_PORT` for a different
 local port. The backend and frontend ports are also bound to loopback for
@@ -45,24 +65,19 @@ URLs sent to processing services such as pyannote. The backend defaults to a
 
 ## Self-hosted pyannote diarization
 
-The pyannote service is optional and runs under the `pyannote` Compose profile.
-This deployment file lives in `deploy/compose`, so run the command from that
-directory:
+Add `compose.pyannote.yaml` to `COMPOSE_FILE` and set at least these values in
+`.env`:
 
 ```bash
-cd deploy/compose
-export HF_TOKEN=hf_...
-export PYANNOTE_SERVICE_TOKEN='replace-with-a-long-random-token'
-export PYANNOTE_ALLOWED_MEDIA_ORIGINS='https://s3.example.com'
-docker compose --profile pyannote up -d --build pyannote-diarizer
+COMPOSE_FILE=compose.yaml:compose.pyannote.yaml
+HF_TOKEN=hf_...
+PYANNOTE_SERVICE_TOKEN=replace-with-a-long-random-token
+PYANNOTE_ALLOWED_MEDIA_ORIGINS=https://s3.example.com
+# Optional CUDA image (also uncomment `gpus: all` in compose.pyannote.yaml):
+# PYANNOTE_IMAGE_VARIANT=pyannote-gpu
 ```
 
-From the repository root, pass the Compose file explicitly instead:
-
-```bash
-export HF_TOKEN=hf_...
-docker compose -f deploy/compose/compose.yaml --profile pyannote up -d --build pyannote-diarizer
-```
+Then run `docker compose up -d`.
 
 After it starts, create a Pyannote endpoint in JustAI with:
 
@@ -109,7 +124,7 @@ program, runs it, reads the output (and any chart or file) and continues from th
 real result. The chat shows the code, its output, charts and downloadable files.
 
 The runner executes code that a language model wrote, so it is optional and
-**off by default**. It runs as its own service under the `code-runner` profile
+**off by default**. It runs as its own service from `compose.code-runner.yaml`
 with no database access, no network (internal-only Compose network), a
 read-only root file system, dropped capabilities and hard CPU, memory, process,
 file and time limits. Read `services/code-runner/README.md` for the isolation
@@ -117,14 +132,18 @@ model and its limits before enabling it.
 
 ```sh
 # In .env:
-#   JUSTAI_CODE_RUNNER_URL=http://code-runner:8090
+#   COMPOSE_FILE=compose.yaml:compose.code-runner.yaml
 #   CODE_RUNNER_TOKEN=<random string of 16 or more characters>
-docker compose --profile code-runner up -d --build code-runner backend
+docker compose up -d
 ```
+
+The overlay also attaches the backend to the internal runner network and sets
+`JUSTAI_CODE_RUNNER_URL` for it.
 
 The backend only offers the `run_code` tool when `JUSTAI_CODE_RUNNER_URL` is set.
 Python 3.13 with pandas, numpy and matplotlib is included; each program runs for
-at most 60 seconds. Removing the variable turns the tool off again.
+at most 60 seconds. Removing the overlay from `COMPOSE_FILE` turns the tool off
+again.
 
 ## Metrics
 
