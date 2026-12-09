@@ -39,6 +39,25 @@ it.
 Register `${PUBLIC_URL}/api/v1/auth/oidc/callback` with your OIDC providers and
 `${PUBLIC_URL}/api/v1/mcp/oauth/callback` for MCP OAuth.
 
+## Behind Nginx Proxy Manager or another reverse proxy
+
+Only one proxy may terminate TLS. If Nginx Proxy Manager (NPM), Traefik,
+Cloudflare or a load balancer sits in front of the OpenShip server:
+
+1. In OpenShip, add the domain with **External ingress & TLS** enabled. OpenShip
+   then issues no certificate and does not redirect to HTTPS. Without it,
+   OpenShip answers NPM's plain-HTTP request with a `301` to `https://…` and
+   fights NPM over the Let's Encrypt challenge, which the browser reports as an
+   insecure connection.
+2. In NPM, create the proxy host: scheme `http`, the OpenShip server's IP, port
+   `80`, **Websockets Support** on (live transcription and streaming need it).
+   In the SSL tab request a Let's Encrypt certificate and enable Force SSL.
+3. For large uploads, add `client_max_body_size 50m;` under the proxy host's
+   Advanced tab.
+
+NPM forwards `Host` and `X-Forwarded-Proto: https`, so OpenShip picks the right
+route and JustAI sets its secure cookies.
+
 ## Why a separate file
 
 OpenShip reads a subset of Compose (image, build, ports, depends_on,

@@ -49,7 +49,7 @@ func (a *App) createPlatformOIDCProvider(c *gin.Context) {
 	}
 	request.Slug = strings.TrimSpace(request.Slug)
 	request.DisplayName = strings.TrimSpace(request.DisplayName)
-	request.Issuer = strings.TrimRight(strings.TrimSpace(request.Issuer), "/")
+	request.Issuer = strings.TrimSpace(request.Issuer)
 	request.ClientID = strings.TrimSpace(request.ClientID)
 	request.ClientSecret = strings.TrimSpace(request.ClientSecret)
 	request.Scopes = strings.TrimSpace(request.Scopes)
@@ -129,7 +129,7 @@ func (a *App) updatePlatformOIDCProvider(c *gin.Context) {
 		current.DisplayName = strings.TrimSpace(request.DisplayName)
 	}
 	if strings.TrimSpace(request.Issuer) != "" {
-		current.Issuer = strings.TrimRight(strings.TrimSpace(request.Issuer), "/")
+		current.Issuer = strings.TrimSpace(request.Issuer)
 		connectionChanged = true
 	}
 	if strings.TrimSpace(request.ClientID) != "" {
