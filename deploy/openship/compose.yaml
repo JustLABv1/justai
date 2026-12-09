@@ -1,0 +1,89 @@
+# JustAI on OpenShip (https://github.com/oblien/openship).
+#
+# OpenShip's edge (OpenResty) terminates HTTPS and routes the domain to ONE
+# public service: `edge`, container port 80. Everything else stays internal.
+# Differences from deploy/compose/compose.yaml, because OpenShip only models a
+# subset of Compose:
+#   - no host port bindings (OpenShip owns :80/:443)
+#   - no bind-mounted files: the nginx routing is baked into an image built
+#     from deploy/compose/nginx, and the backend runs from env vars only
+#   - depends_on only orders startup; the backend restarts until Postgres is up
+#
+# Set these in OpenShip (Project → Environment, mark them secret):
+#   POSTGRES_PASSWORD, JUSTAI_JWT_SECRET (32+ chars), JUSTAI_ENCRYPTION_KEY,
+#   PUBLIC_URL (e.g. https://ai.example.com)
+name: justai
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg17
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: justai
+      POSTGRES_USER: justai
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U justai -d justai"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  backend:
+    image: ghcr.io/justlabv1/justai:backend-${JUSTAI_VERSION:-latest}
+    # No --config: every setting comes from the environment below.
+    command: ["/app/justai-backend"]
+    restart: unless-stopped
+    depends_on:
+      - postgres
+    environment:
+      JUSTAI_ENV: production
+      JUSTAI_PORT: "8080"
+      JUSTAI_DATABASE_URL: postgres://justai:${POSTGRES_PASSWORD}@postgres:5432/justai?sslmode=disable
+      JUSTAI_JWT_SECRET: ${JUSTAI_JWT_SECRET}
+      JUSTAI_ENCRYPTION_KEY: ${JUSTAI_ENCRYPTION_KEY}
+      JUSTAI_METRICS_TOKEN: ${JUSTAI_METRICS_TOKEN:-}
+      JUSTAI_FRONTEND_ORIGINS: ${PUBLIC_URL}
+      JUSTAI_SECURE_COOKIES: "true"
+      JUSTAI_COOKIE_SAMESITE: lax
+      JUSTAI_DEV_SEED: "false"
+      JUSTAI_OIDC_REDIRECT_URL: ${PUBLIC_URL}/api/v1/auth/oidc/callback
+      JUSTAI_MCP_OAUTH_REDIRECT_URL: ${PUBLIC_URL}/api/v1/mcp/oauth/callback
+      JUSTAI_ALLOW_PRIVATE_TARGETS: "false"
+      JUSTAI_TRANSCRIPTION_STORAGE_DRIVER: ${JUSTAI_TRANSCRIPTION_STORAGE_DRIVER:-local}
+      JUSTAI_TRANSCRIPTION_LOCAL_STORAGE_PATH: /app/data/transcription
+      JUSTAI_TRANSCRIPTION_S3_ENDPOINT: ${JUSTAI_TRANSCRIPTION_S3_ENDPOINT:-}
+      JUSTAI_TRANSCRIPTION_S3_REGION: ${JUSTAI_TRANSCRIPTION_S3_REGION:-us-east-1}
+      JUSTAI_TRANSCRIPTION_S3_BUCKET: ${JUSTAI_TRANSCRIPTION_S3_BUCKET:-}
+      JUSTAI_TRANSCRIPTION_S3_ACCESS_KEY: ${JUSTAI_TRANSCRIPTION_S3_ACCESS_KEY:-}
+      JUSTAI_TRANSCRIPTION_S3_SECRET_KEY: ${JUSTAI_TRANSCRIPTION_S3_SECRET_KEY:-}
+    volumes:
+      - uploads-data:/app/data
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "-", "http://127.0.0.1:8080/api/v1/health/ready"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  frontend:
+    image: ghcr.io/justlabv1/justai:frontend-${JUSTAI_VERSION:-latest}
+    restart: unless-stopped
+    depends_on:
+      - backend
+    environment:
+      NODE_ENV: production
+
+  # The only public service: route your OpenShip domain to edge, port 80.
+  edge:
+    build: ../compose/nginx
+    restart: unless-stopped
+    depends_on:
+      - backend
+      - frontend
+    expose:
+      - "80"
+
+volumes:
+  postgres-data:
+  uploads-data:

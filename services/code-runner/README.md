@@ -27,7 +27,7 @@ output stream, at most 6 result files with 5 MB each and 12 MB in total.
 
 Running code that a language model wrote is inherently risky, so the service is
 built in layers. Run it **only** with the settings in
-`deploy/compose/compose.yaml`:
+`deploy/compose/compose.code-runner.yaml`:
 
 | Layer | What it does |
 | --- | --- |
