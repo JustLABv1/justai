@@ -1,0 +1,113 @@
+/**
+ * "What's new": short notes on new features, shown in the sidebar until read.
+ *
+ * Add an entry here in the same change that ships the feature. Titles, texts and
+ * link labels are English translation keys (see lib/i18n/de.ts); the details
+ * belong in a help article the entry links to. Never reuse or rename an id: the
+ * server remembers which ids a user has read.
+ */
+
+export type WhatsNewFeature = "apiAccess" | "bundestag" | "chatgpt"
+
+export type WhatsNewEntry = {
+  /** Stable and unique, "<yyyy>-<mm>-<slug>". */
+  id: string
+  /** Release day, "yyyy-mm-dd". Entries older than an account count as read. */
+  publishedAt: string
+  title: string
+  summary: string
+  /** "admin" entries are for platform administrators only. */
+  audience: "everyone" | "admin"
+  /** Shown only while this opt-in platform feature is on. */
+  requires?: WhatsNewFeature
+  /** Where to try it, for example a profile tab. */
+  action?: { label: string; href: string }
+  /** The help article with the details. */
+  helpArticle?: string
+}
+
+export const whatsNewEntries: WhatsNewEntry[] = [
+  {
+    id: "2026-12-api-tokens",
+    publishedAt: "2026-12-09",
+    title: "Use JustAI from your own tools",
+    summary:
+      "Create a personal API token in your profile and connect scripts, n8n or any OpenAI-compatible app to the AI models of your workspace. You can see each token's usage there too.",
+    audience: "everyone",
+    requires: "apiAccess",
+    action: { label: "Create an API token", href: "/profile?tab=api" },
+    helpArticle: "user/api",
+  },
+  {
+    id: "2026-12-api-access-admin",
+    publishedAt: "2026-12-09",
+    title: "API access for your platform",
+    summary:
+      "Users can connect their own tools through an OpenAI-compatible API with personal tokens. It is off until you turn on API access in the platform controls; afterwards you can see and revoke every token under API tokens.",
+    audience: "admin",
+    action: {
+      label: "Open platform controls",
+      href: "/admin?tab=controls",
+    },
+    helpArticle: "admin/platform-controls",
+  },
+  {
+    id: "2026-12-in-app-help",
+    publishedAt: "2026-12-09",
+    title: "Help inside JustAI",
+    summary:
+      "Guides for everything you can do, for your role, are now in the left bar under Help. On many pages, the question mark at the top right opens the matching article.",
+    audience: "everyone",
+    action: { label: "Open help", href: "/help" },
+  },
+]
+
+export type WhatsNewAudience = {
+  platformAdmin?: boolean
+  features?: Partial<Record<WhatsNewFeature, boolean>>
+}
+
+export type WhatsNewState = {
+  seenIds: string[]
+  accountCreatedAt: string
+}
+
+/** The entries this person may see, newest first. */
+export function visibleWhatsNew(
+  audience: WhatsNewAudience,
+  entries: WhatsNewEntry[] = whatsNewEntries
+): WhatsNewEntry[] {
+  return entries
+    .filter(
+      (entry) =>
+        (entry.audience === "everyone" || audience.platformAdmin === true) &&
+        (!entry.requires || audience.features?.[entry.requires] === true)
+    )
+    .map((entry, index) => ({ entry, index }))
+    .sort(
+      (a, b) =>
+        b.entry.publishedAt.localeCompare(a.entry.publishedAt) ||
+        a.index - b.index
+    )
+    .map(({ entry }) => entry)
+}
+
+/**
+ * Unread: not opened yet, and released on or after the day the account was made
+ * (an entry from the account's first day still counts, since the release may
+ * have been later that day).
+ */
+export function isWhatsNewUnread(entry: WhatsNewEntry, state: WhatsNewState) {
+  if (state.seenIds.includes(entry.id)) return false
+  const created = Date.parse(state.accountCreatedAt)
+  if (Number.isNaN(created)) return true
+  const endOfRelease = Date.parse(`${entry.publishedAt}T23:59:59.999Z`)
+  return endOfRelease >= created
+}
+
+export function unreadWhatsNew(
+  entries: WhatsNewEntry[],
+  state: WhatsNewState | null
+): WhatsNewEntry[] {
+  return state ? entries.filter((entry) => isWhatsNewUnread(entry, state)) : []
+}

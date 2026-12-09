@@ -180,6 +180,8 @@ func (a *App) Router() *gin.Engine {
 	protected.GET("/auth/me", a.me)
 	protected.GET("/onboarding", a.getOnboarding)
 	protected.PUT("/onboarding", a.updateOnboarding)
+	protected.GET("/whats-new", a.getWhatsNew)
+	protected.POST("/whats-new/seen", a.markWhatsNewSeen)
 	protected.PATCH("/profile", a.updateProfile)
 	protected.GET("/profile", a.getProfile)
 	protected.GET("/profile/transcription-summary-standard", a.getTranscriptionSummaryStandard)

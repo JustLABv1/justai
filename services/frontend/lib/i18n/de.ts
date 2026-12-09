@@ -6290,7 +6290,7 @@ export const de = {
   "Revoked {value0}": "Widerrufen am {value0}",
   "Revoked tokens ({value0})": "Widerrufene Tokens ({value0})",
   "API access is turned off under Platform controls. Tokens are kept but cannot be used, and nobody can create new ones.":
-    "Der API-Zugang ist unter Plattform-Steuerung ausgeschaltet. Tokens bleiben erhalten, funktionieren aber nicht, und niemand kann neue erstellen.",
+    "Der API-Zugang ist unter Plattformsteuerung ausgeschaltet. Tokens bleiben erhalten, funktionieren aber nicht, und niemand kann neue erstellen.",
   "{value0} people": "{value0} Personen",
   "Active tokens": "Aktive Tokens",
   "Personal tokens for the OpenAI-compatible API, with their owner, workspace and usage.":
@@ -6303,4 +6303,23 @@ export const de = {
     "„{value0}“ von {value1} funktioniert sofort nicht mehr. Der Inhaber sieht, dass ein Admin es widerrufen hat.",
   "Personal API tokens, their usage, and revoking them.":
     "Persönliche API-Tokens, ihre Nutzung und Widerruf.",
+  "What's new": "Neuigkeiten",
+  "What's new, {value0} unread": "Neuigkeiten, {value0} ungelesen",
+  "New features and improvements in JustAI.":
+    "Neue Funktionen und Verbesserungen in JustAI.",
+  "Nothing new right now.": "Gerade gibt es nichts Neues.",
+  "For administrators": "Für Administratoren",
+  "Use JustAI from your own tools": "JustAI aus eigenen Tools nutzen",
+  "Create a personal API token in your profile and connect scripts, n8n or any OpenAI-compatible app to the AI models of your workspace. You can see each token's usage there too.":
+    "Erstelle in deinem Profil ein persönliches API-Token und verbinde Skripte, n8n oder jede OpenAI-kompatible App mit den KI-Modellen deines Workspaces. Dort siehst du auch, wie jedes Token genutzt wird.",
+  "Create an API token": "API-Token erstellen",
+  "API access for your platform": "API-Zugang für deine Plattform",
+  "Users can connect their own tools through an OpenAI-compatible API with personal tokens. It is off until you turn on API access in the platform controls; afterwards you can see and revoke every token under API tokens.":
+    "Nutzer können eigene Tools über eine OpenAI-kompatible API mit persönlichen Tokens anbinden. Sie ist aus, bis du den API-Zugang unter Plattformsteuerung einschaltest; danach siehst du unter API-Tokens jedes Token und kannst es widerrufen.",
+  "Open platform controls": "Plattformsteuerung öffnen",
+  "Help inside JustAI": "Hilfe direkt in JustAI",
+  "Guides for everything you can do, for your role, are now in the left bar under Help. On many pages, the question mark at the top right opens the matching article.":
+    "Anleitungen zu allem, was du in JustAI tun kannst – passend zu deiner Rolle – findest du jetzt in der linken Leiste unter Hilfe. Auf vielen Seiten führt dich das Fragezeichen oben rechts direkt zum passenden Artikel.",
+  "Open help": "Hilfe öffnen",
+  New: "Neu",
 } as const

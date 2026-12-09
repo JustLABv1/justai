@@ -61,3 +61,12 @@ Diese Hilfe erreichst du jederzeit über **Hilfe** unten in der linken Leiste.
 Auf vielen Seiten führt dich außerdem das Fragezeichen oben rechts direkt zum
 passenden Artikel. Je nach deiner Rolle siehst du zusätzlich die Abschnitte für
 Workspace-Inhaber und für die Plattformverwaltung.
+
+## Neuigkeiten {#whats-new}
+
+Unter **Neuigkeiten** unten in der linken Leiste findest du neue Funktionen und
+Verbesserungen. Eine Zahl zeigt, wie viele du noch nicht gesehen hast; sobald du
+die Liste öffnest, gelten sie auf all deinen Geräten als gelesen. Jeder Eintrag
+führt dorthin, wo du die Funktion ausprobieren kannst, und zum passenden
+Hilfeartikel. Einträge zu Funktionen, die auf deiner Plattform nicht
+eingeschaltet sind, siehst du nicht.

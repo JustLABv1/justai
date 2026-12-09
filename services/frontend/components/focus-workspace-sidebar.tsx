@@ -62,6 +62,7 @@ import { BrandMark } from "@/components/brand-mark"
 import { AssistantThreadList } from "@/components/assistant-ui/thread-list"
 import { GlobalSearchDialog } from "@/components/global-search-dialog"
 import { NotificationCenter } from "@/components/notification-center"
+import { WhatsNew } from "@/components/whats-new"
 import { LanguageMenu } from "@/components/language-switcher"
 import { ThemeMenu } from "@/components/theme-switcher"
 
@@ -708,6 +709,10 @@ export function FocusWorkspaceSidebar({
             >
               {t("Help")}
             </NavRail.Item>
+            <WhatsNew
+              onOpened={() => setOpenMobile(false)}
+              platformAdmin={user.platformAdmin}
+            />
             {user.platformAdmin && (
               <NavRail.Item
                 icon={<ShieldCheck />}
