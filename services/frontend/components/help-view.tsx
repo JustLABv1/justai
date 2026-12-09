@@ -22,11 +22,13 @@ import ReactMarkdown, { type Components } from "react-markdown"
 import remarkGfm from "remark-gfm"
 
 import { useTranslations } from "@/components/locale-provider"
+import { Badge } from "@/components/panelui/badge"
 import { Button } from "@/components/panelui/button"
 import { Card } from "@/components/panelui/card"
 import { Spinner } from "@/components/panelui/spinner"
 import { SectionHeading } from "@/components/section-heading"
 import { SettingsLayout } from "@/components/ui/settings-layout"
+import { useWhatsNew, WhatsNewIcon } from "@/components/whats-new"
 import {
   findHelpArticle,
   headingAnchor,
@@ -69,6 +71,7 @@ export function HelpView({
         className="mx-auto flex w-full max-w-5xl flex-col gap-6"
       >
         <SectionHeading
+          actions={<WhatsNewButton />}
           description={t(
             "Guides for everything you can do in JustAI, for your role."
           )}
@@ -188,6 +191,23 @@ export function HelpView({
         )}
       </SettingsLayout>
     </section>
+  )
+}
+
+/** Opens "What's new", which the sidebar lists only while something is unread. */
+function WhatsNewButton() {
+  const { t } = useTranslations()
+  const { unread, open } = useWhatsNew()
+  return (
+    <Button onClick={open} variant="outline">
+      <WhatsNewIcon data-icon="inline-start" />
+      {t("What's new")}
+      {unread > 0 ? (
+        <Badge size="sm" variant="success">
+          {unread}
+        </Badge>
+      ) : null}
+    </Button>
   )
 }
 

@@ -60,8 +60,9 @@ workspace owners and for platform admins.
 
 ## What's new {#whats-new}
 
-**What's new** at the bottom of the left bar lists new features and
-improvements. A number shows how many you have not seen yet; opening the list
-marks them as read on all your devices. Each entry links to where you can try
+When there are new features or improvements, **What's new** appears at the
+bottom of the left bar with the number you have not seen yet; opening the list
+marks them as read on all your devices. Earlier entries are always available
+with **What's new** at the top of the help page. Each entry links to where you can try
 the feature and to the matching help article. Entries for features your
 platform has not turned on are not shown.

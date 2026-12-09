@@ -64,9 +64,11 @@ Workspace-Inhaber und für die Plattformverwaltung.
 
 ## Neuigkeiten {#whats-new}
 
-Unter **Neuigkeiten** unten in der linken Leiste findest du neue Funktionen und
-Verbesserungen. Eine Zahl zeigt, wie viele du noch nicht gesehen hast; sobald du
-die Liste öffnest, gelten sie auf all deinen Geräten als gelesen. Jeder Eintrag
+Gibt es neue Funktionen oder Verbesserungen, erscheint unten in der linken
+Leiste **Neuigkeiten** mit der Zahl der Einträge, die du noch nicht gesehen hast;
+sobald du die Liste öffnest, gelten sie auf all deinen Geräten als gelesen.
+Ältere Einträge findest du jederzeit über **Neuigkeiten** oben auf der
+Hilfeseite. Jeder Eintrag
 führt dorthin, wo du die Funktion ausprobieren kannst, und zum passenden
 Hilfeartikel. Einträge zu Funktionen, die auf deiner Plattform nicht
 eingeschaltet sind, siehst du nicht.

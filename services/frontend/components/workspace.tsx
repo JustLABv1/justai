@@ -67,6 +67,7 @@ import { ErrorScreen } from "@/components/error-screen"
 import { errorPageKind } from "@/lib/error-pages"
 import { cn } from "@/lib/utils"
 import { FocusWorkspaceSidebar } from "@/components/focus-workspace-sidebar"
+import { WhatsNewProvider } from "@/components/whats-new"
 import {
   SidebarInset,
   SidebarProvider,
@@ -1205,7 +1206,7 @@ export function Workspace({
   }
 
   return (
-    <>
+    <WhatsNewProvider platformAdmin={Boolean(user?.platformAdmin)}>
       <SidebarProvider
         defaultOpen={defaultSidebarOpen}
         id="workspace-shell"
@@ -1610,7 +1611,7 @@ export function Workspace({
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </>
+    </WhatsNewProvider>
   )
 }
 

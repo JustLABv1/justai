@@ -62,7 +62,7 @@ import { BrandMark } from "@/components/brand-mark"
 import { AssistantThreadList } from "@/components/assistant-ui/thread-list"
 import { GlobalSearchDialog } from "@/components/global-search-dialog"
 import { NotificationCenter } from "@/components/notification-center"
-import { WhatsNew } from "@/components/whats-new"
+import { WhatsNewNavItem } from "@/components/whats-new"
 import { LanguageMenu } from "@/components/language-switcher"
 import { ThemeMenu } from "@/components/theme-switcher"
 
@@ -689,16 +689,7 @@ export function FocusWorkspaceSidebar({
           </div>
           <NavRail.Footer>
             <NotificationCenter onOpened={() => setOpenMobile(false)} />
-            <NavRail.Item
-              icon={<Settings2 />}
-              active={activeView === "settings"}
-              onClick={() => {
-                setOpenMobile(false)
-                onNavigate("settings")
-              }}
-            >
-              {t("Workspace settings")}
-            </NavRail.Item>
+            <WhatsNewNavItem onOpened={() => setOpenMobile(false)} />
             <NavRail.Item
               icon={<CircleHelp />}
               active={activeView === "help"}
@@ -709,10 +700,17 @@ export function FocusWorkspaceSidebar({
             >
               {t("Help")}
             </NavRail.Item>
-            <WhatsNew
-              onOpened={() => setOpenMobile(false)}
-              platformAdmin={user.platformAdmin}
-            />
+            <NavRail.Separator />
+            <NavRail.Item
+              icon={<Settings2 />}
+              active={activeView === "settings"}
+              onClick={() => {
+                setOpenMobile(false)
+                onNavigate("settings")
+              }}
+            >
+              {t("Workspace settings")}
+            </NavRail.Item>
             {user.platformAdmin && (
               <NavRail.Item
                 icon={<ShieldCheck />}

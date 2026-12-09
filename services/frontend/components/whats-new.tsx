@@ -1,10 +1,16 @@
 "use client"
 
-import { NewReleasesIcon } from "@hugeicons/core-free-icons"
+import { Megaphone01Icon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
 import { ArrowRight, BookOpen } from "lucide-react"
 import { useRouter } from "next/navigation"
-import { useEffect, useState } from "react"
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useState,
+  type ReactNode,
+} from "react"
 
 import { useTranslations } from "@/components/locale-provider"
 import { usePlatformConfig } from "@/components/platform-config"
@@ -21,34 +27,50 @@ import {
   type WhatsNewState,
 } from "@/lib/whats-new"
 
-function WhatsNewIcon(props: React.SVGProps<SVGSVGElement>) {
+export function WhatsNewIcon(props: React.SVGProps<SVGSVGElement>) {
   return (
     <HugeiconsIcon
-      icon={NewReleasesIcon}
+      icon={Megaphone01Icon}
       {...props}
       strokeWidth={Number(props.strokeWidth ?? 1.75)}
     />
   )
 }
 
+type WhatsNewContextValue = {
+  /** How many visible entries this person has not seen yet. */
+  unread: number
+  /** Opens the list and marks its entries as read. */
+  open: () => void
+}
+
+const WhatsNewContext = createContext<WhatsNewContextValue>({
+  unread: 0,
+  open: () => undefined,
+})
+
+export function useWhatsNew() {
+  return useContext(WhatsNewContext)
+}
+
 /**
- * "What's new" in the sidebar: short notes on new features with a count of the
- * unread ones. Opening it marks them as read for this account on every device.
+ * "What's new": short notes on new features. Holds the read state and the list,
+ * so the sidebar (which unmounts on mobile) and the help page can both open it.
+ * Opening it marks the entries as read for this account on every device.
  */
-export function WhatsNew({
+export function WhatsNewProvider({
   platformAdmin,
-  onOpened,
+  children,
 }: {
   platformAdmin: boolean
-  /** Lets the sidebar close itself on mobile. */
-  onOpened?: () => void
+  children: ReactNode
 }) {
   const { t, locale } = useTranslations()
   const router = useRouter()
   const features = usePlatformConfig().config?.features
   const [open, setOpen] = useState(false)
   const [state, setState] = useState<WhatsNewState | null>(null)
-  // The entries that were unread when the sheet opened stay marked as new
+  // The entries that were unread when the list opened stay marked as new
   // while it is open.
   const [highlighted, setHighlighted] = useState<Set<string>>(new Set())
 
@@ -68,8 +90,7 @@ export function WhatsNew({
   const entries = visibleWhatsNew({ platformAdmin, features })
   const unread = unreadWhatsNew(entries, state)
 
-  const openSheet = () => {
-    onOpened?.()
+  const openList = () => {
     setHighlighted(new Set(unread.map((entry) => entry.id)))
     setOpen(true)
     if (!state || unread.length === 0) return
@@ -92,21 +113,8 @@ export function WhatsNew({
   })
 
   return (
-    <>
-      <NavRail.Item
-        icon={<WhatsNewIcon />}
-        label={
-          unread.length > 0
-            ? t("What's new, {value0} unread", { value0: unread.length })
-            : t("What's new")
-        }
-        onClick={openSheet}
-      >
-        {t("What's new")}
-        {unread.length > 0 ? (
-          <NavRail.Badge>{unread.length}</NavRail.Badge>
-        ) : null}
-      </NavRail.Item>
+    <WhatsNewContext.Provider value={{ unread: unread.length, open: openList }}>
+      {children}
       <Sheet side="right" open={open} onOpenChange={setOpen}>
         <Sheet.Content className="w-[min(30rem,calc(100vw-2*var(--sheet-gap)))]!">
           <Sheet.Header>
@@ -185,6 +193,26 @@ export function WhatsNew({
           </Sheet.Body>
         </Sheet.Content>
       </Sheet>
-    </>
+    </WhatsNewContext.Provider>
+  )
+}
+
+/** The sidebar entry, shown only while there is something new. */
+export function WhatsNewNavItem({ onOpened }: { onOpened?: () => void }) {
+  const { t } = useTranslations()
+  const { unread, open } = useWhatsNew()
+  if (unread === 0) return null
+  return (
+    <NavRail.Item
+      icon={<WhatsNewIcon />}
+      label={t("What's new, {value0} unread", { value0: unread })}
+      onClick={() => {
+        onOpened?.()
+        open()
+      }}
+    >
+      {t("What's new")}
+      <NavRail.Badge>{unread}</NavRail.Badge>
+    </NavRail.Item>
   )
 }
