@@ -64,11 +64,15 @@ export function ChatGPTPlanUsage({ plan }: { plan: ChatGPTPlanStatus }) {
               <div
                 key={label}
                 className="min-w-0 rounded-lg bg-muted/60 px-2.5 py-1.5"
-                title={t("{input} in · {output} out · {requests} requests", {
-                  input: exact.format(total.inputTokens),
-                  output: exact.format(total.outputTokens),
-                  requests: exact.format(total.requests),
-                })}
+                title={t(
+                  "{input} in ({cached} cached) · {output} out · {requests} requests",
+                  {
+                    input: exact.format(total.inputTokens),
+                    cached: exact.format(total.cachedInputTokens ?? 0),
+                    output: exact.format(total.outputTokens),
+                    requests: exact.format(total.requests),
+                  }
+                )}
               >
                 <dt className="truncate text-[11px] text-muted-foreground">
                   {label}

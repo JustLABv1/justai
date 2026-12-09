@@ -5883,8 +5883,8 @@ export const de = {
   "Usage in ChatGPT": "Nutzung in ChatGPT",
   "Tokens JustAI used of your plan":
     "Von JustAI verbrauchte Tokens deines Abos",
-  "{input} in · {output} out · {requests} requests":
-    "{input} Eingabe · {output} Ausgabe · {requests} Anfragen",
+  "{input} in ({cached} cached) · {output} out · {requests} requests":
+    "{input} Eingabe ({cached} aus dem Cache) · {output} Ausgabe · {requests} Anfragen",
   "{count} req.": "{count} Anfr.",
   "Copying failed. Use “Open again” and copy the link there.":
     "Kopieren fehlgeschlagen. Nutze „Erneut öffnen“ und kopiere den Link dort.",

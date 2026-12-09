@@ -44,6 +44,10 @@ type ToolChatOptions struct {
 	Tools    []ToolDefinition
 	Model    string
 	OnUsage  UsageFunc
+	// CacheKey groups requests that share a prompt prefix, such as the rounds
+	// of one conversation, so the provider can serve the prefix from its
+	// prompt cache. Only the ChatGPT plan route sends it.
+	CacheKey string
 }
 
 type ToolChatEvent struct {

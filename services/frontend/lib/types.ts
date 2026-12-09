@@ -342,6 +342,8 @@ export type ChatGPTPlanUsageTotal = {
   requests: number
   inputTokens: number
   outputTokens: number
+  /** Part of inputTokens OpenAI served from its prompt cache. */
+  cachedInputTokens?: number
 }
 
 /** JustAI's own use of a ChatGPT plan; OpenAI does not report what is left. */

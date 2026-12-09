@@ -448,6 +448,9 @@ type ChatGPTPlanUsageTotal struct {
 	Requests     int64 `json:"requests"`
 	InputTokens  int64 `json:"inputTokens"`
 	OutputTokens int64 `json:"outputTokens"`
+	// CachedInputTokens is the part of InputTokens OpenAI served from its
+	// prompt cache.
+	CachedInputTokens int64 `json:"cachedInputTokens"`
 }
 
 type TranscriptionSession struct {

@@ -268,3 +268,45 @@ func TestChatGPTReportsPlanUsage(t *testing.T) {
 		})
 	}
 }
+
+func TestChatGPTSendsCacheKeyAndReportsCachedTokens(t *testing.T) {
+	var payload map[string]any
+	endpoint := chatGPTFake(t, func(w http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
+		_ = json.Unmarshal(body, &payload)
+		writeSSE(w,
+			`{"type":"response.output_text.delta","delta":"Hi"}`,
+			`{"type":"response.completed","response":{"usage":{"input_tokens":1000,"input_tokens_details":{"cached_tokens":900},"output_tokens":3,"total_tokens":1003}}}`,
+		)
+	})
+	var usage Usage
+	err := StreamChatWithTools(context.Background(), endpoint, ToolChatOptions{
+		Messages: []ToolMessage{{Role: "user", Content: "Hi"}},
+		CacheKey: "conversation:abc",
+		OnUsage:  func(value Usage) { usage = value },
+	}, func(ToolChatEvent) error { return nil })
+	if err != nil {
+		t.Fatal(err)
+	}
+	if payload["prompt_cache_key"] != "conversation:abc" {
+		t.Fatalf("prompt_cache_key %v", payload["prompt_cache_key"])
+	}
+	if usage.InputTokens != 1000 || usage.CachedInputTokens != 900 {
+		t.Fatalf("usage %+v", usage)
+	}
+}
+
+func TestChatGPTOmitsEmptyCacheKey(t *testing.T) {
+	var payload map[string]any
+	endpoint := chatGPTFake(t, func(w http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
+		_ = json.Unmarshal(body, &payload)
+		writeSSE(w, `{"type":"response.output_text.delta","delta":"Hi"}`, `{"type":"response.completed","response":{}}`)
+	})
+	if err := StreamChatWithTools(context.Background(), endpoint, ToolChatOptions{Messages: []ToolMessage{{Role: "user", Content: "Hi"}}}, func(ToolChatEvent) error { return nil }); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := payload["prompt_cache_key"]; ok {
+		t.Fatalf("an empty cache key must not be sent: %v", payload)
+	}
+}

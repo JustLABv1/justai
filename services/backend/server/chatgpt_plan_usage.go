@@ -40,13 +40,14 @@ func (a *App) recordChatGPTPlanEvent(ctx context.Context, id uuid.UUID, event pr
 	}
 	defer func() { _ = tx.Rollback() }()
 	if _, err := tx.ExecContext(ctx, `
-		INSERT INTO chatgpt_plan_usage (endpoint_id, day, requests, input_tokens, output_tokens)
-		VALUES ($1, $2, 1, $3, $4)
+		INSERT INTO chatgpt_plan_usage (endpoint_id, day, requests, input_tokens, output_tokens, cached_input_tokens)
+		VALUES ($1, $2, 1, $3, $4, $5)
 		ON CONFLICT (endpoint_id, day) DO UPDATE SET
 		  requests = chatgpt_plan_usage.requests + 1,
 		  input_tokens = chatgpt_plan_usage.input_tokens + EXCLUDED.input_tokens,
-		  output_tokens = chatgpt_plan_usage.output_tokens + EXCLUDED.output_tokens`,
-		id, now.UTC().Format("2006-01-02"), max(event.Usage.InputTokens, 0), max(event.Usage.OutputTokens, 0)); err != nil {
+		  output_tokens = chatgpt_plan_usage.output_tokens + EXCLUDED.output_tokens,
+		  cached_input_tokens = chatgpt_plan_usage.cached_input_tokens + EXCLUDED.cached_input_tokens`,
+		id, now.UTC().Format("2006-01-02"), max(event.Usage.InputTokens, 0), max(event.Usage.OutputTokens, 0), max(event.Usage.CachedInputTokens, 0)); err != nil {
 		return err
 	}
 	// A request that went through means the limit no longer applies.
@@ -74,12 +75,15 @@ func (a *App) attachChatGPTPlanStatus(ctx context.Context, items []models.Endpoi
 		       COALESCE(SUM(u.requests) FILTER (WHERE u.day = $2::date), 0),
 		       COALESCE(SUM(u.input_tokens) FILTER (WHERE u.day = $2::date), 0),
 		       COALESCE(SUM(u.output_tokens) FILTER (WHERE u.day = $2::date), 0),
+		       COALESCE(SUM(u.cached_input_tokens) FILTER (WHERE u.day = $2::date), 0),
 		       COALESCE(SUM(u.requests) FILTER (WHERE u.day > $2::date - 7), 0),
 		       COALESCE(SUM(u.input_tokens) FILTER (WHERE u.day > $2::date - 7), 0),
 		       COALESCE(SUM(u.output_tokens) FILTER (WHERE u.day > $2::date - 7), 0),
+		       COALESCE(SUM(u.cached_input_tokens) FILTER (WHERE u.day > $2::date - 7), 0),
 		       COALESCE(SUM(u.requests) FILTER (WHERE u.day > $2::date - 30), 0),
 		       COALESCE(SUM(u.input_tokens) FILTER (WHERE u.day > $2::date - 30), 0),
-		       COALESCE(SUM(u.output_tokens) FILTER (WHERE u.day > $2::date - 30), 0)
+		       COALESCE(SUM(u.output_tokens) FILTER (WHERE u.day > $2::date - 30), 0),
+		       COALESCE(SUM(u.cached_input_tokens) FILTER (WHERE u.day > $2::date - 30), 0)
 		FROM endpoint_settings e
 		LEFT JOIN chatgpt_plan_usage u ON u.endpoint_id = e.id AND u.day > $2::date - 30
 		WHERE e.id::text = ANY($1)
@@ -94,9 +98,9 @@ func (a *App) attachChatGPTPlanStatus(ctx context.Context, items []models.Endpoi
 		var limitReachedAt sql.NullTime
 		status := &models.ChatGPTPlanStatus{}
 		if err := rows.Scan(&id, &limitReachedAt,
-			&status.Today.Requests, &status.Today.InputTokens, &status.Today.OutputTokens,
-			&status.Last7Days.Requests, &status.Last7Days.InputTokens, &status.Last7Days.OutputTokens,
-			&status.Last30Days.Requests, &status.Last30Days.InputTokens, &status.Last30Days.OutputTokens); err != nil {
+			&status.Today.Requests, &status.Today.InputTokens, &status.Today.OutputTokens, &status.Today.CachedInputTokens,
+			&status.Last7Days.Requests, &status.Last7Days.InputTokens, &status.Last7Days.OutputTokens, &status.Last7Days.CachedInputTokens,
+			&status.Last30Days.Requests, &status.Last30Days.InputTokens, &status.Last30Days.OutputTokens, &status.Last30Days.CachedInputTokens); err != nil {
 			return err
 		}
 		if limitReachedAt.Valid {
