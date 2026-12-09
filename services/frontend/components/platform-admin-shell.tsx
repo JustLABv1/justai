@@ -17,6 +17,7 @@ import {
   Database,
   Globe2,
   KeyRound,
+  KeySquare,
   Megaphone,
   Network,
   Plus,
@@ -62,6 +63,7 @@ import {
 import { Button as PanelButton } from "@/components/panelui/button"
 import { Alert as PanelAlert } from "@/components/panelui/alert"
 import { PlatformAnalyticsView } from "@/components/platform-analytics-view"
+import { PlatformAPITokensView } from "@/components/platform-api-tokens-view"
 const navGroupMessages: Array<SettingsNavGroup<AdminTab>> = [
   {
     label: "Monitoring",
@@ -113,6 +115,12 @@ const navGroupMessages: Array<SettingsNavGroup<AdminTab>> = [
         label: "Authentication",
         icon: KeyRound,
         description: "Sign-in methods and single sign-on providers.",
+      },
+      {
+        id: "api-tokens",
+        label: "API tokens",
+        icon: KeySquare,
+        description: "Personal API tokens, their usage, and revoking them.",
       },
     ],
   },
@@ -195,6 +203,7 @@ const emptySettings: PlatformSettings = {
   agentsEnabled: true,
   bundestagEnabled: false,
   chatgptEnabled: false,
+  apiAccessEnabled: false,
   knowledgeEnabled: true,
   attachmentsEnabled: true,
   maintenanceMessage: "",
@@ -218,6 +227,7 @@ const adminHelp: Record<AdminTab, string> = {
   analytics: "admin/monitoring-and-backup",
   audit: "admin/monitoring-and-backup",
   backup: "admin/monitoring-and-backup",
+  "api-tokens": "admin/platform-controls",
 }
 
 export function PlatformAdminShell({
@@ -689,6 +699,7 @@ export function PlatformAdminShell({
             </div>
           )}
           {activeTab === "backup" && <PlatformBackupView />}
+          {activeTab === "api-tokens" && <PlatformAPITokensView />}
           {activeTab === "audit" && (
             <PlatformAuditView
               events={audit}

@@ -1,6 +1,7 @@
 "use client"
 
 import { ProfileUsageSection } from "@/components/profile-usage-section"
+import { APITokensSection } from "@/components/api-tokens-section"
 import {
   Select,
   SelectTrigger,
@@ -216,6 +217,7 @@ const profileTabs = [
   "preferences",
   "notifications",
   "account",
+  "api",
 ]
 
 export function ProfileView({
@@ -742,6 +744,7 @@ export function ProfileView({
             {t("Notifications")}
           </Tabs.Trigger>
           <Tabs.Trigger value="account">{t("Account")}</Tabs.Trigger>
+          <Tabs.Trigger value="api">{t("API")}</Tabs.Trigger>
         </Tabs.List>
         <Tabs.Content value="activity" className="flex flex-col gap-5">
           {profile ? (
@@ -1078,6 +1081,9 @@ export function ProfileView({
               </Card>
             </div>
           </PageSection>
+        </Tabs.Content>
+        <Tabs.Content value="api" className="flex flex-col gap-5">
+          <APITokensSection organization={organization} />
         </Tabs.Content>
       </Tabs>
     </Page>

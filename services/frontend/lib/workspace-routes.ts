@@ -59,6 +59,7 @@ const adminTabs: AdminTab[] = [
   "analytics",
   "audit",
   "backup",
+  "api-tokens",
 ]
 
 const agentTabs: AgentTab[] = ["tasks", "approvals", "routines", "agents"]

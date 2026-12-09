@@ -57,3 +57,12 @@ You can open this help at any time with **Help** at the bottom of the left bar.
 On many pages the question mark at the top right also leads straight to the
 matching article. Depending on your role, you also see the sections for
 workspace owners and for platform admins.
+
+## What's new {#whats-new}
+
+When there are new features or improvements, **What's new** appears at the
+bottom of the left bar with the number you have not seen yet; opening the list
+marks them as read on all your devices. Earlier entries are always available
+with **What's new** at the top of the help page. Each entry links to where you can try
+the feature and to the matching help article. Entries for features your
+platform has not turned on are not shown.

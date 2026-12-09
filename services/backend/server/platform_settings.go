@@ -36,6 +36,7 @@ func (a *App) platformCapabilityEnabled(ctx context.Context, feature string) boo
 		"transcription":     "transcription_enabled",
 		"bundestag":         "bundestag_enabled",
 		"chatgpt":           "chatgpt_enabled",
+		"api":               "api_access_enabled",
 	}[strings.ToLower(feature)]
 	if column == "" {
 		return true
@@ -62,7 +63,10 @@ type platformSettings struct {
 	BundestagEnabled bool `json:"bundestagEnabled"`
 	// ChatGPTEnabled turns on the opt-in "Sign in with ChatGPT" endpoints;
 	// off by default.
-	ChatGPTEnabled     bool   `json:"chatgptEnabled"`
+	ChatGPTEnabled bool `json:"chatgptEnabled"`
+	// APIAccessEnabled turns on personal API tokens and the OpenAI-compatible
+	// API; off by default.
+	APIAccessEnabled   bool   `json:"apiAccessEnabled"`
 	MaintenanceMessage string `json:"maintenanceMessage"`
 	// MaintenanceEnabled replaces the interface with the maintenance page for
 	// everyone except platform administrators.
@@ -75,7 +79,7 @@ type platformSettings struct {
 
 func (a *App) readPlatformSettings(c *gin.Context) (platformSettings, error) {
 	if a.DB == nil {
-		return platformSettings{LoginEnabled: true, LocalAuthEnabled: true, SignupEnabled: true, AIEnabled: true, VoiceEnabled: true, TranscriptionEnabled: true, MCPEnabled: true, KnowledgeEnabled: true, AttachmentsEnabled: true, AgentsEnabled: true, BundestagEnabled: true, ChatGPTEnabled: true}, nil
+		return platformSettings{LoginEnabled: true, LocalAuthEnabled: true, SignupEnabled: true, AIEnabled: true, VoiceEnabled: true, TranscriptionEnabled: true, MCPEnabled: true, KnowledgeEnabled: true, AttachmentsEnabled: true, AgentsEnabled: true, BundestagEnabled: true, ChatGPTEnabled: true, APIAccessEnabled: true}, nil
 	}
 	// Scan by returned column name so an older deployment (or an older
 	// compatibility fixture) that predates agents_enabled remains readable.
@@ -83,7 +87,7 @@ func (a *App) readPlatformSettings(c *gin.Context) (platformSettings, error) {
 	// and must not silently reset unrelated controls if that migration is still
 	// rolling out.
 	settings := platformSettings{LoginEnabled: true, LocalAuthEnabled: true, SignupEnabled: true, AIEnabled: true, VoiceEnabled: true, TranscriptionEnabled: true, MCPEnabled: true, KnowledgeEnabled: true, AttachmentsEnabled: true, AgentsEnabled: true}
-	rows, err := a.DB.QueryContext(c, `SELECT login_enabled, local_auth_enabled, signup_enabled, ai_enabled, voice_enabled, transcription_enabled, mcp_enabled, knowledge_enabled, attachments_enabled, agents_enabled, bundestag_enabled, chatgpt_enabled, maintenance_message, maintenance_enabled, maintenance_title, maintenance_links, updated_by, updated_at FROM platform_settings WHERE id = TRUE`)
+	rows, err := a.DB.QueryContext(c, `SELECT login_enabled, local_auth_enabled, signup_enabled, ai_enabled, voice_enabled, transcription_enabled, mcp_enabled, knowledge_enabled, attachments_enabled, agents_enabled, bundestag_enabled, chatgpt_enabled, api_access_enabled, maintenance_message, maintenance_enabled, maintenance_title, maintenance_links, updated_by, updated_at FROM platform_settings WHERE id = TRUE`)
 	if err != nil {
 		return settings, err
 	}
@@ -125,6 +129,8 @@ func (a *App) readPlatformSettings(c *gin.Context) (platformSettings, error) {
 			destinations[index] = &settings.BundestagEnabled
 		case "chatgpt_enabled":
 			destinations[index] = &settings.ChatGPTEnabled
+		case "api_access_enabled":
+			destinations[index] = &settings.APIAccessEnabled
 		case "maintenance_message":
 			destinations[index] = &settings.MaintenanceMessage
 		case "maintenance_enabled":
@@ -185,6 +191,12 @@ func (a *App) featureEnabled(c *gin.Context, feature string) bool {
 	case "chatgpt":
 		if !settings.ChatGPTEnabled {
 			middleware.AbortError(c, http.StatusServiceUnavailable, "feature_disabled", "The ChatGPT plan integration is not enabled on this platform")
+			return false
+		}
+		return true
+	case "api":
+		if !settings.APIAccessEnabled {
+			middleware.AbortError(c, http.StatusServiceUnavailable, "feature_disabled", "API access is not enabled on this platform")
 			return false
 		}
 		return true

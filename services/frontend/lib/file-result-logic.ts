@@ -19,7 +19,9 @@ export function isGeneratedPDFURL(value: string): boolean {
 }
 
 export function isGeneratedFileURL(value: string): boolean {
-  return generatedPDFURLPattern.test(value) || generatedFileURLPattern.test(value)
+  return (
+    generatedPDFURLPattern.test(value) || generatedFileURLPattern.test(value)
+  )
 }
 
 function isRecord(value: unknown): value is RecordValue {

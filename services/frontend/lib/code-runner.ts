@@ -22,7 +22,8 @@ export function usesPythonInput(code: string): boolean {
 export const pyodideVersion = "0.27.7"
 export const pyodideBaseURL = `https://cdn.jsdelivr.net/pyodide/v${pyodideVersion}/full/`
 const sqlJsBaseURL = "https://cdn.jsdelivr.net/npm/sql.js@1.12.0/dist/"
-const babelURL = "https://cdn.jsdelivr.net/npm/@babel/standalone@7.26.4/babel.min.js"
+const babelURL =
+  "https://cdn.jsdelivr.net/npm/@babel/standalone@7.26.4/babel.min.js"
 
 export const runnerLimits = {
   javascriptTimeoutMs: 10_000,
@@ -44,7 +45,11 @@ const persistentLanguages: ReadonlySet<RunnerLanguage> = new Set([
 
 export type RunnerMessage =
   | { type: "status"; text: "loading" | "running" }
-  | { type: "log"; level: "log" | "info" | "warn" | "error" | "debug"; text: string }
+  | {
+      type: "log"
+      level: "log" | "info" | "warn" | "error" | "debug"
+      text: string
+    }
   | { type: "image"; src: string }
   | { type: "table"; csv: string }
   | { type: "file"; name: string; mime: string; data: string }
@@ -113,7 +118,10 @@ export function parseRunnerMessage(data: unknown): RunnerMessage | null {
       return { type: "done" }
     case "error":
       return typeof message.text === "string"
-        ? { type: "error", text: message.text.slice(0, runnerLimits.maxLineChars) }
+        ? {
+            type: "error",
+            text: message.text.slice(0, runnerLimits.maxLineChars),
+          }
         : null
     default:
       return null

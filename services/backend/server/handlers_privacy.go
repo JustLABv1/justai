@@ -368,6 +368,7 @@ func (a *App) StartLifecycleWorker(ctx context.Context) {
 }
 
 func (a *App) cleanupAllPrivacySettings(ctx context.Context) {
+	a.pruneAPITokenRequests(ctx)
 	rows, err := a.DB.QueryContext(ctx, `SELECT user_id, organization_id, archived_conversation_retention_days, knowledge_retention_days, transcription_retention_days FROM privacy_settings`)
 	if err != nil {
 		return

@@ -165,15 +165,21 @@ export function prepareReactSource(code: string): string {
       return match.replace(/export\s+default\s+/, "")
     }
   )
-  source = source.replace(/^[ \t]*export\s+default\s+(\w+)\s*;?[ \t]*$/m, (_m, name: string) => {
-    defaultName ??= name
-    return ""
-  })
+  source = source.replace(
+    /^[ \t]*export\s+default\s+(\w+)\s*;?[ \t]*$/m,
+    (_m, name: string) => {
+      defaultName ??= name
+      return ""
+    }
+  )
   source = source.replace(/^[ \t]*export\s+default\s+/m, () => {
     defaultName = "__Default"
     return "const __Default = "
   })
-  source = source.replace(/^([ \t]*)export\s+(?=(?:const|let|var|function|class|type|interface|enum)\b)/gm, "$1")
+  source = source.replace(
+    /^([ \t]*)export\s+(?=(?:const|let|var|function|class|type|interface|enum)\b)/gm,
+    "$1"
+  )
 
   if (/\.render\s*\(/.test(source)) return source
   const candidates = [defaultName, "App"].filter(Boolean)
@@ -274,9 +280,12 @@ export function filePreviewLanguage(
   const name = filename.toLowerCase()
   if (mime.startsWith("text/html") || /\.html?$/.test(name)) return "html"
   if (mime.startsWith("text/csv") || name.endsWith(".csv")) return "csv"
-  if (mime.startsWith("text/tab-separated-values") || name.endsWith(".tsv")) return "tsv"
-  if (mime.startsWith("application/json") || name.endsWith(".json")) return "json"
-  if (mime.startsWith("text/markdown") || /\.(md|markdown)$/.test(name)) return "md"
+  if (mime.startsWith("text/tab-separated-values") || name.endsWith(".tsv"))
+    return "tsv"
+  if (mime.startsWith("application/json") || name.endsWith(".json"))
+    return "json"
+  if (mime.startsWith("text/markdown") || /\.(md|markdown)$/.test(name))
+    return "md"
   return null
 }
 
