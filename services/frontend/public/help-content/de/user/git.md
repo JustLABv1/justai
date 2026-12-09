@@ -40,11 +40,41 @@ Repository lesen, wird dein eigenes Konto genutzt.
   einzelne samt Kommentaren und Änderungen lesen, Commits auflisten, Dateien und
   Ordner lesen und Code durchsuchen.
 
+## Änderungen vornehmen {#changes}
+
+Mit deinem eigenen Konto kann der Chat auch etwas ändern, sobald du es erlaubst:
+Öffne das Konto unter **Meine Git-Konten**, wähle **Bearbeiten** und hake
+**Änderungen erlauben** an. Das Token braucht dann Schreibzugriff: bei GitHub
+Lese- und Schreibzugriff auf Contents, Issues und Pull requests, bei GitLab den
+Bereich `api` und mindestens die Rolle Developer.
+
+Der Chat kann dann:
+
+- Issues anlegen und Titel, Beschreibung, Status, Labels, Zuständige,
+  Meilenstein und (bei GitLab) Fälligkeitsdatum ändern,
+- Reviewer für Pull/Merge Requests anfragen,
+- Issues verknüpfen: Parent- und Sub-Issues sowie „blockiert durch“ bei
+  GitHub; „verwandt mit“, „blockiert“ und „wird blockiert durch“ bei GitLab,
+- Issues und Pull/Merge Requests kommentieren,
+- Branches anlegen,
+- Dateiänderungen auf einen Branch committen (ein fehlender Branch wird vorher
+  angelegt),
+- Pull Requests (GitHub) bzw. Merge Requests (GitLab) öffnen.
+
+Vor jeder Änderung zeigt der Chat eine Freigabeanfrage mit allem, was er senden
+will. Erst wenn du **Erlauben** wählst, passiert etwas; **Ablehnen** bricht ab.
+Jede Änderung wird im Audit-Log festgehalten.
+
 ## Was der Chat nicht kann {#limits}
 
-Die Git-Tools lesen nur. Sie können keine Issues anlegen, kommentieren, pushen
-oder mergen. Sie erreichen nur Repositorys, die dein Token (oder eine geteilte
-Verbindung) lesen kann.
+- Er mergt, löscht und force-pusht nie und committet nie auf den
+  Standard-Branch. Änderungen am Code landen auf einem neuen Branch und in einem
+  Pull/Merge Request.
+- Mit dem Workspace geteilte Verbindungen lesen nur. Änderungen laufen immer über
+  dein eigenes Konto.
+- Er erreicht nur Repositorys, die dein Token (oder eine geteilte Verbindung)
+  sehen kann, und nur die ausgewählten, wenn du das Token beschränkt hast.
+- Er committet nur Textdateien, höchstens 20 pro Commit.
 
 Mehr zu geteilten Verbindungen finden Owner und Admins unter
 [KI-Modelle und Tools](/help/owner/models-and-tools#git).

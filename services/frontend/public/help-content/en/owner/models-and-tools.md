@@ -24,6 +24,7 @@ Click **Add endpoint**. The wizard has three steps:
    - **Global (platform admin)** – for platform admins only.
 
    Visibility cannot be changed after the endpoint is created.
+
 3. **Model & save** – JustAI checks the connection and lists the available
    models. Pick a model and save.
 
@@ -32,13 +33,13 @@ optional capabilities, API path and version, and runtime limits.
 
 ### What a workspace typically needs
 
-| Purpose | Endpoint | Used for |
-| --- | --- | --- |
-| Chat | Language model with a chat model | Chat, agents, summaries, grammar polish |
-| Transcription | Language model with a transcription model | Live and video transcription, Bundestag |
-| Speaker separation | Speaker separation | "Separate speakers" in transcripts |
-| Embeddings | Language model with an embedding model | Semantic search in knowledge (without: keyword search only) |
-| Images | Language model with an image model | Image studio |
+| Purpose            | Endpoint                                  | Used for                                                    |
+| ------------------ | ----------------------------------------- | ----------------------------------------------------------- |
+| Chat               | Language model with a chat model          | Chat, agents, summaries, grammar polish                     |
+| Transcription      | Language model with a transcription model | Live and video transcription, Bundestag                     |
+| Speaker separation | Speaker separation                        | "Separate speakers" in transcripts                          |
+| Embeddings         | Language model with an embedding model    | Semantic search in knowledge (without: keyword search only) |
+| Images             | Language model with an image model        | Image studio                                                |
 
 You do not need to add what the platform already provides globally.
 
@@ -103,4 +104,8 @@ repository.
   for the last 90 days.
 - For a repository that both your own account and a shared connection can read,
   your own account is used.
-- The tools only read. They cannot create issues, comment, push or merge.
+- Shared connections only read. Members who want the chat to create issues,
+  comment, commit or open pull/merge requests allow changes on their own
+  account; every change needs their approval in the chat and is recorded in the
+  audit log as `chat.git.change` (see
+  [Git repositories](/help/user/git#changes)).

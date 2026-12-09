@@ -38,10 +38,39 @@ account is used.
   one with its comments and changes, list commits, read files and folders, and
   search code.
 
+## Making changes {#changes}
+
+With your own account the chat can also make changes, once you allow it: open
+the account under **My Git accounts**, choose **Edit** and tick **Allow
+changes**. The token then needs write access: on GitHub read and write access to
+Contents, Issues and Pull requests; on GitLab the `api` scope and at least the
+Developer role.
+
+The chat can then:
+
+- create issues, and change their title, description, state, labels,
+  assignees, milestone and (GitLab) due date,
+- request reviewers on pull/merge requests,
+- link issues: parent and sub-issues and "blocked by" on GitHub; "relates to",
+  "blocks" and "is blocked by" on GitLab,
+- comment on issues and pull/merge requests,
+- create branches,
+- commit file changes to a branch (a missing branch is created first),
+- open pull requests (GitHub) or merge requests (GitLab).
+
+Before each change the chat shows an approval request with everything it is
+about to send. Nothing happens until you choose **Allow**; **Deny** cancels it.
+Every change is recorded in the audit log.
+
 ## What the chat cannot do {#limits}
 
-The Git tools only read. They cannot create issues, comment, push or merge.
-They only reach repositories your token (or a shared connection) can read.
+- It never merges, deletes or force-pushes, and never commits to the default
+  branch. Changes to code go to a new branch and a pull/merge request.
+- Connections shared with the workspace only read. Changes always use your own
+  account.
+- It only reaches repositories your token (or a shared connection) can see, and
+  only those you selected if you limited the token.
+- It only commits text files, at most 20 per commit.
 
 Owners and admins find more about shared connections in
 [AI models and tools](/help/owner/models-and-tools#git).

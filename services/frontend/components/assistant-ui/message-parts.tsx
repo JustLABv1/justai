@@ -299,9 +299,68 @@ const toolLabelsMessages: Record<string, string> = {
   list_templates: "Find templates",
   read_template: "Read template",
   fill_template: "Fill template",
+  git_list_repositories: "List Git repositories",
+  git_search_issues: "Search issues and pull requests",
+  git_get_issue: "Read issue or pull request",
+  git_list_commits: "List commits",
+  git_get_commit: "Read commit",
+  git_read_path: "Read repository file",
+  git_search_code: "Search code",
+  git_create_issue: "Create issue",
+  git_comment: "Comment on issue or pull request",
+  git_update_issue: "Update issue or pull request",
+  git_create_branch: "Create branch",
+  git_commit_files: "Commit files",
+  git_create_pull_request: "Open pull or merge request",
+  git_link_issues: "Link issues",
 }
 
-function toolCategory(toolName: string, serverName?: string) {
+/**
+ * The host a built-in git_* call ran on: from its result, else from a
+ * repository URL or host argument. GitHub connections only exist for
+ * github.com, every other host is a GitLab.
+ */
+function gitToolCategory(inputs?: Record<string, unknown>, result?: unknown) {
+  let host: unknown
+  try {
+    const parsed: unknown =
+      typeof result === "string" ? JSON.parse(result) : result
+    if (parsed && typeof parsed === "object") {
+      host = (parsed as { host?: unknown }).host
+    }
+  } catch {
+    // A plain-text result (for example an error) names no host.
+  }
+  if (typeof host !== "string" || !host) {
+    const repository = inputs?.repository
+    if (typeof repository === "string" && /^https?:\/\//i.test(repository)) {
+      try {
+        host = new URL(repository).host
+      } catch {
+        host = undefined
+      }
+    }
+  }
+  if ((typeof host !== "string" || !host) && typeof inputs?.host === "string") {
+    host = inputs.host
+  }
+  if (typeof host !== "string" || !host.trim()) return "git"
+  const normalized = host.trim().toLowerCase()
+  if (normalized === "github" || /(^|\.)github\.com(\/|$)/.test(normalized)) {
+    return "github"
+  }
+  return "gitlab"
+}
+
+function toolCategory(
+  toolName: string,
+  serverName?: string,
+  inputs?: Record<string, unknown>,
+  result?: unknown
+) {
+  if (!serverName && toolName.startsWith("git_")) {
+    return gitToolCategory(inputs, result)
+  }
   if (
     !serverName &&
     [
@@ -460,20 +519,23 @@ function ToolActivityGroup({ indices }: { indices: readonly number[] }) {
         const part = messageParts[index]
         if (!part || part.type !== "tool-call") return []
         const displayMetadata = justAIToolMetadata(part)
+        const inputs = parseToolInputs(part)
 
         return [
           {
             tool_name: part.toolName,
             tool_category: toolCategory(
               part.toolName,
-              displayMetadata.serverName
+              displayMetadata.serverName,
+              inputs,
+              part.result
             ),
             message: t(toolLabel(part.toolName, displayMetadata.toolName)),
             show_category: true,
             tool_call_id: part.toolCallId,
             integration_name: displayMetadata.serverName,
             icon_url: displayMetadata.iconUrl,
-            inputs: parseToolInputs(part),
+            inputs,
             output:
               part.result === undefined ||
               ["generate_image", "edit_image", "run_code"].includes(
@@ -726,7 +788,9 @@ function SourceGroup({
   return (
     <Citations sources={citations} className="my-2 max-w-2xl gap-1.5">
       <div className="flex flex-wrap items-center gap-1.5">
-        <span className="mr-1 text-xs text-muted-foreground">{t("Sources provided")}</span>
+        <span className="mr-1 text-xs text-muted-foreground">
+          {t("Sources provided")}
+        </span>
         <Citations.Citation
           source={citations.map((source) => source.id)}
           tabIndex={0}
@@ -737,11 +801,15 @@ function SourceGroup({
       <details className="w-full text-xs">
         <summary className="flex w-fit cursor-pointer list-none items-center gap-1.5 rounded-md py-1 text-muted-foreground focus-visible:outline-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden">
           <Files className="size-3.5" aria-hidden="true" />
-          <span>{t("sources")} · {sourceParts.length}</span>
+          <span>
+            {t("sources")} · {sourceParts.length}
+          </span>
           <ChevronDown className="size-3.5" aria-hidden="true" />
         </summary>
         <div className="flex flex-col gap-1 pt-1">
-          {sourceParts.map((part) => <AssistantSource key={part.id} {...part} />)}
+          {sourceParts.map((part) => (
+            <AssistantSource key={part.id} {...part} />
+          ))}
         </div>
       </details>
     </Citations>

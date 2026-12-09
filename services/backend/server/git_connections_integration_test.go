@@ -192,3 +192,90 @@ func TestGitConnectionPermissionsIntegration(t *testing.T) {
 		t.Fatalf("member listing: %s", body)
 	}
 }
+
+func TestGitWriteApprovalIntegration(t *testing.T) {
+	ctx := context.Background()
+	db := backupTestDatabase(t, ctx)
+	userID, orgID, conversationID := uuid.New(), uuid.New(), uuid.New()
+	for _, statement := range []struct {
+		query string
+		args  []any
+	}{
+		{`INSERT INTO users (id, email, display_name) VALUES ($1, 'ada@example.com', 'Ada')`, []any{userID}},
+		{`INSERT INTO organizations (id, name, slug) VALUES ($1, 'Lab', 'lab')`, []any{orgID}},
+		{`INSERT INTO conversations (id, user_id, organization_id) VALUES ($1, $2, $3)`, []any{conversationID, userID, orgID}},
+	} {
+		if _, err := db.ExecContext(ctx, statement.query, statement.args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	app := &App{DB: db, Secrets: security.NewSecretBox([]byte("0123456789abcdef0123456789abcdef"))}
+	encrypted, _ := app.Secrets.Encrypt("token")
+	insert := `INSERT INTO git_connections (organization_id, scope, user_id, provider, base_url, label, account_login, encrypted_token, repositories, allow_writes) VALUES ($1, $2, $3, 'github', 'https://github.com', $4, 'me', $5, $6, $7) RETURNING id`
+	if _, err := db.ExecContext(ctx, insert, orgID, "workspace", nil, "Shared", encrypted, pq.Array([]string{"acme/shared"}), true); err == nil {
+		t.Fatal("a shared connection must not allow changes")
+	}
+	var sharedID, personalID uuid.UUID
+	if err := db.QueryRowContext(ctx, insert, orgID, "workspace", nil, "Shared", encrypted, pq.Array([]string{"acme/shared"}), false).Scan(&sharedID); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.QueryRowContext(ctx, insert, orgID, "personal", userID, "Mine", encrypted, pq.Array([]string{"acme/app"}), false).Scan(&personalID); err != nil {
+		t.Fatal(err)
+	}
+
+	// The API refuses changes on shared connections and lets the owner of a
+	// personal one turn them on.
+	c, recorder := gitHandlerContext(http.MethodPatch, "/", `{"allowWrites":true}`, userID, orgID, "owner", gin.Param{Key: "id", Value: sharedID.String()})
+	app.updateGitConnection(c)
+	if recorder.Code != http.StatusBadRequest || !strings.Contains(recorder.Body.String(), "git_writes_personal_only") {
+		t.Fatalf("allow changes on shared: %d %s", recorder.Code, recorder.Body)
+	}
+	_, _, err := app.gitWriteTool(ctx, userID, orgID, "git_create_issue", map[string]any{"repository": "acme/app", "title": "x"})
+	if err == nil || !strings.Contains(err.Error(), "Allow changes") {
+		t.Fatalf("changes before allowing them: %v", err)
+	}
+	c, recorder = gitHandlerContext(http.MethodPatch, "/", `{"allowWrites":true}`, userID, orgID, "member", gin.Param{Key: "id", Value: personalID.String()})
+	app.updateGitConnection(c)
+	if recorder.Code != http.StatusOK || !strings.Contains(recorder.Body.String(), `"allowWrites":true`) {
+		t.Fatalf("allow changes on own: %d %s", recorder.Code, recorder.Body)
+	}
+	// A repository only the shared connection can read is refused before any request.
+	_, _, err = app.gitWriteTool(ctx, userID, orgID, "git_create_issue", map[string]any{"repository": "acme/shared", "title": "x"})
+	if err == nil || !strings.Contains(err.Error(), "not available") {
+		t.Fatalf("change through shared connection: %v", err)
+	}
+
+	pending := func() (uuid.UUID, chatToolEvent) {
+		event := chatToolEvent{Kind: "builtin_tool", Status: "awaiting_approval", ToolName: "git_create_issue", ProviderToolName: "git_create_issue", CallID: uuid.NewString(), ApprovalID: uuid.NewString(), Arguments: map[string]any{"repository": "acme/shared", "title": "x"}}
+		id := app.persistChatToolEventAt(ctx, conversationID, nil, event)
+		if id == uuid.Nil {
+			t.Fatal("tool event not stored")
+		}
+		return id, event
+	}
+	messageID, event := pending()
+	if !app.claimChatToolApproval(ctx, conversationID, messageID, event) {
+		t.Fatal("first claim must win")
+	}
+	if app.claimChatToolApproval(ctx, conversationID, messageID, event) {
+		t.Fatal("a second claim must lose")
+	}
+
+	messageID, event = pending()
+	done, _, err := app.resumeGitWriteApproval(ctx, userID, orgID, conversationID, messageID, event, false, "")
+	if err != nil || done.Status != "declined" {
+		t.Fatalf("decline: %+v %v", done, err)
+	}
+	messageID, event = pending()
+	done, _, err = app.resumeGitWriteApproval(ctx, userID, orgID, conversationID, messageID, event, true, "")
+	if err != nil || done.Status != "failed" || !strings.Contains(done.Error, "not available") {
+		t.Fatalf("approved but not allowed: %+v %v", done, err)
+	}
+	if _, _, err := app.resumeGitWriteApproval(ctx, userID, orgID, conversationID, messageID, event, true, ""); err == nil {
+		t.Fatal("an approval must not run twice")
+	}
+	var audits int
+	if err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM audit_events WHERE action = 'chat.git.change' AND user_id = $1`, userID).Scan(&audits); err != nil || audits != 2 {
+		t.Fatalf("audit entries: %d %v", audits, err)
+	}
+}

@@ -80,7 +80,7 @@ export function MCPActionCard({
             {call.message || formatToolName(call.tool_name)}
           </p>
           <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
-            <span>{call.integration_name || "MCP"}</span>
+            <span>{call.integration_name || builtInSource(call)}</span>
             <span aria-hidden="true">·</span>
             <span
               role="status"
@@ -168,4 +168,18 @@ export function MCPActionCard({
       </div>
     </section>
   )
+}
+
+const gitSources: Record<string, string> = {
+  github: "GitHub",
+  gitlab: "GitLab",
+  git: "Git",
+}
+
+/** Where a call without an MCP server comes from, for the card's subtitle. */
+function builtInSource(call: ToolCallEntry) {
+  if (call.tool_name.startsWith("git_")) {
+    return gitSources[call.tool_category] ?? "Git"
+  }
+  return "MCP"
 }

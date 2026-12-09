@@ -6331,8 +6331,34 @@ export const de = {
   "Open help": "Hilfe öffnen",
   New: "Neu",
   Git: "Git",
-  "Connect GitHub or GitLab, including a self-hosted GitLab, and ask the chat about your repositories, issues, pull requests, commits and code. JustAI only reads; it never changes anything in your repositories.":
-    "Verbinde GitHub oder GitLab – auch ein selbst gehostetes GitLab – und frag den Chat nach deinen Repositorys, Issues, Pull Requests, Commits und deinem Code. JustAI liest nur und ändert nie etwas in deinen Repositorys.",
+  "Connect GitHub or GitLab, including a self-hosted GitLab, and ask the chat about your repositories, issues, pull requests, commits and code. The chat only reads, unless you allow changes for an account.":
+    "Verbinde GitHub oder GitLab – auch ein selbst gehostetes GitLab – und frag den Chat nach deinen Repositorys, Issues, Pull Requests, Commits und deinem Code. Der Chat liest nur, außer du erlaubst Änderungen für ein Konto.",
+  "The token is checked with the host and stored encrypted. The chat only reads, unless you allow changes below.":
+    "Das Token wird beim Anbieter geprüft und verschlüsselt gespeichert. Der Chat liest nur, außer du erlaubst unten Änderungen.",
+  "Allow changes": "Änderungen erlauben",
+  "The chat may create and update issues, comment, create branches, commit files and open pull or merge requests. You approve every change in the chat first. It never merges, deletes or commits to the default branch.":
+    "Der Chat darf Issues anlegen und bearbeiten, kommentieren, Branches anlegen, Dateien committen und Pull bzw. Merge Requests öffnen. Jede Änderung gibst du vorher im Chat frei. Er mergt, löscht und committet nie auf den Standard-Branch.",
+  "The token needs read and write access to Contents, Issues and Pull requests.":
+    "Das Token braucht Lese- und Schreibzugriff auf Contents, Issues und Pull requests.",
+  "The token needs the api scope and at least the Developer role.":
+    "Das Token braucht den Bereich api und mindestens die Rolle Developer.",
+  "Shared connections only read. Members make changes with their own Git account.":
+    "Geteilte Verbindungen lesen nur. Mitglieder ändern etwas mit ihrem eigenen Git-Konto.",
+  "Changes allowed": "Änderungen erlaubt",
+  "List Git repositories": "Git-Repositorys auflisten",
+  "Search issues and pull requests": "Issues und Pull Requests suchen",
+  "Read issue or pull request": "Issue oder Pull Request lesen",
+  "List commits": "Commits auflisten",
+  "Read commit": "Commit lesen",
+  "Read repository file": "Datei im Repository lesen",
+  "Search code": "Code durchsuchen",
+  "Create issue": "Issue anlegen",
+  "Comment on issue or pull request": "Issue oder Pull Request kommentieren",
+  "Update issue or pull request": "Issue oder Pull Request ändern",
+  "Create branch": "Branch anlegen",
+  "Commit files": "Dateien committen",
+  "Open pull or merge request": "Pull bzw. Merge Request öffnen",
+  "Link issues": "Issues verknüpfen",
   "No Git account is connected yet.": "Noch kein Git-Konto verbunden.",
   "Connect account": "Konto verbinden",
   "Connect a Git account": "Git-Konto verbinden",
@@ -6384,8 +6410,6 @@ export const de = {
     "Der Chat kann jedes Repository lesen, das das Token sehen kann.",
   "The token cannot see any repositories.":
     "Das Token sieht keine Repositorys.",
-  "The token is checked with the host, stored encrypted and only used to read.":
-    "Das Token wird beim Anbieter geprüft, verschlüsselt gespeichert und nur zum Lesen genutzt.",
   "Usage of {value0}": "Nutzung von {value0}",
   "Use a fine-grained token limited to the repositories you share, with read-only access to Contents, Issues, Pull requests and Metadata.":
     "Nutze ein Fine-grained Token, das auf die geteilten Repositorys beschränkt ist, mit Lesezugriff auf Contents, Issues, Pull requests und Metadata.",

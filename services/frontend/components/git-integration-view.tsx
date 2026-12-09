@@ -53,6 +53,8 @@ export type GitConnection = {
   accountLogin: string
   accountName?: string
   repositories: string[]
+  /** Personal connections only: the chat may make changes after approval. */
+  allowWrites: boolean
   lastUsedAt?: string
   createdAt: string
   canManage: boolean
@@ -95,6 +97,12 @@ const tokenHints: Record<GitScope, Record<GitProvider, string>> = {
     gitlab:
       "Use a project or group access token with the Reporter role and the read_api scope.",
   },
+}
+
+const writeTokenHints: Record<GitProvider, string> = {
+  github:
+    "The token needs read and write access to Contents, Issues and Pull requests.",
+  gitlab: "The token needs the api scope and at least the Developer role.",
 }
 
 const repositoryPattern = /^[^\s/]+(\/[^\s/]+)+$/
@@ -318,6 +326,9 @@ function GitConnectionDialog({
   const [repositories, setRepositories] = useState<string[]>(
     connection?.repositories ?? []
   )
+  const [allowWrites, setAllowWrites] = useState(
+    connection?.allowWrites ?? false
+  )
   const [available, setAvailable] = useState<DiscoveredRepository[]>([])
   const [discovering, setDiscovering] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -370,6 +381,7 @@ function GitConnectionDialog({
             {
               label: label.trim(),
               repositories: chosen,
+              ...(scope === "personal" ? { allowWrites } : {}),
               ...(token.trim() ? { token: token.trim() } : {}),
             }
           )
@@ -382,6 +394,7 @@ function GitConnectionDialog({
               token: token.trim(),
               label: label.trim(),
               repositories: chosen,
+              allowWrites: scope === "personal" && allowWrites,
             }
           )
       onSaved(result.connection)
@@ -429,7 +442,7 @@ function GitConnectionDialog({
                     "Every member can then ask the chat about the repositories you choose here, and only about those. Members never see the token."
                   )
                 : t(
-                    "The token is checked with the host, stored encrypted and only used to read."
+                    "The token is checked with the host and stored encrypted. The chat only reads, unless you allow changes below."
                   )}
             </Dialog.Description>
           </Dialog.Header>
@@ -552,6 +565,34 @@ function GitConnectionDialog({
                 </p>
               )}
             </div>
+            {scope === "personal" ? (
+              <label className="flex items-start gap-2 text-sm">
+                <Checkbox
+                  checked={allowWrites}
+                  className="mt-0.5"
+                  onCheckedChange={(next) => setAllowWrites(Boolean(next))}
+                />
+                <span className="flex flex-col gap-0.5">
+                  <span className="font-medium">{t("Allow changes")}</span>
+                  <span className="text-xs text-muted-foreground">
+                    {t(
+                      "The chat may create and update issues, comment, create branches, commit files and open pull or merge requests. You approve every change in the chat first. It never merges, deletes or commits to the default branch."
+                    )}
+                  </span>
+                  {allowWrites && (
+                    <span className="text-xs text-muted-foreground">
+                      {t(writeTokenHints[provider])}
+                    </span>
+                  )}
+                </span>
+              </label>
+            ) : (
+              <p className="text-xs text-muted-foreground">
+                {t(
+                  "Shared connections only read. Members make changes with their own Git account."
+                )}
+              </p>
+            )}
           </Dialog.Body>
           <Dialog.Footer>
             <Button
@@ -694,6 +735,11 @@ function ConnectionRow({
           <Badge className="h-5 text-[11px]" variant="secondary">
             {providerLabels[connection.provider]}
           </Badge>
+          {connection.allowWrites && (
+            <Badge className="h-5 text-[11px]" variant="warning">
+              {t("Changes allowed")}
+            </Badge>
+          )}
         </div>
         <p className="mt-1 text-xs text-muted-foreground">
           {[
@@ -911,7 +957,7 @@ export function GitIntegrationView({
           </div>
           <CardDescription>
             {t(
-              "Connect GitHub or GitLab, including a self-hosted GitLab, and ask the chat about your repositories, issues, pull requests, commits and code. JustAI only reads; it never changes anything in your repositories."
+              "Connect GitHub or GitLab, including a self-hosted GitLab, and ask the chat about your repositories, issues, pull requests, commits and code. The chat only reads, unless you allow changes for an account."
             )}
           </CardDescription>
         </CardHeader>

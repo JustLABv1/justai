@@ -26,6 +26,7 @@ Klicke auf **Endpunkt hinzufügen**. Der Assistent hat drei Schritte:
    - **Global (Plattformverwaltung)** – nur für Plattformadministratoren.
 
    Die Sichtbarkeit lässt sich später nicht mehr ändern.
+
 3. **Modell & Speichern** – JustAI prüft die Verbindung und listet die
    verfügbaren Modelle. Wähle ein Modell und speichere.
 
@@ -35,13 +36,13 @@ API-Schlüssel werden verschlüsselt gespeichert und nie wieder angezeigt. Unter
 
 ### Was ein Workspace typischerweise braucht
 
-| Zweck | Endpunkt | Wofür |
-| --- | --- | --- |
-| Chat | Sprachmodell mit Chat-Modell | Chat, Agenten, Zusammenfassungen, Grammatikkorrektur |
-| Transkription | Sprachmodell mit Transkriptionsmodell | Live- und Video-Transkription, Bundestag |
-| Sprechertrennung | Sprechertrennung | „Sprecher trennen“ in Transkripten |
-| Embeddings | Sprachmodell mit Embedding-Modell | Semantische Suche im Wissen (ohne: reine Stichwortsuche) |
-| Bilder | Sprachmodell mit Bildmodell | Bildstudio |
+| Zweck            | Endpunkt                              | Wofür                                                    |
+| ---------------- | ------------------------------------- | -------------------------------------------------------- |
+| Chat             | Sprachmodell mit Chat-Modell          | Chat, Agenten, Zusammenfassungen, Grammatikkorrektur     |
+| Transkription    | Sprachmodell mit Transkriptionsmodell | Live- und Video-Transkription, Bundestag                 |
+| Sprechertrennung | Sprechertrennung                      | „Sprecher trennen“ in Transkripten                       |
+| Embeddings       | Sprachmodell mit Embedding-Modell     | Semantische Suche im Wissen (ohne: reine Stichwortsuche) |
+| Bilder           | Sprachmodell mit Bildmodell           | Bildstudio                                               |
 
 Was die Plattform bereits global bereitstellt, musst du nicht noch einmal
 anlegen.
@@ -111,5 +112,8 @@ Tippe im Chat **@**, um ein Repository auszuwählen.
   welchem Tool und Repository genutzt hat.
 - Kann sowohl dein eigenes Konto als auch eine geteilte Verbindung ein
   Repository lesen, wird dein eigenes Konto genutzt.
-- Die Tools lesen nur. Sie können keine Issues anlegen, kommentieren, pushen
-  oder mergen.
+- Geteilte Verbindungen lesen nur. Wer den Chat Issues anlegen, kommentieren,
+  committen oder Pull/Merge Requests öffnen lassen will, erlaubt Änderungen für
+  sein eigenes Konto; jede Änderung braucht die Freigabe im Chat und wird im
+  Audit-Log als `chat.git.change` festgehalten (siehe
+  [Git-Repositorys](/help/user/git#changes)).

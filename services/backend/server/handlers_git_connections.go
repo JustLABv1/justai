@@ -36,18 +36,21 @@ const (
 )
 
 type gitConnection struct {
-	ID           uuid.UUID  `json:"id"`
-	Scope        string     `json:"scope"`
-	Provider     string     `json:"provider"`
-	BaseURL      string     `json:"baseUrl"`
-	Host         string     `json:"host"`
-	Label        string     `json:"label"`
-	AccountLogin string     `json:"accountLogin"`
-	AccountName  string     `json:"accountName,omitempty"`
-	Repositories []string   `json:"repositories"`
-	LastUsedAt   *time.Time `json:"lastUsedAt,omitempty"`
-	CreatedAt    time.Time  `json:"createdAt"`
-	UpdatedAt    time.Time  `json:"updatedAt"`
+	ID           uuid.UUID `json:"id"`
+	Scope        string    `json:"scope"`
+	Provider     string    `json:"provider"`
+	BaseURL      string    `json:"baseUrl"`
+	Host         string    `json:"host"`
+	Label        string    `json:"label"`
+	AccountLogin string    `json:"accountLogin"`
+	AccountName  string    `json:"accountName,omitempty"`
+	Repositories []string  `json:"repositories"`
+	// AllowWrites lets the chat make changes with this personal connection,
+	// each one after the owner approves it.
+	AllowWrites bool       `json:"allowWrites"`
+	LastUsedAt  *time.Time `json:"lastUsedAt,omitempty"`
+	CreatedAt   time.Time  `json:"createdAt"`
+	UpdatedAt   time.Time  `json:"updatedAt"`
 	// CanManage tells the client whether the viewer may edit or remove it.
 	CanManage bool `json:"canManage"`
 
@@ -81,12 +84,14 @@ type gitConnectionRequest struct {
 	Token        string   `json:"token"`
 	Label        string   `json:"label"`
 	Repositories []string `json:"repositories"`
+	AllowWrites  bool     `json:"allowWrites"`
 }
 
 type updateGitConnectionRequest struct {
 	Label        *string   `json:"label"`
 	Token        *string   `json:"token"`
 	Repositories *[]string `json:"repositories"`
+	AllowWrites  *bool     `json:"allowWrites"`
 }
 
 func gitHost(baseURL string) string {
@@ -142,12 +147,12 @@ func normalizeGitRepositories(providerName gitprovider.Provider, values []string
 	return result, nil
 }
 
-const gitConnectionColumns = `id, scope, COALESCE(user_id, '00000000-0000-0000-0000-000000000000'::uuid), provider, base_url, label, account_login, account_name, repositories, encrypted_token, last_used_at, created_at, updated_at`
+const gitConnectionColumns = `id, scope, COALESCE(user_id, '00000000-0000-0000-0000-000000000000'::uuid), provider, base_url, label, account_login, account_name, repositories, allow_writes, encrypted_token, last_used_at, created_at, updated_at`
 
 func scanGitConnection(scanner interface{ Scan(...any) error }) (gitConnection, error) {
 	var item gitConnection
 	var lastUsed sql.NullTime
-	if err := scanner.Scan(&item.ID, &item.Scope, &item.userID, &item.Provider, &item.BaseURL, &item.Label, &item.AccountLogin, &item.AccountName, pq.Array(&item.Repositories), &item.encryptedToken, &lastUsed, &item.CreatedAt, &item.UpdatedAt); err != nil {
+	if err := scanner.Scan(&item.ID, &item.Scope, &item.userID, &item.Provider, &item.BaseURL, &item.Label, &item.AccountLogin, &item.AccountName, pq.Array(&item.Repositories), &item.AllowWrites, &item.encryptedToken, &lastUsed, &item.CreatedAt, &item.UpdatedAt); err != nil {
 		return item, err
 	}
 	if item.Repositories == nil {
@@ -333,6 +338,10 @@ func (a *App) createGitConnection(c *gin.Context) {
 		writeError(c, http.StatusBadRequest, publicError("git_repositories_required", "Choose the repositories this connection shares with the workspace."))
 		return
 	}
+	if scope == gitScopeWorkspace && request.AllowWrites {
+		writeError(c, http.StatusBadRequest, publicError("git_writes_personal_only", "Shared connections can only read. Changes are made with your own Git account."))
+		return
+	}
 	label := strings.TrimSpace(request.Label)
 	if label == "" {
 		label = gitHost(input.baseURL)
@@ -373,16 +382,16 @@ func (a *App) createGitConnection(c *gin.Context) {
 		owner = principal.UserID
 	}
 	item, err := scanGitConnection(a.DB.QueryRowContext(c, `
-		INSERT INTO git_connections (organization_id, scope, user_id, created_by, provider, base_url, label, account_login, account_name, encrypted_token, repositories)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+		INSERT INTO git_connections (organization_id, scope, user_id, created_by, provider, base_url, label, account_login, account_name, encrypted_token, repositories, allow_writes)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
 		RETURNING `+gitConnectionColumns,
-		organizationID, scope, owner, principal.UserID, string(input.provider), input.baseURL, label, account.Login, account.Name, encrypted, pq.Array(repositories)))
+		organizationID, scope, owner, principal.UserID, string(input.provider), input.baseURL, label, account.Login, account.Name, encrypted, pq.Array(repositories), request.AllowWrites))
 	if err != nil {
 		writeError(c, http.StatusInternalServerError, err)
 		return
 	}
 	item.CanManage = true
-	a.writePlatformAudit(c, "git_connection.created", "git_connection", &item.ID, gin.H{"scope": scope, "provider": item.Provider, "host": item.Host, "repositories": repositories})
+	a.writePlatformAudit(c, "git_connection.created", "git_connection", &item.ID, gin.H{"scope": scope, "provider": item.Provider, "host": item.Host, "repositories": repositories, "allowWrites": item.AllowWrites})
 	c.JSON(http.StatusCreated, gin.H{"connection": item})
 }
 
@@ -451,6 +460,14 @@ func (a *App) updateGitConnection(c *gin.Context) {
 		}
 		repositories = normalized
 	}
+	allowWrites := connection.AllowWrites
+	if request.AllowWrites != nil {
+		if *request.AllowWrites && connection.Scope == gitScopeWorkspace {
+			writeError(c, http.StatusBadRequest, publicError("git_writes_personal_only", "Shared connections can only read. Changes are made with your own Git account."))
+			return
+		}
+		allowWrites = *request.AllowWrites
+	}
 	encrypted := connection.encryptedToken
 	accountLogin, accountName := connection.AccountLogin, connection.AccountName
 	tokenReplaced := false
@@ -473,16 +490,16 @@ func (a *App) updateGitConnection(c *gin.Context) {
 	}
 	item, err := scanGitConnection(a.DB.QueryRowContext(c, `
 		UPDATE git_connections
-		SET label = $2, repositories = $3, encrypted_token = $4, account_login = $5, account_name = $6, updated_at = now()
+		SET label = $2, repositories = $3, encrypted_token = $4, account_login = $5, account_name = $6, allow_writes = $7, updated_at = now()
 		WHERE id = $1
 		RETURNING `+gitConnectionColumns,
-		connection.ID, label, pq.Array(repositories), encrypted, accountLogin, accountName))
+		connection.ID, label, pq.Array(repositories), encrypted, accountLogin, accountName, allowWrites))
 	if err != nil {
 		writeError(c, http.StatusInternalServerError, err)
 		return
 	}
 	item.CanManage = true
-	a.writePlatformAudit(c, "git_connection.updated", "git_connection", &item.ID, gin.H{"scope": item.Scope, "host": item.Host, "repositories": repositories, "tokenReplaced": tokenReplaced})
+	a.writePlatformAudit(c, "git_connection.updated", "git_connection", &item.ID, gin.H{"scope": item.Scope, "host": item.Host, "repositories": repositories, "tokenReplaced": tokenReplaced, "allowWrites": allowWrites})
 	c.JSON(http.StatusOK, gin.H{"connection": item})
 }
 

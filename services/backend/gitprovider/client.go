@@ -3,10 +3,12 @@
 // git_* chat tools: repositories, issues, pull/merge requests, commits, files
 // and code search are queried live, nothing is cloned or indexed.
 //
-// The client is read-only by construction: it only issues GET requests.
+// Reading uses GET requests only. The few changes it can make (write.go) are
+// separate methods that the caller only uses after the person approved them.
 package gitprovider
 
 import (
+	"bytes"
 	"context"
 	"encoding/base64"
 	"encoding/json"
@@ -199,7 +201,10 @@ type IssueDetail struct {
 	IssueSummary
 	Body            string        `json:"body"`
 	Assignees       []string      `json:"assignees,omitempty"`
+	Reviewers       []string      `json:"reviewers,omitempty"`
 	Milestone       string        `json:"milestone,omitempty"`
+	DueDate         string        `json:"dueDate,omitempty"`
+	Relations       []Relation    `json:"relations,omitempty"`
 	CreatedAt       string        `json:"createdAt"`
 	ClosedAt        string        `json:"closedAt,omitempty"`
 	Draft           bool          `json:"draft,omitempty"`
@@ -436,11 +441,28 @@ func (c *Client) endpoint(segments []string, query url.Values) string {
 
 // get fetches one API resource into target and returns the response headers.
 func (c *Client) get(ctx context.Context, segments []string, query url.Values, accept string, target any) (http.Header, error) {
-	request, err := http.NewRequestWithContext(ctx, http.MethodGet, c.endpoint(segments, query), nil)
+	return c.do(ctx, http.MethodGet, segments, query, accept, nil, target)
+}
+
+// do sends one API request. body, when not nil, is sent as JSON; target, when
+// not nil, receives the JSON answer.
+func (c *Client) do(ctx context.Context, method string, segments []string, query url.Values, accept string, body any, target any) (http.Header, error) {
+	var reader io.Reader
+	if body != nil {
+		encoded, err := json.Marshal(body)
+		if err != nil {
+			return nil, err
+		}
+		reader = bytes.NewReader(encoded)
+	}
+	request, err := http.NewRequestWithContext(ctx, method, c.endpoint(segments, query), reader)
 	if err != nil {
 		return nil, err
 	}
 	request.Header.Set("User-Agent", "JustAI git connector")
+	if body != nil {
+		request.Header.Set("Content-Type", "application/json")
+	}
 	if c.conn.Provider == GitHub {
 		if accept == "" {
 			accept = "application/vnd.github+json"
@@ -462,8 +484,15 @@ func (c *Client) get(ctx context.Context, segments []string, query url.Values, a
 	}
 	defer response.Body.Close()
 	if response.StatusCode < 200 || response.StatusCode >= 300 {
+		if method != http.MethodGet {
+			return nil, c.writeStatusError(response)
+		}
 		_, _ = io.Copy(io.Discard, io.LimitReader(response.Body, 64*1024))
 		return nil, c.statusError(response)
+	}
+	if target == nil || response.StatusCode == http.StatusNoContent {
+		_, _ = io.Copy(io.Discard, io.LimitReader(response.Body, 64*1024))
+		return response.Header, nil
 	}
 	if err := json.NewDecoder(io.LimitReader(response.Body, maxResponseBytes)).Decode(target); err != nil {
 		return nil, fmt.Errorf("%s sent an unreadable response", c.hostLabel())
@@ -695,6 +724,7 @@ func validUserName(name string) bool {
 }
 
 type githubIssue struct {
+	ID            int64  `json:"id"`
 	Number        int    `json:"number"`
 	Title         string `json:"title"`
 	State         string `json:"state"`
@@ -721,6 +751,13 @@ type githubIssue struct {
 	PullRequest *struct {
 		MergedAt string `json:"merged_at"`
 	} `json:"pull_request"`
+	SubIssuesSummary *struct {
+		Total int `json:"total"`
+	} `json:"sub_issues_summary"`
+	DependenciesSummary *struct {
+		BlockedBy int `json:"total_blocked_by"`
+		Blocking  int `json:"total_blocking"`
+	} `json:"issue_dependencies_summary"`
 }
 
 func (issue githubIssue) summary(fallbackRepository string) IssueSummary {
@@ -801,6 +838,7 @@ func (query IssueQuery) repositories() []string {
 }
 
 type gitlabUser struct {
+	ID       int64  `json:"id"`
 	Username string `json:"username"`
 }
 
@@ -812,6 +850,8 @@ type gitlabIssue struct {
 	WebURL         string       `json:"web_url"`
 	Author         gitlabUser   `json:"author"`
 	Assignees      []gitlabUser `json:"assignees"`
+	Reviewers      []gitlabUser `json:"reviewers"`
+	DueDate        string       `json:"due_date"`
 	Labels         []string     `json:"labels"`
 	UserNotesCount int          `json:"user_notes_count"`
 	CreatedAt      string       `json:"created_at"`
@@ -983,6 +1023,7 @@ func (c *Client) getGitHubIssue(ctx context.Context, repository string, number i
 	if issue.Milestone != nil {
 		detail.Milestone = issue.Milestone.Title
 	}
+	detail.Relations = c.githubIssueRelations(ctx, repository, issue)
 	if issue.Comments > 0 {
 		var comments []struct {
 			User struct {
@@ -1110,9 +1151,13 @@ func (issue gitlabIssue) detail(kind, repository string) IssueDetail {
 	for _, assignee := range issue.Assignees {
 		detail.Assignees = append(detail.Assignees, assignee.Username)
 	}
+	for _, reviewer := range issue.Reviewers {
+		detail.Reviewers = append(detail.Reviewers, reviewer.Username)
+	}
 	if issue.Milestone != nil {
 		detail.Milestone = issue.Milestone.Title
 	}
+	detail.DueDate = issue.DueDate
 	return detail
 }
 
@@ -1123,6 +1168,7 @@ func (c *Client) getGitLabIssue(ctx context.Context, repository string, number i
 		return IssueDetail{}, err
 	}
 	detail := issue.detail("issue", repository)
+	detail.Relations = c.gitlabIssueLinks(ctx, repository, number)
 	comments, omitted, err := c.gitlabNotes(ctx, segments)
 	if err != nil {
 		return IssueDetail{}, err

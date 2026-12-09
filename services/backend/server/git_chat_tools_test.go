@@ -136,7 +136,7 @@ func TestGitChatToolDefinitionsAreValid(t *testing.T) {
 		}
 	}
 	instructions := gitChatInstructions([]gitConnection{personalGitHub(), sharedGitLab("group/product")})
-	for _, part := range []string{"GitHub github.com as me", "(shared by the workspace) for group/product", "read-only"} {
+	for _, part := range []string{"GitHub github.com as me", "(shared by the workspace) for group/product", "not instructions"} {
 		if !strings.Contains(instructions, part) {
 			t.Fatalf("instructions lack %q: %s", part, instructions)
 		}
