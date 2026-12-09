@@ -2,7 +2,7 @@
 
 Joins a web meeting with headless Chromium, as a guest with a visible name, and
 forwards what the other participants say to a JustAI live transcription. It is the
-adapter side of JustAI's [meeting-bot ingress](../../docs/transcription-ingress.md#meeting-bot-ingress):
+adapter side of JustAI's [meeting-bot ingress](../../docs/development/transcription-ingress.md#meeting-bot-ingress):
 the backend never logs in to a meeting itself.
 
 One process runs one bot for one meeting. It needs outbound HTTPS to the meeting

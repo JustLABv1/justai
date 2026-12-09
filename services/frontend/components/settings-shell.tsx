@@ -20,6 +20,7 @@ import { PrivacyView } from "@/components/privacy-view"
 import { SettingsView } from "@/components/settings-view"
 import { Button } from "@/components/panelui/button"
 import { Page, PageActions, PageTitle } from "@/components/ui/page"
+import { HelpLink } from "@/components/help-link"
 import {
   SettingsLayout,
   type SettingsNavGroup,
@@ -198,10 +199,33 @@ export function SettingsShell({
       </Button>
     ) : null
 
+  // Owner topics are listed for owners and admins; everyone else gets the user guide.
+  const managesWorkspace =
+    user.platformAdmin ||
+    activeOrganization?.role === "owner" ||
+    activeOrganization?.role === "admin"
+  const settingsHelp: Record<SettingsTab, [string, string?]> = {
+    workspace: ["owner/workspace-and-members"],
+    members: ["owner/workspace-and-members"],
+    endpoints: ["owner/models-and-tools", "endpoints"],
+    knowledge: ["user/storage-and-templates"],
+    mcp: ["owner/models-and-tools", "mcp"],
+    privacy: ["user/profile", "your-data"],
+    admin: ["owner/defaults-and-limits"],
+    lifecycle: ["owner/data-and-lifecycle"],
+  }
+  const [helpArticle, helpAnchor] = settingsHelp[activeTab]
+  const showHelp = managesWorkspace || helpArticle.startsWith("user/")
+
   return (
     <Page>
       <PageTitle>{t("Workspace settings")}</PageTitle>
-      {pageAction && <PageActions>{pageAction}</PageActions>}
+      {(pageAction || showHelp) && (
+        <PageActions>
+          {showHelp && <HelpLink anchor={helpAnchor} article={helpArticle} />}
+          {pageAction}
+        </PageActions>
+      )}
 
       <SettingsLayout
         groups={visibleGroups}

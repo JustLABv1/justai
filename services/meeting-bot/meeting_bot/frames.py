@@ -1,4 +1,4 @@
-"""Audio framing of JustAI's capture stream (see docs/transcription-ingress.md).
+"""Audio framing of JustAI's capture stream (see docs/development/transcription-ingress.md).
 
 A frame is little-endian: version (1 byte), capture time in Unix milliseconds
 (8 bytes), sequence number (4 bytes), sample rate (4 bytes), then mono PCM16. An

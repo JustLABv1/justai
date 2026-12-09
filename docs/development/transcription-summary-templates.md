@@ -1,17 +1,17 @@
-# Team templates for transcription summaries
+# Summary team templates: internals
 
-In **Create summary**, choose **Team template → New template**. Start with the
-plenary debate, customer conversation, project meeting, or interview example,
-or write a template in ordinary language. Save it for the team. The last chosen
-template is remembered for the current user and organization when starting new
-summaries. Each organization has a separate catalog.
+How to choose, edit and share summary templates is covered in the in-app help
+(*Using JustAI → Transcripts → Team templates* and *Managing a workspace →
+Defaults and limits*). This page documents how the rules are applied.
 
-A template contains the summary focus, content exclusion rules, and download
-defaults. Changing the fields below the picker changes only this transcription;
-editing the shared template requires an explicit **Save for team**. Any member
-can create templates. Creators and organization owners/admins can edit or delete
-them; other members can make a copy. Shared edits use a revision check to avoid
-silently overwriting concurrent changes.
+Each organization has its own catalog. A template contains the summary focus,
+content exclusion rules and download defaults. Any member can create templates;
+creators and organization owners/admins can edit or delete them, other members
+can copy them. Shared edits use a revision check so concurrent changes are not
+silently overwritten. The last chosen template is remembered per user and
+organization.
+
+## Exclusion rules
 
 For plenary debates, the provided rules exclude purely organizational openings,
 closing remarks, greetings, speaking-time announcements, and floor handovers.
@@ -41,10 +41,10 @@ opens an editable template draft, and requires explicit saving. No shared change
 is made while proposing a rule. Personal export preferences remain separate from
 team content rules and can override template download defaults.
 
-Migrations `062` and `063` add the required persistence. Focused checks:
+## Tests
 
-- Backend: `go test ./server -run 'TestTranscript|TestSummary' -count=1`
-- Frontend: `pnpm typecheck`, targeted ESLint, and `pnpm test`
+- Backend (in `services/backend`): `go test ./server -run 'TestTranscript|TestSummary' -count=1`
+- Frontend (in `services/frontend`): `pnpm typecheck`, targeted ESLint, and `pnpm test`
 
 The backend tests include a simulated AI endpoint for the full classify → filter
 → summarize flow, restorations, tenant isolation, edit permissions, and audited

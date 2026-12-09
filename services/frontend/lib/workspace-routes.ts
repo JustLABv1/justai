@@ -15,6 +15,7 @@ const validViews: ViewId[] = [
   "settings",
   "admin",
   "profile",
+  "help",
 ]
 
 type QueryLike = {
@@ -162,6 +163,11 @@ export function workspacePath(
 
   if (view === "memory") return "/knowledge?type=memory"
 
+  // The help article rides in `conversationId`, like the knowledge item does.
+  if (view === "help") {
+    return conversationId ? `/help/${conversationId}` : "/help"
+  }
+
   return `/${view}`
 }
 
@@ -264,6 +270,23 @@ export function parseWorkspaceRoute(
       sessionId: null,
       settingsTab: "workspace",
       adminTab: parseAdminTab(searchParams.get("tab")),
+      agentTab: "agents",
+    }
+  }
+
+  // `/help/<section>/<article>` opens one help article; `/help` the index.
+  if (section === "help") {
+    const article = segments
+      .slice(1, 3)
+      .map((segment) => decodeSegment(segment))
+      .join("/")
+    return {
+      view: "help",
+      conversationId: null,
+      sessionId: null,
+      targetId: article || null,
+      settingsTab: "workspace",
+      adminTab: "overview",
       agentTab: "agents",
     }
   }
@@ -468,6 +491,8 @@ export function isKnownWorkspaceRoute(pathname: string) {
   ]
   return (
     segments.length === 1 ||
-    (segments.length === 2 && takesId.includes(section))
+    (segments.length === 2 && takesId.includes(section)) ||
+    // A help article: /help/<section>/<article>.
+    (segments.length === 3 && section === "help")
   )
 }

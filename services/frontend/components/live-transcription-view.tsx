@@ -2627,6 +2627,9 @@ export function LiveTranscriptionView({
         <TranscriptionCreationFlow
           title={t("New live session")}
           description={t("Choose an audio source and how it is processed.")}
+          actions={
+            <HelpLink anchor="new-session" article="user/live-transcription" />
+          }
           steps={wizardSteps}
           step={Math.min(createStep, lastWizardStep)}
           onStepChange={(step) => {
@@ -3820,3 +3823,4 @@ function WorkspaceTopics({
     />
   )
 }
+import { HelpLink } from "@/components/help-link"

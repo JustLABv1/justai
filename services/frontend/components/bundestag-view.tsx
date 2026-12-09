@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation"
 import { useEffect, useState } from "react"
 
 import { ProtocolBrowser } from "@/components/bundestag-protocol-import"
+import { HelpLink } from "@/components/help-link"
 import { useTranslations } from "@/components/locale-provider"
 import { Button } from "@/components/panelui/button"
 import { Card } from "@/components/panelui/card"
@@ -50,6 +51,7 @@ export function BundestagView({ ownerId }: { ownerId: string }) {
       <SectionHeading
         actions={
           <div className="flex flex-wrap items-center gap-2">
+            <HelpLink article="user/bundestag" />
             <TopicSubscriptionsButton />
             <Button render={<Link href={recordSittingPath} />}>
               <Mic data-icon="inline-start" /> {t("Record a sitting")}

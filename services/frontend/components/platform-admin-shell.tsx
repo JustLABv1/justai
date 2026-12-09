@@ -54,6 +54,7 @@ import { PlatformAnnouncementsView } from "@/components/platform-announcements-v
 import { PlatformAuthenticationView } from "@/components/platform-authentication-view"
 import { PlatformEmailView } from "@/components/platform-email-view"
 import { Page, PageActions, PageTitle } from "@/components/ui/page"
+import { HelpLink } from "@/components/help-link"
 import {
   SettingsLayout,
   type SettingsNavGroup,
@@ -200,6 +201,23 @@ const emptySettings: PlatformSettings = {
   maintenanceEnabled: false,
   maintenanceTitle: "",
   maintenanceLinks: [],
+}
+
+/** The help article about each page of the platform admin. */
+const adminHelp: Record<AdminTab, string> = {
+  overview: "admin/overview",
+  users: "admin/users-and-workspaces",
+  workspaces: "admin/users-and-workspaces",
+  endpoints: "admin/models-and-integrations",
+  mcp: "admin/models-and-integrations",
+  controls: "admin/platform-controls",
+  authentication: "admin/sign-in-and-email",
+  email: "admin/sign-in-and-email",
+  announcements: "admin/platform-controls",
+  health: "admin/monitoring-and-backup",
+  analytics: "admin/monitoring-and-backup",
+  audit: "admin/monitoring-and-backup",
+  backup: "admin/monitoring-and-backup",
 }
 
 export function PlatformAdminShell({
@@ -540,6 +558,7 @@ export function PlatformAdminShell({
     <Page>
       <PageTitle>{t("Platform administration")}</PageTitle>
       <PageActions>
+        <HelpLink article={adminHelp[activeTab]} />
         {pageAction}
         <PanelButton
           aria-label={t("Refresh admin data")}

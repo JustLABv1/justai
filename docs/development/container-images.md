@@ -6,8 +6,7 @@ JustAI follows the JustScan/JustCD multi-stage pattern:
   Next.js standalone output enter a clean Alpine 3.24 runtime. No npm, Yarn or
   Node headers are inherited.
 - Backend: official Go 1.27.3 builder, CGO disabled, trimmed and stripped binary.
-  Stable Alpine carries the required PDF/Python runtime. pypdf 6.21.4 includes
-  the fixes missing from the previous 6.19.0 pin.
+  Stable Alpine carries the required PDF/Python runtime, with a pinned pypdf.
 - Combined: the same Alpine/musl runtime for Node, Python and Poppler; no mixed
   Debian/glibc Poppler libraries. Tini manages child processes.
 - Pyannote: official CPython 3.14.9 Debian builder for manylinux CPU wheels.
@@ -24,8 +23,8 @@ JustAI follows the JustScan/JustCD multi-stage pattern:
   `/usr/local/lib`, which the dynamic linker searches first through
   `LD_LIBRARY_PATH` in both the preparation stage and the scratch image.
   `prepare_runtime.py` fails if CPython still resolves Debian's libssl/libcrypto,
-  so the libssl3t64 files and its dpkg record are no longer
-  shipped. Scanners therefore do not report this OpenSSL version. Remove the
+  so the libssl3t64 files and its dpkg record are not shipped, and scanners do
+  not report that OpenSSL version. Remove the
   stage and the patch once Debian ships a fixed libssl3t64 or OpenSSL 3.5.10 is
   released.
 - Pyannote SQLite: Debian trixie's libsqlite3-0 3.46.1 is affected by
@@ -34,9 +33,9 @@ JustAI follows the JustScan/JustCD multi-stage pattern:
   time, so `_sqlite3` cannot be removed. The `sqlite-builder` stage builds the
   SHA3-256-verified upstream SQLite 3.54.1 amalgamation with Debian's feature
   set (FTS3/4/5, R*Tree, session, dbstat, column metadata) and installs it the
-  same way as OpenSSL. libsqlite3-0 is therefore no longer shipped or reported
+  same way as OpenSSL. libsqlite3-0 is therefore not shipped or reported
   by scanners. Bump `SQLITE_VERSION` for upstream SQLite security releases.
-- FFmpeg: unchanged source-verified static 9.0.1/OpenSSL 3.5.9 artifact; CI passes
+- FFmpeg: source-verified static 9.0.1/OpenSSL 3.5.9 artifact; CI passes
   its digest-pinned image through the named `ffmpeg-builder` build context.
 - Code runner: official CPython 3.13 slim image with pandas, numpy and
   matplotlib for the `run_code` chat tool. pip, setuptools and wheel are removed
@@ -53,40 +52,20 @@ All images run as non-root. Keep APK/selected dpkg records and Python wheel
 metadata so scanners can identify the actual runtime components. Package removal
 must remove the actual files; metadata must not be removed to hide findings.
 
-## Local verification (2026-10-26)
+## Scanning policy
 
-Built with Podman on Linux arm64. The unchanged static FFmpeg 9.0.1 artifact was
-reused from a local image after checking its version. Full source FFmpeg builds
-and amd64 runtime execution were not repeated for this migration.
+PR image checks scan every application image and reject High/Critical
+findings, including unfixed ones. No vulnerability ignore list or
+`--ignore-unfixed` is used. CVE results are time- and architecture-dependent;
+repeat scans on release images and on both deployment architectures (amd64 and
+arm64).
 
-Trivy 0.76.1 with the current database scanned the exported final images,
-including OS packages, Go modules, Python packages and Next.js dependencies:
+The Pyannote image's optional torchcodec warning is expected: the service uses its
+own bounded FFmpeg decoding path.
 
-- Frontend (~220 MB uncompressed): no findings.
-- Backend (~209 MB): one UNKNOWN advisory, GO-2026-5932, for the deprecated
-  `golang.org/x/crypto/openpgp` package. No High/Critical/Medium/Low findings.
-- Combined (~476 MB): the same UNKNOWN Go advisory; no other findings.
-- Pyannote (~1.53 GB, including CPU PyTorch): 24 Medium and 11 Low findings,
-  no High/Critical. The OS findings have no fixed Debian package version in this
-  scan. One Low PyTorch finding, CVE-2025-3000, lists 2.13.0 as fixed; this
-  migration retains the existing matched torch/torchaudio 2.11.0 pair.
+## Tests
 
-The Pyannote filesystem contains 16 OS package records rather than the 88 in the
-initial Python slim runtime. Scans successfully detect Debian and those packages.
-No vulnerability ignore list or `--ignore-unfixed` was used.
-
-Validation passed: seven document-template tests, twelve Pyannote audio/lifecycle
-tests, Next.js HTTP startup, native Sharp processing, Node/OpenSSL checks,
-Poppler/FFmpeg execution, Python imports, TLS trust roots, timezone/UUID support,
-and absence of shell/package managers in Pyannote. Tests do not download models
-or perform real speaker inference. Pyannote's existing optional torchcodec warning
-remains; the service uses its own bounded FFmpeg decoding path.
-
-PR image checks now scan all four application images and reject High/Critical
-findings, including unfixed ones. CVE results are time- and architecture-dependent;
-repeat scans on release images and both deployment architectures.
-
-## Repeat locally with Docker
+Scan the images locally with Docker:
 
 ```sh
 docker build -t justai-frontend:check services/frontend

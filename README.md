@@ -9,6 +9,19 @@
 
 JustAI is the JustLAB workspace for routing chat, transcription, retrieval, and MCP tools through one local-first surface.
 
+## Documentation
+
+The user handbook is part of the app: open **Help** in the left bar (`/help`).
+It is available in German and English and shows sections by role – users,
+workspace owners and platform admins – including the Bundestag module. Articles
+are Markdown files in
+[`services/frontend/public/help-content`](services/frontend/public/help-content),
+registered in
+[`services/frontend/lib/help-articles.ts`](services/frontend/lib/help-articles.ts).
+Installation and operations guides for administrators are in
+[`docs/guide`](docs/guide/README.md), internals for developers in
+[`docs/development`](docs/README.md#development--internals-and-maintenance).
+
 ## First-run setup
 
 On a new installation, the sign-in page asks for the first administrator account.
@@ -140,8 +153,8 @@ connection; size PostgreSQL's `max_connections` for the maximum replica count.
 - Provider keys and MCP credentials are encrypted and stay in the Go backend.
 - Chat, voice, and transcription stream server events over resumable SSE. Voice and transcription send sequenced controls and numbered, retry-safe audio batches through HTTP uploads protected by separate short-lived upload tokens. Current clients send `X-Audio-Batch-Sequence`; the server accepts each numbered batch once per stream and bounds queued audio for backpressure. Unnumbered uploads from older clients remain accepted during rollout.
 - Live transcription accepts browser microphone/tab audio, encrypted HLS/HTTP/RTMP-style sources with FFmpeg reconnects, and scoped meeting-bot ingress tokens. Browser tab capture is the supported path for YouTube or TV livestream audio; platform-specific Zoom, Google Meet, and Teams adapters remain separately deployed because they require third-party credentials and consent. A headless browser bot for meetings that guests join in a browser (built for the Cisco Meeting Server web app) lives in `services/meeting-bot`.
-- Video uploads can optionally read printed speaker name captions automatically after speaker separation with a vision endpoint, retain reviewable image evidence, and apply consistent matches to diarized labels. See [speaker video captions](docs/speaker-video-captions.md) for setup, limits, and deployment.
-- Platform administrators can download a complete instance backup and restore it from **Administration → Backup**. See [backup and restore](docs/backup-restore.md).
+- Video uploads can optionally read printed speaker name captions automatically after speaker separation with a vision endpoint, retain reviewable image evidence, and apply consistent matches to diarized labels. See [speaker video captions](docs/development/speaker-video-captions.md) for setup, limits, and deployment.
+- Platform administrators can download a complete instance backup and restore it from **Platform admin → Backup**. See [backup and restore](docs/guide/backup-restore.md).
 - RAG sources are scoped to an organization or user. URL ingestion blocks private and loopback targets by default.
 - MCP uses outbound remote HTTP transports only. Tool names are allowlisted, tool calls require explicit approval by default, and only explicitly annotated read-only/non-destructive calls on trusted servers can run automatically. OAuth uses a backend-generated PKCE flow.
 - MCP servers can be marked “Available automatically.” Chat and voice then rank the cached catalog against the current request and expose at most eight relevant tools without attaching the server to the conversation. Automatically surfaced calls always require explicit approval.

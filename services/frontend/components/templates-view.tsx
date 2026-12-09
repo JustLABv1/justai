@@ -2,6 +2,7 @@
 import { Mascot } from "@/components/mascot"
 import { ToastFeedback } from "@/components/toast-feedback"
 
+import { HelpLink } from "@/components/help-link"
 import { useTranslations } from "@/components/locale-provider"
 import { useCallback, useEffect, useRef, useState } from "react"
 import {
@@ -190,6 +191,7 @@ export function TemplatesView() {
           </PageDescription>
         </PageHeading>
         <PageActions>
+          <HelpLink article="user/storage-and-templates" />
           <Button disabled={busy} onClick={() => void open()}>
             <Plus data-icon="inline-start" />
             {t("Add template")}

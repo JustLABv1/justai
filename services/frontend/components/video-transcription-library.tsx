@@ -20,6 +20,7 @@ import {
   Search,
   Upload,
 } from "lucide-react"
+import { HelpLink } from "@/components/help-link"
 import { useTranslations } from "@/components/locale-provider"
 import { Alert } from "@/components/panelui/alert"
 import { Badge, type BadgeProps } from "@/components/panelui/badge"
@@ -274,6 +275,13 @@ export function VideoTranscriptionLibrary({
         <SectionHeading
           actions={
             <div className="flex flex-wrap items-center gap-2">
+              <HelpLink
+                article={
+                  kind === "live"
+                    ? "user/live-transcription"
+                    : "user/video-transcription"
+                }
+              />
               <Button onClick={onCreate}>
                 {kind === "live" ? (
                   <Mic data-icon="inline-start" />

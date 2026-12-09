@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import Link from "next/link"
 import { workspaceBreadcrumbs } from "@/lib/workspace-breadcrumbs"
+import { HelpView } from "@/components/help-view"
 import type { WorkspaceRoute } from "@/lib/workspace-routes"
 import { Home, Info } from "lucide-react"
 import { ChatView } from "@/components/chat-view"
@@ -1516,6 +1517,16 @@ export function Workspace({
               ))}
             {activeView === "templates" && (
               <TemplatesView key={activeOrganization?.id} />
+            )}
+            {activeView === "help" && (
+              <HelpView
+                articleId={route.targetId ?? null}
+                audience={{
+                  workspaceRole: activeOrganization?.role,
+                  platformAdmin: Boolean(user?.platformAdmin),
+                  bundestagEnabled,
+                }}
+              />
             )}
             {activeView === "knowledge" &&
               (disabledFeatures.knowledge ? (

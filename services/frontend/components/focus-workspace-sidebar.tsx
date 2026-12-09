@@ -27,6 +27,7 @@ import {
   Search01Icon,
   Settings02Icon,
   Shield01Icon,
+  HelpCircleIcon,
 } from "@hugeicons/core-free-icons"
 
 type SidebarIcon = ComponentType<SVGProps<SVGSVGElement>>
@@ -55,6 +56,7 @@ const MessageSquare = sidebarIcon(BubbleChatIcon)
 const Search = sidebarIcon(Search01Icon)
 const Settings2 = sidebarIcon(Settings02Icon)
 const ShieldCheck = sidebarIcon(Shield01Icon)
+const CircleHelp = sidebarIcon(HelpCircleIcon)
 
 import { BrandMark } from "@/components/brand-mark"
 import { AssistantThreadList } from "@/components/assistant-ui/thread-list"
@@ -695,6 +697,16 @@ export function FocusWorkspaceSidebar({
               }}
             >
               {t("Workspace settings")}
+            </NavRail.Item>
+            <NavRail.Item
+              icon={<CircleHelp />}
+              active={activeView === "help"}
+              onClick={() => {
+                setOpenMobile(false)
+                onNavigate("help")
+              }}
+            >
+              {t("Help")}
             </NavRail.Item>
             {user.platformAdmin && (
               <NavRail.Item
