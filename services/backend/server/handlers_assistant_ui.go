@@ -523,6 +523,8 @@ func (a *App) assistantUIChat(c *gin.Context) {
 	writer.Header().Set("x-resumable-stream-id", streamID.String())
 	writer.WriteHeader(http.StatusOK)
 	flusher, _ := writer.(http.Flusher)
+	// Keep the connection busy while the model reads a long prompt; finishStream stops it.
+	keepAlive := startSSEKeepAlive(writer, flusher, sseKeepAliveInterval)
 	start := time.Now()
 	var firstTokenAt time.Time
 	streamChunkCount := 0
@@ -557,6 +559,8 @@ func (a *App) assistantUIChat(c *gin.Context) {
 			runStatus = "error"
 			return persistErr
 		}
+		keepAlive.mu.Lock()
+		defer keepAlive.mu.Unlock()
 		if _, writeErr := fmt.Fprintf(writer, "data: %s\n\n", payload); writeErr != nil {
 			return writeErr
 		}
@@ -566,6 +570,7 @@ func (a *App) assistantUIChat(c *gin.Context) {
 		return nil
 	}
 	finishStream := func() {
+		keepAlive.Stop()
 		streamStatus := runStatus
 		if requestContext := c.Request.Context(); requestContext.Err() != nil {
 			streamStatus = "cancelled"

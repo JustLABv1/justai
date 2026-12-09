@@ -14,6 +14,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
+	"github.com/lib/pq"
 
 	"justai-backend/models"
 	"justai-backend/provider"
@@ -42,10 +43,12 @@ const (
 var topicAICue = regexp.MustCompile(`(?i)\b(rufe|kommen|einzelpl|tagesordnung|zusatzpunkt|bundesministerium|geschäftsbereich|aussprache|abstimmung|beschlussempfehlung|drucksache|berichterstatt|eröffne|schließe)`)
 
 type topicAIItem struct {
-	ID     uuid.UUID
-	Label  string
-	Title  string
-	Starts *time.Time
+	ID      uuid.UUID
+	Kind    string
+	Numbers []int
+	Label   string
+	Title   string
+	Starts  *time.Time
 }
 
 type topicAILine struct {
@@ -192,7 +195,9 @@ func (m *TranscriptionManager) proposeTopicBoundary(ctx context.Context, topicID
 		return nil
 	}
 	lines = window
-	at := lines[callStartLine(lines, answer.Line-1)].StartMs
+	first := callStartLine(lines, answer.Line-1)
+	answer.Item = checkedBoundaryItem(lines, first, answer.Line-1, following, answer.Item)
+	at := lines[first].StartMs
 	if at <= from || at <= *topic.StartedOffsetMs {
 		return nil
 	}
@@ -234,9 +239,29 @@ func callStartLine(lines []topicAILine, i int) int {
 	return i
 }
 
+// checkedBoundaryItem keeps the model's choice of item unless the call itself names
+// another one by number. A small model can find the right line and still pick the wrong
+// item ("Wir kommen jetzt zum Tagesordnungspunkt. 3 a bis 3 d" taken for ZP 2).
+func checkedBoundaryItem(lines []topicAILine, first, chosen int, following []topicAIItem, item int) int {
+	var call strings.Builder
+	for i := first; i <= min(len(lines)-1, chosen+1); i++ {
+		call.WriteString(lines[i].Text)
+		call.WriteString(" ")
+	}
+	refs := make([]topicRef, len(following))
+	for i, f := range following {
+		refs[i] = topicRef{ID: f.ID, Kind: f.Kind, Numbers: f.Numbers, Title: f.Title, Status: "planned"}
+	}
+	if idx := detectTopicAnnouncement(call.String(), refs); idx >= 0 && idx+1 != item {
+		slog.Info("corrected the item of a topic boundary proposal", "modelItem", item, "calledItem", idx+1)
+		return idx + 1
+	}
+	return item
+}
+
 // followingTopics are the next planned items after the topic, in agenda order.
 func (m *TranscriptionManager) followingTopics(ctx context.Context, topic models.TranscriptionTopic) ([]topicAIItem, error) {
-	rows, err := m.DB.QueryContext(ctx, `SELECT id, label, title, planned_start_at FROM transcription_topics
+	rows, err := m.DB.QueryContext(ctx, `SELECT id, kind, numbers, label, title, planned_start_at FROM transcription_topics
 		WHERE session_id = $1 AND status = 'planned' AND sort_order > $2 AND (source_id IS NULL OR $3::uuid IS NULL OR source_id = $3)
 		ORDER BY sort_order LIMIT $4`, topic.SessionID, topic.Order, topic.SourceID, topicAIFollowing)
 	if err != nil {
@@ -247,8 +272,12 @@ func (m *TranscriptionManager) followingTopics(ctx context.Context, topic models
 	for rows.Next() {
 		var item topicAIItem
 		var starts sql.NullTime
-		if err := rows.Scan(&item.ID, &item.Label, &item.Title, &starts); err != nil {
+		var numbers pq.Int64Array
+		if err := rows.Scan(&item.ID, &item.Kind, &numbers, &item.Label, &item.Title, &starts); err != nil {
 			return nil, err
+		}
+		for _, n := range numbers {
+			item.Numbers = append(item.Numbers, int(n))
 		}
 		if starts.Valid {
 			item.Starts = &starts.Time
