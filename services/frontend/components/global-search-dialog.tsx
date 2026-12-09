@@ -6,11 +6,12 @@ import {
 } from "@/components/locale-provider"
 import { useCallback, useEffect, useMemo, useState } from "react"
 import {
-  Bot,
   BookOpenText,
+  Bot,
   Cpu,
   FileVideo,
   FolderKanban,
+  GitBranch,
   Headphones,
   Landmark,
   MessageSquare,
@@ -174,6 +175,24 @@ const navigationItemsMessages: NavigationItem[] = [
     view: "settings",
     settingsTab: "mcp",
     feature: "mcp",
+  },
+  {
+    id: "git",
+    label: "Git repositories",
+    hint: "Connect GitHub and GitLab for the chat",
+    keywords: [
+      "git",
+      "github",
+      "gitlab",
+      "repository",
+      "repositories",
+      "issues",
+      "pull requests",
+      "integrations",
+    ],
+    icon: GitBranch,
+    view: "settings",
+    settingsTab: "git",
   },
   {
     id: "members",

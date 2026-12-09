@@ -11,10 +11,12 @@ export function ComposerMention({ directiveType, label }: DirectiveChipProps) {
         "inline rounded-md px-1.5 py-0.5 font-medium",
         directiveType === "mcp"
           ? "bg-blue-500/10 text-blue-700 dark:bg-blue-400/15 dark:text-blue-300"
-          : "bg-muted text-foreground"
+          : directiveType === "git"
+            ? "bg-emerald-500/10 text-emerald-700 dark:bg-emerald-400/15 dark:text-emerald-300"
+            : "bg-muted text-foreground"
       )}
     >
-      {directiveType === "mcp" ? "@" : "/"}
+      {directiveType === "mcp" || directiveType === "git" ? "@" : "/"}
       {label}
     </span>
   )

@@ -42,6 +42,7 @@ export function parseJustAIAction(value: unknown) {
       "workspace",
       "endpoints",
       "mcp",
+      "git",
       "members",
       "privacy",
       "lifecycle",

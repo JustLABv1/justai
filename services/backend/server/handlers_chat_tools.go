@@ -81,7 +81,7 @@ func assistantBuiltInToolDiscovery() voiceToolDiscovery {
 }
 
 func isAssistantBuiltInToolName(name string) bool {
-	if isTemplateTool(name) || isAttachmentReadTool(name) || isReminderTool(name) || isTranscriptionEditTool(name) || isBundestagChatTool(name) {
+	if isTemplateTool(name) || isAttachmentReadTool(name) || isReminderTool(name) || isTranscriptionEditTool(name) || isBundestagChatTool(name) || isGitChatTool(name) {
 		return true
 	}
 	switch name {
@@ -118,6 +118,13 @@ func (a *App) executeBuiltInChatTool(ctx context.Context, userID, organizationID
 	}
 	if isBundestagChatTool(toolName) {
 		return a.bundestagChatTool(ctx, userID, organizationID, toolName, arguments)
+	}
+	if isGitWriteTool(toolName) {
+		// Changes run only from an approved request (resumeGitWriteApproval).
+		return nil, fmt.Errorf("%s changes a repository and needs the user's approval in the chat", toolName)
+	}
+	if isGitChatTool(toolName) {
+		return a.gitChatTool(ctx, userID, organizationID, toolName, arguments)
 	}
 	if isTemplateTool(toolName) {
 		result, artifact, err := a.templateTool(ctx, userID, organizationID, toolName, arguments)
@@ -346,7 +353,7 @@ func parseAssistantBuiltinAction(raw string) (string, map[string]any, bool) {
 	action := strings.ToLower(strings.TrimSpace(envelope.Action))
 	toolName := ""
 	switch {
-	case action == "get_justai_help", action == "list_justai_tools", action == "navigate_justai", action == "start_live_transcription", action == "start_video_transcription", action == "get_transcription", isReminderTool(action), isTranscriptionEditTool(action), isBundestagChatTool(action):
+	case action == "get_justai_help", action == "list_justai_tools", action == "navigate_justai", action == "start_live_transcription", action == "start_video_transcription", action == "get_transcription", isReminderTool(action), isTranscriptionEditTool(action), isBundestagChatTool(action), isGitChatTool(action) && !isGitWriteTool(action):
 		toolName = action
 	case strings.Contains(action, "dalle.text2im"), strings.Contains(action, "image_generation"), strings.Contains(action, "generate_image"):
 		toolName = "generate_image"

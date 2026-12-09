@@ -19,6 +19,7 @@ import {
   type ReactNode,
 } from "react"
 import { createPortal } from "react-dom"
+import { useRouter } from "next/navigation"
 import {
   ArrowUp,
   Bot,
@@ -28,6 +29,7 @@ import {
   ChevronDown,
   Copy,
   FileText,
+  GitBranch,
   History,
   Pencil,
   Gauge,
@@ -93,7 +95,10 @@ import {
 } from "@/components/assistant-ui/mcp-approval-context"
 import { createJustAIVoiceAdapter } from "@/components/assistant-ui/voice-adapter"
 import { BrandMark } from "@/components/brand-mark"
-import { ThinkingOrbs, type ThinkingOrbsState } from "@/components/panelui/thinking-orbs"
+import {
+  ThinkingOrbs,
+  type ThinkingOrbsState,
+} from "@/components/panelui/thinking-orbs"
 import { ChatBrandMark } from "@/components/chat-brand-mark"
 import { EndpointBadge } from "@/components/endpoint-badge"
 import { ProviderLogo } from "@/components/provider-logo"
@@ -135,6 +140,15 @@ import { AuroraBackdrop } from "@/components/aurora-backdrop"
 import { ComposerWeather } from "@/components/composer-weather"
 import { cn } from "@/lib/utils"
 import { chatContextLabel } from "@/lib/chat-context"
+import { workspacePath } from "@/lib/workspace-routes"
+
+type GitMentionRepository = {
+  name: string
+  host: string
+  url: string
+  private?: boolean
+  sharedBy?: string
+}
 
 type EnsureConversationOptions = {
   activate?: boolean
@@ -1199,7 +1213,7 @@ function ContextDisplay({
     >
       {items.map((item) => (
         <Prompt.ContextItem
-          className="max-w-full rounded-md bg-muted px-2 py-1 text-xs text-muted-foreground [&>svg]:size-3.5 [&>svg]:shrink-0 [&_button_svg]:size-3 sm:max-w-64"
+          className="max-w-full rounded-md bg-muted px-2 py-1 text-xs text-muted-foreground sm:max-w-64 [&_button_svg]:size-3 [&>svg]:size-3.5 [&>svg]:shrink-0"
           key={item.id}
           title={`${item.label} · ${item.detail}`}
         >
@@ -1490,13 +1504,19 @@ function ChatResponseActivity({ isLatest }: { isLatest: boolean }) {
     return undefined
   })
   const activity = useMemo((): { state: ThinkingOrbsState; label: string } => {
-    const parts = latestAssistantMessage?.status.type === "running"
-      ? latestAssistantMessage.parts
-      : []
+    const parts =
+      latestAssistantMessage?.status.type === "running"
+        ? latestAssistantMessage.parts
+        : []
     // Completed tools must not mask the next phase of the answer.
-    const pendingTool = [...parts].reverse().find(
-      (part) => part.type === "tool-call" && part.status.type !== "complete" && part.status.type !== "incomplete"
-    )
+    const pendingTool = [...parts]
+      .reverse()
+      .find(
+        (part) =>
+          part.type === "tool-call" &&
+          part.status.type !== "complete" &&
+          part.status.type !== "incomplete"
+      )
     if (pendingTool?.type === "tool-call") {
       if (pendingTool.status.type === "requires-action") {
         return { state: "waiting", label: t("Approval required") }
@@ -1507,17 +1527,24 @@ function ChatResponseActivity({ isLatest }: { isLatest: boolean }) {
       if (["generate_image", "edit_image"].includes(pendingTool.toolName)) {
         return { state: "solving", label: t("Creating image") }
       }
-      if (["create_pdf", "create_file", "fill_template"].includes(pendingTool.toolName)) {
+      if (
+        ["create_pdf", "create_file", "fill_template"].includes(
+          pendingTool.toolName
+        )
+      ) {
         return { state: "writing", label: t("Creating file") }
       }
       if (pendingTool.toolName === "run_code") {
         return { state: "solving", label: t("Running code") }
       }
-      return { state: "thinking", label: `Using ${pendingTool.toolName.replaceAll("_", " ")}` }
+      return {
+        state: "thinking",
+        label: `Using ${pendingTool.toolName.replaceAll("_", " ")}`,
+      }
     }
-    const lastPart = [...parts].reverse().find(
-      (part) => part.type === "text" || part.type === "reasoning"
-    )
+    const lastPart = [...parts]
+      .reverse()
+      .find((part) => part.type === "text" || part.type === "reasoning")
     if (lastPart?.type === "text" && lastPart.text.trim()) {
       return { state: "writing", label: t("Writing answer") }
     }
@@ -1528,7 +1555,12 @@ function ChatResponseActivity({ isLatest }: { isLatest: boolean }) {
 
   return (
     <div className="py-1">
-      <ThinkingOrbs state={activity.state} size={26} label={activity.label} aria-atomic="true">
+      <ThinkingOrbs
+        state={activity.state}
+        size={26}
+        label={activity.label}
+        aria-atomic="true"
+      >
         <ThinkingOrbs.Label>{activity.label}</ThinkingOrbs.Label>
       </ThinkingOrbs>
     </div>
@@ -2032,15 +2064,37 @@ export function ModelEndpointPicker({
           value: `${item.id}${ENDPOINT_MODEL_SEPARATOR}${model.id}`,
           label: model.name || model.id,
           provider: item.id,
-          description: model.ownedBy === "litellm"
-            ? `LiteLLM · ${item.name}`
-            : item.name,
+          description:
+            model.ownedBy === "litellm" ? `LiteLLM · ${item.name}` : item.name,
           contextWindow: model.contextWindow,
           details: [
-            ...(model.upstreamModel ? [{ label: t("Upstream model"), value: model.upstreamModel }] : []),
-            ...(model.maxOutputTokens ? [{ label: t("Max. output"), value: `${model.maxOutputTokens.toLocaleString()} ${t("tokens")}` }] : []),
-            ...(model.inputCostPerToken != null ? [{ label: t("Input / 1M tokens"), value: `$${(model.inputCostPerToken * 1_000_000).toLocaleString(undefined, { maximumFractionDigits: 4 })}` }] : []),
-            ...(model.outputCostPerToken != null ? [{ label: t("Output / 1M tokens"), value: `$${(model.outputCostPerToken * 1_000_000).toLocaleString(undefined, { maximumFractionDigits: 4 })}` }] : []),
+            ...(model.upstreamModel
+              ? [{ label: t("Upstream model"), value: model.upstreamModel }]
+              : []),
+            ...(model.maxOutputTokens
+              ? [
+                  {
+                    label: t("Max. output"),
+                    value: `${model.maxOutputTokens.toLocaleString()} ${t("tokens")}`,
+                  },
+                ]
+              : []),
+            ...(model.inputCostPerToken != null
+              ? [
+                  {
+                    label: t("Input / 1M tokens"),
+                    value: `$${(model.inputCostPerToken * 1_000_000).toLocaleString(undefined, { maximumFractionDigits: 4 })}`,
+                  },
+                ]
+              : []),
+            ...(model.outputCostPerToken != null
+              ? [
+                  {
+                    label: t("Output / 1M tokens"),
+                    value: `$${(model.outputCostPerToken * 1_000_000).toLocaleString(undefined, { maximumFractionDigits: 4 })}`,
+                  },
+                ]
+              : []),
           ],
           tags: [
             ...(model.supportsVision ? [t("Vision")] : []),
@@ -2552,6 +2606,49 @@ function Composer({
     if (deepContext) onDeepContextChange(false)
   }, [deepContext, onDeepContextChange])
 
+  // Repositories the chat can read through Git connections, for "@". They are
+  // loaded the first time "@" is typed.
+  const router = useRouter()
+  const [gitRepositories, setGitRepositories] = useState<{
+    connected: boolean
+    repositories: GitMentionRepository[]
+  } | null>(null)
+  const gitRequested = useRef(false)
+  const mentionOpen = composerText.startsWith("@")
+  useEffect(() => {
+    if (!mentionOpen || gitRequested.current) return
+    gitRequested.current = true
+    void api
+      .get<{ connected: boolean; repositories: GitMentionRepository[] }>(
+        "/api/v1/git/repositories"
+      )
+      .then(setGitRepositories)
+      .catch(() => {
+        // Without Git the "@" list keeps its MCP servers; retry next time.
+        gitRequested.current = false
+      })
+  }, [mentionOpen])
+  const gitItems = useMemo<Unstable_TriggerItem[]>(() => {
+    if (!gitRepositories) return []
+    if (!gitRepositories.connected)
+      return [
+        {
+          id: "git-connect",
+          type: "git-connect",
+          label: t("Connect GitHub or GitLab…"),
+          description: t("Ask the chat about your repositories"),
+        },
+      ]
+    return gitRepositories.repositories.map((repository) => ({
+      id: `git:${repository.host}/${repository.name}`,
+      type: "git",
+      label: repository.name,
+      description: repository.sharedBy
+        ? t("{value0} · shared by the workspace", { value0: repository.host })
+        : repository.host,
+    }))
+  }, [gitRepositories, t])
+
   const mcpItems = useMemo<Unstable_TriggerItem[]>(() => {
     const attachedServerIds = new Set(
       conversationContext.mcpServers.map((server) => server.id)
@@ -2765,29 +2862,34 @@ function Composer({
     [attachContextFromTrigger]
   )
 
-  // "@" at the start of the message lists MCP servers, "/" lists Storage files,
-  // notes and transcription rooms. Prompt.Commands filters what is typed.
+  // "@" at the start of the message lists MCP servers and Git repositories,
+  // "/" lists Storage files, notes and transcription rooms. Prompt.Commands
+  // filters what is typed.
   const commandTrigger = composerText.startsWith("@") ? "@" : "/"
   const commandEntries = useMemo(
     () =>
-      (commandTrigger === "@" ? mcpItems : contextItems).map((item, index) => ({
-        item,
-        command: {
-          // Unique even when two titles match; only the label is searched.
-          value: `${item.label}\u200b${index}`,
-          label: item.label,
-          description: item.description,
-          icon:
-            item.type === "mcp" ? (
-              <Plug aria-hidden="true" />
-            ) : item.type === "transcription" ? (
-              <Mic aria-hidden="true" />
-            ) : (
-              <FileText aria-hidden="true" />
-            ),
-        } satisfies PromptCommandItem,
-      })),
-    [commandTrigger, mcpItems, contextItems]
+      (commandTrigger === "@" ? [...mcpItems, ...gitItems] : contextItems).map(
+        (item, index) => ({
+          item,
+          command: {
+            // Unique even when two titles match; only the label is searched.
+            value: `${item.label}\u200b${index}`,
+            label: item.label,
+            description: item.description,
+            icon:
+              item.type === "mcp" ? (
+                <Plug aria-hidden="true" />
+              ) : item.type === "git" || item.type === "git-connect" ? (
+                <GitBranch aria-hidden="true" />
+              ) : item.type === "transcription" ? (
+                <Mic aria-hidden="true" />
+              ) : (
+                <FileText aria-hidden="true" />
+              ),
+          } satisfies PromptCommandItem,
+        })
+      ),
+    [commandTrigger, mcpItems, gitItems, contextItems]
   )
   const assistantLabel =
     assistants.find((assistant) => assistant.id === assistantId)?.name ??
@@ -2863,7 +2965,7 @@ function Composer({
   const emptyCommandsText = commandsEmpty
     ? commandTrigger === "@"
       ? commandEntries.length
-        ? t("No configured MCP matches your search.")
+        ? t("No MCP server or repository matches your search.")
         : t("No enabled MCP servers. Configure one to mention it here.")
       : commandEntries.length
         ? t("No matching Storage files.")
@@ -2958,7 +3060,7 @@ function Composer({
               label={
                 <span className="inline-flex items-center gap-2">
                   {commandTrigger === "@"
-                    ? t("MCP servers")
+                    ? t("Tools and repositories")
                     : t("Storage files")}
                   {commandTrigger === "/" && storageLoading && (
                     <Spinner size="sm" label={t("Loading")} />
@@ -2974,7 +3076,13 @@ function Composer({
                 const entry = commandEntries.find(
                   (candidate) => candidate.command.value === command.value
                 )
-                if (entry) addRef(entry.item)
+                if (!entry) return
+                if (entry.item.type === "git-connect") {
+                  composerAui.composer().setText("")
+                  router.push(workspacePath("settings", null, null, "git"))
+                  return
+                }
+                addRef(entry.item)
               }}
             />
             <Prompt.Banner
@@ -3089,12 +3197,16 @@ function Composer({
                               "inline-flex max-w-full items-center gap-1 rounded-md px-1.5 py-0.5 text-sm font-medium",
                               ref.type === "mcp"
                                 ? "bg-blue-500/10 text-blue-700 dark:bg-blue-400/15 dark:text-blue-300"
-                                : "bg-muted text-foreground"
+                                : ref.type === "git"
+                                  ? "bg-emerald-500/10 text-emerald-700 dark:bg-emerald-400/15 dark:text-emerald-300"
+                                  : "bg-muted text-foreground"
                             )}
                             key={ref.id}
                           >
                             <span className="truncate">
-                              {ref.type === "mcp" ? "@" : "/"}
+                              {ref.type === "mcp" || ref.type === "git"
+                                ? "@"
+                                : "/"}
                               {ref.label}
                             </span>
                             <button

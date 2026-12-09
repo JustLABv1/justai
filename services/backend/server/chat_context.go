@@ -32,6 +32,28 @@ func storageReferenceIDs(text string) []uuid.UUID {
 
 var mcpReferencePattern = regexp.MustCompile(`:mcp\[[^\r\n]*?\]\{name="?mcp:([0-9a-fA-F-]{36})"?\}`)
 
+// A mentioned Git repository: :git[label]{name=git:HOST/PATH}. The id names
+// the repository; whether it may be read is decided when a git_* tool runs.
+var gitReferencePattern = regexp.MustCompile(`:git\[[^\]\r\n]*\]\{name="?git:([^}"\s]+)"?\}`)
+
+// gitReferences returns the mentioned repositories as https URLs.
+func gitReferences(text string) []string {
+	var urls []string
+	seen := map[string]bool{}
+	for _, match := range gitReferencePattern.FindAllStringSubmatch(text, -1) {
+		target := strings.Trim(match[1], "/")
+		if target == "" || strings.ContainsAny(target, "\\<>`") || seen[target] {
+			continue
+		}
+		seen[target] = true
+		urls = append(urls, "https://"+target)
+		if len(urls) == 10 {
+			break
+		}
+	}
+	return urls
+}
+
 type chatContextSelection struct {
 	SkipAutomatic bool
 	SourceIDs     []uuid.UUID
@@ -50,6 +72,9 @@ func selectChatContext(user *assistantUserMessage, sources, transcripts []uuid.U
 		}
 		if mcpReferencePattern.MatchString(user.Text) {
 			return chatContextSelection{SkipAutomatic: true, Label: "Mentioned MCP servers"}
+		}
+		if gitReferencePattern.MatchString(user.Text) {
+			return chatContextSelection{SkipAutomatic: true, Label: "Mentioned Git repositories"}
 		}
 	}
 	if len(sources)+len(transcripts) > 0 {

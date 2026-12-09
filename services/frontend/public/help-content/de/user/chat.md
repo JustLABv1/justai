@@ -21,7 +21,8 @@ er deine Nachrichten mit seinen Anweisungen und Tools (siehe
   Office-Dokumente und Bilder (bei Modellen mit Vision).
 - **Mit `@` erwähnen:** Tippe `@`, um Dateien aus dem Speicher, Notizen,
   Transkriptionssitzungen, Wissensquellen oder MCP-Server an die Unterhaltung
-  zu hängen.
+  zu hängen oder ein verbundenes Git-Repository auszuwählen, in das der Chat
+  schauen soll (siehe [Git-Repositorys](/help/user/git)).
 - **Im Web suchen:** Über **Im Web suchen** suchst du im Web oder öffnest eine
   Adresse und hängst Treffer oder Seiten an den Chat.
 - **Tiefer Kontext:** Durchsucht bei angehängten Repositories bzw. großen

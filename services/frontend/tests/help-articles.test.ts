@@ -99,6 +99,7 @@ test("anchors used by help links in the app exist in every language", () => {
     ["user/live-transcription", "new-session"],
     ["owner/models-and-tools", "endpoints"],
     ["owner/models-and-tools", "mcp"],
+    ["owner/models-and-tools", "git"],
     ["user/profile", "your-data"],
   ]
   for (const locale of locales) {

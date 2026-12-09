@@ -14,6 +14,7 @@ import {
   File02Icon,
   FigmaIcon,
   Globe02Icon,
+  GitBranchIcon,
   GithubIcon,
   GitlabIcon,
   Image02Icon,
@@ -91,17 +92,26 @@ const iconConfigs: Record<string, IconConfig> = {
     bgColorLight: "bg-zinc-200 dark:bg-zinc-700",
     iconColor: "text-zinc-700 dark:text-zinc-200",
   },
+  // Brand colours: GitHub is black/white, GitLab orange (#FC6D26), Git
+  // orange-red (#F05032).
   github: {
     icon: GithubIcon,
-    bgColor: "bg-zinc-700",
-    bgColorLight: "bg-zinc-200 dark:bg-zinc-700",
-    iconColor: "text-zinc-700 dark:text-zinc-200",
+    bgColor: "bg-zinc-900/10 backdrop-blur",
+    bgColorLight: "bg-zinc-900/10 dark:bg-white/15",
+    iconColor: "text-zinc-950 dark:text-white",
   },
   gitlab: {
     icon: GitlabIcon,
-    bgColor: "bg-zinc-700",
-    bgColorLight: "bg-zinc-200 dark:bg-zinc-700",
-    iconColor: "text-zinc-700 dark:text-zinc-200",
+    bgColor: "bg-[#FC6D26]/20 backdrop-blur",
+    bgColorLight: "bg-[#FC6D26]/15 dark:bg-[#FC6D26]/20",
+    iconColor: "text-[#E24329] dark:text-[#FC6D26]",
+  },
+  // Built-in git_* tools before the host is known.
+  git: {
+    icon: GitBranchIcon,
+    bgColor: "bg-[#F05032]/20 backdrop-blur",
+    bgColorLight: "bg-[#F05032]/15 dark:bg-[#F05032]/20",
+    iconColor: "text-[#D63B1F] dark:text-[#F4735A]",
   },
   linear: {
     icon: Task01Icon,

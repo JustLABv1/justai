@@ -230,6 +230,7 @@ export function ToolCallsSection({
   const summary = labels.slice(0, 2).join(" · ")
   const remainingCount = labels.length - 2
   const justAIGroup = toolCalls.every((call) => call.tool_category === "justai")
+  const gitGroup = toolCalls.every((call) => call.tool_name.startsWith("git_"))
   // Bundestag lookups, possibly with the transcript read that follows them.
   const bundestagGroup =
     toolCalls.some((call) => call.tool_category === "bundestag") &&
@@ -308,9 +309,11 @@ export function ToolCallsSection({
         <span className="text-xs font-medium">
           {bundestagGroup
             ? t("Bundestag")
-            : justAIGroup
-              ? t("JustAI tools")
-              : t("Tool activity")}
+            : gitGroup
+              ? t("Git")
+              : justAIGroup
+                ? t("JustAI tools")
+                : t("Tool activity")}
           <span className="ml-1.5 font-normal text-muted-foreground">
             {t(toolCalls.length === 1 ? "{count} call" : "{count} calls", {
               count: toolCalls.length,

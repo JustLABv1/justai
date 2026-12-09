@@ -204,7 +204,7 @@ func (a *App) assistantUIChat(c *gin.Context) {
 	}
 	requestMessages := parseAssistantUIMessages(request.Messages)
 	approval := findAssistantUIApproval(requestMessages)
-	if approval != nil && !a.featureEnabled(c, "mcp") {
+	if approval != nil && !isGitWriteTool(approval.ToolName) && !a.featureEnabled(c, "mcp") {
 		return
 	}
 	latestUser := latestAssistantUserMessage(requestMessages)
@@ -805,6 +805,16 @@ func (a *App) assistantUIChat(c *gin.Context) {
 	bindings := map[string]voiceToolBinding{}
 	builtInTools := a.builtInToolDiscovery(c)
 	_, bundestagTools := builtInTools.Bindings["bundestag_search_debates"]
+	gitConnections, gitTools := a.gitToolsForUser(c, principal.UserID, organizationID)
+	gitWrites := false
+	if gitTools {
+		addGitChatTools(&builtInTools)
+		// Changes need an approval, which "only selected sources" turns off.
+		if !selectedOnlyContext && len(gitWritableConnections(gitConnections)) > 0 {
+			addGitWriteTools(&builtInTools)
+			gitWrites = true
+		}
+	}
 	definitions = append(definitions, builtInTools.Definitions...)
 	for name, binding := range builtInTools.Bindings {
 		bindings[name] = binding
@@ -926,6 +936,14 @@ func (a *App) assistantUIChat(c *gin.Context) {
 		if bundestagTools {
 			instructions += bundestagChatInstructions
 		}
+		if gitTools {
+			instructions += gitChatInstructions(gitConnections) + gitMentionInstructions(latestUser)
+		}
+		if gitWrites {
+			instructions += gitWriteInstructions(gitConnections)
+		} else if gitTools {
+			instructions += gitReadOnlyInstructions
+		}
 		toolHistory = append([]provider.ToolMessage{{Role: "system", Content: instructions}}, toolHistory...)
 		if len(citations) > 0 {
 			toolHistory = append([]provider.ToolMessage{{Role: "system", Content: citationPromptForMode(citations, request.DeepContext)}}, toolHistory...)
@@ -983,6 +1001,9 @@ func (a *App) assistantUIChat(c *gin.Context) {
 			fallback := chatBuiltInFallbackInstructions()
 			if bundestagTools {
 				fallback += bundestagChatInstructions + ` Without native function calls use the same JSON action protocol with the bundestag_* action names and their parameters as action_input, e.g. {"action":"bundestag_upcoming_sittings","action_input":{"limit":3}}.`
+			}
+			if gitTools {
+				fallback += gitChatInstructions(gitConnections) + gitMentionInstructions(latestUser) + gitReadOnlyInstructions + ` Without native function calls use the JSON action protocol with the git_* action names and their parameters as action_input, e.g. {"action":"git_search_issues","action_input":{"repository":"owner/name","query":"login"}}. Actions: git_list_repositories (query), git_search_issues (repository, query, kind issue|pull_request, state open|closed|merged|all), git_get_issue (repository, number, kind), git_list_commits (repository, ref, path, since, until), git_get_commit (repository, sha), git_read_path (repository, path, ref), git_search_code (repository, query).`
 			}
 			history = append([]provider.Message{{Role: "system", Content: fallback}}, history...)
 		}
@@ -1844,6 +1865,9 @@ func (a *App) resumeAssistantUIApproval(ctx context.Context, userID, organizatio
 	}
 	if event.Status != "awaiting_approval" {
 		return nil, uuid.Nil, fmt.Errorf("approval is already being processed")
+	}
+	if event.Kind == "builtin_tool" && isGitWriteTool(event.ToolName) {
+		return a.resumeGitWriteApproval(ctx, userID, organizationID, conversationID, messageID, event, approval.Approved, approval.Reason)
 	}
 	if event.ServerID == uuid.Nil {
 		return nil, uuid.Nil, fmt.Errorf("pending tool server is invalid")

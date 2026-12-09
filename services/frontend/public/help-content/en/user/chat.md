@@ -18,7 +18,9 @@ messages with its own instructions and tools (see [Agents](/help/user/agents)).
 - **Attach a file:** with **Attach a file** in the composer or by drag and drop.
   Text, PDFs, Office documents and images (for models with vision).
 - **Mention with `@`:** type `@` to attach Storage files, notes, transcription
-  sessions, knowledge sources or MCP servers to the conversation.
+  sessions, knowledge sources or MCP servers to the conversation, or to pick a
+  connected Git repository the chat should look into (see
+  [Git repositories](/help/user/git)).
 - **Search the web:** **Search the web** searches the web or opens an address and
   attaches results or pages to the chat.
 - **Deep context:** searches a broader, more diverse set of passages across an

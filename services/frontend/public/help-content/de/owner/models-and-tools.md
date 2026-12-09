@@ -26,6 +26,7 @@ Klicke auf **Endpunkt hinzufügen**. Der Assistent hat drei Schritte:
    - **Global (Plattformverwaltung)** – nur für Plattformadministratoren.
 
    Die Sichtbarkeit lässt sich später nicht mehr ändern.
+
 3. **Modell & Speichern** – JustAI prüft die Verbindung und listet die
    verfügbaren Modelle. Wähle ein Modell und speichere.
 
@@ -35,13 +36,13 @@ API-Schlüssel werden verschlüsselt gespeichert und nie wieder angezeigt. Unter
 
 ### Was ein Workspace typischerweise braucht
 
-| Zweck | Endpunkt | Wofür |
-| --- | --- | --- |
-| Chat | Sprachmodell mit Chat-Modell | Chat, Agenten, Zusammenfassungen, Grammatikkorrektur |
-| Transkription | Sprachmodell mit Transkriptionsmodell | Live- und Video-Transkription, Bundestag |
-| Sprechertrennung | Sprechertrennung | „Sprecher trennen“ in Transkripten |
-| Embeddings | Sprachmodell mit Embedding-Modell | Semantische Suche im Wissen (ohne: reine Stichwortsuche) |
-| Bilder | Sprachmodell mit Bildmodell | Bildstudio |
+| Zweck            | Endpunkt                              | Wofür                                                    |
+| ---------------- | ------------------------------------- | -------------------------------------------------------- |
+| Chat             | Sprachmodell mit Chat-Modell          | Chat, Agenten, Zusammenfassungen, Grammatikkorrektur     |
+| Transkription    | Sprachmodell mit Transkriptionsmodell | Live- und Video-Transkription, Bundestag                 |
+| Sprechertrennung | Sprechertrennung                      | „Sprecher trennen“ in Transkripten                       |
+| Embeddings       | Sprachmodell mit Embedding-Modell     | Semantische Suche im Wissen (ohne: reine Stichwortsuche) |
+| Bilder           | Sprachmodell mit Bildmodell           | Bildstudio                                               |
 
 Was die Plattform bereits global bereitstellt, musst du nicht noch einmal
 anlegen.
@@ -87,3 +88,32 @@ JustAI verbindet sich nur ausgehend über HTTP.
 
 Welche MCP-Server neue Unterhaltungen automatisch nutzen, legst du unter
 [Standards, Nutzung und Limits](/help/owner/defaults-and-limits) fest.
+
+## Git-Repositorys {#git}
+
+Unter **Workspace-Einstellungen → Tools & Integrationen → Git** kann jede Person
+ihr eigenes GitHub- oder GitLab-Konto verbinden (auch ein selbst gehostetes
+GitLab). Owner und Admins können zusätzlich Lesezugriff auf ausgewählte
+Repositorys mit dem ganzen Workspace teilen. Der Chat beantwortet dann Fragen zu
+diesen Repositorys, ihren Issues, Pull/Merge Requests, Commits und ihrem Code.
+Tippe im Chat **@**, um ein Repository auszuwählen.
+
+- **Meine Git-Konten** gehören nur dir. Ein Token lässt sich auf ausgewählte
+  Repositorys beschränken.
+- **Mit dem Workspace geteilte** Verbindungen verwalten Owner und Admins.
+  Mitglieder nutzen sie ohne eigenes Token und sehen das Token nie.
+- Nimm ein möglichst eng gefasstes Token: ein GitHub Fine-grained Token für die
+  betreffenden Repositorys oder ein GitLab Projekt- bzw. Gruppen-Zugriffstoken
+  mit der Rolle Reporter und dem Bereich `read_api`.
+- **Aus Token laden** zeigt, was das Token sehen kann; hake die Repositorys an,
+  die du teilen willst. Über eine geteilte Verbindung sind nur diese lesbar, auch
+  wenn das Token mehr sieht. JustAI prüft die Liste bei jeder Anfrage.
+- **Nutzung** zeigt für die letzten 90 Tage, wer eine geteilte Verbindung mit
+  welchem Tool und Repository genutzt hat.
+- Kann sowohl dein eigenes Konto als auch eine geteilte Verbindung ein
+  Repository lesen, wird dein eigenes Konto genutzt.
+- Geteilte Verbindungen lesen nur. Wer den Chat Issues anlegen, kommentieren,
+  committen oder Pull/Merge Requests öffnen lassen will, erlaubt Änderungen für
+  sein eigenes Konto; jede Änderung braucht die Freigabe im Chat und wird im
+  Audit-Log als `chat.git.change` festgehalten (siehe
+  [Git-Repositorys](/help/user/git#changes)).
