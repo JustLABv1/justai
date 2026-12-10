@@ -6475,4 +6475,6 @@ export const de = {
   "Transcribed text": "Transkribierter Text",
   "Transcript preview": "Transkript-Vorschau",
   "Speaker ?": "Sprecher ?",
+  "Printed names in the video are matched to the voices.":
+    "Eingeblendete Namen im Video werden den Stimmen zugeordnet.",
 } as const

@@ -367,10 +367,19 @@ export function ProcessingTimeline({
           }
           const lanesHere = m.laneStepKey === segment.key && (m.lanes || merge)
           if (lanesHere && !(merge && merge.key === segment.key)) {
-            ctx.globalAlpha = 0.12 + 0.08 * Math.sin(sec * 4)
+            ctx.globalAlpha = 0.1 + 0.06 * Math.sin(sec * 4)
             ctx.fillStyle = c.primary
             ctx.fill()
-            labelX = r.x + r.w / 2
+            // The step's own share of the work, matching the percent in its label.
+            if (segment.progress !== null) {
+              const p = smooth(`seg:${segment.key}`, segment.progress, dt)
+              rr(r.x, r.y, r.w * p, r.h, 6)
+              ctx.globalAlpha = 0.35
+              ctx.fill()
+              ctx.globalAlpha = 1
+              ctx.fillRect(r.x + r.w * p - 1, r.y - 4, 2, r.h + 8)
+              labelX = r.x + r.w * p
+            } else labelX = r.x + r.w / 2
           } else if (merge && merge.key === segment.key) {
             labelX = r.x + r.w / 2
           } else if (segment.progress !== null) {
@@ -405,8 +414,12 @@ export function ProcessingTimeline({
           ctx.lineWidth = 1
           ctx.stroke()
         } else {
-          if (segment.state === "skipped") ctx.globalAlpha = 0.5
-          if (pattern) {
+          if (segment.state === "skipped") {
+            // Skipped is finished too: filled, but lighter than work that ran.
+            ctx.globalAlpha = 0.1
+            ctx.fillStyle = c.foreground
+            ctx.fill()
+          } else if (pattern) {
             ctx.fillStyle = pattern
             ctx.fill()
           }
