@@ -252,11 +252,11 @@ func calledTopic(line, quote string, topics []models.TranscriptionTopic, numbers
 		if len(numbers[topic.ID]) == 0 {
 			continue
 		}
-		refs = append(refs, topicRef{ID: topic.ID, Kind: topic.Kind, Numbers: numbers[topic.ID], Title: topic.Title, Status: "planned"})
+		refs = append(refs, topicRef{ID: topic.ID, Kind: topic.Kind, Numbers: numbers[topic.ID], Label: topic.Label, Title: topic.Title, Status: "planned"})
 		index = append(index, i)
 	}
 	// Only a number decides; the title fallback is too loose to veto the user's choice.
-	lower := strings.ToLower(text)
+	lower := callText(text)
 	calls := topicTrigger.FindAllStringIndex(lower, -1)
 	if len(calls) == 0 {
 		return nil

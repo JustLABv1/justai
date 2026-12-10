@@ -94,6 +94,10 @@ func loadTopic(ctx context.Context, db *sql.DB, topicID uuid.UUID) (models.Trans
 // the planned topics whose slot moved by more than a minute.
 func syncTopics(ctx context.Context, db *sql.DB, sessionID, sourceID uuid.UUID, items []planItem) ([]uuid.UUID, error) {
 	var moved []uuid.UUID
+	keys := make([]string, len(items))
+	for i, it := range items {
+		keys[i] = it.Key
+	}
 	for i, it := range items {
 		numbers := make([]int64, len(it.Numbers))
 		for n, v := range it.Numbers {
@@ -103,13 +107,25 @@ func syncTopics(ctx context.Context, db *sql.DB, sessionID, sourceID uuid.UUID, 
 		if sourceID != uuid.Nil {
 			source = sourceID
 		}
+		// An older reading of the plan may have keyed this item differently (its label
+		// lost a kind or gained a wrong number). Move a planned topic of the same slot and
+		// first number to the new key, so its selection carries over.
+		if len(it.Numbers) > 0 {
+			if _, err := db.ExecContext(ctx, `UPDATE transcription_topics SET topic_key = $2, updated_at = now()
+				WHERE id = (SELECT id FROM transcription_topics WHERE session_id = $1 AND status = 'planned' AND kind = $3
+					AND numbers[1] = $4 AND planned_start_at = $5 AND topic_key LIKE $6 AND NOT (topic_key = ANY($7)) LIMIT 1)
+				AND NOT EXISTS (SELECT 1 FROM transcription_topics WHERE session_id = $1 AND topic_key = $2)`,
+				sessionID, it.Key, it.Kind, numbers[0], it.StartAt, fmt.Sprintf("s%d-%%", it.SessionNo), pq.Array(keys)); err != nil {
+				return moved, err
+			}
+		}
 		var id uuid.UUID
 		var changed bool
 		err := db.QueryRowContext(ctx, `
 			INSERT INTO transcription_topics (session_id, source_id, topic_key, sort_order, kind, label, numbers, title, planned_start_at, planned_end_at)
 			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
 			ON CONFLICT (session_id, topic_key) DO UPDATE
-			SET sort_order = $4, title = $8, planned_start_at = $9, planned_end_at = $10, updated_at = now(),
+			SET sort_order = $4, kind = $5, label = $6, numbers = $7, title = $8, planned_start_at = $9, planned_end_at = $10, updated_at = now(),
 			    original_start_at = CASE WHEN `+topicSlotMoved+` THEN COALESCE(transcription_topics.original_start_at, transcription_topics.planned_start_at) ELSE transcription_topics.original_start_at END,
 			    plan_changed_at = CASE WHEN `+topicSlotMoved+` THEN now() ELSE transcription_topics.plan_changed_at END
 			WHERE transcription_topics.status = 'planned'
@@ -138,7 +154,7 @@ func (m *TranscriptionManager) broadcastTopic(sessionID, topicID uuid.UUID) {
 }
 
 func (m *TranscriptionManager) loadOpenTopics(ctx context.Context, sessionID, sourceID uuid.UUID) ([]topicRef, error) {
-	rows, err := m.DB.QueryContext(ctx, `SELECT id, kind, numbers, title, status FROM transcription_topics WHERE session_id = $1 AND (source_id IS NULL OR source_id = $2) AND status <> 'done' ORDER BY sort_order`, sessionID, sourceID)
+	rows, err := m.DB.QueryContext(ctx, `SELECT id, kind, numbers, label, title, status FROM transcription_topics WHERE session_id = $1 AND (source_id IS NULL OR source_id = $2) AND status <> 'done' ORDER BY sort_order`, sessionID, sourceID)
 	if err != nil {
 		return nil, err
 	}
@@ -147,7 +163,7 @@ func (m *TranscriptionManager) loadOpenTopics(ctx context.Context, sessionID, so
 	for rows.Next() {
 		var t topicRef
 		var raw pq.Int64Array
-		if err := rows.Scan(&t.ID, &t.Kind, &raw, &t.Title, &t.Status); err != nil {
+		if err := rows.Scan(&t.ID, &t.Kind, &raw, &t.Label, &t.Title, &t.Status); err != nil {
 			return nil, err
 		}
 		for _, n := range raw {

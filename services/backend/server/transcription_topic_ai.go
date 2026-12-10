@@ -250,7 +250,7 @@ func checkedBoundaryItem(lines []topicAILine, first, chosen int, following []top
 	}
 	refs := make([]topicRef, len(following))
 	for i, f := range following {
-		refs[i] = topicRef{ID: f.ID, Kind: f.Kind, Numbers: f.Numbers, Title: f.Title, Status: "planned"}
+		refs[i] = topicRef{ID: f.ID, Kind: f.Kind, Numbers: f.Numbers, Label: f.Label, Title: f.Title, Status: "planned"}
 	}
 	if idx := detectTopicAnnouncement(call.String(), refs); idx >= 0 && idx+1 != item {
 		slog.Info("corrected the item of a topic boundary proposal", "modelItem", item, "calledItem", idx+1)
