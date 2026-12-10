@@ -168,6 +168,7 @@ func (m *TranscriptionManager) applyTopicScope(ctx context.Context, sessionID, s
 	for _, id := range d.Missed {
 		if _, err := m.DB.ExecContext(ctx, `UPDATE transcription_topics SET status = 'done', detected_by = 'missed', updated_at = now() WHERE id = $1 AND status = 'planned'`, id); err == nil {
 			liveStreamEvents.inc("topic_missed")
+			m.logTopicEvent(id, uuid.Nil, eventTopicMissed, nil)
 			m.broadcastTopic(sessionID, id)
 		}
 	}
@@ -176,6 +177,7 @@ func (m *TranscriptionManager) applyTopicScope(ctx context.Context, sessionID, s
 	}
 	switch {
 	case d.Finish:
+		m.logEvent(sessionID, eventAllTopicsDone, nil)
 		m.setStreamAlert(sessionID, sourceID, "topics_complete", "All selected topics are finished. The capture has ended.")
 		m.finishLiveStream(sessionID, sourceID, "all selected topics finished")
 		m.stopStreamSource(sourceID)
@@ -188,6 +190,9 @@ func (m *TranscriptionManager) applyTopicScope(ctx context.Context, sessionID, s
 			return
 		}
 		liveStreamEvents.inc("topic_pause")
+		pause := topicEventData(*d.Next)
+		pause["resumeAt"] = *d.ResumeAt
+		m.logEvent(sessionID, eventCapturePaused, pause)
 		berlin, _ := time.LoadLocation("Europe/Berlin")
 		m.setStreamAlert(sessionID, sourceID, "topic_pause", fmt.Sprintf("Paused until %s (Berlin time), shortly before the next selected topic: %s.", d.ResumeAt.In(berlin).Format("15:04"), d.Next.Title))
 		m.stopStreamSource(sourceID)
@@ -289,6 +294,7 @@ func (m *TranscriptionManager) rescheduleTopicCapture(ctx context.Context, sessi
 	if _, err := m.DB.ExecContext(ctx, `UPDATE transcription_stream_sources SET scheduled_start_at = $2, scheduled_end_at = $3, updated_at = now() WHERE source_id = $1 AND status = 'scheduled'`, sourceID, nextStart, nextEnd); err != nil {
 		return
 	}
+	m.logEvent(sessionID, eventCaptureRescheduled, ginData{"fromStartAt": start, "startAt": nextStart, "endAt": nextEnd, "planChanged": planChanged})
 	if !planChanged {
 		m.broadcast(sessionID, "transcription.stream", ginData{"sourceId": sourceID, "scheduledStartAt": nextStart, "scheduledEndAt": nextEnd})
 		return

@@ -95,6 +95,19 @@ func loadTopic(ctx context.Context, db *sql.DB, topicID uuid.UUID) (models.Trans
 func syncTopics(ctx context.Context, db *sql.DB, sessionID, sourceID uuid.UUID, items []planItem) (topicSyncResult, error) {
 	var result topicSyncResult
 	moved := &result.Moved
+	// The slots as stored, so a moved item can say where it was before.
+	type slot struct{ start, end *time.Time }
+	before := map[string]slot{}
+	if rows, err := db.QueryContext(ctx, `SELECT topic_key, planned_start_at, planned_end_at FROM transcription_topics WHERE session_id = $1`, sessionID); err == nil {
+		for rows.Next() {
+			var key string
+			var s slot
+			if rows.Scan(&key, &s.start, &s.end) == nil {
+				before[key] = s
+			}
+		}
+		_ = rows.Close()
+	}
 	keys := make([]string, len(items))
 	for i, it := range items {
 		keys[i] = it.Key
@@ -140,10 +153,16 @@ func syncTopics(ctx context.Context, db *sql.DB, sessionID, sourceID uuid.UUID, 
 		}
 		if changed {
 			*moved = append(*moved, id)
+			previous := before[it.Key]
+			result.Moves = append(result.Moves, topicMove{ID: id, Label: it.Label, Title: it.Title,
+				FromStart: previous.start, FromEnd: previous.end, ToStart: it.StartAt, ToEnd: it.EndAt})
 		}
 	}
 	var err error
-	result.Removed, result.Selected, err = pruneStaleTopics(ctx, db, sessionID, items)
+	result.RemovedTopics, result.Selected, err = pruneStaleTopics(ctx, db, sessionID, items)
+	for _, t := range result.RemovedTopics {
+		result.Removed = append(result.Removed, t.ID)
+	}
 	return result, err
 }
 
@@ -248,6 +267,10 @@ func (m *TranscriptionManager) switchTopic(ctx context.Context, sessionID, sourc
 	}
 	liveStreamEvents.inc("topic_started")
 	for _, id := range closed {
+		m.logTopicEvent(id, uuid.Nil, eventTopicFinished, ginData{"by": "next_topic", "offsetMs": offsetMs})
+	}
+	m.logTopicEvent(topicID, uuid.Nil, eventTopicStarted, ginData{"by": by, "offsetMs": offsetMs})
+	for _, id := range closed {
 		m.topicFinished(sessionID, id)
 	}
 	m.broadcastTopic(sessionID, topicID)
@@ -268,6 +291,7 @@ func (m *TranscriptionManager) finishActiveTopics(ctx context.Context, sessionID
 	}
 	_ = rows.Close()
 	for _, id := range ids {
+		m.logTopicEvent(id, uuid.Nil, eventTopicFinished, ginData{"by": by, "offsetMs": offsetMs})
 		m.topicFinished(sessionID, id)
 	}
 }
@@ -416,6 +440,14 @@ func (a *App) updateTranscriptionTopic(c *gin.Context) {
 			writeError(c, http.StatusInternalServerError, err)
 			return
 		}
+		if *request.Starred != topic.Starred {
+			principal, _ := middleware.GetPrincipal(c)
+			kind := eventTopicDeselected
+			if *request.Starred {
+				kind = eventTopicSelected
+			}
+			a.Live.logEventBy(topic.SessionID, principal.UserID, kind, topicEventData(topic))
+		}
 	}
 	updated, _ := loadTopic(c, a.DB, topic.ID)
 	a.Live.broadcastTopic(topic.SessionID, topic.ID)
@@ -463,6 +495,8 @@ func (a *App) finishTranscriptionTopic(c *gin.Context) {
 		writeError(c, http.StatusInternalServerError, err)
 		return
 	}
+	principal, _ := middleware.GetPrincipal(c)
+	a.Live.logTopicEvent(topic.ID, principal.UserID, eventTopicFinished, ginData{"by": "manual", "offsetMs": offset})
 	a.Live.topicFinished(topic.SessionID, topic.ID)
 	if topic.SourceID != nil {
 		a.Live.applyTopicScope(c, topic.SessionID, *topic.SourceID)

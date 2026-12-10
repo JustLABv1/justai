@@ -215,6 +215,11 @@ func (a *App) chatUpdateTopics(ctx context.Context, sessionID uuid.UUID, args ma
 		if _, err := a.DB.ExecContext(ctx, `UPDATE transcription_topics SET starred = $2, updated_at = now() WHERE id = $1 AND session_id = $3`, id, starred, sessionID); err != nil {
 			return nil, err
 		}
+		kind := eventTopicDeselected
+		if starred {
+			kind = eventTopicSelected
+		}
+		a.Live.logTopicEvent(id, uuid.Nil, kind, ginData{"by": "chat"})
 		a.Live.broadcastTopic(sessionID, id)
 	}
 	// With "only selected topics" the selection decides when the capture runs.

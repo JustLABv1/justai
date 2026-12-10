@@ -329,6 +329,16 @@ func (m *TranscriptionManager) refreshTopicPlans(ctx context.Context) {
 		for _, id := range synced.Removed {
 			m.broadcast(p.session, "transcription.topic.removed", ginData{"topicId": id})
 		}
+		for _, move := range synced.Moves {
+			m.logEvent(p.session, eventTopicMoved, ginData{"topicId": move.ID, "label": move.Label, "title": move.Title,
+				"fromStart": move.FromStart, "fromEnd": move.FromEnd, "toStart": move.ToStart, "toEnd": move.ToEnd})
+		}
+		for _, t := range synced.RemovedTopics {
+			m.logEvent(p.session, eventTopicRemoved, ginData{"topicId": t.ID, "label": t.Label, "title": t.Title, "selected": t.Starred})
+		}
+		for _, id := range synced.Selected {
+			m.logTopicEvent(id, uuid.Nil, eventTopicSelected, ginData{"by": "plan"})
+		}
 		if len(synced.Removed) > 0 {
 			liveStreamEvents.inc("topic_removed")
 		}

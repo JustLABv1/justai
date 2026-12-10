@@ -212,6 +212,11 @@ func (m *TranscriptionManager) proposeTopicBoundary(ctx context.Context, topicID
 	}
 	if n, _ := result.RowsAffected(); n > 0 {
 		liveStreamEvents.inc("topic_boundary_proposed")
+		next := following[answer.Item-1]
+		m.logEvent(topic.SessionID, eventBoundaryProposed, ginData{
+			"topicId": topic.ID, "label": topic.Label, "title": topic.Title,
+			"nextLabel": next.Label, "nextTitle": next.Title, "offsetMs": at, "quote": quote,
+		})
 		m.broadcastTopic(topic.SessionID, topicID)
 	}
 	return nil
@@ -434,6 +439,9 @@ func (m *TranscriptionManager) decideBoundaryProposal(ctx context.Context, topic
 	if err != nil {
 		return uuid.Nil, err
 	}
+	decided := topicEventData(topic)
+	decided["accepted"], decided["by"] = accept, by
+	m.logEvent(topic.SessionID, eventBoundaryDecided, decided)
 	if !accept {
 		liveStreamEvents.inc("topic_boundary_rejected")
 		m.broadcastTopic(topic.SessionID, topicID)

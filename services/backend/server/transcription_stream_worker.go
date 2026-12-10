@@ -638,6 +638,8 @@ func (m *TranscriptionManager) finishLiveStream(sessionID, sourceID uuid.UUID, r
 // the stream failed rather than as planned.
 func (m *TranscriptionManager) finishLiveStreamWith(sessionID, sourceID uuid.UUID, reason, endReason string) {
 	now := time.Now().UTC()
+	var wasStopped bool
+	_ = m.DB.QueryRow(`SELECT status = 'stopped' FROM transcription_stream_sources WHERE source_id = $1`, sourceID).Scan(&wasStopped)
 	m.finishTopicsAtStreamEnd(sessionID, sourceID)
 	_, _ = m.DB.Exec(`UPDATE transcription_stream_sources SET status = 'stopped', last_error = '', end_reason = $3,
 		outage_seconds = outage_seconds + CASE WHEN interrupted_at IS NOT NULL THEN GREATEST(0, EXTRACT(EPOCH FROM $2 - interrupted_at))::int ELSE 0 END,
@@ -648,6 +650,9 @@ func (m *TranscriptionManager) finishLiveStreamWith(sessionID, sourceID uuid.UUI
 	_, _ = m.DB.Exec(`UPDATE transcription_sources SET status = 'stopped', updated_at = $2 WHERE id = $1`, sourceID, now)
 	result, _ := m.DB.Exec(`UPDATE transcription_sessions SET status = 'completed', ended_at = COALESCE(ended_at, $2), join_code_hash = NULL, join_code_expires_at = NULL, updated_at = $2 WHERE id = $1 AND status IN ('waiting', 'live', 'paused') AND NOT EXISTS (SELECT 1 FROM transcription_sources other WHERE other.session_id = $1 AND other.id <> $3 AND other.status <> 'stopped')`, sessionID, now, sourceID)
 	m.markSource(sessionID, sourceID, "stopped")
+	if !wasStopped {
+		m.logEvent(sessionID, eventCaptureFinished, ginData{"sourceId": sourceID, "reason": reason, "endReason": endReason})
+	}
 	m.broadcastStreamState(sessionID, sourceID, ginData{"reason": reason})
 	if result != nil {
 		completed, _ := result.RowsAffected()
@@ -683,19 +688,55 @@ func (m *TranscriptionManager) liveStreamSessionState(ctx context.Context, sessi
 func (m *TranscriptionManager) setStreamStatus(sessionID, sourceID uuid.UUID, status, lastError string, incrementReconnect bool) {
 	// An outage starts when a connected capture begins to reconnect and ends when it is
 	// connected again; the total tells the user where the transcript has gaps.
-	_, _ = m.DB.Exec(`UPDATE transcription_stream_sources SET status = $2, last_error = $3,
-		reconnect_count = CASE WHEN $4 THEN LEAST(reconnect_count + 1, 2147480000) ELSE reconnect_count END,
-		last_seen_at = CASE WHEN $2 = 'connected' THEN now() ELSE last_seen_at END,
-		outage_count = outage_count + CASE WHEN $2 = 'reconnecting' AND interrupted_at IS NULL AND status = 'connected' THEN 1 ELSE 0 END,
-		outage_seconds = outage_seconds + CASE WHEN $2 IN ('connected', 'stopped', 'failed', 'scheduled', 'watching') AND interrupted_at IS NOT NULL THEN GREATEST(0, EXTRACT(EPOCH FROM now() - interrupted_at))::int ELSE 0 END,
-		outage_history = CASE WHEN $2 IN ('connected', 'stopped', 'failed', 'scheduled', 'watching') AND interrupted_at IS NOT NULL
-			THEN outage_history || jsonb_build_array(jsonb_build_object('startedAt', interrupted_at, 'endedAt', GREATEST(interrupted_at, now())))
-			ELSE outage_history END,
-		interrupted_at = CASE WHEN $2 = 'reconnecting' THEN COALESCE(interrupted_at, CASE WHEN status = 'connected' THEN now() END)
-			WHEN $2 IN ('connected', 'stopped', 'failed', 'scheduled', 'watching') THEN NULL ELSE interrupted_at END,
+	var previous string
+	err := m.DB.QueryRow(`UPDATE transcription_stream_sources stream SET status = $2, last_error = $3,
+		reconnect_count = CASE WHEN $4 THEN LEAST(stream.reconnect_count + 1, 2147480000) ELSE stream.reconnect_count END,
+		last_seen_at = CASE WHEN $2 = 'connected' THEN now() ELSE stream.last_seen_at END,
+		outage_count = stream.outage_count + CASE WHEN $2 = 'reconnecting' AND stream.interrupted_at IS NULL AND stream.status = 'connected' THEN 1 ELSE 0 END,
+		outage_seconds = stream.outage_seconds + CASE WHEN $2 IN ('connected', 'stopped', 'failed', 'scheduled', 'watching') AND stream.interrupted_at IS NOT NULL THEN GREATEST(0, EXTRACT(EPOCH FROM now() - stream.interrupted_at))::int ELSE 0 END,
+		outage_history = CASE WHEN $2 IN ('connected', 'stopped', 'failed', 'scheduled', 'watching') AND stream.interrupted_at IS NOT NULL
+			THEN stream.outage_history || jsonb_build_array(jsonb_build_object('startedAt', stream.interrupted_at, 'endedAt', GREATEST(stream.interrupted_at, now())))
+			ELSE stream.outage_history END,
+		interrupted_at = CASE WHEN $2 = 'reconnecting' THEN COALESCE(stream.interrupted_at, CASE WHEN stream.status = 'connected' THEN now() END)
+			WHEN $2 IN ('connected', 'stopped', 'failed', 'scheduled', 'watching') THEN NULL ELSE stream.interrupted_at END,
 		updated_at = now()
-		WHERE source_id = $1 AND (status <> 'stopped' OR $2 = 'stopped')`, sourceID, status, strings.TrimSpace(lastError), incrementReconnect)
+		FROM (SELECT source_id, status AS previous_status FROM transcription_stream_sources WHERE source_id = $1 FOR UPDATE) before
+		WHERE stream.source_id = before.source_id AND (stream.status <> 'stopped' OR $2 = 'stopped')
+		RETURNING before.previous_status`, sourceID, status, strings.TrimSpace(lastError), incrementReconnect).Scan(&previous)
+	if err == nil && previous != status {
+		m.logStreamTransition(sessionID, sourceID, previous, status, strings.TrimSpace(lastError))
+	}
 	m.broadcastStreamState(sessionID, sourceID, nil)
+}
+
+// logStreamTransition logs the transport changes a user cares about: the capture
+// connecting, dropping, coming back, failing and waiting for the broadcast.
+func (m *TranscriptionManager) logStreamTransition(sessionID, sourceID uuid.UUID, previous, status, lastError string) {
+	switch status {
+	case "connected":
+		switch {
+		case previous == "reconnecting":
+			m.logEvent(sessionID, eventReconnected, ginData{"sourceId": sourceID})
+		default:
+			// A capture that already ran once (paused between topics) resumes.
+			var ran bool
+			_ = m.DB.QueryRow(`SELECT EXISTS (SELECT 1 FROM transcription_events WHERE session_id = $1 AND kind = $2 AND data->>'sourceId' = $3)`,
+				sessionID, eventCaptureStarted, sourceID.String()).Scan(&ran)
+			if ran {
+				m.logEvent(sessionID, eventCaptureResumed, ginData{"sourceId": sourceID})
+			} else {
+				m.logEvent(sessionID, eventCaptureStarted, ginData{"sourceId": sourceID})
+			}
+		}
+	case "reconnecting":
+		if previous == "connected" {
+			m.logEvent(sessionID, eventConnectionLost, ginData{"sourceId": sourceID, "error": lastError})
+		}
+	case "failed":
+		m.logEvent(sessionID, eventCaptureFailed, ginData{"sourceId": sourceID, "error": lastError})
+	case "watching":
+		m.logEvent(sessionID, eventWaitingBroadcast, ginData{"sourceId": sourceID})
+	}
 }
 
 // broadcastStreamState sends the stored transport state of a stream source, merged with extra.

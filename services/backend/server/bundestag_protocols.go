@@ -380,6 +380,7 @@ func (a *App) importPlenaryProtocol(ctx context.Context, userID, organizationID 
 	if err := tx.Commit(); err != nil {
 		return uuid.Nil, false, err
 	}
+	a.Live.logEventBy(sessionID, userID, eventSessionCreated, ginData{"origin": "protocol", "sittingNo": p.Number})
 	return sessionID, true, nil
 }
 

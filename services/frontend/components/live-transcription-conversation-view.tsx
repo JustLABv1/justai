@@ -19,6 +19,7 @@ import {
   Check,
   Mic2,
   MonitorUp,
+  History,
   MoreHorizontal,
   PanelRight,
   PanelRightClose,
@@ -50,6 +51,10 @@ import { Badge } from "@/components/panelui/badge"
 import { ScheduledCaptureCard } from "@/components/scheduled-capture-card"
 import { StreamHealthNotice } from "@/components/stream-health"
 import { ViewLinkButton } from "@/components/transcription-view-link"
+import {
+  TranscriptionLogButton,
+  TranscriptionLogSheet,
+} from "@/components/transcription-log"
 import type { TranscriptionSegment, TranscriptionTopic } from "@/lib/types"
 import { Button } from "@/components/panelui/button"
 import { RealtimeConnectionStatus } from "@/components/realtime-connection-status"
@@ -280,6 +285,7 @@ export function LiveTranscriptionConversationView({
   )
   const [focus, setFocus] = useState(false)
   const [endDialogOpen, setEndDialogOpen] = useState(false)
+  const [logOpen, setLogOpen] = useState(false)
   const [updatingRequestId, setUpdatingRequestId] = useState<string | null>(
     null
   )
@@ -326,6 +332,10 @@ export function LiveTranscriptionConversationView({
               </div>
               <div className="ml-auto flex max-w-full min-w-0 flex-wrap items-center justify-end gap-2">
                 {processingSettings}
+                <TranscriptionLogButton
+                  iconOnly
+                  sessionId={snapshot.session.id}
+                />
                 {topicsPanel && (
                   <Workbench.InspectorTrigger
                     aria-label={t("Topics")}
@@ -536,6 +546,12 @@ export function LiveTranscriptionConversationView({
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-max min-w-44">
             <DropdownMenuItem
+              className="min-h-8 text-sm whitespace-nowrap"
+              onClick={() => setLogOpen(true)}
+            >
+              <History /> {t("Log")}
+            </DropdownMenuItem>
+            <DropdownMenuItem
               variant="destructive"
               className="min-h-8 text-sm whitespace-nowrap"
               onClick={() => setEndDialogOpen(true)}
@@ -544,6 +560,11 @@ export function LiveTranscriptionConversationView({
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
+        <TranscriptionLogSheet
+          onOpenChange={setLogOpen}
+          open={logOpen}
+          sessionId={snapshot.session.id}
+        />
         <AlertDialog open={endDialogOpen} onOpenChange={setEndDialogOpen}>
           <AlertDialogContent>
             <AlertDialogTitle>{t("End this transcription?")}</AlertDialogTitle>

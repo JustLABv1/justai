@@ -82,6 +82,9 @@ func (m *TranscriptionManager) splitMissedAnnouncement(ctx context.Context, topi
 		return uuid.Nil
 	}
 	liveStreamEvents.inc("topic_split_retroactive")
+	split := topicEventData(topic)
+	split["nextLabel"], split["nextTitle"], split["offsetMs"] = refs[splitInto].Label, refs[splitInto].Title, splitAt
+	m.logEvent(topic.SessionID, eventTopicSplit, split)
 	slog.Info("split a missed agenda item off a finished topic", "topicId", topic.ID, "missedTopicId", refs[splitInto].ID, "offsetMs", splitAt)
 	return refs[splitInto].ID
 }

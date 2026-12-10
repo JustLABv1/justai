@@ -254,6 +254,8 @@ func (a *App) scheduleSubscriptionCapture(ctx context.Context, sub subscriptionR
 	if err := transaction.Commit(); err != nil {
 		return uuid.Nil, err
 	}
+	a.Live.logEvent(sessionID, eventSessionCreated, ginData{"origin": "subscription", "subscription": sub.name})
+	a.Live.logEvent(sessionID, eventCaptureScheduled, ginData{"startAt": start, "endAt": end, "scope": "topics", "topics": planItemsEventData(selected)})
 	keys := make([]string, len(selected))
 	for i, item := range selected {
 		keys[i] = item.Key
