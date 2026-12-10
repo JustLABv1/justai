@@ -95,13 +95,7 @@ export function VideoProcessingOutput({
       ? t("Waiting to start")
       : step === "upload"
         ? t("Uploading your recording")
-        : step === "transcription"
-          ? t("Incoming transcript")
-          : step === "diarization"
-            ? t("Detected speakers")
-            : step === "grammar"
-              ? t("Corrected transcript")
-              : t("Preparing the result")
+        : t("Transcript preview")
   const count =
     step === "transcription" && parallel?.sliceCount
       ? t("{value0} / {value1} blocks processed", {
@@ -179,8 +173,15 @@ export function VideoProcessingOutput({
               aria-label={heading}
               className="flex max-h-80 min-w-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain rounded-md focus-visible:outline-2 focus-visible:outline-ring"
             >
-              {blocks.map((block) => (
-                <TranscriptRow block={block} key={block.key} />
+              {blocks.map((block, index) => (
+                <TranscriptRow
+                  block={block}
+                  // Speakers arrive all at once; let them land line by line
+                  // down the lines in view, which sit at the end of the list.
+                  cascadeMs={Math.max(0, index - (blocks.length - 14)) * 70}
+                  key={block.key}
+                  pendingSpeaker={step === "diarization"}
+                />
               ))}
             </div>
           </Frame.Row>
@@ -236,7 +237,17 @@ type TranscriptBlock = {
 }
 
 /** A transcript line; its corrected wording fades in over the raw text when it arrives. */
-function TranscriptRow({ block }: { block: TranscriptBlock }) {
+function TranscriptRow({
+  block,
+  cascadeMs,
+  pendingSpeaker,
+}: {
+  block: TranscriptBlock
+  cascadeMs: number
+  /** Speakers are being separated: hold a place for the label. */
+  pendingSpeaker: boolean
+}) {
+  const { t } = useTranslations()
   // Only lines corrected while on screen are highlighted, not ones that arrived corrected.
   const [arrivedPolished] = useState(() => Boolean(block.polished))
   const polished = Boolean(block.polished)
@@ -250,15 +261,30 @@ function TranscriptRow({ block }: { block: TranscriptBlock }) {
       </p>
       <div className="min-w-0">
         {block.speaker ? (
+          // Keyed by name, so a recognised name replaces "Speaker 1" with the same motion.
           <p
             className={`${styles.speaker} flex items-center gap-1.5 text-xs font-medium`}
-            style={{ color: block.speaker.color }}
+            key={block.speaker.name}
+            style={{
+              color: block.speaker.color,
+              animationDelay: `${cascadeMs}ms`,
+            }}
           >
             <span
               aria-hidden="true"
-              className="size-1.5 rounded-full bg-current"
+              className={`${styles.speakerDot} size-1.5 rounded-full bg-current`}
             />
             {block.speaker.name}
+          </p>
+        ) : pendingSpeaker ? (
+          <p
+            className={`${styles.speakerPending} flex items-center gap-1.5 text-xs font-medium text-muted-foreground`}
+          >
+            <span
+              aria-hidden="true"
+              className="size-1.5 rounded-full bg-current opacity-50"
+            />
+            {t("Speaker ?")}
           </p>
         ) : null}
         <p

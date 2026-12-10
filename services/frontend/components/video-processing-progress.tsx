@@ -160,7 +160,6 @@ export function VideoProcessingProgress({
     steps.find((step) => ["active", "retrying"].includes(step.status)) ??
     steps.find((step) => step.status === "pending")
   const visibleSteps = steps.filter((step) => step.key !== "finalization")
-  const index = visibleSteps.findIndex((step) => step.key === currentStep?.key)
   const current =
     presentation[currentStep?.key ?? "finalization"] ??
     presentation.finalization
@@ -271,6 +270,21 @@ export function VideoProcessingProgress({
       return formatStepDuration(step.durationMs ?? 0, t)
     return isActive && !queued && elapsed ? elapsed : ""
   }
+
+  const remaining =
+    running &&
+    measured.percent !== null &&
+    elapsedMs !== undefined &&
+    measured.percent >= 3 &&
+    measured.percent < 100 &&
+    elapsedMs >= 4000
+      ? t("about {value0} left", {
+          value0: formatRemaining(
+            (elapsedMs * (100 - measured.percent)) / measured.percent,
+            t
+          ),
+        })
+      : ""
 
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-4">
@@ -386,58 +400,21 @@ export function VideoProcessingProgress({
           </div>
 
           <div className="flex min-w-0 flex-col gap-4 p-5">
-            <div className="flex flex-col gap-1.5">
-              <div>
-                <Badge size="sm" variant="outline">
-                  {failed
-                    ? t("Processing paused")
-                    : cancelled
-                      ? t("Cancelled")
-                      : completed
-                        ? t("Completed")
-                        : currentStep?.key === "finalization"
-                          ? t("Finishing up")
-                          : t("Step {value0} of {value1}", {
-                              value0: Math.max(0, index) + 1,
-                              value1: visibleSteps.length,
-                            })}
-                </Badge>
+            {/* Step, title and progress already show in the timeline and the
+                step list; only states that need explaining are written out. */}
+            <p
+              aria-atomic="true"
+              aria-live="polite"
+              className="sr-only"
+              role="status"
+            >
+              {title}
+            </p>
+            {failed || cancelled || queued || completed ? (
+              <div className="flex flex-col gap-1" aria-hidden="true">
+                <h3 className="text-base font-semibold">{title}</h3>
+                <p className="text-sm text-muted-foreground">{description}</p>
               </div>
-              <h3
-                aria-atomic="true"
-                aria-live="polite"
-                className="text-lg font-semibold tracking-tight"
-                role="status"
-              >
-                {title}
-              </h3>
-              <p className="text-sm text-muted-foreground">{description}</p>
-            </div>
-            {running && measured.percent !== null ? (
-              <p className="text-xs text-muted-foreground tabular-nums">
-                <span className="font-medium text-foreground">
-                  {measured.percent}%
-                </span>
-                {measured.detail
-                  ? ` · ${localizeDetail(measured.detail, t)}`
-                  : ""}
-                {elapsed
-                  ? ` · ${t("{value0} elapsed", { value0: elapsed })} · ${
-                      elapsedMs !== undefined &&
-                      measured.percent >= 3 &&
-                      measured.percent < 100 &&
-                      elapsedMs >= 4000
-                        ? t("about {value0} left", {
-                            value0: formatRemaining(
-                              (elapsedMs * (100 - measured.percent)) /
-                                measured.percent,
-                              t
-                            ),
-                          })
-                        : t("Estimating the remaining time…")
-                    }`
-                  : ""}
-              </p>
             ) : null}
             {children}
           </div>
@@ -455,6 +432,7 @@ export function VideoProcessingProgress({
                     : currentStep?.key !== "finalization"
                       ? t("Next: save your transcript for review")
                       : t("Your transcript will open when it is ready.")}
+                  {remaining ? ` · ${remaining}` : ""}
                 </p>
               ) : (
                 <span />

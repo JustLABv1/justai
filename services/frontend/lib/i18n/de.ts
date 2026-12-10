@@ -6473,4 +6473,6 @@ export const de = {
   "Polished text": "Korrigierter Text",
   Audio: "Audio",
   "Transcribed text": "Transkribierter Text",
+  "Transcript preview": "Transkript-Vorschau",
+  "Speaker ?": "Sprecher ?",
 } as const
