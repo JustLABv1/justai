@@ -30,24 +30,39 @@ function storageKey() {
   return `justai.video.caption-settings:${localStorage.getItem("justai.organizationId") || "default"}`
 }
 
-export function VideoCaptionSettings({
-  endpoints,
-  enabled,
-  value,
-  onChange,
-}: {
-  endpoints: Endpoint[]
-  enabled: boolean
-  value: VideoCaptionOptions | null
-  onChange: (value: VideoCaptionOptions | null) => void
-}) {
-  const { t } = useTranslations()
-
-  const choices = endpoints.filter(
+/** Endpoints that can read name captions from video frames. */
+export function captionEndpointChoices(endpoints: Endpoint[]) {
+  return endpoints.filter(
     (endpoint) =>
       endpoint.enabled &&
       (endpoint.capabilities.vision || endpoint.capabilities.multimodal)
   )
+}
+
+export function defaultCaptionOptions(
+  endpoints: Endpoint[]
+): VideoCaptionOptions {
+  return {
+    endpointId: captionEndpointChoices(endpoints)[0]?.id ?? "",
+    model: "",
+    frameBudget: 24,
+    autoApply: true,
+  }
+}
+
+/** Caption settings are a browser preference, remembered for future uploads. */
+export function saveCaptionOptions(next: VideoCaptionOptions | null) {
+  try {
+    localStorage.setItem(storageKey(), JSON.stringify(next))
+  } catch {
+    /* Optional preference persistence. */
+  }
+}
+
+/** Restores the remembered caption settings once, wherever the controls are shown. */
+export function useStoredCaptionOptions(
+  onChange: (value: VideoCaptionOptions | null) => void
+) {
   useEffect(() => {
     let cancelled = false
     // Settings are browser preferences; endpoint access is revalidated by the API.
@@ -73,56 +88,67 @@ export function VideoCaptionSettings({
       cancelled = true
     }
   }, [onChange])
+}
+
+export function VideoCaptionSettings({
+  endpoints,
+  enabled,
+  value,
+  onChange,
+  showToggle = true,
+}: {
+  endpoints: Endpoint[]
+  enabled: boolean
+  value: VideoCaptionOptions | null
+  onChange: (value: VideoCaptionOptions | null) => void
+  /** Off when the on/off switch is shown elsewhere; only the details remain. */
+  showToggle?: boolean
+}) {
+  const { t } = useTranslations()
+
+  const choices = captionEndpointChoices(endpoints)
   const update = (next: VideoCaptionOptions | null) => {
     onChange(next)
-    try {
-      localStorage.setItem(storageKey(), JSON.stringify(next))
-    } catch {
-      /* Optional preference persistence. */
-    }
+    saveCaptionOptions(next)
   }
   const endpoint = choices.find((endpoint) => endpoint.id === value?.endpointId)
+  if (!showToggle && !(enabled && value)) return null
   return (
     <FieldGroup>
-      <Field orientation="horizontal">
-        <div className="flex flex-1 flex-col gap-1">
-          <FieldLabel htmlFor="video-caption-enabled">
-            {t("Names from video captions")}
-          </FieldLabel>
-          <FieldDescription>
-            {t(
-              "Read printed names after speaker separation. This selection is remembered for future uploads."
-            )}
-          </FieldDescription>
-        </div>
-        <Switch
-          id="video-caption-enabled"
-          checked={enabled && Boolean(value)}
-          disabled={!enabled || !choices.length}
-          onCheckedChange={(checked) =>
-            update(
-              checked
-                ? {
-                    endpointId: choices[0]?.id ?? "",
-                    model: "",
-                    frameBudget: 24,
-                    autoApply: true,
-                  }
-                : null
-            )
-          }
-        />
-      </Field>
-      {!enabled && (
-        <FieldDescription>
-          {t("Enable speaker separation to match names to voices.")}
-        </FieldDescription>
-      )}
-      {enabled && !choices.length && (
-        <FieldDescription>
-          {t("Configure an enabled vision endpoint to use this step.")}
-        </FieldDescription>
-      )}
+      {showToggle ? (
+        <>
+          <Field orientation="horizontal">
+            <div className="flex flex-1 flex-col gap-1">
+              <FieldLabel htmlFor="video-caption-enabled">
+                {t("Names from video captions")}
+              </FieldLabel>
+              <FieldDescription>
+                {t(
+                  "Read printed names after speaker separation. This selection is remembered for future uploads."
+                )}
+              </FieldDescription>
+            </div>
+            <Switch
+              id="video-caption-enabled"
+              checked={enabled && Boolean(value)}
+              disabled={!enabled || !choices.length}
+              onCheckedChange={(checked) =>
+                update(checked ? defaultCaptionOptions(endpoints) : null)
+              }
+            />
+          </Field>
+          {!enabled && (
+            <FieldDescription>
+              {t("Enable speaker separation to match names to voices.")}
+            </FieldDescription>
+          )}
+          {enabled && !choices.length && (
+            <FieldDescription>
+              {t("Configure an enabled vision endpoint to use this step.")}
+            </FieldDescription>
+          )}
+        </>
+      ) : null}
       {enabled && value && (
         <>
           <Field>

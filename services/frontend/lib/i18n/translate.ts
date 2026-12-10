@@ -35,6 +35,7 @@ export function translateMessages<T>(locale: Locale, value: T): T {
         key,
         [
           "id",
+          "key",
           "value",
           "type",
           "kind",

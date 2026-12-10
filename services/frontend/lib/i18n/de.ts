@@ -6468,4 +6468,19 @@ export const de = {
   "Tools & integrations": "Tools & Integrationen",
   "Tools and repositories": "Tools und Repositorys",
   "{value0} · shared by the workspace": "{value0} · vom Workspace geteilt",
+  "Track {value0}": "Spur {value0}",
+  "Raw transcript": "Rohtext",
+  "Polished text": "Korrigierter Text",
+  Audio: "Audio",
+  "Transcribed text": "Transkribierter Text",
+  "Transcript preview": "Transkript-Vorschau",
+  "Speaker ?": "Sprecher ?",
+  "Playback position": "Wiedergabeposition",
+  "Add to favorites": "Als Favorit markieren",
+  "Remove from favorites": "Aus Favoriten entfernen",
+  "Playback speed": "Wiedergabegeschwindigkeit",
+  "Every step has run. Skipped steps are marked; the transcript holds the results.":
+    "Alle Schritte sind durchgelaufen. Übersprungene Schritte sind markiert, die Ergebnisse stehen im Transkript.",
+  "Printed names in the video are matched to the voices.":
+    "Eingeblendete Namen im Video werden den Stimmen zugeordnet.",
 } as const

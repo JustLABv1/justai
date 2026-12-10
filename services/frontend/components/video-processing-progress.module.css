@@ -32,8 +32,111 @@
   }
 }
 
+/* Raw and corrected wording share one cell, so a correction never moves the lines below it. */
+.text {
+  display: grid;
+  border-radius: 0.375rem;
+}
+
+.raw,
+.polished {
+  grid-area: 1 / 1;
+}
+
+.raw {
+  transition: opacity 600ms ease;
+}
+
+[data-polished] .raw {
+  opacity: 0;
+}
+
+.polished {
+  animation: polished-enter 600ms ease both;
+}
+
+.text[data-flash] {
+  animation: polish-flash 1600ms ease-out;
+}
+
+/* A speaker label lands: it rises in from the placeholder's grey into its own colour. */
+.speaker {
+  animation: speaker-land 520ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.speakerDot {
+  animation: speaker-dot 520ms cubic-bezier(0.3, 1.6, 0.5, 1) both;
+  animation-delay: inherit;
+}
+
+.speakerPending {
+  animation: speaker-wait 1.6s ease-in-out infinite;
+}
+
+@keyframes speaker-land {
+  from {
+    opacity: 0;
+    color: var(--muted-foreground);
+    transform: translateY(3px);
+    filter: blur(2px);
+  }
+  60% {
+    opacity: 1;
+    filter: blur(0);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes speaker-dot {
+  from {
+    transform: scale(0);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+
+@keyframes speaker-wait {
+  0%,
+  100% {
+    opacity: 0.45;
+  }
+  50% {
+    opacity: 0.9;
+  }
+}
+
+@keyframes polished-enter {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes polish-flash {
+  from {
+    background: color-mix(in oklab, var(--primary) 16%, transparent);
+  }
+  to {
+    background: transparent;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .result {
+  .result,
+  .polished,
+  .speaker,
+  .speakerDot,
+  .speakerPending,
+  .text[data-flash] {
     animation: none;
+  }
+  .raw {
+    transition: none;
   }
 }

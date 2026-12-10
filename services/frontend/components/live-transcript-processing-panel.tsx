@@ -2,13 +2,15 @@
 
 import { Spinner } from "@/components/panelui/spinner"
 import { useTranslations } from "@/components/locale-provider"
-import { useState } from "react"
+import { useMemo, useState } from "react"
 import { Check, CircleAlert, RefreshCw, SkipForward } from "lucide-react"
 import { Alert } from "@/components/panelui/alert"
 import { Badge } from "@/components/panelui/badge"
 import { Button } from "@/components/panelui/button"
 import { Frame } from "@/components/panelui/frame"
+import { ProcessingTimeline } from "@/components/processing-timeline"
 import { api } from "@/lib/api"
+import { liveTimeline } from "@/lib/processing-timeline"
 import { cn } from "@/lib/utils"
 import type { LiveTranscriptionSnapshot } from "./live-transcription-orbit"
 
@@ -32,7 +34,11 @@ export function LiveTranscriptProcessingPanel({
 
   const [busy, setBusy] = useState(false)
   const p = snapshot.liveProcessing
-  if (!p || !snapshot.session.startedAt || p.status === "completed") return null
+  const timeline = useMemo(
+    () => (p ? liveTimeline(p, snapshot.segments) : null),
+    [p, snapshot.segments]
+  )
+  if (!p || !timeline || !snapshot.session.startedAt) return null
   const act = async (action: "retry" | "skip") => {
     setBusy(true)
     try {
@@ -109,18 +115,38 @@ export function LiveTranscriptProcessingPanel({
           <h2 className="text-sm font-semibold">
             {t("Transcript post-processing")}
           </h2>
-          <Badge dot size="sm" variant={failed ? "destructive" : "info"}>
-            {failed ? t("Processing paused") : t("In progress")}
+          <Badge
+            dot
+            size="sm"
+            variant={
+              failed
+                ? "destructive"
+                : p.status === "completed"
+                  ? "success"
+                  : "info"
+            }
+          >
+            {failed
+              ? t("Processing paused")
+              : p.status === "completed"
+                ? t("Completed")
+                : t("In progress")}
           </Badge>
         </div>
         <p className="text-xs text-muted-foreground">
           {failed
             ? t("The transcript is saved. Retry the step or skip it to finish.")
-            : t(
-                "The transcript is ready to read and edit while this runs in the background."
-              )}
+            : p.status === "completed"
+              ? t(
+                  "Every step has run. Skipped steps are marked; the transcript holds the results."
+                )
+              : t(
+                  "The transcript is ready to read and edit while this runs in the background."
+                )}
         </p>
       </div>
+
+      <ProcessingTimeline model={timeline} />
 
       <Frame>
         <Frame.Panel aria-label={t("Transcript post-processing")} role="list">

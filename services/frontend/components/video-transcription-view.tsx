@@ -10,6 +10,10 @@ import { Frame } from "@/components/panelui/frame"
 import { useTranslations } from "@/components/locale-provider"
 import {
   VideoCaptionSettings,
+  captionEndpointChoices,
+  defaultCaptionOptions,
+  saveCaptionOptions,
+  useStoredCaptionOptions,
   type VideoCaptionOptions,
 } from "@/components/video-caption-settings"
 
@@ -221,6 +225,7 @@ export function VideoTranscriptionView({
     useState("none")
   const [captionOptions, setCaptionOptions] =
     useState<VideoCaptionOptions | null>(null)
+  useStoredCaptionOptions(setCaptionOptions)
   const [grammarChoice, setGrammarChoice] = useState("auto")
   const [modelSelections, setModelSelections] = useState<
     Record<string, string>
@@ -2234,6 +2239,45 @@ export function VideoTranscriptionView({
                   <Frame.Row render={<label />}>
                     <Frame.Content>
                       <Frame.Title as="p">
+                        {t("Names from video captions")}
+                      </Frame.Title>
+                      <Frame.Description className="overflow-visible! text-clip! whitespace-normal!">
+                        {!effectiveDiarizationEndpoint
+                          ? t(
+                              "Enable speaker separation to match names to voices."
+                            )
+                          : captionEndpointChoices(endpoints).length === 0
+                            ? t(
+                                "Configure an enabled vision endpoint to use this step."
+                              )
+                            : t(
+                                "Read printed names after speaker separation. This selection is remembered for future uploads."
+                              )}
+                      </Frame.Description>
+                    </Frame.Content>
+                    <Frame.Actions>
+                      <Switch
+                        aria-label={t("Names from video captions")}
+                        checked={Boolean(
+                          effectiveDiarizationEndpoint && captionOptions
+                        )}
+                        disabled={
+                          !effectiveDiarizationEndpoint ||
+                          captionEndpointChoices(endpoints).length === 0
+                        }
+                        onCheckedChange={(on) => {
+                          const next = on
+                            ? defaultCaptionOptions(endpoints)
+                            : null
+                          setCaptionOptions(next)
+                          saveCaptionOptions(next)
+                        }}
+                      />
+                    </Frame.Actions>
+                  </Frame.Row>
+                  <Frame.Row render={<label />}>
+                    <Frame.Content>
+                      <Frame.Title as="p">
                         {t("Polish grammar (optional)")}
                       </Frame.Title>
                       <Frame.Description className="overflow-visible! text-clip! whitespace-normal!">
@@ -2423,6 +2467,7 @@ export function VideoTranscriptionView({
                           enabled={Boolean(effectiveDiarizationEndpoint)}
                           value={captionOptions}
                           onChange={setCaptionOptions}
+                          showToggle={false}
                         />
                         <Field>
                           <FieldLabel>{t("Grammar polishing")}</FieldLabel>
@@ -2582,6 +2627,16 @@ export function VideoTranscriptionView({
                       title: t("Speaker separation"),
                       detail: t("Who is talking is labelled in the text."),
                       on: Boolean(effectiveDiarizationEndpoint),
+                    },
+                    {
+                      key: "names",
+                      title: t("Speaker names"),
+                      detail: t(
+                        "Printed names in the video are matched to the voices."
+                      ),
+                      on: Boolean(
+                        effectiveDiarizationEndpoint && captionOptions
+                      ),
                     },
                     {
                       key: "grammar",
@@ -3068,7 +3123,6 @@ function VideoPipeline({
 
   const output = (
     <VideoProcessingOutput
-      key={failedStep?.key ?? activeStep?.key ?? upload.stage}
       step={
         failedStep?.key ??
         activeStep?.key ??
