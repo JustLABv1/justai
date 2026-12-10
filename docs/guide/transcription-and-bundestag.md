@@ -113,8 +113,10 @@ forward proxy and needs no incoming connections to JustAI.
 
 3. Optional, to read speaker names from the picture: use the video variant of the
    TV channels (`live_or_1000` instead of `live_or_128`), add the plenary as
-   `bundestag-hk1` and set `RELAY_FRAMES=true`. After speaker separation, users can
-   read the names shown on the lectern just as for uploaded videos. See
+   `bundestag-hk1` and set `RELAY_FRAMES=true`. Users then turn on *Names from video
+   captions* in the processing settings of the scheduled sitting, and the names shown
+   on the lectern are read automatically after speaker separation, as for uploaded
+   videos. See
    [speaker names from the picture](../../deploy/stream-relay/README.md#speaker-names-from-the-picture).
 
 JustAI combines all Bundestag channels of a relay into **one** "Bundestag" card.

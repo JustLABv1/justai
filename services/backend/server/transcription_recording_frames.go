@@ -5,6 +5,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/base64"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"image"
@@ -248,4 +249,84 @@ func (s *liveFrameStore) add(offsetMs int64, jpeg []byte) {
 func (s *liveFrameStore) close() {
 	close(s.queue)
 	<-s.done
+}
+
+// queueLiveCaptionRun starts the name caption analysis a live session asked for in
+// its processing settings, once its voices are separated. It runs beside the rest of
+// processing; the run is linked to the session's processing so it is queued once.
+func (m *TranscriptionManager) queueLiveCaptionRun(ctx context.Context, sessionID uuid.UUID) error {
+	var raw []byte
+	if err := m.DB.QueryRowContext(ctx, `SELECT caption_options FROM transcription_sessions WHERE id=$1`, sessionID).Scan(&raw); err != nil {
+		return err
+	}
+	if len(raw) == 0 || string(raw) == "null" {
+		return nil
+	}
+	var options videoCaptionOptions
+	if err := json.Unmarshal(raw, &options); err != nil {
+		return fmt.Errorf("invalid saved caption analysis settings")
+	}
+	frames, err := sessionHasLiveFrames(ctx, m.DB, sessionID)
+	if err != nil || !frames {
+		return err
+	}
+	speakers, err := loadTranscriptionSpeakers(ctx, m.DB, sessionID)
+	if err != nil {
+		return err
+	}
+	segments, err := loadTranscriptionSegments(ctx, m.DB, sessionID)
+	if err != nil {
+		return err
+	}
+	planned := planInitialSpeakerCaptionFrames(segments, speakers, options.FrameBudget)
+	if len(planned) == 0 {
+		return nil // every voice already has a name, or none spoke long enough
+	}
+	encoded, _ := json.Marshal(planned)
+	tx, err := m.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	var linked uuid.NullUUID
+	if err = tx.QueryRowContext(ctx, `SELECT caption_run_id FROM transcription_live_processing WHERE session_id=$1 FOR UPDATE`, sessionID).Scan(&linked); err != nil {
+		return err
+	}
+	if linked.Valid {
+		return nil
+	}
+	id := uuid.New()
+	result, err := tx.ExecContext(ctx, `INSERT INTO transcription_speaker_caption_runs(id,session_id,endpoint_id,requested_by,organization_id,model,auto_apply,frame_budget,frames)
+		SELECT $1,id,$3,user_id,organization_id,$4,$5,$6,$7 FROM transcription_sessions WHERE id=$2
+		ON CONFLICT (session_id) WHERE status IN ('queued','processing') DO NOTHING`, id, sessionID, options.EndpointID, options.Model, options.AutoApply, options.FrameBudget, encoded)
+	if err != nil {
+		return err
+	}
+	if n, _ := result.RowsAffected(); n == 0 {
+		return nil // someone started an analysis by hand meanwhile
+	}
+	if _, err = tx.ExecContext(ctx, `UPDATE transcription_live_processing SET caption_run_id=$2 WHERE session_id=$1`, sessionID, id); err != nil {
+		return err
+	}
+	if err = tx.Commit(); err != nil {
+		return err
+	}
+	m.broadcast(sessionID, "transcription.processing", ginData{"refresh": true})
+	return nil
+}
+
+// loadSessionCaptionOptions returns a session's saved automatic caption settings.
+func loadSessionCaptionOptions(ctx context.Context, db *sql.DB, sessionID uuid.UUID) (*videoCaptionOptions, error) {
+	var raw []byte
+	if err := db.QueryRowContext(ctx, `SELECT caption_options FROM transcription_sessions WHERE id=$1`, sessionID).Scan(&raw); err != nil {
+		return nil, err
+	}
+	if len(raw) == 0 || string(raw) == "null" {
+		return nil, nil
+	}
+	var options videoCaptionOptions
+	if err := json.Unmarshal(raw, &options); err != nil {
+		return nil, nil
+	}
+	return &options, nil
 }

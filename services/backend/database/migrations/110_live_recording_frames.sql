@@ -15,3 +15,10 @@ CREATE INDEX IF NOT EXISTS transcription_recording_frames_session_idx
 -- Name caption analysis can read a live session's still images instead of an
 -- uploaded video.
 ALTER TABLE transcription_speaker_caption_runs ALTER COLUMN upload_id DROP NOT NULL;
+
+-- A live session can read speaker names from its still images automatically once
+-- speaker separation is done; the queued run is remembered so a restarted worker
+-- does not queue it twice.
+ALTER TABLE transcription_sessions ADD COLUMN IF NOT EXISTS caption_options JSONB;
+ALTER TABLE transcription_live_processing ADD COLUMN IF NOT EXISTS caption_run_id UUID
+    REFERENCES transcription_speaker_caption_runs(id) ON DELETE SET NULL;

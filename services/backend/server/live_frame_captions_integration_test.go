@@ -135,6 +135,27 @@ func TestLiveFrameCaptionPipelineIntegration(t *testing.T) {
 	}
 	execute(`UPDATE transcription_live_processing SET status='completed',stage='completed',diarization_status='completed' WHERE session_id=$1`, session)
 
+	// Automatic start after speaker separation: queued once, even when called again.
+	if err := a.Live.queueLiveCaptionRun(ctx, session); err != nil {
+		t.Fatal("without settings:", err)
+	}
+	execute(`UPDATE transcription_sessions SET caption_options=$2 WHERE id=$1`, session, fmt.Sprintf(`{"endpointId":%q,"model":"test","frameBudget":12,"autoApply":true}`, endpoint))
+	for range 2 {
+		if err := a.Live.queueLiveCaptionRun(ctx, session); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var queued int
+	var linked uuid.NullUUID
+	if err := db.QueryRowContext(ctx, `SELECT count(*), (SELECT caption_run_id FROM transcription_live_processing WHERE session_id=$1) FROM transcription_speaker_caption_runs WHERE session_id=$1 AND upload_id IS NULL`, session).Scan(&queued, &linked); err != nil {
+		t.Fatal(err)
+	}
+	if queued != 1 || !linked.Valid {
+		t.Fatalf("automatic analysis queued %d times, linked %v", queued, linked)
+	}
+	// The rest of the test starts its own analysis.
+	execute(`UPDATE transcription_speaker_caption_runs SET status='cancelled' WHERE id=$1`, linked.UUID)
+
 	snapshot, err := a.transcriptionSnapshot(ctx, session)
 	if err != nil {
 		t.Fatal(err)

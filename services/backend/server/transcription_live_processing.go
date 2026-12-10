@@ -6,6 +6,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/binary"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -123,6 +124,10 @@ func (m *TranscriptionManager) processLiveTranscript(ctx context.Context, id uui
 		}
 		if _, err = m.DB.ExecContext(ctx, `UPDATE transcription_live_processing SET diarization_status='completed',updated_at=now() WHERE session_id=$1`, id); err != nil {
 			return err
+		}
+		// A TV capture can read the remaining names from the picture.
+		if captionErr := m.queueLiveCaptionRun(ctx, id); captionErr != nil {
+			slog.Warn("name caption analysis could not be queued", "sessionId", id, "error", captionErr)
 		}
 	}
 	if p.PolishStatus != "completed" && p.PolishStatus != "skipped" {
@@ -479,7 +484,7 @@ func (a *App) rediarizeLiveSession(c *gin.Context, id uuid.UUID) {
 		return
 	}
 	defer tx.Rollback()
-	result, err := tx.ExecContext(c, `UPDATE transcription_live_processing SET status='queued', stage='diarization', diarization_status='queued', error_message='', failure_notified_at=NULL, lease_until=NULL, updated_at=now()
+	result, err := tx.ExecContext(c, `UPDATE transcription_live_processing SET status='queued', stage='diarization', diarization_status='queued', caption_run_id=NULL, error_message='', failure_notified_at=NULL, lease_until=NULL, updated_at=now()
 		WHERE session_id=$1 AND status IN ('completed','failed')`, id)
 	if err != nil {
 		writeError(c, 500, err)
@@ -487,6 +492,11 @@ func (a *App) rediarizeLiveSession(c *gin.Context, id uuid.UUID) {
 	}
 	if n, _ := result.RowsAffected(); n == 0 {
 		writeError(c, 409, fmt.Errorf("speakers can be separated again only once processing has finished"))
+		return
+	}
+	// A name analysis still reading the old voices would name the wrong ones.
+	if _, err = tx.ExecContext(c, `UPDATE transcription_speaker_caption_runs SET status='cancelled',lease_token=NULL,lease_until=NULL,updated_at=now() WHERE session_id=$1 AND status IN ('queued','processing')`, id); err != nil {
+		writeError(c, 500, err)
 		return
 	}
 	// Segments lose their speaker through ON DELETE SET NULL.
@@ -533,9 +543,25 @@ func (a *App) configureLiveProcessing(c *gin.Context) {
 	var request struct {
 		DiarizationEndpoint string `json:"diarizationEndpointId"`
 		GrammarEndpoint     string `json:"grammarEndpointId"`
+		// Captions reads speaker names from the picture of a TV capture after speaker
+		// separation; null turns it off.
+		Captions *videoCaptionOptions `json:"captionOptions"`
 	}
 	if !decodeJSON(c, &request) {
 		return
+	}
+	var captionJSON any // NULL turns automatic name reading off
+	if request.Captions != nil {
+		if request.DiarizationEndpoint == "" {
+			writeError(c, 400, fmt.Errorf("enable speaker separation before reading speaker name captions"))
+			return
+		}
+		if err = a.validateCaptionEndpoint(c, request.Captions, principal, org); err != nil {
+			writeError(c, 400, err)
+			return
+		}
+		encoded, _ := json.Marshal(request.Captions)
+		captionJSON = encoded
 	}
 	diarizationID, grammarID := uuid.Nil, uuid.Nil
 	if request.DiarizationEndpoint != "" {
@@ -569,7 +595,7 @@ func (a *App) configureLiveProcessing(c *gin.Context) {
 		return
 	}
 	defer tx.Rollback()
-	result, err := tx.ExecContext(c, `UPDATE transcription_sessions SET diarization_endpoint_id=NULLIF($2,'00000000-0000-0000-0000-000000000000'::uuid),grammar_endpoint_id=NULLIF($3,'00000000-0000-0000-0000-000000000000'::uuid),diarization_model=NULL,grammar_model=NULL,record_audio=CASE WHEN $2<>'00000000-0000-0000-0000-000000000000'::uuid THEN true ELSE record_audio END,polish_status=CASE WHEN $3='00000000-0000-0000-0000-000000000000'::uuid THEN 'not_requested' ELSE 'queued' END,updated_at=now() WHERE id=$1 AND status='waiting' AND started_at IS NULL AND NOT EXISTS(SELECT 1 FROM transcription_video_uploads WHERE session_id=$1)`, id, diarizationID, grammarID)
+	result, err := tx.ExecContext(c, `UPDATE transcription_sessions SET diarization_endpoint_id=NULLIF($2,'00000000-0000-0000-0000-000000000000'::uuid),grammar_endpoint_id=NULLIF($3,'00000000-0000-0000-0000-000000000000'::uuid),diarization_model=NULL,grammar_model=NULL,record_audio=CASE WHEN $2<>'00000000-0000-0000-0000-000000000000'::uuid THEN true ELSE record_audio END,polish_status=CASE WHEN $3='00000000-0000-0000-0000-000000000000'::uuid THEN 'not_requested' ELSE 'queued' END,caption_options=$4,updated_at=now() WHERE id=$1 AND status='waiting' AND started_at IS NULL AND NOT EXISTS(SELECT 1 FROM transcription_video_uploads WHERE session_id=$1)`, id, diarizationID, grammarID, captionJSON)
 	if err != nil {
 		writeError(c, 500, err)
 		return

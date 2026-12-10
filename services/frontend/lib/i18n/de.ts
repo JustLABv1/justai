@@ -6483,4 +6483,6 @@ export const de = {
     "Alle Schritte sind durchgelaufen. Übersprungene Schritte sind markiert, die Ergebnisse stehen im Transkript.",
   "Printed names in the video are matched to the voices.":
     "Eingeblendete Namen im Video werden den Stimmen zugeordnet.",
+  "Read the speaker names shown on screen after speaker separation. Works for TV livestreams captured through a stream relay with images.":
+    "Liest nach der Sprechertrennung die im Bild gezeigten Namen. Funktioniert bei TV-Livestreams, die über ein Stream-Relay mit Bildern aufgenommen werden.",
 } as const

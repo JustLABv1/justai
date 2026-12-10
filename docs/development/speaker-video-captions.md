@@ -49,7 +49,18 @@ the recording is complete, takes the image nearest the sampled moment within thr
 seconds that stays inside the speaker's turn, crops the lower half (the `sharp`
 view enlarges it twice, `full` keeps the whole image) and otherwise follows the same
 sampling, decisions and evidence review. A moment without a nearby image counts as
-no caption. "Read name here" needs the video player and is not offered.
+no caption. "Read name here" sits under the audio player and reads the image at the
+playback position.
+
+The processing settings of a scheduled live session can turn the analysis on
+(`transcription_sessions.caption_options`, same fields as for video uploads; it
+requires speaker separation). Once separation is saved as complete, live processing
+queues one run, owned by the session's owner, and links it in
+`transcription_live_processing.caption_run_id`, so a restarted worker does not queue
+it again. Processing does not wait for it: grammar polish continues while names are
+read. A session without images, or whose voices are all named already, queues
+nothing. Separating speakers again cancels a running analysis and clears the link,
+so the next separation queues a fresh one.
 
 ## Sampling and decisions
 

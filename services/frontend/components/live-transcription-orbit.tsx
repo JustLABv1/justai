@@ -1,5 +1,6 @@
 "use client"
 
+import type { VideoCaptionOptions } from "@/components/video-caption-settings"
 import { useTranslations } from "@/components/locale-provider"
 import {
   Activity,
@@ -87,6 +88,8 @@ export type LiveTranscriptionSnapshot = {
   insights?: TranscriptionInsights
   /** Still images of a TV livestream were kept: speaker names can be read from them. */
   liveFrames?: boolean
+  /** Read speaker names from the picture automatically after speaker separation. */
+  captionOptions?: VideoCaptionOptions | null
 }
 
 export type LiveTranscriptionOrbitProps = {

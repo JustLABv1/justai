@@ -3567,6 +3567,14 @@ export function TranscriptWorkspace({
                                 </div>
                               )}
                             </div>
+                            {inspectorPage === "speakers" &&
+                            snapshot.liveFrames &&
+                            audioSourceURL ? (
+                              <div
+                                className="flex flex-wrap justify-end gap-2"
+                                ref={setCaptionPlayerActionSlot}
+                              />
+                            ) : null}
                           </>
                         ) : (
                           <div className="flex min-h-20 items-center gap-3 rounded-xl border border-dashed border-border bg-muted/20 px-4 text-xs text-muted-foreground">
@@ -3767,17 +3775,17 @@ export function TranscriptWorkspace({
                           <SpeakerVideoCaptions
                             currentTimeMs={currentTimeMs}
                             actionSlot={captionActionSlot}
-                            // "Read name here" needs the video player.
-                            playerActionSlot={
-                              mediaKind === "video"
-                                ? captionPlayerActionSlot
-                                : null
-                            }
+                            playerActionSlot={captionPlayerActionSlot}
                             captureVideoPosition={() => {
-                              const video = videoRef.current
-                              video?.pause()
-                              return video
-                                ? Math.round(video.currentTime * 1000)
+                              // A live TV capture plays its audio recording; the
+                              // still image of that moment is read.
+                              const media =
+                                mediaKind === "audio"
+                                  ? audioRef.current
+                                  : videoRef.current
+                              media?.pause()
+                              return media
+                                ? Math.round(media.currentTime * 1000)
                                 : currentTimeMs
                             }}
                             key={snapshot.session.id}

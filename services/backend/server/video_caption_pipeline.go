@@ -24,6 +24,22 @@ func (a *App) validateVideoCaptionOptions(ctx context.Context, options *videoCap
 	if options == nil {
 		return nil
 	}
+	if err := a.validateCaptionEndpoint(ctx, options, principal, org); err != nil {
+		return err
+	}
+	var enabled bool
+	if err := a.DB.QueryRowContext(ctx, `SELECT diarization_endpoint_id IS NOT NULL FROM transcription_sessions WHERE id=$1`, session).Scan(&enabled); err != nil {
+		return err
+	}
+	if !enabled {
+		return fmt.Errorf("enable speaker separation before reading speaker name captions")
+	}
+	return nil
+}
+
+// validateCaptionEndpoint checks the vision endpoint, budget and model of saved
+// caption settings and fills in the defaults.
+func (a *App) validateCaptionEndpoint(ctx context.Context, options *videoCaptionOptions, principal middleware.Principal, org uuid.UUID) error {
 	if options.FrameBudget == 0 {
 		options.FrameBudget = 24
 	}
@@ -44,13 +60,6 @@ func (a *App) validateVideoCaptionOptions(ctx context.Context, options *videoCap
 	options.Model = firstNonEmptyString(options.Model, endpoint.VisionModel, endpoint.ChatModel)
 	if options.Model == "" {
 		return fmt.Errorf("a caption vision model is required")
-	}
-	var enabled bool
-	if err = a.DB.QueryRowContext(ctx, `SELECT diarization_endpoint_id IS NOT NULL FROM transcription_sessions WHERE id=$1`, session).Scan(&enabled); err != nil {
-		return err
-	}
-	if !enabled {
-		return fmt.Errorf("enable speaker separation before reading speaker name captions")
 	}
 	return nil
 }
