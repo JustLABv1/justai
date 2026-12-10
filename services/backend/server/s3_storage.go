@@ -584,6 +584,55 @@ func (s *s3Storage) abortMultipart(ctx context.Context, key, uploadID string) er
 	return readS3Response(response)
 }
 
+// uploadFile stores a local file of known size. Files above partBytes go up as a
+// multipart upload, so no single request exceeds the body limit of a proxy in front
+// of S3; a whole recorded sitting easily passes a gigabyte.
+func (s *s3Storage) uploadFile(ctx context.Context, key string, file io.ReadSeeker, size, partBytes int64, contentType string) error {
+	if _, err := file.Seek(0, io.SeekStart); err != nil {
+		return err
+	}
+	if partBytes <= 0 || size <= partBytes {
+		hash := sha256.New()
+		if _, err := io.Copy(hash, io.LimitReader(file, size)); err != nil {
+			return err
+		}
+		if _, err := file.Seek(0, io.SeekStart); err != nil {
+			return err
+		}
+		response, err := s.requestReader(ctx, http.MethodPut, key, nil, io.LimitReader(file, size), size, contentType, hex.EncodeToString(hash.Sum(nil)))
+		if err != nil {
+			return err
+		}
+		defer response.Body.Close()
+		return readS3Response(response)
+	}
+	uploadID, err := s.initiateMultipart(ctx, key, contentType)
+	if err != nil {
+		return err
+	}
+	abort := func(cause error) error {
+		cleanup, cancel := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
+		defer cancel()
+		_ = s.abortMultipart(cleanup, key, uploadID)
+		return cause
+	}
+	parts := make([]s3MultipartPart, 0, size/partBytes+1)
+	remaining := size
+	for partNumber := 1; remaining > 0; partNumber++ {
+		length := min(remaining, partBytes)
+		result, err := s.uploadMultipartPart(ctx, key, uploadID, partNumber, io.LimitReader(file, length), length, contentType)
+		if err != nil {
+			return abort(fmt.Errorf("uploading part %d: %w", partNumber, err))
+		}
+		parts = append(parts, s3MultipartPart{PartNumber: result.PartNumber, ETag: result.ETag})
+		remaining -= length
+	}
+	if err := s.completeMultipartAndVerify(ctx, key, uploadID, parts, size); err != nil {
+		return abort(err)
+	}
+	return nil
+}
+
 func (s *s3Storage) put(ctx context.Context, key string, body []byte, contentType string) error {
 	response, err := s.request(ctx, http.MethodPut, key, nil, body, contentType)
 	if err != nil {

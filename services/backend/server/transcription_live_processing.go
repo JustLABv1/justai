@@ -4,7 +4,6 @@ import (
 	"bufio"
 	"bytes"
 	"context"
-	"crypto/sha256"
 	"database/sql"
 	"encoding/binary"
 	"errors"
@@ -258,22 +257,8 @@ func (m *TranscriptionManager) diarizeWAVFile(ctx context.Context, id uuid.UUID,
 			return nil, err
 		}
 		key := prefix + uuid.NewString() + ".wav"
-		if _, err = output.Seek(0, 0); err != nil {
-			return nil, err
-		}
-		hash := sha256.New()
-		if _, err = io.Copy(hash, output); err != nil {
-			return nil, err
-		}
-		output.Seek(0, 0)
-		response, err := storage.requestReader(ctx, http.MethodPut, key, nil, output, size, "audio/wav", fmt.Sprintf("%x", hash.Sum(nil)))
-		if err != nil {
-			return nil, err
-		}
-		err = readS3Response(response)
-		response.Body.Close()
-		if err != nil {
-			return nil, err
+		if err = storage.uploadFile(ctx, key, output, size, m.Config.Transcription.VideoUploadPartBytes, "audio/wav"); err != nil {
+			return nil, fmt.Errorf("the recording could not be handed to speaker separation: %w", err)
 		}
 		defer func() {
 			cleanup, cancel := context.WithTimeout(context.Background(), 30*time.Second)
