@@ -1,6 +1,6 @@
 module justai-backend
 
-go 1.27.4
+go 1.27.5
 
 require (
 	github.com/DATA-DOG/go-sqlmock v1.5.2
@@ -13,7 +13,7 @@ require (
 	github.com/gorilla/websocket v1.5.3
 	github.com/lib/pq v1.12.3
 	github.com/lmittmann/tint v1.2.1
-	github.com/modelcontextprotocol/go-sdk v1.9.0
+	github.com/modelcontextprotocol/go-sdk v1.9.1
 	github.com/richardlehane/mscfb v1.0.10
 	github.com/signintech/gopdf v0.38.7
 	golang.org/x/crypto v0.60.0
