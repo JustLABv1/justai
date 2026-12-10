@@ -52,7 +52,7 @@ const VIDEO_STEP_LABELS: Record<string, string> = {
   diarization: "Speakers",
   speaker_names: "Names",
   grammar: "Polish",
-  finalization: "Save",
+  finalization: "Save transcript",
 }
 
 /** Typical share of the run each step takes; durations are unknown in advance. */
@@ -138,23 +138,20 @@ export function videoTimeline(
   upload: TranscriptionVideoUpload,
   segments: TranscriptionSegment[]
 ): TimelineModel {
-  // Saving is a short last step the step list leaves out too; the track ends with the last real work.
-  const timelineSegments = steps
-    .filter((step) => step.key !== "finalization")
-    .map((step): TimelineSegment => {
-      const state = videoSegmentState(step.status)
-      const measured =
-        state === "active"
-          ? videoStepProgress(upload, step, segments).percent
-          : null
-      return {
-        key: step.key,
-        label: VIDEO_STEP_LABELS[step.key] ?? step.key,
-        state,
-        progress: measured === null ? null : clamp01(measured / 100),
-        weight: VIDEO_STEP_WEIGHTS[step.key] ?? 1,
-      }
-    })
+  const timelineSegments = steps.map((step): TimelineSegment => {
+    const state = videoSegmentState(step.status)
+    const measured =
+      state === "active"
+        ? videoStepProgress(upload, step, segments).percent
+        : null
+    return {
+      key: step.key,
+      label: VIDEO_STEP_LABELS[step.key] ?? step.key,
+      state,
+      progress: measured === null ? null : clamp01(measured / 100),
+      weight: VIDEO_STEP_WEIGHTS[step.key] ?? 1,
+    }
+  })
   const model: TimelineModel = {
     segments: timelineSegments,
     lanes: null,

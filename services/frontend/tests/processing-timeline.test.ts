@@ -140,13 +140,10 @@ test("retrying steps draw as active and finished steps keep their state", () => 
   const model = videoTimeline(steps, upload, [])
   assert.deepEqual(
     model.segments.map((s) => s.state),
-    ["completed", "skipped", "active", "pending"]
+    ["completed", "skipped", "active", "pending", "pending"]
   )
   assert.equal(model.segments[2].progress, null)
-  assert.equal(
-    model.segments.some((s) => s.key === "finalization"),
-    false
-  )
+  assert.equal(model.segments.at(-1)?.label, "Save transcript")
 })
 
 test("live processing polishes raw text into the final transcript", () => {

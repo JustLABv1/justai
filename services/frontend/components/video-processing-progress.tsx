@@ -159,7 +159,8 @@ export function VideoProcessingProgress({
     failedStep ??
     steps.find((step) => ["active", "retrying"].includes(step.status)) ??
     steps.find((step) => step.status === "pending")
-  const visibleSteps = steps.filter((step) => step.key !== "finalization")
+  // Saving is shown too: it is short, but it can fail like any other step.
+  const visibleSteps = steps
   const current =
     presentation[currentStep?.key ?? "finalization"] ??
     presentation.finalization

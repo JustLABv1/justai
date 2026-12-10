@@ -194,9 +194,15 @@ export function ProcessingTimeline({
       const dpr = window.devicePixelRatio || 1
       width = rect.width
       height = rect.height
-      canvas.width = Math.round(width * dpr)
-      canvas.height = Math.round(height * dpr)
-      kick()
+      const w = Math.round(width * dpr)
+      const h = Math.round(height * dpr)
+      if (canvas.width === w && canvas.height === h) return kick()
+      // Resizing clears the canvas; paint again before the browser shows it
+      // empty, or the track blinks while the lane area collapses.
+      canvas.width = w
+      canvas.height = h
+      if (frame) cancelAnimationFrame(frame)
+      draw(performance.now())
     }
 
     const rr = (x: number, y: number, w: number, h: number, r: number) => {
