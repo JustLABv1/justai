@@ -77,7 +77,7 @@ func (m *TranscriptionManager) diarizeTopicTranscriptLater(sessionID, topicID uu
 //
 // The copy stays "untouched" afterwards, so the final processing of the sitting can
 // still replace it with the sitting-wide result (consistent voices across items).
-func (m *TranscriptionManager) diarizeTopicTranscript(ctx context.Context, topicID uuid.UUID) error {
+func (m *TranscriptionManager) diarizeTopicTranscript(ctx context.Context, topicID uuid.UUID) (resultErr error) {
 	var (
 		parentID         uuid.UUID
 		sourceID, copyID uuid.NullUUID
@@ -138,6 +138,16 @@ func (m *TranscriptionManager) diarizeTopicTranscript(ctx context.Context, topic
 		return nil
 	}
 
+	// From here the item is separated on its own; its transcript shows the progress.
+	m.setTopicSpeakerStatus(topicID, "processing", "")
+	defer func() {
+		if resultErr != nil {
+			m.setTopicSpeakerStatus(topicID, "failed", resultErr.Error())
+		} else {
+			m.setTopicSpeakerStatus(topicID, "completed", "")
+		}
+	}()
+
 	endpoint, err := m.app.providerEndpoint(ctx, diarizationID.UUID)
 	if err != nil {
 		return err
@@ -157,6 +167,7 @@ func (m *TranscriptionManager) diarizeTopicTranscript(ctx context.Context, topic
 	// 16 kHz mono samples (32 bytes per millisecond).
 	want := (end.Int64 - start.Int64) * 32
 	cut := &pcmRangeWriter{writer: file, skip: start.Int64 * 32, remaining: want}
+	var readErr error
 	for _, r := range recordings {
 		if r.SourceID != audioSource {
 			continue
@@ -168,6 +179,7 @@ func (m *TranscriptionManager) diarizeTopicTranscript(ctx context.Context, topic
 			if ctx.Err() != nil {
 				return ctx.Err()
 			}
+			readErr = err
 			slog.Warn("recording skipped for topic speaker separation", "topicId", topicID, "recordingId", r.ID, "error", err)
 		}
 		if cut.remaining == 0 {
@@ -176,6 +188,9 @@ func (m *TranscriptionManager) diarizeTopicTranscript(ctx context.Context, topic
 	}
 	got := want - cut.remaining
 	if got < topicDiarizationMinAudioMs*32 {
+		if readErr != nil {
+			return fmt.Errorf("the topic's audio could not be read: %w", readErr)
+		}
 		return fmt.Errorf("the recording holds too little audio for this topic")
 	}
 	size := 44 + got
@@ -211,6 +226,18 @@ func (m *TranscriptionManager) diarizeTopicTranscript(ctx context.Context, topic
 	// Separation is not an edit: the copy may still be rebuilt from the sitting.
 	_, err = m.DB.ExecContext(ctx, `UPDATE transcription_topics SET transcript_synced_at = clock_timestamp() WHERE id = $1 AND transcript_synced_at = $2`, topicID, syncedAt.Time)
 	return err
+}
+
+// setTopicSpeakerStatus records the progress of an item's own speaker separation and
+// tells the item's transcript, which polls its snapshot, through the topic broadcast.
+func (m *TranscriptionManager) setTopicSpeakerStatus(topicID uuid.UUID, status, message string) {
+	var sessionID uuid.UUID
+	if err := m.DB.QueryRow(`UPDATE transcription_topics SET speaker_status = $2, speaker_error = $3, updated_at = now() WHERE id = $1 RETURNING session_id`,
+		topicID, status, truncateRunes(message, 1000)).Scan(&sessionID); err != nil {
+		slog.Warn("topic speaker status could not be saved", "topicId", topicID, "error", err)
+		return
+	}
+	m.broadcastTopic(sessionID, topicID)
 }
 
 // topicTranscriptTouched: has anybody worked on a topic's transcript since it was copied?

@@ -64,8 +64,20 @@ export type LiveTranscriptProcessing = {
   error?: string
 }
 
+/**
+ * Where the speakers of an agenda item's own transcript come from. Absent once the
+ * transcript has its speakers or none were asked for.
+ */
+export type TopicSpeakerState = {
+  topicId: string
+  /** waiting: separated with the sitting; edited: changed by hand, so no longer separated. */
+  status: "waiting" | "processing" | "failed" | "edited"
+  error?: string
+}
+
 export type LiveTranscriptionSnapshot = {
   liveProcessing?: LiveTranscriptProcessing | null
+  topicSpeakers?: TopicSpeakerState | null
   session: TranscriptionSession
   sources: TranscriptionSource[]
   speakers: TranscriptionSpeaker[]

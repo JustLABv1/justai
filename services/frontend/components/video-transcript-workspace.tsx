@@ -173,6 +173,8 @@ export type TranscriptWorkspaceProps = {
    * side panel tab, which then opens first.
    */
   processingStatus?: ReactNode
+  /** Why the speakers look the way they do, shown above them (an agenda item's copy). */
+  speakerNotice?: ReactNode
   /** Live sessions can separate their speakers again from the recording. */
   speakerSeparation?: {
     running: boolean
@@ -537,6 +539,7 @@ export function TranscriptWorkspace({
   onStartChat,
   hideAskAction = false,
   processingStatus,
+  speakerNotice,
   speakerSeparation,
   topicsPanel,
   onError,
@@ -3716,6 +3719,7 @@ export function TranscriptWorkspace({
                         </CardDescription>
                       </CardHeader>
                       <CardContent className="flex flex-col gap-2 px-4 pb-4">
+                        {speakerNotice}
                         {mediaKind === "video" ? (
                           <SpeakerVideoCaptions
                             currentTimeMs={currentTimeMs}

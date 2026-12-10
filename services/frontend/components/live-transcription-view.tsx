@@ -46,6 +46,7 @@ import {
   streamSchedulePayload as buildStreamSchedulePayload,
   type StreamSchedule,
 } from "@/components/livestream-setup"
+import { TopicSpeakerNotice } from "@/components/topic-speaker-notice"
 import { LiveTranscriptProcessingPanel } from "@/components/live-transcript-processing-panel"
 import { ConfirmActionDialog } from "@/components/confirm-action-dialog"
 import type { LiveTranscriptionSnapshot } from "@/components/live-transcription-orbit"
@@ -325,6 +326,25 @@ export function LiveTranscriptionView({
       clearTimeout(timer)
     }
   }, [processingSessionId, processingSessionStatus, processingStatus])
+
+  // An agenda item's transcript gets its speakers in the background; follow the run so
+  // the voices appear without a reload.
+  const topicSpeakersRunning = snapshot?.topicSpeakers?.status === "processing"
+  useEffect(() => {
+    if (!processingSessionId || !topicSpeakersRunning) return
+    const id = processingSessionId
+    const timer = setInterval(async () => {
+      try {
+        const next = await api.get<Snapshot>(
+          `/api/v1/transcription/sessions/${id}`
+        )
+        setSnapshot((current) => (current?.session.id === id ? next : current))
+      } catch {
+        /* Keep polling through transient errors. */
+      }
+    }, 5000)
+    return () => clearInterval(timer)
+  }, [processingSessionId, topicSpeakersRunning])
 
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState("")
@@ -2503,6 +2523,28 @@ export function LiveTranscriptionView({
                   snapshot={snapshot}
                   onChange={(next) => setSnapshot(next)}
                   onError={setError}
+                />
+              ) : undefined
+            }
+            speakerNotice={
+              snapshot.topicSpeakers ? (
+                <TopicSpeakerNotice
+                  state={snapshot.topicSpeakers}
+                  onError={setError}
+                  onRetried={() =>
+                    setSnapshot((current) =>
+                      current?.topicSpeakers
+                        ? {
+                            ...current,
+                            topicSpeakers: {
+                              ...current.topicSpeakers,
+                              status: "processing",
+                              error: undefined,
+                            },
+                          }
+                        : current
+                    )
+                  }
                 />
               ) : undefined
             }
