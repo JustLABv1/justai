@@ -2,7 +2,7 @@
 
 import { motion } from "motion/react"
 import { LogoHorizontal, LogoMark } from "./logo"
-import { GITHUB_URL, INSTALL_URL } from "./links"
+import { GITHUB_URL, INSTALL_URL, JUSTLAB_URL } from "./links"
 import { GithubIcon } from "./nav"
 
 export function Closing() {
@@ -46,9 +46,15 @@ export function Footer() {
       <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 text-sm text-subtle sm:flex-row">
         <div className="flex items-center gap-3">
           <LogoHorizontal className="h-5 w-auto" />
-          <span>· ein Projekt von JustLAB</span>
+          <span>
+            · ein Projekt von{" "}
+            <a href={JUSTLAB_URL} className="font-medium text-muted underline-offset-4 hover:text-fg hover:underline">
+              JustLAB
+            </a>
+          </span>
         </div>
         <div className="flex gap-6">
+          <a href={JUSTLAB_URL} className="hover:text-fg">justlab.app</a>
           <a href={GITHUB_URL} className="hover:text-fg">GitHub</a>
           <a href={INSTALL_URL} className="hover:text-fg">Installation</a>
           <a href={`${GITHUB_URL}/blob/main/LICENSE`} className="hover:text-fg">AGPL-3.0</a>
