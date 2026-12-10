@@ -140,6 +140,9 @@ export function SittingScheduleStrip({
   const delay = schedule.delayMs
   const delayMinutes = delay !== null ? Math.round(delay / 60_000) : 0
   const showNow = now > span.start && now < span.end
+  // The plenary runs late enough that the next selected item will start later than planned.
+  const expectedLate =
+    schedule.next !== null && notableDelay(delay) && delayMinutes > 0
   const plenaryAt =
     schedule.plenaryShare !== null
       ? span.start + schedule.plenaryShare * length
@@ -195,23 +198,18 @@ export function SittingScheduleStrip({
             </dd>
           </div>
           {schedule.next ? (
-            <div className="min-w-0">
-              <dt className="text-xs text-muted-foreground">
-                {t("Next selected topic")}
-              </dt>
-              <dd className="font-medium">
-                {shortLabel(schedule.next.topic)}
-                <span className="font-normal text-muted-foreground">
-                  {" "}
-                  ·{" "}
-                  {notableDelay(delay) && delayMinutes > 0
-                    ? t("expected around {value0}", {
-                        value0: format(schedule.next.expectedAt),
-                      })
-                    : t("planned for {value0}", {
-                        value0: format(schedule.next.expectedAt),
-                      })}
-                </span>
+            // Shown on the track; said here for screen readers.
+            <div className="sr-only">
+              <dt>{t("Next selected topic")}</dt>
+              <dd>
+                {shortLabel(schedule.next.topic)},{" "}
+                {expectedLate
+                  ? t("expected around {value0}", {
+                      value0: format(schedule.next.expectedAt),
+                    })
+                  : t("planned for {value0}", {
+                      value0: format(schedule.next.expectedAt),
+                    })}
               </dd>
             </div>
           ) : null}
@@ -265,6 +263,11 @@ export function SittingScheduleStrip({
                   >
                     <StripTopic
                       capturing={capturing}
+                      expectedAt={
+                        expectedLate && schedule.next?.topic.id === topic.id
+                          ? schedule.next.expectedAt
+                          : null
+                      }
                       delayMs={delay}
                       format={format}
                       paused={paused}
@@ -298,6 +301,14 @@ export function SittingScheduleStrip({
                   {t("Now")} {format(now)}
                 </span>
               </div>
+            ) : null}
+            {/* When the next selected item is expected, given the delay. */}
+            {expectedLate && schedule.next ? (
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute top-4 bottom-5 border-l border-dashed border-primary"
+                style={{ left: at(schedule.next.expectedAt) }}
+              />
             ) : null}
             {/* Where the plenary actually is, when it is behind or ahead. */}
             {plenaryAt !== null && notableDelay(delay) ? (
@@ -339,6 +350,12 @@ export function SittingScheduleStrip({
             <span className="size-2.5 rounded-sm bg-muted/50" />
             {t("Passed")}
           </li>
+          {expectedLate ? (
+            <li className="flex items-center gap-1.5">
+              <span className="h-3 border-l border-dashed border-primary" />
+              {t("Expected start")}
+            </li>
+          ) : null}
         </ul>
         {!following ? (
           <Button onClick={() => setFollowing(true)} size="sm" variant="ghost">
@@ -366,9 +383,12 @@ function StripTopic({
   paused,
   delayMs,
   format,
+  expectedAt,
 }: {
   topic: TranscriptionTopic
   state: StripState
+  /** The next selected item, running late: when it is now expected to start. */
+  expectedAt: number | null
   topicsOnly: boolean
   capturing: boolean
   paused: boolean
@@ -473,7 +493,14 @@ function StripTopic({
             className="mr-1 size-1.5 shrink-0 rounded-full bg-primary"
           />
         ) : null}
-        <span className="truncate">{shortLabel(topic)}</span>
+        <span className="flex min-w-0 flex-col gap-0.5">
+          <span className="truncate">{shortLabel(topic)}</span>
+          {expectedAt !== null ? (
+            <span className="truncate text-[10px] font-normal text-primary">
+              ≈ {format(expectedAt)}
+            </span>
+          ) : null}
+        </span>
         <span className="sr-only">
           {" "}
           {topic.title}, {status}

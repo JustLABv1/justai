@@ -6743,4 +6743,6 @@ export const de = {
     "Nicht aufnehmen",
   "Missed":
     "Verpasst",
+  "Expected start":
+    "Voraussichtlicher Beginn",
 } as const
