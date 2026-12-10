@@ -1978,6 +1978,28 @@ export const de = {
     "Dieser Verarbeitungsschritt konnte nicht erneut versucht werden.",
   "Speaker separation could not be skipped.":
     "Die Sprechertrennung konnte nicht übersprungen werden.",
+  "Correct agenda item": "Tagesordnungspunkt korrigieren",
+  "{value0} from {value1}": "{value0} ab {value1}",
+  "{value0} from {value1} to {value2}": "{value0} von {value1} bis {value2}",
+  "Speaker separation could not be started.":
+    "Die Sprechertrennung konnte nicht gestartet werden.",
+  "Speakers of this topic could not be separated":
+    "Die Sprecher dieses Themas konnten nicht getrennt werden",
+  "Separating the speakers of this topic":
+    "Die Sprecher dieses Themas werden getrennt",
+  "Until then, the whole topic is listed as one voice.":
+    "Bis dahin wird das ganze Thema als eine Stimme angezeigt.",
+  "Speakers are not separated yet": "Die Sprecher sind noch nicht getrennt",
+  "Speakers are not separated for an edited transcript":
+    "Bei einem bearbeiteten Transkript werden die Sprecher nicht getrennt",
+  "This transcript was changed by hand, so speaker separation no longer replaces its speakers.":
+    "Dieses Transkript wurde von Hand geändert, deshalb ersetzt die Sprechertrennung seine Sprecher nicht mehr.",
+  "The speakers of this topic are separated together with the sitting once its recording ends. Until then, the whole topic is listed as one voice.":
+    "Die Sprecher dieses Themas werden zusammen mit der Sitzung getrennt, sobald deren Aufnahme endet. Bis dahin wird das ganze Thema als eine Stimme angezeigt.",
+  "The speaker separation was interrupted.":
+    "Die Sprechertrennung wurde unterbrochen.",
+  "The speaker separation of the sitting failed.":
+    "Die Sprechertrennung der Sitzung ist fehlgeschlagen.",
   "The video playback link could not be refreshed.":
     "Der Link zur Videowiedergabe konnte nicht aktualisiert werden.",
   "Cancel upload": "Upload abbrechen",

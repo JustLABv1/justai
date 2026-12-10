@@ -67,3 +67,22 @@ func TestCallStartLineMovesToTheCall(t *testing.T) {
 		t.Errorf("a call a minute earlier was taken: %d", got)
 	}
 }
+
+func TestCheckedBoundaryItemPrefersTheCalledNumber(t *testing.T) {
+	following := []topicAIItem{
+		{Kind: "TOP", Numbers: []int{3}, Title: "Änderung des Transplantationsgesetzes"},
+		{Kind: "ZP", Numbers: []int{2}, Title: "Lage von Kunst und Kultur in Deutschland"},
+	}
+	// Sitting 114: gemma found the call at 2:30:40 but chose ZP 2.
+	lines := []topicAILine{
+		{StartMs: 9_000_000, Text: "Damit schließe ich die Aussprache und beende die Aktuelle Stunde. Wir kommen jetzt zum Tagesordnungspunkt. 3 a bis 3 d."},
+	}
+	if got := checkedBoundaryItem(lines, 0, 0, following, 2); got != 1 {
+		t.Fatalf("got item %d, want 1 (TOP 3)", got)
+	}
+	// Without a number in the call, the model's choice stands.
+	lines[0].Text = "Wir kommen jetzt zum nächsten Punkt."
+	if got := checkedBoundaryItem(lines, 0, 0, following, 2); got != 2 {
+		t.Fatalf("got item %d, want the model's 2", got)
+	}
+}

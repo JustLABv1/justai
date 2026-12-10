@@ -172,7 +172,7 @@ func (a *App) transcriptChatPrompt(ctx context.Context, sessionID uuid.UUID, tit
 		"failed":     "failed",
 	}[status]
 	fmt.Fprintf(&b, "Transcription session %q (sessionId %s), status: %s.\n", title, sessionID, firstNonEmptyString(state, status))
-	b.WriteString("Its owner can change it through you: select or deselect agenda items with update_transcription_topics, name speakers with rename_transcription_speaker, fix misheard words with correct_transcript. Never claim a change unless the tool result confirms it.\n")
+	b.WriteString("Its owner can change it through you: select or deselect agenda items with update_transcription_topics, name speakers with rename_transcription_speaker, fix misheard words with correct_transcript, and correct where an agenda item ran (a missed or wrongly detected call) with correct_transcription_topic, quoting the chair's call. Never claim a change unless the tool result confirms it.\n")
 	var scheduled sql.NullTime
 	_ = a.DB.QueryRowContext(ctx, `SELECT MIN(st.scheduled_start_at) FROM transcription_stream_sources st JOIN transcription_sources src ON src.id = st.source_id WHERE src.session_id = $1 AND st.status IN ('scheduled', 'watching')`, sessionID).Scan(&scheduled)
 	if scheduled.Valid {
@@ -276,7 +276,7 @@ func (a *App) prepareSelectedContext(ctx context.Context, endpoint provider.Endp
 
 func selectedContextToolAllowed(name string) bool {
 	switch name {
-	case "create_pdf", "create_file", "run_code", "generate_image", "edit_image", "set_reminder", "list_reminders", "cancel_reminder", "update_transcription_topics", "rename_transcription_speaker", "correct_transcript":
+	case "create_pdf", "create_file", "run_code", "generate_image", "edit_image", "set_reminder", "list_reminders", "cancel_reminder", "update_transcription_topics", "rename_transcription_speaker", "correct_transcript", "correct_transcription_topic":
 		return true
 	default:
 		return false

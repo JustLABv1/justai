@@ -1606,7 +1606,11 @@ func (a *App) transcriptionSnapshot(ctx context.Context, sessionID uuid.UUID) (g
 	if err != nil {
 		return nil, err
 	}
-	return gin.H{"liveProcessing": processing, "session": session, "sources": sources, "speakers": speakers, "segments": segments, "recordings": recordings, "annotations": annotations, "insights": insights, "videoUpload": videoUpload}, nil
+	topicSpeakers, err := loadTopicSpeakerState(ctx, a.DB, sessionID)
+	if err != nil {
+		return nil, err
+	}
+	return gin.H{"liveProcessing": processing, "topicSpeakers": topicSpeakers, "session": session, "sources": sources, "speakers": speakers, "segments": segments, "recordings": recordings, "annotations": annotations, "insights": insights, "videoUpload": videoUpload}, nil
 }
 
 func (a *App) listTranscriptionRecordings(c *gin.Context) {

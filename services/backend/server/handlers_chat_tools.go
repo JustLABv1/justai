@@ -81,7 +81,7 @@ func assistantBuiltInToolDiscovery() voiceToolDiscovery {
 }
 
 func isAssistantBuiltInToolName(name string) bool {
-	if isTemplateTool(name) || isAttachmentReadTool(name) || isReminderTool(name) || isTranscriptionEditTool(name) || isBundestagChatTool(name) || isGitChatTool(name) {
+	if isTemplateTool(name) || isAttachmentReadTool(name) || isReminderTool(name) || isTranscriptionEditTool(name) || isTopicCorrectionTool(name) || isBundestagChatTool(name) || isGitChatTool(name) {
 		return true
 	}
 	switch name {
@@ -118,6 +118,10 @@ func (a *App) executeBuiltInChatTool(ctx context.Context, userID, organizationID
 	}
 	if isBundestagChatTool(toolName) {
 		return a.bundestagChatTool(ctx, userID, organizationID, toolName, arguments)
+	}
+	if isTopicCorrectionTool(toolName) {
+		// Corrections run only from an approved request (resumeTopicCorrectionApproval).
+		return nil, fmt.Errorf("%s changes the transcript and needs the user's approval in the chat", toolName)
 	}
 	if isGitWriteTool(toolName) {
 		// Changes run only from an approved request (resumeGitWriteApproval).

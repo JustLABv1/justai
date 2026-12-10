@@ -132,7 +132,12 @@ func (s *s3Storage) requestReaderAt(ctx context.Context, endpoint *url.URL, meth
 	request.Header.Set("x-amz-content-sha256", payloadHash)
 	if contentLength >= 0 {
 		request.ContentLength = contentLength
-		request.Header.Set("Content-Length", strconv.FormatInt(contentLength, 10))
+		// Sign Content-Length only when Go sends it: never for an empty GET, HEAD or
+		// DELETE. Ceph RGW rejects a signed header that is missing from the request
+		// with SignatureDoesNotMatch.
+		if contentLength > 0 || method == http.MethodPut || method == http.MethodPost || method == http.MethodPatch {
+			request.Header.Set("Content-Length", strconv.FormatInt(contentLength, 10))
+		}
 	}
 	amzTime := time.Now().UTC()
 	request.Header.Set("x-amz-date", amzTime.Format("20060102T150405Z"))

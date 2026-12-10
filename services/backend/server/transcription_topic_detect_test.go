@@ -39,6 +39,10 @@ func TestDetectTopicAnnouncement(t *testing.T) {
 		// Sitting of 27 Nov 2026, as transcribed: a slip, then Roman numbers read out.
 		{"Ich rufe auf die Tagesordnungspunkt 4. die Tagesordnungspunkte Römisch 2 und Römisch 3. Zweite und dritte Beratung", 5},
 		{"Ich rufe den Tagesordnungspunkt Römisch III auf.", 5},
+		// Sitting 114, as transcribed: the recognizer ends a sentence after the keyword.
+		{"Damit schließe ich die Aussprache und beende die Aktuelle Stunde. Wir kommen jetzt zum Tagesordnungspunkt. 3 a bis 3 d. Ich bitte jetzt die Kolleginnen und Kollegen", 5},
+		{"Ich rufe den Zusatzpunkt: 1 auf", 6},
+		{"Wir kommen zum Einzelplan. 15.", 2},
 		// Not announcements.
 		{"Das war ein Zwischenruf aus der Fraktion, den ich rügen muss.", -1},
 		{"Der Einzelplan 15 ist ein wichtiger Haushalt für uns alle.", -1},

@@ -162,6 +162,7 @@ func (a *App) serveChatStream(c *gin.Context, streamID, userID, organizationID u
 	flusher, _ := writer.(http.Flusher)
 
 	lastChunkID := int64(0)
+	lastWrite := time.Now()
 	for {
 		rows, queryErr := a.DB.QueryContext(c, `
 			SELECT id, payload
@@ -184,6 +185,7 @@ func (a *App) serveChatStream(c *gin.Context, streamID, userID, organizationID u
 				return
 			}
 			lastChunkID = chunkID
+			lastWrite = time.Now()
 			if flusher != nil {
 				flusher.Flush()
 			}
@@ -198,6 +200,17 @@ func (a *App) serveChatStream(c *gin.Context, streamID, userID, organizationID u
 		}
 		if status != "streaming" {
 			continue
+		}
+		// A model reading a long prompt sends nothing for minutes; keep proxies from
+		// dropping the idle connection.
+		if time.Since(lastWrite) >= sseKeepAliveInterval {
+			if _, writeErr := fmt.Fprint(writer, ": keep-alive\n\n"); writeErr != nil {
+				return
+			}
+			lastWrite = time.Now()
+			if flusher != nil {
+				flusher.Flush()
+			}
 		}
 		timer := time.NewTimer(250 * time.Millisecond)
 		select {

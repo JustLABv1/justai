@@ -17,6 +17,10 @@ type topicRef struct {
 	Status  string // planned, active, done
 }
 
+// What may stand between an item keyword and its number. The recognizer sometimes ends
+// a sentence after the keyword ("Wir kommen jetzt zum Tagesordnungspunkt. 3 a bis 3 d.").
+const topicKeywordGap = `\s*[.:,]?\s+`
+
 // Words the chair puts between "wir kommen" and "zu".
 const topicCallFillers = `(?:(?:nun|jetzt|damit|dann|nunmehr|zunächst|abschließend|als\s+nächstes)\s+)*`
 
@@ -27,10 +31,10 @@ var (
 	topicTrigger = regexp.MustCompile(`(?i)\b((?:ich\s+)?rufe|rufen\s+wir|(?:kommen\s+wir|wir\s+kommen)\s+` + topicCallFillers + `(?:zu|zum|zur)|treten\s+wir\s+ein)\b`)
 	// A vote on an item ("Wir kommen zur Abstimmung über den Einzelplan 10") ends it.
 	topicVote = regexp.MustCompile(`^[[:punct:]\s]*abstimmung\b`)
-	topicEPL  = regexp.MustCompile(`\beinzelpl(?:an|ans|äne|änen)\s+((?:\d{1,2}(?:\s*(?:,|und|bis)\s*)?)+)`)
+	topicEPL  = regexp.MustCompile(`\beinzelpl(?:an|ans|äne|änen)` + topicKeywordGap + `((?:\d{1,2}(?:\s*(?:,|und|bis)\s*)?)+)`)
 	// The chair reads Roman item numbers out as "Römisch 2", and the recognizer writes them that way.
-	topicTOP = regexp.MustCompile(`\b(?:tagesordnungspunkt(?:e|en)?|top)\s+((?:römisch\s+)?(?:\d+|[ivx]+)\b(?:\s*[a-z]\b)?(?:\s*(?:,|und|bis)\s*(?:römisch\s+)?(?:\d+|[ivx]+)\b(?:\s*[a-z]\b)?)*)`)
-	topicZP  = regexp.MustCompile(`\bzusatzpunkt(?:e|en)?\s+((?:\d+)\b(?:\s*[a-z]\b)?(?:\s*(?:,|und|bis)\s*\d+\b(?:\s*[a-z]\b)?)*)`)
+	topicTOP = regexp.MustCompile(`\b(?:tagesordnungspunkt(?:e|en)?|top)` + topicKeywordGap + `((?:römisch\s+)?(?:\d+|[ivx]+)\b(?:\s*[a-z]\b)?(?:\s*(?:,|und|bis)\s*(?:römisch\s+)?(?:\d+|[ivx]+)\b(?:\s*[a-z]\b)?)*)`)
+	topicZP  = regexp.MustCompile(`\bzusatzpunkt(?:e|en)?` + topicKeywordGap + `((?:\d+)\b(?:\s*[a-z]\b)?(?:\s*(?:,|und|bis)\s*\d+\b(?:\s*[a-z]\b)?)*)`)
 	// The chair closes the sitting ("Ich schließe die Sitzung"), says the agenda is done
 	// ("Wir sind nun am Ende unserer heutigen Tagesordnung") or calls the next sitting
 	// ("Ich berufe die nächste Sitzung ... ein"). Speech recognition often writes
