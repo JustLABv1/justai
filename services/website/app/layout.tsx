@@ -5,9 +5,11 @@ const description =
   "JustAI bündelt Chat, Agenten, Live-Transkription, Wissen und MCP-Werkzeuge in einer selbst gehosteten Oberfläche. Open Source unter AGPL-3.0."
 
 export const metadata: Metadata = {
-  title: "JustAI – Deine KI. Deine Infrastruktur.",
+  title: "JustAI – Deine KI. Deine Infrastruktur. | JustLAB",
+  authors: [{ name: "JustLAB", url: "https://justlab.app" }],
+  publisher: "JustLAB",
   description,
-  openGraph: { title: "JustAI", description, type: "website", locale: "de_DE" },
+  openGraph: { title: "JustAI von JustLAB", siteName: "JustLAB", description, type: "website", locale: "de_DE" },
 }
 
 export const viewport: Viewport = {

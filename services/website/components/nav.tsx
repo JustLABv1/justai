@@ -2,13 +2,14 @@
 
 import { useEffect, useState } from "react"
 import { LogoHorizontal } from "./logo"
-import { GITHUB_URL } from "./links"
+import { GITHUB_URL, JUSTLAB_URL } from "./links"
 
 const items = [
   { href: "#funktionen", label: "Funktionen" },
   { href: "#transkription", label: "Transkription" },
   { href: "#architektur", label: "Architektur" },
   { href: "#self-hosting", label: "Self-Hosting" },
+  { href: "#justlab", label: "JustLAB" },
 ]
 
 export function Nav() {
@@ -27,9 +28,15 @@ export function Nav() {
       }`}
     >
       <nav className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
-        <a href="#" aria-label="JustAI – Startseite">
-          <LogoHorizontal className="h-6 w-auto" />
-        </a>
+        <div className="flex items-center gap-3">
+          <a href="#" aria-label="JustAI – Startseite">
+            <LogoHorizontal className="h-6 w-auto" />
+          </a>
+          <span aria-hidden className="h-5 w-px bg-line-strong" />
+          <a href={JUSTLAB_URL} className="text-xs text-subtle transition-colors hover:text-fg">
+            von <span className="font-semibold text-muted">JustLAB</span>
+          </a>
+        </div>
         <ul className="hidden items-center gap-8 text-sm text-muted md:flex">
           {items.map((item) => (
             <li key={item.href}>

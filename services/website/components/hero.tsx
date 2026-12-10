@@ -3,7 +3,7 @@
 import { motion } from "motion/react"
 import { useRef } from "react"
 import { ParticleField } from "./particle-field"
-import { GITHUB_URL, INSTALL_URL } from "./links"
+import { GITHUB_URL, INSTALL_URL, JUSTLAB_URL } from "./links"
 import { GithubIcon } from "./nav"
 
 const pills = ["Chat & Agenten", "Live-Transkription", "Wissen mit Quellen", "MCP-Werkzeuge", "OpenAI-kompatible API"]
@@ -18,15 +18,17 @@ export function Hero() {
 
       <div className="relative mx-auto grid w-full max-w-6xl items-center gap-10 px-4 sm:px-6 lg:grid-cols-[1.45fr_1fr]">
         <div>
-          <motion.div
+          <motion.a
+            href={JUSTLAB_URL}
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.5 }}
-            className="inline-flex items-center gap-2 rounded-full border border-line bg-card px-3 py-1 text-xs text-muted shadow-card"
+            className="inline-flex items-center gap-2 rounded-full border border-line bg-card px-3 py-1 text-xs text-muted shadow-card transition hover:border-line-strong"
           >
             <span className="size-1.5 rounded-full bg-success" />
-            Open Source · AGPL-3.0 · Self-hosted
-          </motion.div>
+            Ein Produkt von <span className="font-semibold text-fg">JustLAB</span>
+            <span className="text-subtle">· Open Source · Self-hosted</span>
+          </motion.a>
 
           <h1 className="mt-6 text-5xl leading-[1.04] font-semibold tracking-tight sm:text-6xl xl:text-7xl">
             {["Deine KI.", "Deine Infrastruktur."].map((line, i) => (
