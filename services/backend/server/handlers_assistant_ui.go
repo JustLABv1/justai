@@ -204,7 +204,7 @@ func (a *App) assistantUIChat(c *gin.Context) {
 	}
 	requestMessages := parseAssistantUIMessages(request.Messages)
 	approval := findAssistantUIApproval(requestMessages)
-	if approval != nil && !isGitWriteTool(approval.ToolName) && !a.featureEnabled(c, "mcp") {
+	if approval != nil && !isGitWriteTool(approval.ToolName) && !isTopicCorrectionTool(approval.ToolName) && !a.featureEnabled(c, "mcp") {
 		return
 	}
 	latestUser := latestAssistantUserMessage(requestMessages)
@@ -819,6 +819,9 @@ func (a *App) assistantUIChat(c *gin.Context) {
 			addGitWriteTools(&builtInTools)
 			gitWrites = true
 		}
+	}
+	if a.platformCapabilityEnabled(c, "transcription") {
+		addTopicCorrectionTool(&builtInTools)
 	}
 	definitions = append(definitions, builtInTools.Definitions...)
 	for name, binding := range builtInTools.Bindings {
@@ -1874,6 +1877,9 @@ func (a *App) resumeAssistantUIApproval(ctx context.Context, userID, organizatio
 	if event.Kind == "builtin_tool" && isGitWriteTool(event.ToolName) {
 		return a.resumeGitWriteApproval(ctx, userID, organizationID, conversationID, messageID, event, approval.Approved, approval.Reason)
 	}
+	if event.Kind == "builtin_tool" && isTopicCorrectionTool(event.ToolName) {
+		return a.resumeTopicCorrectionApproval(ctx, userID, organizationID, conversationID, messageID, event, approval.Approved, approval.Reason)
+	}
 	if event.ServerID == uuid.Nil {
 		return nil, uuid.Nil, fmt.Errorf("pending tool server is invalid")
 	}
@@ -2116,7 +2122,16 @@ func (a *App) streamAssistantUIWithTools(ctx context.Context, userID, organizati
 			if err := writeChunk(toolInput); err != nil {
 				return false, err
 			}
-			if binding.RequiresApproval {
+			// A topic correction is checked before the user is asked: a quote that is
+			// not in the transcript or names another item goes back to the model.
+			needsApproval := binding.RequiresApproval
+			var precheckErr error
+			if needsApproval && isTopicCorrectionTool(binding.ToolName) {
+				if _, precheckErr = a.prepareTopicCorrection(ctx, userID, organizationID, conversationID, arguments); precheckErr != nil {
+					needsApproval = false
+				}
+			}
+			if needsApproval {
 				event.Status = "awaiting_approval"
 				event.ApprovalID = uuid.NewString()
 				a.updateChatToolEvent(ctx, conversationID, messageRowID, event)
@@ -2128,7 +2143,9 @@ func (a *App) streamAssistantUIWithTools(ctx context.Context, userID, organizati
 			}
 			var result json.RawMessage
 			var callErr error
-			if binding.Builtin {
+			if precheckErr != nil {
+				callErr = precheckErr
+			} else if binding.Builtin {
 				if binding.ToolName == "list_justai_tools" {
 					result, callErr = justAIToolCatalog(definitions, bindings)
 				} else if binding.ToolName == "discover_mcp_tools" {

@@ -281,6 +281,7 @@ const toolLabelsMessages: Record<string, string> = {
   update_transcription_topics: "Change topic selection",
   rename_transcription_speaker: "Name speaker",
   correct_transcript: "Correct transcript",
+  correct_transcription_topic: "Correct agenda item",
   bundestag_upcoming_sittings: "Coming Bundestag sittings",
   bundestag_search_debates: "Search Bundestag debates",
   bundestag_sitting_agenda: "Read sitting agenda",
@@ -409,6 +410,34 @@ function formatMCPToolName(toolName: string) {
     .join(" ")
 }
 
+/**
+ * What a call does, as shown in its approval request. A topic correction names the
+ * item, where it begins and the quoted call, so the user can check it before allowing.
+ */
+function toolMessage(
+  label: string,
+  toolName: string,
+  inputs: Record<string, unknown> | undefined,
+  t: (key: string, values?: Record<string, string | number>) => string
+) {
+  if (toolName !== "correct_transcription_topic" || !inputs) return label
+  const text = (key: string) =>
+    typeof inputs[key] === "string" ? (inputs[key] as string).trim() : ""
+  const topic = text("topic")
+  const start = text("start")
+  if (!topic || !start) return label
+  const end = text("end")
+  const quote = text("quote")
+  const range = end
+    ? t("{value0} from {value1} to {value2}", {
+        value0: topic,
+        value1: start,
+        value2: end,
+      })
+    : t("{value0} from {value1}", { value0: topic, value1: start })
+  return quote ? `${label}: ${range} · „${quote}“` : `${label}: ${range}`
+}
+
 function toolLabel(toolName: string, rawToolName?: string) {
   if (rawToolName) return formatMCPToolName(rawToolName)
   return toolLabelsMessages[toolName] ?? formatToolName(toolName)
@@ -530,7 +559,12 @@ function ToolActivityGroup({ indices }: { indices: readonly number[] }) {
               inputs,
               part.result
             ),
-            message: t(toolLabel(part.toolName, displayMetadata.toolName)),
+            message: toolMessage(
+              t(toolLabel(part.toolName, displayMetadata.toolName)),
+              part.toolName,
+              inputs,
+              t
+            ),
             show_category: true,
             tool_call_id: part.toolCallId,
             integration_name: displayMetadata.serverName,

@@ -1978,6 +1978,9 @@ export const de = {
     "Dieser Verarbeitungsschritt konnte nicht erneut versucht werden.",
   "Speaker separation could not be skipped.":
     "Die Sprechertrennung konnte nicht übersprungen werden.",
+  "Correct agenda item": "Tagesordnungspunkt korrigieren",
+  "{value0} from {value1}": "{value0} ab {value1}",
+  "{value0} from {value1} to {value2}": "{value0} von {value1} bis {value2}",
   "Speaker separation could not be started.":
     "Die Sprechertrennung konnte nicht gestartet werden.",
   "Speakers of this topic could not be separated":
