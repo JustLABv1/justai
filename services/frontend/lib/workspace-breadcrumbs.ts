@@ -7,6 +7,7 @@ export const settingsBreadcrumbLabels: Record<SettingsTab, string> = {
   endpoints: "AI models",
   mcp: "Tools",
   git: "Git",
+  mattermost: "Mattermost",
   members: "Members",
   privacy: "Data & privacy",
   lifecycle: "Management",
