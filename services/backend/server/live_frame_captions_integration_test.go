@@ -164,6 +164,33 @@ func TestLiveFrameCaptionPipelineIntegration(t *testing.T) {
 		t.Fatalf("snapshot must offer live images, got %v", snapshot["liveFrames"])
 	}
 
+	// Agenda items get their own transcripts, copied from the sitting with a
+	// timeline starting at the item. They read the sitting's images.
+	itemA, itemB := uuid.New(), uuid.New()
+	execute(`INSERT INTO transcription_topics (id, session_id, source_id, topic_key, sort_order, kind, label, title, status, started_offset_ms, ended_offset_ms, detected_by) VALUES
+		($1, $3, $4, 'a', 0, 'TOP', 'TOP 1', 'Erster Punkt', 'done', 0, 25000, 'announcement'),
+		($2, $3, $4, 'b', 1, 'TOP', 'TOP 2', 'Zweiter Punkt', 'done', 25000, 55000, 'announcement')`, itemA, itemB, session, source)
+	copyA, err := a.syncTopicTranscript(ctx, itemA, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	copyB, err := a.syncTopicTranscript(ctx, itemB, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if yes, err := sessionHasLiveFrames(ctx, db, copyB); err != nil || !yes {
+		t.Fatalf("an item's transcript must read the sitting's images: %v %v", yes, err)
+	}
+	// 6 s into item B is 31 s into the sitting; its turn there starts at 5 s (30 s).
+	if _, err := a.Live.liveFrameAt(ctx, copyB, 6_000, 5_000, 20_000); err != nil {
+		t.Fatalf("image of an item: %v", err)
+	}
+	if _, err := a.Live.liveFrameAt(ctx, copyA, 27_000, 0, 0); err != errNoLiveFrame {
+		t.Fatalf("an item must not read images after its end, got %v", err)
+	}
+	// Somebody works on item B: it is no longer rebuilt, but still gets missing names.
+	execute(`UPDATE transcription_segments SET edited_text='Bearbeitet', updated_at=now()+interval '1 second' WHERE session_id=$1`, copyB)
+
 	c, recorder = newContext("POST", requestBody)
 	a.createSpeakerCaptionRun(c)
 	if recorder.Code != 202 {
@@ -194,6 +221,19 @@ func TestLiveFrameCaptionPipelineIntegration(t *testing.T) {
 	}
 	if name != "Katalin Gennburg" || status != "completed" || requests.Load() == 0 {
 		t.Fatalf("pipeline result: %q %s, %d model requests", name, status, requests.Load())
+	}
+	for item, copyID := range map[string]uuid.UUID{"untouched": copyA, "edited": copyB} {
+		var named int
+		if err := db.QueryRowContext(ctx, `SELECT count(*) FROM transcription_speakers WHERE session_id=$1 AND display_name='Katalin Gennburg'`, copyID).Scan(&named); err != nil {
+			t.Fatal(err)
+		}
+		if named != 1 {
+			t.Fatalf("%s item transcript did not receive the name", item)
+		}
+	}
+	var edited string
+	if err := db.QueryRowContext(ctx, `SELECT edited_text FROM transcription_segments WHERE session_id=$1 LIMIT 1`, copyB).Scan(&edited); err != nil || edited != "Bearbeitet" {
+		t.Fatalf("edited item transcript was rebuilt: %q %v", edited, err)
 	}
 	c, recorder = newContext("GET", "", gin.Param{Key: "runId", Value: run.ID.String()}, gin.Param{Key: "frameIndex", Value: "0"})
 	a.speakerCaptionImage(c)

@@ -62,6 +62,21 @@ read. A session without images, or whose voices are all named already, queues
 nothing. Separating speakers again cancels a running analysis and clears the link,
 so the next separation queues a fresh one.
 
+### Agenda item transcripts
+
+An agenda item's transcript is a copy of the sitting with a timeline starting at the
+item. It reads the sitting's images, shifted by the item's start and limited to
+`[start, end)`, so it offers the analysis and "Read name here" like the sitting.
+
+- When an item's own voices are separated early (before the sitting's processing) and
+  the sitting asked for names from the picture, the item queues its own run. Its
+  results do not count as an edit: an untouched copy stays eligible for rebuilding.
+- When a run of the sitting completes, untouched item transcripts are rebuilt from
+  the sitting, and copies somebody worked on receive the names of voices still
+  unnamed there (matched by the speaker label the copy kept). Manual names stay.
+- If the sitting's processing rebuilds an item before the sitting's own run is done,
+  the item briefly shows only the names known then; they return when the run ends.
+
 ## Sampling and decisions
 
 - Sample the first appearance, later turns, and points spread through long

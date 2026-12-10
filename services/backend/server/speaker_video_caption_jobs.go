@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"strconv"
 	"strings"
@@ -313,6 +314,14 @@ func (a *App) captionSourceForSession(ctx context.Context, sessionID uuid.UUID) 
 	if processing != nil && processing.DiarizationStatus != "completed" && processing.DiarizationStatus != "skipped" {
 		return uuid.NullUUID{}, 400, fmt.Errorf("wait until speaker separation of the recording is complete")
 	}
+	// An agenda item's transcript may still be separating its own voices.
+	var separating bool
+	if err = a.DB.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM transcription_topics WHERE transcript_session_id=$1 AND speaker_status='processing')`, sessionID).Scan(&separating); err != nil {
+		return uuid.NullUUID{}, 500, err
+	}
+	if separating {
+		return uuid.NullUUID{}, 400, fmt.Errorf("wait until speaker separation of the recording is complete")
+	}
 	return uuid.NullUUID{}, 0, nil
 }
 
@@ -491,6 +500,21 @@ func (a *App) finishSpeakerCaptionRun(ctx context.Context, id, sessionID, token 
 	if err != nil || !active {
 		return fmt.Errorf("analysis lease is no longer active")
 	}
+	// Names read in an agenda item's transcript are no edit: while nobody has worked
+	// on the copy, it stays eligible for rebuilding from the sitting.
+	var topicID uuid.NullUUID
+	var syncedAt sql.NullTime
+	untouchedCopy := false
+	if err = tx.QueryRowContext(ctx, `SELECT id, transcript_synced_at FROM transcription_topics WHERE transcript_session_id=$1 LIMIT 1 FOR UPDATE`, sessionID).Scan(&topicID, &syncedAt); err != nil && err != sql.ErrNoRows {
+		return fmt.Errorf("could not save caption results")
+	}
+	if topicID.Valid && syncedAt.Valid {
+		var touched bool
+		if err = tx.QueryRowContext(ctx, topicTranscriptTouchedQuery, sessionID, syncedAt.Time).Scan(&touched); err != nil {
+			return fmt.Errorf("could not save caption results")
+		}
+		untouchedCopy = !touched
+	}
 	for i := range results {
 		r := &results[i]
 		if r.Name == "" {
@@ -517,6 +541,11 @@ func (a *App) finishSpeakerCaptionRun(ctx context.Context, id, sessionID, token 
 	if err != nil {
 		return fmt.Errorf("could not complete analysis")
 	}
+	if untouchedCopy {
+		if _, err = tx.ExecContext(ctx, `UPDATE transcription_topics SET transcript_synced_at=clock_timestamp() WHERE id=$1`, topicID.UUID); err != nil {
+			return fmt.Errorf("could not complete analysis")
+		}
+	}
 	if err = tx.Commit(); err != nil {
 		return fmt.Errorf("could not complete analysis")
 	}
@@ -527,7 +556,40 @@ func (a *App) finishSpeakerCaptionRun(ctx context.Context, id, sessionID, token 
 			}
 		}
 	}
+	a.carryCaptionNamesToTopics(ctx, sessionID, results)
 	return nil
+}
+
+// carryCaptionNamesToTopics passes names read in a sitting on to its agenda items'
+// transcripts. The analysis usually ends after the sitting's processing rebuilt them:
+// untouched copies are rebuilt again; copies somebody worked on only receive names
+// for voices still unnamed there, without counting as an edit.
+func (a *App) carryCaptionNamesToTopics(ctx context.Context, sittingID uuid.UUID, results []speakerCaptionResult) {
+	var topics bool
+	if err := a.DB.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM transcription_topics WHERE session_id=$1 AND transcript_session_id IS NOT NULL)`, sittingID).Scan(&topics); err != nil || !topics {
+		return
+	}
+	a.refreshTopicTranscripts(ctx, sittingID)
+	for _, r := range results {
+		if r.Name == "" {
+			continue
+		}
+		// A copy keeps the sitting speaker's label, which identifies the voice.
+		query := `UPDATE transcription_speakers c SET suggested_name=$3, suggestion_confidence=$4, suggestion_evidence=$5
+			FROM transcription_speakers p, transcription_topics t
+			WHERE p.id=$2 AND p.session_id=$1 AND t.session_id=$1 AND c.session_id=t.transcript_session_id
+			AND c.label=p.label AND c.merged_into IS NULL AND c.display_name='' AND c.name_source<>'manual' AND c.suggested_name=''`
+		if r.Applied {
+			query = `UPDATE transcription_speakers c SET display_name=$3, name_source='ai', suggested_name='', suggestion_confidence=$4, suggestion_evidence=$5
+				FROM transcription_speakers p, transcription_topics t
+				WHERE p.id=$2 AND p.session_id=$1 AND t.session_id=$1 AND c.session_id=t.transcript_session_id
+				AND c.label=p.label AND c.merged_into IS NULL AND c.display_name='' AND c.name_source<>'manual'`
+		}
+		if _, err := a.DB.ExecContext(ctx, query, sittingID, r.SpeakerID, r.Name, r.Confidence, r.Evidence); err != nil {
+			slog.Warn("caption names could not be passed to topic transcripts", "sessionId", sittingID, "error", err)
+			return
+		}
+	}
 }
 
 // Checkpoint after every model request so retries survive worker replacement.

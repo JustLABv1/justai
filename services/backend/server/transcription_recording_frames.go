@@ -84,10 +84,42 @@ func (m *TranscriptionManager) storeRecordingFrame(ctx context.Context, recordin
 	return err
 }
 
-// sessionHasLiveFrames reports whether a session kept still images of its sources.
+// liveFrameScope says where a session's still images are. A sitting keeps its own.
+// An agenda item's transcript is a copy whose timeline starts at the item: it reads
+// the sitting's images, shifted by the item's start and limited to the item.
+type liveFrameScope struct {
+	session  uuid.UUID
+	shiftMs  int64
+	from, to int64 // [from, to) on the sitting's timeline; to < 0 means open-ended
+}
+
+func loadLiveFrameScope(ctx context.Context, db *sql.DB, sessionID uuid.UUID) (liveFrameScope, error) {
+	scope := liveFrameScope{session: sessionID, to: -1}
+	var start, end sql.NullInt64
+	err := db.QueryRowContext(ctx, `SELECT session_id, started_offset_ms, ended_offset_ms FROM transcription_topics WHERE transcript_session_id = $1 LIMIT 1`, sessionID).Scan(&scope.session, &start, &end)
+	if errors.Is(err, sql.ErrNoRows) {
+		return liveFrameScope{session: sessionID, to: -1}, nil
+	}
+	if err != nil {
+		return scope, err
+	}
+	scope.shiftMs, scope.from = start.Int64, start.Int64
+	if end.Valid {
+		scope.to = end.Int64
+	}
+	return scope, nil
+}
+
+// sessionHasLiveFrames reports whether a session, or the sitting an agenda item's
+// transcript was copied from, kept still images for its time.
 func sessionHasLiveFrames(ctx context.Context, db *sql.DB, sessionID uuid.UUID) (bool, error) {
+	scope, err := loadLiveFrameScope(ctx, db, sessionID)
+	if err != nil {
+		return false, err
+	}
 	var yes bool
-	err := db.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM transcription_recording_frames f JOIN transcription_recordings r ON r.id = f.recording_id WHERE f.session_id = $1 AND (r.expires_at IS NULL OR r.expires_at > now()))`, sessionID).Scan(&yes)
+	err = db.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM transcription_recording_frames f JOIN transcription_recordings r ON r.id = f.recording_id
+		WHERE f.session_id = $1 AND f.offset_ms >= $2 AND ($3 < 0 OR f.offset_ms < $3) AND (r.expires_at IS NULL OR r.expires_at > now()))`, scope.session, scope.from, scope.to).Scan(&yes)
 	return yes, err
 }
 
@@ -96,13 +128,22 @@ func sessionHasLiveFrames(ctx context.Context, db *sql.DB, sessionID uuid.UUID) 
 // image never shows the previous or next speaker. notAfter <= notBefore means no
 // turn limit.
 func (m *TranscriptionManager) liveFrameAt(ctx context.Context, sessionID uuid.UUID, offsetMs, notBefore, notAfter int64) ([]byte, error) {
+	scope, err := loadLiveFrameScope(ctx, m.DB, sessionID)
+	if err != nil {
+		return nil, err
+	}
+	sessionID, offsetMs = scope.session, offsetMs+scope.shiftMs
 	low, high := offsetMs-liveFrameMaxDistanceMs, offsetMs+liveFrameMaxDistanceMs
 	if notAfter > notBefore {
-		low, high = max(low, notBefore), min(high, notAfter)
+		low, high = max(low, notBefore+scope.shiftMs), min(high, notAfter+scope.shiftMs)
+	}
+	low = max(low, scope.from)
+	if scope.to >= 0 {
+		high = min(high, scope.to-1) // the next item starts at to
 	}
 	var recordingID uuid.UUID
 	var at int64
-	err := m.DB.QueryRowContext(ctx, `SELECT f.recording_id, f.offset_ms FROM transcription_recording_frames f JOIN transcription_recordings r ON r.id = f.recording_id
+	err = m.DB.QueryRowContext(ctx, `SELECT f.recording_id, f.offset_ms FROM transcription_recording_frames f JOIN transcription_recordings r ON r.id = f.recording_id
 		WHERE f.session_id = $1 AND f.offset_ms BETWEEN $3 AND $4 AND (r.expires_at IS NULL OR r.expires_at > now())
 		ORDER BY abs(f.offset_ms - $2), f.offset_ms LIMIT 1`, sessionID, offsetMs, low, high).Scan(&recordingID, &at)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -255,34 +296,10 @@ func (s *liveFrameStore) close() {
 // its processing settings, once its voices are separated. It runs beside the rest of
 // processing; the run is linked to the session's processing so it is queued once.
 func (m *TranscriptionManager) queueLiveCaptionRun(ctx context.Context, sessionID uuid.UUID) error {
-	var raw []byte
-	if err := m.DB.QueryRowContext(ctx, `SELECT caption_options FROM transcription_sessions WHERE id=$1`, sessionID).Scan(&raw); err != nil {
+	options, err := loadSessionCaptionOptions(ctx, m.DB, sessionID)
+	if err != nil || options == nil {
 		return err
 	}
-	if len(raw) == 0 || string(raw) == "null" {
-		return nil
-	}
-	var options videoCaptionOptions
-	if err := json.Unmarshal(raw, &options); err != nil {
-		return fmt.Errorf("invalid saved caption analysis settings")
-	}
-	frames, err := sessionHasLiveFrames(ctx, m.DB, sessionID)
-	if err != nil || !frames {
-		return err
-	}
-	speakers, err := loadTranscriptionSpeakers(ctx, m.DB, sessionID)
-	if err != nil {
-		return err
-	}
-	segments, err := loadTranscriptionSegments(ctx, m.DB, sessionID)
-	if err != nil {
-		return err
-	}
-	planned := planInitialSpeakerCaptionFrames(segments, speakers, options.FrameBudget)
-	if len(planned) == 0 {
-		return nil // every voice already has a name, or none spoke long enough
-	}
-	encoded, _ := json.Marshal(planned)
 	tx, err := m.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return err
@@ -295,15 +312,9 @@ func (m *TranscriptionManager) queueLiveCaptionRun(ctx context.Context, sessionI
 	if linked.Valid {
 		return nil
 	}
-	id := uuid.New()
-	result, err := tx.ExecContext(ctx, `INSERT INTO transcription_speaker_caption_runs(id,session_id,endpoint_id,requested_by,organization_id,model,auto_apply,frame_budget,frames)
-		SELECT $1,id,$3,user_id,organization_id,$4,$5,$6,$7 FROM transcription_sessions WHERE id=$2
-		ON CONFLICT (session_id) WHERE status IN ('queued','processing') DO NOTHING`, id, sessionID, options.EndpointID, options.Model, options.AutoApply, options.FrameBudget, encoded)
-	if err != nil {
+	id, err := m.insertLiveCaptionRun(ctx, tx, sessionID, *options)
+	if err != nil || id == uuid.Nil {
 		return err
-	}
-	if n, _ := result.RowsAffected(); n == 0 {
-		return nil // someone started an analysis by hand meanwhile
 	}
 	if _, err = tx.ExecContext(ctx, `UPDATE transcription_live_processing SET caption_run_id=$2 WHERE session_id=$1`, sessionID, id); err != nil {
 		return err
@@ -313,6 +324,59 @@ func (m *TranscriptionManager) queueLiveCaptionRun(ctx context.Context, sessionI
 	}
 	m.broadcast(sessionID, "transcription.processing", ginData{"refresh": true})
 	return nil
+}
+
+// queueTopicCaptionRun reads the names of an agenda item's transcript as soon as its
+// own voices are separated, when the sitting asked for names from the picture.
+func (m *TranscriptionManager) queueTopicCaptionRun(ctx context.Context, sittingID, copyID uuid.UUID) error {
+	options, err := loadSessionCaptionOptions(ctx, m.DB, sittingID)
+	if err != nil || options == nil {
+		return err
+	}
+	tx, err := m.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	id, err := m.insertLiveCaptionRun(ctx, tx, copyID, *options)
+	if err != nil || id == uuid.Nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+// insertLiveCaptionRun queues an analysis of a session's still images. It returns
+// uuid.Nil when there is nothing to read: no images, every voice already named, or
+// an analysis already running.
+func (m *TranscriptionManager) insertLiveCaptionRun(ctx context.Context, tx *sql.Tx, sessionID uuid.UUID, options videoCaptionOptions) (uuid.UUID, error) {
+	frames, err := sessionHasLiveFrames(ctx, m.DB, sessionID)
+	if err != nil || !frames {
+		return uuid.Nil, err
+	}
+	speakers, err := loadTranscriptionSpeakers(ctx, m.DB, sessionID)
+	if err != nil {
+		return uuid.Nil, err
+	}
+	segments, err := loadTranscriptionSegments(ctx, m.DB, sessionID)
+	if err != nil {
+		return uuid.Nil, err
+	}
+	planned := planInitialSpeakerCaptionFrames(segments, speakers, options.FrameBudget)
+	if len(planned) == 0 {
+		return uuid.Nil, nil
+	}
+	encoded, _ := json.Marshal(planned)
+	id := uuid.New()
+	result, err := tx.ExecContext(ctx, `INSERT INTO transcription_speaker_caption_runs(id,session_id,endpoint_id,requested_by,organization_id,model,auto_apply,frame_budget,frames)
+		SELECT $1,id,$3,user_id,organization_id,$4,$5,$6,$7 FROM transcription_sessions WHERE id=$2
+		ON CONFLICT (session_id) WHERE status IN ('queued','processing') DO NOTHING`, id, sessionID, options.EndpointID, options.Model, options.AutoApply, options.FrameBudget, encoded)
+	if err != nil {
+		return uuid.Nil, err
+	}
+	if n, _ := result.RowsAffected(); n == 0 {
+		return uuid.Nil, nil
+	}
+	return id, nil
 }
 
 // loadSessionCaptionOptions returns a session's saved automatic caption settings.

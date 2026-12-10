@@ -153,9 +153,12 @@ func TestSpeakerCaptionFinishFencesCancelledWorkerAndManualRename(t *testing.T) 
 			if !active {
 				mock.ExpectRollback()
 			} else {
+				// Not an agenda item transcript, and the sitting has no item transcripts.
+				mock.ExpectQuery("FROM transcription_topics WHERE transcript_session_id").WithArgs(session).WillReturnRows(sqlmock.NewRows([]string{"id", "transcript_synced_at"}))
 				mock.ExpectExec("UPDATE transcription_speakers SET display_name=.*AND merged_into IS NULL AND \\(display_name='' OR name_source='ai'\\)").WithArgs(speaker, session, "Anna", .92, "proof").WillReturnResult(sqlmock.NewResult(0, 0))
 				mock.ExpectExec("UPDATE transcription_speaker_caption_runs SET status='completed'").WithArgs(id, token, sqlmock.AnyArg()).WillReturnResult(sqlmock.NewResult(0, 1))
 				mock.ExpectCommit()
+				mock.ExpectQuery("SELECT EXISTS \\(SELECT 1 FROM transcription_topics WHERE session_id").WithArgs(session).WillReturnRows(sqlmock.NewRows([]string{"exists"}).AddRow(false))
 			}
 			results := []speakerCaptionResult{{SpeakerID: speaker, Name: "Anna", Confidence: .92, Evidence: "proof", Applied: true}}
 			err = a.finishSpeakerCaptionRun(context.Background(), id, session, token, results)
@@ -534,9 +537,11 @@ func TestSpeakerCaptionDiagnosticsDoNotClearExistingSuggestions(t *testing.T) {
 	run, session, token, speaker := uuid.New(), uuid.New(), uuid.New(), uuid.New()
 	mock.ExpectBegin()
 	mock.ExpectQuery("SELECT status='processing'").WithArgs(run, token).WillReturnRows(sqlmock.NewRows([]string{"active"}).AddRow(true))
+	mock.ExpectQuery("FROM transcription_topics WHERE transcript_session_id").WithArgs(session).WillReturnRows(sqlmock.NewRows([]string{"id", "transcript_synced_at"}))
 	// No speaker UPDATE is allowed for a diagnostic without a recognized name.
 	mock.ExpectExec("UPDATE transcription_speaker_caption_runs SET status='completed'").WithArgs(run, token, sqlmock.AnyArg()).WillReturnResult(sqlmock.NewResult(0, 1))
 	mock.ExpectCommit()
+	mock.ExpectQuery("SELECT EXISTS \\(SELECT 1 FROM transcription_topics WHERE session_id").WithArgs(session).WillReturnRows(sqlmock.NewRows([]string{"exists"}).AddRow(false))
 	if err := app.finishSpeakerCaptionRun(context.Background(), run, session, token, []speakerCaptionResult{{SpeakerID: speaker, Reason: "no_caption"}}); err != nil {
 		t.Fatal(err)
 	}
