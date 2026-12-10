@@ -147,7 +147,7 @@ func TestHLSMasterAndADTSSegmentsDecode(t *testing.T) {
 			t.Error("decoded audio is silent")
 		}
 		count++
-	}, upstream.Client(), SegmentBytes)
+	}, nil, upstream.Client(), SegmentBytes)
 	// 12 s of audio yields two complete 5 s segments before the playlist ends.
 	if err == nil || count != 2 {
 		t.Fatalf("decoded %d complete segments; err=%v", count, err)
@@ -185,7 +185,7 @@ func TestHLSLiveStartsAtEdgeAndFollowsNewSegments(t *testing.T) {
 	defer cancel()
 	go func() { time.Sleep(1500 * time.Millisecond); next.Store(6) }()
 	count := 0
-	_ = captureWithClient(ctx, upstream.URL+"/live.m3u8", func([]byte) { count++ }, upstream.Client(), SegmentBytes)
+	_ = captureWithClient(ctx, upstream.URL+"/live.m3u8", func([]byte) { count++ }, nil, upstream.Client(), SegmentBytes)
 	if fetched[0].Load() || fetched[1].Load() {
 		t.Error("capture started before the live edge")
 	}
@@ -210,7 +210,7 @@ func TestHLSRejectsForeignContent(t *testing.T) {
 	defer upstream.Close()
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	err := captureWithClient(ctx, upstream.URL+"/p.m3u8", func([]byte) {}, upstream.Client(), SegmentBytes)
+	err := captureWithClient(ctx, upstream.URL+"/p.m3u8", func([]byte) {}, nil, upstream.Client(), SegmentBytes)
 	if !errors.Is(err, errHLSUnsupported) {
 		t.Fatalf("expected unsupported content error, got %v", err)
 	}

@@ -1610,7 +1610,18 @@ func (a *App) transcriptionSnapshot(ctx context.Context, sessionID uuid.UUID) (g
 	if err != nil {
 		return nil, err
 	}
-	return gin.H{"liveProcessing": processing, "topicSpeakers": topicSpeakers, "session": session, "sources": sources, "speakers": speakers, "segments": segments, "recordings": recordings, "annotations": annotations, "insights": insights, "videoUpload": videoUpload}, nil
+	// Still images of a TV livestream: speaker names can be read from them.
+	liveFrames := false
+	if videoUpload == nil {
+		if liveFrames, err = sessionHasLiveFrames(ctx, a.DB, sessionID); err != nil {
+			return nil, err
+		}
+	}
+	captionOptions, err := loadSessionCaptionOptions(ctx, a.DB, sessionID)
+	if err != nil {
+		return nil, err
+	}
+	return gin.H{"liveProcessing": processing, "topicSpeakers": topicSpeakers, "session": session, "sources": sources, "speakers": speakers, "segments": segments, "recordings": recordings, "annotations": annotations, "insights": insights, "videoUpload": videoUpload, "liveFrames": liveFrames, "captionOptions": captionOptions}, nil
 }
 
 func (a *App) listTranscriptionRecordings(c *gin.Context) {

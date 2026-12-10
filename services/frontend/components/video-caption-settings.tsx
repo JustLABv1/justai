@@ -96,6 +96,7 @@ export function VideoCaptionSettings({
   value,
   onChange,
   showToggle = true,
+  description,
 }: {
   endpoints: Endpoint[]
   enabled: boolean
@@ -103,6 +104,8 @@ export function VideoCaptionSettings({
   onChange: (value: VideoCaptionOptions | null) => void
   /** Off when the on/off switch is shown elsewhere; only the details remain. */
   showToggle?: boolean
+  /** Replaces the explanation under the switch. */
+  description?: string
 }) {
   const { t } = useTranslations()
 
@@ -123,9 +126,10 @@ export function VideoCaptionSettings({
                 {t("Names from video captions")}
               </FieldLabel>
               <FieldDescription>
-                {t(
-                  "Read printed names after speaker separation. This selection is remembered for future uploads."
-                )}
+                {description ??
+                  t(
+                    "Read printed names after speaker separation. This selection is remembered for future uploads."
+                  )}
               </FieldDescription>
             </div>
             <Switch

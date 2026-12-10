@@ -31,6 +31,52 @@ must fall inside an unambiguous, unprotected speaker turn and always produces a
 reviewable suggestion, even when automatic application is enabled. Evidence
 previews use the same crop or full-frame view that was analyzed.
 
+## Live TV captures
+
+A livestream recording has no video file. When a stream relay serves still images
+(`RELAY_FRAMES=true`, see `deploy/stream-relay`), the live worker fetches the image
+of each five-second audio segment before that segment's audio and places it on the
+session timeline at the segment's start. Images of paused stretches, late images and
+images that arrive while storage is behind are dropped; the audio never waits.
+
+Each image is sealed with its recording's key and stored under the recording's
+prefix (`frame-<offset>`), indexed in `transcription_recording_frames`. Images share
+the recording's retention and are deleted with it. The session snapshot reports
+`liveFrames` so the interface offers the analysis.
+
+A run without `upload_id` reads these images: it starts once speaker separation of
+the recording is complete, takes the image nearest the sampled moment within three
+seconds that stays inside the speaker's turn, crops the lower half (the `sharp`
+view enlarges it twice, `full` keeps the whole image) and otherwise follows the same
+sampling, decisions and evidence review. A moment without a nearby image counts as
+no caption. "Read name here" sits under the audio player and reads the image at the
+playback position.
+
+The processing settings of a scheduled live session can turn the analysis on
+(`transcription_sessions.caption_options`, same fields as for video uploads; it
+requires speaker separation). Once separation is saved as complete, live processing
+queues one run, owned by the session's owner, and links it in
+`transcription_live_processing.caption_run_id`, so a restarted worker does not queue
+it again. Processing does not wait for it: grammar polish continues while names are
+read. A session without images, or whose voices are all named already, queues
+nothing. Separating speakers again cancels a running analysis and clears the link,
+so the next separation queues a fresh one.
+
+### Agenda item transcripts
+
+An agenda item's transcript is a copy of the sitting with a timeline starting at the
+item. It reads the sitting's images, shifted by the item's start and limited to
+`[start, end)`, so it offers the analysis and "Read name here" like the sitting.
+
+- When an item's own voices are separated early (before the sitting's processing) and
+  the sitting asked for names from the picture, the item queues its own run. Its
+  results do not count as an edit: an untouched copy stays eligible for rebuilding.
+- When a run of the sitting completes, untouched item transcripts are rebuilt from
+  the sitting, and copies somebody worked on receive the names of voices still
+  unnamed there (matched by the speaker label the copy kept). Manual names stay.
+- If the sitting's processing rebuilds an item before the sitting's own run is done,
+  the item briefly shows only the names known then; they return when the run ends.
+
 ## Sampling and decisions
 
 - Sample the first appearance, later turns, and points spread through long

@@ -224,8 +224,14 @@ func (m *TranscriptionManager) diarizeTopicTranscript(ctx context.Context, topic
 		return err
 	}
 	// Separation is not an edit: the copy may still be rebuilt from the sitting.
-	_, err = m.DB.ExecContext(ctx, `UPDATE transcription_topics SET transcript_synced_at = clock_timestamp() WHERE id = $1 AND transcript_synced_at = $2`, topicID, syncedAt.Time)
-	return err
+	if _, err = m.DB.ExecContext(ctx, `UPDATE transcription_topics SET transcript_synced_at = clock_timestamp() WHERE id = $1 AND transcript_synced_at = $2`, topicID, syncedAt.Time); err != nil {
+		return err
+	}
+	// A TV capture can read the item's remaining names from the picture right away.
+	if err := m.queueTopicCaptionRun(ctx, parentID, copyID.UUID); err != nil {
+		slog.Warn("name caption analysis of a topic could not be queued", "topicId", topicID, "error", err)
+	}
+	return nil
 }
 
 // setTopicSpeakerStatus records the progress of an item's own speaker separation and

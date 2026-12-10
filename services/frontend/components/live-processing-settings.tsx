@@ -27,16 +27,23 @@ import {
   SelectItem,
 } from "@/components/ui/select"
 import type { Endpoint } from "@/lib/types"
+import {
+  VideoCaptionSettings,
+  type VideoCaptionOptions,
+} from "@/components/video-caption-settings"
 import type { LiveTranscriptionSnapshot } from "./live-transcription-orbit"
 import { api } from "@/lib/api"
 
 export function LiveProcessingSettings({
   snapshot,
+  endpoints,
   diarizationEndpoints,
   grammarEndpoints,
   onChange,
 }: {
   snapshot: LiveTranscriptionSnapshot
+  /** All endpoints, for choosing a vision endpoint. */
+  endpoints: Endpoint[]
   diarizationEndpoints: Endpoint[]
   grammarEndpoints: Endpoint[]
   onChange: (next: LiveTranscriptionSnapshot) => void
@@ -50,6 +57,9 @@ export function LiveProcessingSettings({
   const [grammar, setGrammar] = useState(
     snapshot.session.grammarEndpointId || "none"
   )
+  const [captions, setCaptions] = useState<VideoCaptionOptions | null>(
+    snapshot.captionOptions ?? null
+  )
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState("")
   const save = async () => {
@@ -61,6 +71,9 @@ export function LiveProcessingSettings({
         {
           diarizationEndpointId: diarization === "none" ? "" : diarization,
           grammarEndpointId: grammar === "none" ? "" : grammar,
+          // Names are read from the voices that speaker separation finds.
+          captionOptions:
+            diarization !== "none" && captions?.endpointId ? captions : null,
         }
       )
       onChange(next)
@@ -79,6 +92,7 @@ export function LiveProcessingSettings({
           setOpen(value)
           setDiarization(snapshot.session.diarizationEndpointId || "none")
           setGrammar(snapshot.session.grammarEndpointId || "none")
+          setCaptions(snapshot.captionOptions ?? null)
           setError("")
         }
       }}
@@ -150,6 +164,17 @@ export function LiveProcessingSettings({
               </Field>
             )
           })}
+          {diarization !== "none" ? (
+            <VideoCaptionSettings
+              description={t(
+                "Read the speaker names shown on screen after speaker separation. Works for TV livestreams captured through a stream relay with images."
+              )}
+              enabled
+              endpoints={endpoints}
+              onChange={setCaptions}
+              value={captions}
+            />
+          ) : null}
         </FieldGroup>
         {error ? (
           <p role="alert" className="text-sm text-destructive">

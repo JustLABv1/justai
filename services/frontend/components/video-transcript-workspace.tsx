@@ -147,6 +147,8 @@ export type TranscriptWorkspaceSnapshot = {
   insights?: TranscriptionInsights
   recordings?: TranscriptionRecording[]
   videoUpload?: TranscriptionVideoUpload | null
+  /** Still images of a TV livestream were kept: speaker names can be read from them. */
+  liveFrames?: boolean
 }
 
 export type TranscriptWorkspaceMediaKind = "video" | "audio" | "none"
@@ -3565,6 +3567,14 @@ export function TranscriptWorkspace({
                                 </div>
                               )}
                             </div>
+                            {inspectorPage === "speakers" &&
+                            snapshot.liveFrames &&
+                            audioSourceURL ? (
+                              <div
+                                className="flex flex-wrap justify-end gap-2"
+                                ref={setCaptionPlayerActionSlot}
+                              />
+                            ) : null}
                           </>
                         ) : (
                           <div className="flex min-h-20 items-center gap-3 rounded-xl border border-dashed border-border bg-muted/20 px-4 text-xs text-muted-foreground">
@@ -3761,23 +3771,29 @@ export function TranscriptWorkspace({
                       </CardHeader>
                       <CardContent className="flex flex-col gap-2 px-4 pb-4">
                         {speakerNotice}
-                        {mediaKind === "video" ? (
+                        {mediaKind === "video" || snapshot.liveFrames ? (
                           <SpeakerVideoCaptions
                             currentTimeMs={currentTimeMs}
                             actionSlot={captionActionSlot}
                             playerActionSlot={captionPlayerActionSlot}
                             captureVideoPosition={() => {
-                              const video = videoRef.current
-                              video?.pause()
-                              return video
-                                ? Math.round(video.currentTime * 1000)
+                              // A live TV capture plays its audio recording; the
+                              // still image of that moment is read.
+                              const media =
+                                mediaKind === "audio"
+                                  ? audioRef.current
+                                  : videoRef.current
+                              media?.pause()
+                              return media
+                                ? Math.round(media.currentTime * 1000)
                                 : currentTimeMs
                             }}
                             key={snapshot.session.id}
                             sessionId={snapshot.session.id}
                             available={
-                              snapshot.videoUpload?.status === "completed" &&
-                              !!snapshot.videoUpload?.playbackUrl
+                              (snapshot.videoUpload?.status === "completed" &&
+                                !!snapshot.videoUpload?.playbackUrl) ||
+                              !!snapshot.liveFrames
                             }
                             speakers={snapshot.speakers}
                             onSpeakersChange={(speakers) =>

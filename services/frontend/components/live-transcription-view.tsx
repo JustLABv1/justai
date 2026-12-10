@@ -2607,6 +2607,7 @@ export function LiveTranscriptionView({
               <LiveProcessingSettings
                 key={snapshot.session.id}
                 snapshot={snapshot}
+                endpoints={endpoints}
                 diarizationEndpoints={diarizationEndpoints}
                 grammarEndpoints={grammarEndpoints}
                 onChange={(next) => setSnapshot(next)}

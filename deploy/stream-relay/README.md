@@ -24,7 +24,12 @@ upstream URLs. The existing direct capture mode remains available for those.
 Bundestag TV channel *N* has its audio at
 `https://bttv-live-z.r53.cdn.tv1.eu/13014bundestag-hkN/live_or_128/playlist_dvr.m3u8`.
 The parliamentary radio carries only plenary sessions; committee hearings run on the
-other channels (the schedule at bundestag.de/mediathek/live names the channel).
+other channels (the schedule at bundestag.de/mediathek/live names the channel). The
+plenary runs on channel 1; JustAI prefers a source `bundestag-hk1` over `bundestag`.
+
+The same channels also come with video, as `live_or_500` (480×270), `live_or_1000`
+(640×360) and `live_or_3000` (1280×720) instead of `live_or_128`. See
+[Speaker names from the picture](#speaker-names-from-the-picture).
 
 ## Quick start (official image, environment variables only)
 
@@ -58,6 +63,8 @@ Point your TLS ingress at `127.0.0.1:8080`, and give JustAI the same `RELAY_TOKE
 | `RELAY_SEGMENT_SECONDS` | `5` | Audio per segment (1–10). `2` or `3` lowers latency by a few seconds but means more polling requests through your proxy. Also `"segmentSeconds"` in `sources.json`. |
 | `RELAY_ON_DEMAND`, `RELAY_IDLE_SECONDS` | `false`, `120` | Capture a source only while JustAI requests it (listing sources does not count) and stop after this many idle seconds (10–3600). Saves bandwidth; the first request waits one segment plus start-up. Also `"onDemand"` / `"idleSeconds"` in `sources.json`. |
 
+| `RELAY_FRAMES` | `false` | Also serve one still image per segment from video sources (MPEG-TS HLS), so JustAI can read speaker names from the picture. Also `"frames": true` in `sources.json`. |
+
 Environment variables are easier to leak than files (`docker inspect`, crash
 reports). For tokens, prefer the file-based setup below when others can inspect
 containers on the host. If both are set, `RELAY_TOKEN` and `RELAY_SOURCES` win.
@@ -68,6 +75,29 @@ each idle stop, so a reader never gets stale audio. Metrics:
 `relay_upstream_sessions_total{reason="idle_stop"}`, and `relay_upstream_wanted` (0 while
 a source is idle), which the Grafana dashboard uses to show idle sources as *Idle*
 instead of *Down*.
+
+### Speaker names from the picture
+
+Parliament TV keeps the speaker's name on the lectern in view for the whole close-up.
+With `RELAY_FRAMES=true`, the relay decodes the picture of video sources in a second
+FFmpeg process and serves one JPEG per segment (the moment the segment starts) at
+`/v1/sources/<id>/frames/<seq>?epoch=…`; the manifest says `"frames": true` once a
+source has images. JustAI stores them with the recording and its name caption
+analysis reads them after speaker separation, as it does for uploaded videos.
+
+```sh
+RELAY_SOURCES=bundestag-hk1=Plenum|https://bttv-live-z.r53.cdn.tv1.eu/13014bundestag-hk1/live_or_1000/playlist_dvr.m3u8,…
+RELAY_FRAMES=true
+```
+
+- 640×360 (`live_or_1000`) is enough to read the lectern name and costs about
+  1.2 Mbit/s per channel instead of 0.13 Mbit/s for audio only.
+- Decoding takes about an eighth of a CPU core per captured video source.
+- Images are about 20 KB, one every five seconds: roughly 150 MB for a ten-hour
+  sitting in JustAI's recording storage, kept and deleted with the audio.
+- The audio never waits for the picture: when the image decoder falls behind, it
+  skips segments; a source without video simply has no images.
+- Metric: `relay_upstream_frames_total{source}`.
 
 ### Build the image yourself
 

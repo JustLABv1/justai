@@ -4,7 +4,9 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"strconv"
 	"strings"
@@ -22,7 +24,7 @@ import (
 type speakerCaptionRun struct {
 	ID             uuid.UUID                   `json:"id"`
 	SessionID      uuid.UUID                   `json:"sessionId"`
-	UploadID       uuid.UUID                   `json:"uploadId"`
+	UploadID       uuid.NullUUID               `json:"uploadId"` // unset: the session's live still images
 	EndpointID     uuid.UUID                   `json:"endpointId"`
 	RequestedBy    uuid.UUID                   `json:"-"`
 	OrganizationID uuid.UUID                   `json:"-"`
@@ -133,6 +135,34 @@ func (a *App) speakerCaptionSource(ctx context.Context, uploadID uuid.UUID) (str
 	}
 	return storage.presignProcessingURL(http.MethodGet, record.storageKey, nil, videoProcessingURLLifetime), nil
 }
+
+// captionImageReader returns the image a run analyzes for one planned frame.
+type captionImageReader func(ctx context.Context, frame speakerCaptionFrame) ([]byte, error)
+
+// speakerCaptionImages reads from the uploaded video, or for a live capture from
+// the still images kept with its recording.
+func (a *App) speakerCaptionImages(ctx context.Context, r speakerCaptionRun) (captionImageReader, error) {
+	if r.UploadID.Valid {
+		url, err := a.speakerCaptionSource(ctx, r.UploadID.UUID)
+		if err != nil {
+			return nil, err
+		}
+		return func(ctx context.Context, frame speakerCaptionFrame) ([]byte, error) {
+			return extractSpeakerCaptionView(ctx, url, frame.OffsetMs, frame.View)
+		}, nil
+	}
+	if a.Live == nil {
+		return nil, fmt.Errorf("live still images are unavailable")
+	}
+	return func(ctx context.Context, frame speakerCaptionFrame) ([]byte, error) {
+		data, err := a.Live.liveFrameAt(ctx, r.SessionID, frame.OffsetMs, frame.TurnStartMs, frame.TurnEndMs)
+		if err != nil {
+			return nil, err
+		}
+		return liveCaptionView(data, frame.View)
+	}, nil
+}
+
 func (a *App) speakerCaptionImage(c *gin.Context) {
 	r, ok := a.captionRun(c)
 	if !ok {
@@ -143,12 +173,16 @@ func (a *App) speakerCaptionImage(c *gin.Context) {
 		writeError(c, 404, fmt.Errorf("analyzed image not found"))
 		return
 	}
-	url, err := a.speakerCaptionSource(c, r.UploadID)
+	read, err := a.speakerCaptionImages(c, r)
 	if err != nil {
 		writeError(c, 410, err)
 		return
 	}
-	data, err := extractSpeakerCaptionView(c, url, r.Frames[index].OffsetMs, r.Frames[index].View)
+	data, err := read(c, r.Frames[index])
+	if errors.Is(err, errNoLiveFrame) {
+		writeError(c, 410, err)
+		return
+	}
 	if err != nil {
 		writeError(c, 502, err)
 		return
@@ -200,13 +234,9 @@ func (a *App) createSpeakerCaptionRun(c *gin.Context) {
 		writeError(c, 400, fmt.Errorf("a vision model is required"))
 		return
 	}
-	upload, err := loadLatestVideoUpload(c, a.DB, id)
-	if err != nil || upload == nil || upload.Status != "completed" {
-		writeError(c, 400, fmt.Errorf("wait until video transcription and speaker assignment are complete"))
-		return
-	}
-	if _, err = a.speakerCaptionSource(c, upload.ID); err != nil {
-		writeError(c, 410, err)
+	uploadID, status, err := a.captionSourceForSession(c, id)
+	if err != nil {
+		writeError(c, status, err)
 		return
 	}
 	speakers, err := loadTranscriptionSpeakers(c, a.DB, id)
@@ -235,7 +265,7 @@ func (a *App) createSpeakerCaptionRun(c *gin.Context) {
 	}
 	encoded, _ := json.Marshal(frames)
 	runID := uuid.New()
-	result, err := a.DB.ExecContext(c, `INSERT INTO transcription_speaker_caption_runs (id,session_id,upload_id,endpoint_id,requested_by,organization_id,model,auto_apply,frame_budget,frames) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) ON CONFLICT (session_id) WHERE status IN ('queued','processing') DO NOTHING`, runID, id, upload.ID, request.EndpointID, principal.UserID, org, model, request.AutoApply, request.FrameBudget, encoded)
+	result, err := a.DB.ExecContext(c, `INSERT INTO transcription_speaker_caption_runs (id,session_id,upload_id,endpoint_id,requested_by,organization_id,model,auto_apply,frame_budget,frames) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) ON CONFLICT (session_id) WHERE status IN ('queued','processing') DO NOTHING`, runID, id, uploadID, request.EndpointID, principal.UserID, org, model, request.AutoApply, request.FrameBudget, encoded)
 	if err != nil {
 		writeError(c, 500, err)
 		return
@@ -251,6 +281,48 @@ func (a *App) createSpeakerCaptionRun(c *gin.Context) {
 		return
 	}
 	c.JSON(202, gin.H{"run": r})
+}
+
+// captionSourceForSession picks what a new analysis reads: the session's uploaded
+// video, or the still images kept while a TV source was recorded live. It answers
+// with the HTTP status to report when neither is ready.
+func (a *App) captionSourceForSession(ctx context.Context, sessionID uuid.UUID) (uuid.NullUUID, int, error) {
+	upload, err := loadLatestVideoUpload(ctx, a.DB, sessionID)
+	if err != nil {
+		return uuid.NullUUID{}, 500, err
+	}
+	if upload != nil {
+		if upload.Status != "completed" {
+			return uuid.NullUUID{}, 400, fmt.Errorf("wait until video transcription and speaker assignment are complete")
+		}
+		if _, err = a.speakerCaptionSource(ctx, upload.ID); err != nil {
+			return uuid.NullUUID{}, 410, err
+		}
+		return uuid.NullUUID{UUID: upload.ID, Valid: true}, 0, nil
+	}
+	frames, err := sessionHasLiveFrames(ctx, a.DB, sessionID)
+	if err != nil {
+		return uuid.NullUUID{}, 500, err
+	}
+	if !frames {
+		return uuid.NullUUID{}, 400, fmt.Errorf("this recording has no video images; name captions can be read from uploaded videos and from TV livestreams captured through a stream relay with images enabled")
+	}
+	processing, err := loadLiveProcessing(ctx, a.DB, sessionID)
+	if err != nil {
+		return uuid.NullUUID{}, 500, err
+	}
+	if processing != nil && processing.DiarizationStatus != "completed" && processing.DiarizationStatus != "skipped" {
+		return uuid.NullUUID{}, 400, fmt.Errorf("wait until speaker separation of the recording is complete")
+	}
+	// An agenda item's transcript may still be separating its own voices.
+	var separating bool
+	if err = a.DB.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM transcription_topics WHERE transcript_session_id=$1 AND speaker_status='processing')`, sessionID).Scan(&separating); err != nil {
+		return uuid.NullUUID{}, 500, err
+	}
+	if separating {
+		return uuid.NullUUID{}, 400, fmt.Errorf("wait until speaker separation of the recording is complete")
+	}
+	return uuid.NullUUID{}, 0, nil
 }
 
 // A database lease and advisory lock bound concurrency across replicas. Saved
@@ -371,7 +443,7 @@ func (a *App) runSpeakerCaptionAnalysis(ctx context.Context, r *speakerCaptionRu
 	}
 	endpoint.ChatModel = r.Model
 	endpoint.MaxOutputTokens = 512
-	url, err := a.speakerCaptionSource(ctx, r.UploadID)
+	read, err := a.speakerCaptionImages(ctx, *r)
 	if err != nil {
 		return err
 	}
@@ -380,7 +452,12 @@ func (a *App) runSpeakerCaptionAnalysis(ctx context.Context, r *speakerCaptionRu
 		return fmt.Errorf("could not load speech turns")
 	}
 	if err := analyzeSpeakerCaptionFrames(ctx, r, segments, func(frame speakerCaptionFrame) (speakerCaptionObservation, error) {
-		image, err := extractSpeakerCaptionView(ctx, url, frame.OffsetMs, frame.View)
+		image, err := read(ctx, frame)
+		if errors.Is(err, errNoLiveFrame) {
+			// The camera showed nothing at this moment (a gap in the images): not a
+			// failure of the endpoint, just a moment without a readable caption.
+			return speakerCaptionObservation{Reason: "no_caption"}, nil
+		}
 		if err != nil {
 			return speakerCaptionObservation{}, err
 		}
@@ -423,6 +500,21 @@ func (a *App) finishSpeakerCaptionRun(ctx context.Context, id, sessionID, token 
 	if err != nil || !active {
 		return fmt.Errorf("analysis lease is no longer active")
 	}
+	// Names read in an agenda item's transcript are no edit: while nobody has worked
+	// on the copy, it stays eligible for rebuilding from the sitting.
+	var topicID uuid.NullUUID
+	var syncedAt sql.NullTime
+	untouchedCopy := false
+	if err = tx.QueryRowContext(ctx, `SELECT id, transcript_synced_at FROM transcription_topics WHERE transcript_session_id=$1 LIMIT 1 FOR UPDATE`, sessionID).Scan(&topicID, &syncedAt); err != nil && err != sql.ErrNoRows {
+		return fmt.Errorf("could not save caption results")
+	}
+	if topicID.Valid && syncedAt.Valid {
+		var touched bool
+		if err = tx.QueryRowContext(ctx, topicTranscriptTouchedQuery, sessionID, syncedAt.Time).Scan(&touched); err != nil {
+			return fmt.Errorf("could not save caption results")
+		}
+		untouchedCopy = !touched
+	}
 	for i := range results {
 		r := &results[i]
 		if r.Name == "" {
@@ -449,6 +541,11 @@ func (a *App) finishSpeakerCaptionRun(ctx context.Context, id, sessionID, token 
 	if err != nil {
 		return fmt.Errorf("could not complete analysis")
 	}
+	if untouchedCopy {
+		if _, err = tx.ExecContext(ctx, `UPDATE transcription_topics SET transcript_synced_at=clock_timestamp() WHERE id=$1`, topicID.UUID); err != nil {
+			return fmt.Errorf("could not complete analysis")
+		}
+	}
 	if err = tx.Commit(); err != nil {
 		return fmt.Errorf("could not complete analysis")
 	}
@@ -459,7 +556,40 @@ func (a *App) finishSpeakerCaptionRun(ctx context.Context, id, sessionID, token 
 			}
 		}
 	}
+	a.carryCaptionNamesToTopics(ctx, sessionID, results)
 	return nil
+}
+
+// carryCaptionNamesToTopics passes names read in a sitting on to its agenda items'
+// transcripts. The analysis usually ends after the sitting's processing rebuilt them:
+// untouched copies are rebuilt again; copies somebody worked on only receive names
+// for voices still unnamed there, without counting as an edit.
+func (a *App) carryCaptionNamesToTopics(ctx context.Context, sittingID uuid.UUID, results []speakerCaptionResult) {
+	var topics bool
+	if err := a.DB.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM transcription_topics WHERE session_id=$1 AND transcript_session_id IS NOT NULL)`, sittingID).Scan(&topics); err != nil || !topics {
+		return
+	}
+	a.refreshTopicTranscripts(ctx, sittingID)
+	for _, r := range results {
+		if r.Name == "" {
+			continue
+		}
+		// A copy keeps the sitting speaker's label, which identifies the voice.
+		query := `UPDATE transcription_speakers c SET suggested_name=$3, suggestion_confidence=$4, suggestion_evidence=$5
+			FROM transcription_speakers p, transcription_topics t
+			WHERE p.id=$2 AND p.session_id=$1 AND t.session_id=$1 AND c.session_id=t.transcript_session_id
+			AND c.label=p.label AND c.merged_into IS NULL AND c.display_name='' AND c.name_source<>'manual' AND c.suggested_name=''`
+		if r.Applied {
+			query = `UPDATE transcription_speakers c SET display_name=$3, name_source='ai', suggested_name='', suggestion_confidence=$4, suggestion_evidence=$5
+				FROM transcription_speakers p, transcription_topics t
+				WHERE p.id=$2 AND p.session_id=$1 AND t.session_id=$1 AND c.session_id=t.transcript_session_id
+				AND c.label=p.label AND c.merged_into IS NULL AND c.display_name='' AND c.name_source<>'manual'`
+		}
+		if _, err := a.DB.ExecContext(ctx, query, sittingID, r.SpeakerID, r.Name, r.Confidence, r.Evidence); err != nil {
+			slog.Warn("caption names could not be passed to topic transcripts", "sessionId", sittingID, "error", err)
+			return
+		}
+	}
 }
 
 // Checkpoint after every model request so retries survive worker replacement.
