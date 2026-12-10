@@ -287,7 +287,7 @@ func segmentFormat(data []byte) (string, error) {
 	return "", errHLSUnsupported
 }
 
-func captureHLS(ctx context.Context, client *http.Client, base *url.URL, playlist hlsPlaylist, emit func([]byte), segBytes int) error {
+func captureHLS(ctx context.Context, client *http.Client, base *url.URL, playlist hlsPlaylist, emit func([]byte), frames func(uint64, []byte), segBytes int) error {
 	mediaURL := base
 	if playlist.master {
 		ref, err := selectMediaPlaylist(playlist)
@@ -330,11 +330,17 @@ func captureHLS(ctx context.Context, client *http.Client, base *url.URL, playlis
 	if err != nil {
 		return err
 	}
+	var video *frameExtractor
+	if frames != nil && format == "mpegts" {
+		video = startFrames(ctx, max(segBytes/32000, 1), frames)
+		defer video.close()
+	}
 	return decodePCM(ctx, format, func(feedCtx context.Context, w io.Writer) error {
 		write := func(data []byte) error {
 			if f, err := segmentFormat(data); err != nil || f != format {
 				return errHLSUnsupported
 			}
+			video.write(data)
 			_, err := w.Write(data)
 			return err
 		}

@@ -245,7 +245,7 @@ func TestMP3DecodeProducesCompleteSegments(t *testing.T) {
 			t.Error("decoded audio is silent")
 		}
 		count++
-	}, upstream.Client(), SegmentBytes)
+	}, nil, upstream.Client(), SegmentBytes)
 	if err == nil || count != 2 {
 		t.Fatalf("decoded %d complete segments; err=%v", count, err)
 	}

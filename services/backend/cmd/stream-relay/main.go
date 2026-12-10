@@ -51,6 +51,7 @@ func main() {
 	addr := flag.String("listen", envString("RELAY_LISTEN", ""), "listen address (default :8443 for HTTPS, :8080 with --http)")
 	segmentSeconds := flag.Int("segment-seconds", envInt("RELAY_SEGMENT_SECONDS", 0), "audio seconds per segment, 1-10 (env RELAY_SEGMENT_SECONDS, default 5); shorter lowers latency")
 	onDemand := flag.Bool("on-demand", envBool("RELAY_ON_DEMAND"), "capture a source only while JustAI requests it (env RELAY_ON_DEMAND=true)")
+	frames := flag.Bool("frames", envBool("RELAY_FRAMES"), "also serve one still image per segment from HLS video sources, for reading speaker names on screen (env RELAY_FRAMES=true)")
 	idleSeconds := flag.Int("idle-seconds", envInt("RELAY_IDLE_SECONDS", 0), "with --on-demand, stop capturing after this many seconds without requests, 10-3600 (env RELAY_IDLE_SECONDS, default 120)")
 	flag.Parse()
 	if *addr == "" {
@@ -79,6 +80,9 @@ func main() {
 	}
 	if *onDemand {
 		cfg.OnDemand = true
+	}
+	if *frames {
+		cfg.Frames = true
 	}
 	if *idleSeconds != 0 {
 		cfg.IdleSeconds = *idleSeconds

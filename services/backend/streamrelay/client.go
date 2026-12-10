@@ -26,6 +26,9 @@ type Manifest struct {
 	Latest uint64 `json:"latest"`
 	// SegmentSeconds is the audio length of each segment; absent means 5 (older relays).
 	SegmentSeconds int `json:"segmentSeconds,omitempty"`
+	// Frames is set once the source served a still image; images are fetched per
+	// segment from /frames/<seq>.
+	Frames bool `json:"frames,omitempty"`
 }
 
 func (m Manifest) segmentSeconds() int {

@@ -47,6 +47,9 @@ type Config struct {
 	// after IdleSeconds (default 120) without requests.
 	OnDemand    bool `json:"onDemand,omitempty"`
 	IdleSeconds int  `json:"idleSeconds,omitempty"`
+	// Frames also serves one still image per segment from sources with video (HLS
+	// transport streams), so JustAI can read the speaker names shown on screen.
+	Frames bool `json:"frames,omitempty"`
 }
 
 // SourceInfo is the non-secret description of a source; upstream URLs are never listed.
@@ -62,6 +65,7 @@ type source struct {
 	metrics  *metrics
 	manifest Manifest
 	segments map[uint64][]byte
+	frames   map[uint64][]byte
 
 	retained    int
 	segSeconds  int
@@ -75,6 +79,7 @@ type Relay struct {
 	segBytes       int
 	retained       int
 	onDemand       bool
+	frames         bool
 	idle           time.Duration
 	tokens         [][32]byte
 	throttle       *authThrottle
@@ -120,7 +125,7 @@ func NewWithTokens(cfg Config, tokens []string) (*Relay, error) {
 	if idleSeconds < 10 || idleSeconds > 3600 {
 		return nil, fmt.Errorf("idle timeout must be between 10 and 3600 seconds")
 	}
-	r := &Relay{segmentSeconds: segSeconds, segBytes: 32000 * segSeconds, retained: (60 + segSeconds - 1) / segSeconds, onDemand: cfg.OnDemand, idle: time.Duration(idleSeconds) * time.Second, tokens: hashed, throttle: newAuthThrottle(), sources: make(map[string]*source), names: map[string]string{}, slots: make(chan struct{}, 32), metrics: newMetrics(), log: slog.Default()}
+	r := &Relay{segmentSeconds: segSeconds, segBytes: 32000 * segSeconds, retained: (60 + segSeconds - 1) / segSeconds, onDemand: cfg.OnDemand, frames: cfg.Frames, idle: time.Duration(idleSeconds) * time.Second, tokens: hashed, throttle: newAuthThrottle(), sources: make(map[string]*source), names: map[string]string{}, slots: make(chan struct{}, 32), metrics: newMetrics(), log: slog.Default()}
 	for id, raw := range cfg.Sources {
 		u, err := url.Parse(raw)
 		if !sourceID.MatchString(id) || err != nil || u.Scheme != "https" || u.Hostname() == "" || u.User != nil || u.Fragment != "" || (u.Port() != "" && u.Port() != "443") {
@@ -135,7 +140,7 @@ func NewWithTokens(cfg Config, tokens []string) (*Relay, error) {
 			}
 			r.names[id] = name
 		}
-		r.sources[id] = &source{id: id, metrics: r.metrics, segments: make(map[uint64][]byte), manifest: Manifest{Epoch: randomEpoch(), SegmentSeconds: segSeconds}, retained: r.retained, segSeconds: segSeconds, wake: make(chan struct{}, 1)}
+		r.sources[id] = &source{id: id, metrics: r.metrics, segments: make(map[uint64][]byte), frames: make(map[uint64][]byte), manifest: Manifest{Epoch: randomEpoch(), SegmentSeconds: segSeconds}, retained: r.retained, segSeconds: segSeconds, wake: make(chan struct{}, 1)}
 		// Export every source from the start, so idle on-demand sources are listed too.
 		r.metrics.set("relay_upstream_up", 0, "source", id)
 		r.sources[id].setWanted(!r.onDemand)
@@ -307,15 +312,18 @@ func (r *Relay) serve(w *recorder, req *http.Request) {
 	w.endpoint = "manifest"
 	if len(parts) == 3 {
 		w.endpoint = "segment"
+		if parts[1] == "frames" {
+			w.endpoint = "frame"
+		}
 	}
 	s.RLock()
 	manifest := s.manifest
-	segments := s.segments
-	var segment []byte
-	// Copy the reference while locked; stored segments are immutable.
+	var segment, frame []byte
+	// Copy the reference while locked; stored segments and frames are immutable.
 	if len(parts) == 3 {
 		seq, _ := strconv.ParseUint(parts[2], 10, 64)
-		segment = segments[seq]
+		segment = s.segments[seq]
+		frame = s.frames[seq]
 	}
 	s.RUnlock()
 	var body []byte
@@ -334,6 +342,19 @@ func (r *Relay) serve(w *recorder, req *http.Request) {
 			return
 		}
 		w.Header().Set("Content-Type", "audio/wav")
+	} else if len(parts) == 3 && parts[1] == "frames" && req.URL.Query().Get("epoch") == manifest.Epoch {
+		if _, err := strconv.ParseUint(parts[2], 10, 64); err != nil {
+			http.NotFound(w, req)
+			return
+		}
+		if frame == nil {
+			// Normal for sources without video and segments whose image was dropped.
+			w.quiet = true
+			http.Error(w, "no frame for this segment", 404)
+			return
+		}
+		body = frame
+		w.Header().Set("Content-Type", "image/jpeg")
 	} else {
 		http.NotFound(w, req)
 		return
@@ -368,7 +389,12 @@ func (r *Relay) runSource(ctx context.Context, s *source, raw string) {
 		s.setCapturing(true)
 		began := time.Now()
 		segs0 := s.segmentCount()
-		err := capture(capCtx, raw, s.append, r.segBytes)
+		var frames func(uint64, []byte)
+		if r.frames {
+			// Frame i shows the start of the i-th segment of this capture.
+			frames = func(index uint64, jpeg []byte) { s.putFrame(segs0+1+index, jpeg) }
+		}
+		err := capture(capCtx, raw, s.append, frames, r.segBytes)
 		cancel()
 		s.setCapturing(false)
 		if ctx.Err() != nil {
@@ -529,15 +555,18 @@ func (c *idleConn) Read(b []byte) (int, error) {
 	return c.Conn.Read(b)
 }
 
-func capture(ctx context.Context, raw string, emit func([]byte), segBytes int) error {
+func capture(ctx context.Context, raw string, emit func([]byte), frames func(uint64, []byte), segBytes int) error {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	tr := &http.Transport{DialContext: guardedDial, TLSHandshakeTimeout: 10 * time.Second, ResponseHeaderTimeout: 10 * time.Second, MaxResponseHeaderBytes: 32 * 1024}
 	defer tr.CloseIdleConnections()
 	client := &http.Client{Transport: tr, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
-	return captureWithClient(ctx, raw, emit, client, segBytes)
+	return captureWithClient(ctx, raw, emit, frames, client, segBytes)
 }
-func captureWithClient(ctx context.Context, raw string, emit func([]byte), client *http.Client, segBytes int) error {
+
+// captureWithClient decodes one upstream session into PCM segments. frames, when
+// set, receives still images of HLS video sources.
+func captureWithClient(ctx context.Context, raw string, emit func([]byte), frames func(uint64, []byte), client *http.Client, segBytes int) error {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, "GET", raw, nil)
@@ -569,7 +598,7 @@ func captureWithClient(ctx context.Context, raw string, emit func([]byte), clien
 		if err != nil {
 			return err
 		}
-		return captureHLS(ctx, client, base, playlist, emit, segBytes)
+		return captureHLS(ctx, client, base, playlist, emit, frames, segBytes)
 	default:
 		return errBadUpstream
 	}
@@ -667,11 +696,35 @@ func (s *source) append(pcm []byte) {
 	}
 	if seq > keep {
 		delete(s.segments, seq-keep)
+		delete(s.frames, seq-keep)
 	}
 	s.manifest.Oldest = 1
 	if seq > keep {
 		s.manifest.Oldest = seq - keep + 1
 	}
+}
+
+// putFrame stores the still image of segment seq. Images for segments the audio has
+// not reached yet are kept, but never more than one retention window ahead.
+func (s *source) putFrame(seq uint64, jpeg []byte) {
+	if !IsJPEG(jpeg) {
+		return
+	}
+	s.Lock()
+	defer s.Unlock()
+	keep := uint64(s.retained)
+	if keep == 0 {
+		keep = RetainedSegments
+	}
+	if seq+keep <= s.manifest.Latest || seq > s.manifest.Latest+keep {
+		return
+	}
+	if s.frames == nil {
+		s.frames = make(map[uint64][]byte)
+	}
+	s.frames[seq] = jpeg
+	s.manifest.Frames = true
+	s.metrics.add("relay_upstream_frames_total", 1, "source", s.id)
 }
 
 func wavFile(pcm []byte) []byte {
