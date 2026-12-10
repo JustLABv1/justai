@@ -118,6 +118,10 @@ func (a *App) createTranscriptionStreamSource(c *gin.Context) {
 		}
 		for _, it := range sittingItems {
 			if wanted[it.Key] {
+				if topicSlotOver(it, now) {
+					writeError(c, http.StatusBadRequest, fmt.Errorf("a selected topic is already over"))
+					return
+				}
 				selectedItems = append(selectedItems, it)
 			}
 		}

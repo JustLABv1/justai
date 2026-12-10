@@ -341,6 +341,19 @@ type upcomingSitting struct {
 	StartAt time.Time  `json:"startAt"`
 	EndAt   time.Time  `json:"endAt"`
 	Items   []planItem `json:"items"`
+	// For the viewer: their sessions that capture this sitting, and per agenda item key
+	// the names of their topic subscriptions that match it.
+	Recordings    []upcomingRecording `json:"recordings"`
+	Subscriptions map[string][]string `json:"subscriptions"`
+}
+
+// upcomingRecording is a session of the viewer that captures a coming sitting.
+type upcomingRecording struct {
+	SessionID uuid.UUID `json:"sessionId"`
+	Title     string    `json:"title"`
+	Status    string    `json:"status"`
+	Scope     string    `json:"scope"`     // "all" or "topics"
+	TopicKeys []string  `json:"topicKeys"` // the selected items when scope is "topics"
 }
 
 // upcomingSittings groups the planned items by sitting, keeping sittings that have
@@ -381,5 +394,70 @@ func (a *App) upcomingBundestagSittings(c *gin.Context) {
 		writeError(c, http.StatusBadGateway, err)
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{"sittings": upcomingSittings(items, time.Now())})
+	sittings := upcomingSittings(items, time.Now())
+	principal, _ := middleware.GetPrincipal(c)
+	organizationID, _ := middleware.GetOrganizationID(c)
+	// Best effort: the plan is useful without the viewer's own marks.
+	if err := a.markUpcomingForViewer(c, sittings, principal.UserID, organizationID); err != nil {
+		slog.Warn("coming sittings could not be matched to the viewer", "error", err)
+	}
+	c.JSON(http.StatusOK, gin.H{"sittings": sittings})
+}
+
+// markUpcomingForViewer adds the viewer's sessions and subscription matches.
+func (a *App) markUpcomingForViewer(ctx context.Context, sittings []upcomingSitting, userID, organizationID uuid.UUID) error {
+	numbers := make([]int64, len(sittings))
+	index := map[int]int{}
+	for i := range sittings {
+		numbers[i] = int64(sittings[i].Number)
+		index[sittings[i].Number] = i
+		sittings[i].Recordings = []upcomingRecording{}
+		sittings[i].Subscriptions = map[string][]string{}
+	}
+	if len(sittings) == 0 {
+		return nil
+	}
+	subscriptions, err := a.loadTopicSubscriptions(ctx, userID, organizationID)
+	if err != nil {
+		return err
+	}
+	for _, subscription := range subscriptions {
+		if !subscription.Enabled {
+			continue
+		}
+		for i := range sittings {
+			for _, item := range matchSubscriptionItems(sittings[i].Items, subscription.Keywords) {
+				sittings[i].Subscriptions[item.Key] = append(sittings[i].Subscriptions[item.Key], subscription.Name)
+			}
+		}
+	}
+	// A session captures a sitting when its agenda items carry the sitting's keys.
+	rows, err := a.DB.QueryContext(ctx, `
+		SELECT s.id, s.title, s.status, COALESCE(scope.capture_scope, 'all'), t.sitting,
+			COALESCE(array_agg(t.topic_key ORDER BY t.sort_order) FILTER (WHERE t.starred), '{}')
+		FROM (SELECT session_id, topic_key, starred, sort_order, substring(topic_key FROM '^s([0-9]+)-')::int AS sitting FROM transcription_topics) t
+		JOIN transcription_sessions s ON s.id = t.session_id
+		LEFT JOIN LATERAL (SELECT stream.capture_scope FROM transcription_stream_sources stream JOIN transcription_sources source ON source.id = stream.source_id
+			WHERE source.session_id = s.id ORDER BY source.created_at LIMIT 1) scope ON TRUE
+		WHERE s.user_id = $1 AND s.organization_id = $2 AND s.archived_at IS NULL AND t.sitting = ANY($3)
+		GROUP BY s.id, s.title, s.status, scope.capture_scope, t.sitting
+		ORDER BY s.created_at DESC`, userID, organizationID, pq.Array(numbers))
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var recording upcomingRecording
+		var sitting int
+		if err := rows.Scan(&recording.SessionID, &recording.Title, &recording.Status, &recording.Scope, &sitting, pq.Array(&recording.TopicKeys)); err != nil {
+			return err
+		}
+		if recording.Scope != "topics" {
+			recording.TopicKeys = []string{}
+		}
+		if i, ok := index[sitting]; ok {
+			sittings[i].Recordings = append(sittings[i].Recordings, recording)
+		}
+	}
+	return rows.Err()
 }

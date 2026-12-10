@@ -109,7 +109,7 @@ function GhostMascot({ still }: { still: boolean }) {
         </g>
       ) : (
         <foreignObject x="108" y="48" width="104" height="104">
-          <Mascot paused={still} size={104} />
+          <Mascot mood="confused" paused={still} size={104} />
         </foreignObject>
       )}
     </motion.g>

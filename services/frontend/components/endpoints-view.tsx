@@ -1102,7 +1102,16 @@ function EndpointTable({
       ) : (
         <Card className="border-dashed">
           <Card.Content className="flex min-h-56 flex-col items-center justify-center gap-4 text-center">
-            <Mascot size={64} state={resourceError ? "sleeping" : "default"} />
+            <Mascot
+              mood={
+                resourceError
+                  ? "confused"
+                  : endpoints.length === 0
+                    ? "default"
+                    : "searching"
+              }
+              size={64}
+            />
             <div className="flex max-w-md flex-col gap-1">
               <p className="font-medium">
                 {resourceError && endpoints.length === 0

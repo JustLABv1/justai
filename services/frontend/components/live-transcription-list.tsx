@@ -31,7 +31,7 @@ import { workspacePath } from "@/lib/workspace-routes"
 import {
   liveLibraryGroups,
   nestedTopicTitle,
-  videoLibraryDuration,
+  libraryItemDate,
   type LiveLibraryGroupKey,
   type VideoTranscriptionLibraryItem,
 } from "@/lib/video-transcription-library"
@@ -204,7 +204,22 @@ export function LiveTranscriptionList({
 
 const NESTED_TOPICS_SHOWN = 3
 
-function LiveSessionRow({
+/** A duration as people say it ("11 min", "6 h 33 min"), not as a clock time. */
+export function spokenDuration(
+  durationMs: number | undefined,
+  t: ReturnType<typeof useTranslations>["t"]
+) {
+  if (!durationMs || durationMs < 60_000) return ""
+  const minutes = Math.round(durationMs / 60_000)
+  return minutes < 60
+    ? t("{value0} min", { value0: minutes })
+    : t("{value0} h {value1} min", {
+        value0: Math.floor(minutes / 60),
+        value1: minutes % 60,
+      })
+}
+
+export function LiveSessionRow({
   item,
   groupKey,
   selecting,
@@ -215,6 +230,7 @@ function LiveSessionRow({
   last = false,
   hasChildren = false,
   sessionView = "transcription",
+  label,
 }: {
   item: VideoTranscriptionLibraryItem
   groupKey: LiveLibraryGroupKey
@@ -226,6 +242,8 @@ function LiveSessionRow({
   nested?: boolean
   /** The sitting's last topic, where the connecting line ends. */
   last?: boolean
+  /** Shown instead of the session's title (a sitting's versions name their kind). */
+  label?: string
   /** Topics' transcripts follow below; a line leads to them. */
   hasChildren?: boolean
   sessionView?: "transcription" | "bundestag"
@@ -236,6 +254,7 @@ function LiveSessionRow({
     ? TopicIcon
     : (item.sourceKind && sourceIcons[item.sourceKind]) || AudioLines
   const title =
+    label ||
     (nested ? nestedTopicTitle(item) : item.title.trim()) ||
     t("Live transcription")
   const sameDay = ["now", "today", "yesterday"].includes(groupKey)
@@ -244,10 +263,10 @@ function LiveSessionRow({
     sameDay
       ? { hour: "2-digit", minute: "2-digit" }
       : { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }
-  ).format(new Date(item.createdAt))
-  const duration = videoLibraryDuration(item.durationMs)
+  ).format(new Date(libraryItemDate(item)))
+  const duration = spokenDuration(item.durationMs, t)
   const meta = [
-    nested ? "" : item.sourceName,
+    nested || label ? "" : item.sourceName,
     when,
     duration,
     item.speakerCount
@@ -395,7 +414,7 @@ function LiveSessionRow({
             </span>
           ) : null}
         </p>
-        {item.excerpt && !nested ? (
+        {item.excerpt && !nested && sessionView !== "bundestag" ? (
           <p className="mt-1 line-clamp-1 text-sm text-muted-foreground">
             {item.excerpt}
           </p>
@@ -445,7 +464,11 @@ function LiveSessionRow({
 }
 
 /** Status only where it tells something; a finished, healthy session shows none. */
-function LiveSessionStatus({ item }: { item: VideoTranscriptionLibraryItem }) {
+export function LiveSessionStatus({
+  item,
+}: {
+  item: VideoTranscriptionLibraryItem
+}) {
   const { t, locale } = useTranslations()
   if (item.status === "live")
     return (

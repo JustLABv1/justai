@@ -36,6 +36,7 @@ import { VideoTranscriptionThumbnail } from "@/components/video-transcription-th
 import { api } from "@/lib/api"
 import { cn } from "@/lib/utils"
 import { workspacePath } from "@/lib/workspace-routes"
+import { BundestagSittingList } from "@/components/bundestag-sitting-list"
 import { LiveTranscriptionList } from "@/components/live-transcription-list"
 import {
   VIDEO_LIBRARY_PAGE_SIZE,
@@ -46,6 +47,7 @@ import {
   videoLibraryStep,
   videoLibraryFilter,
   liveLibrarySource,
+  libraryItemDate,
   type LibraryKind,
   type LiveLibrarySource,
   VIDEO_LIBRARY_FILTERS,
@@ -561,14 +563,26 @@ export function VideoTranscriptionLibrary({
       {data?.items.length ? (
         <>
           {isLive ? (
-            <LiveTranscriptionList
-              items={data.items}
-              sessionView={kind === "bundestag" ? "bundestag" : "transcription"}
-              onChanged={() => setRetry((value) => value + 1)}
-              onToggleSelected={toggleSelected}
-              selectedIds={selectedIds}
-              selecting={selecting}
-            />
+            kind === "bundestag" && !query ? (
+              <BundestagSittingList
+                items={data.items}
+                onChanged={() => setRetry((value) => value + 1)}
+                onToggleSelected={toggleSelected}
+                selectedIds={selectedIds}
+                selecting={selecting}
+              />
+            ) : (
+              <LiveTranscriptionList
+                items={data.items}
+                sessionView={
+                  kind === "bundestag" ? "bundestag" : "transcription"
+                }
+                onChanged={() => setRetry((value) => value + 1)}
+                onToggleSelected={toggleSelected}
+                selectedIds={selectedIds}
+                selecting={selecting}
+              />
+            )
           ) : (
             <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,19rem),1fr))] gap-5">
               {data.items.map((item) => (
@@ -645,8 +659,10 @@ export function VideoTranscriptionLibrary({
                         ) : null}
                       </div>
                       <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
-                        <time dateTime={item.createdAt}>
-                          {dateFormatter.format(new Date(item.createdAt))}
+                        <time dateTime={libraryItemDate(item)}>
+                          {dateFormatter.format(
+                            new Date(libraryItemDate(item))
+                          )}
                         </time>
                         {videoLibraryDuration(item.durationMs) ? (
                           <>
@@ -747,7 +763,14 @@ export function VideoTranscriptionLibrary({
       ) : data && !error ? (
         <Card className="border-dashed">
           <Card.Content className="flex min-h-64 flex-col items-center justify-center gap-4 text-center">
-            <Mascot size={64} />
+            <Mascot
+              mood={
+                query || filter !== "all" || source !== "all"
+                  ? "searching"
+                  : "default"
+              }
+              size={64}
+            />
             <div className="flex flex-col gap-1">
               <p className="font-medium">
                 {t(

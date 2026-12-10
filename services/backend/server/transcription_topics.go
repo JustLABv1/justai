@@ -92,8 +92,9 @@ func loadTopic(ctx context.Context, db *sql.DB, topicID uuid.UUID) (models.Trans
 // syncTopics stores the items of a sitting as planned topics. Items already opened keep
 // their state; only planned ones follow later changes of the published plan. It returns
 // the planned topics whose slot moved by more than a minute.
-func syncTopics(ctx context.Context, db *sql.DB, sessionID, sourceID uuid.UUID, items []planItem) ([]uuid.UUID, error) {
-	var moved []uuid.UUID
+func syncTopics(ctx context.Context, db *sql.DB, sessionID, sourceID uuid.UUID, items []planItem) (topicSyncResult, error) {
+	var result topicSyncResult
+	moved := &result.Moved
 	keys := make([]string, len(items))
 	for i, it := range items {
 		keys[i] = it.Key
@@ -116,7 +117,7 @@ func syncTopics(ctx context.Context, db *sql.DB, sessionID, sourceID uuid.UUID, 
 					AND numbers[1] = $4 AND planned_start_at = $5 AND topic_key LIKE $6 AND NOT (topic_key = ANY($7)) LIMIT 1)
 				AND NOT EXISTS (SELECT 1 FROM transcription_topics WHERE session_id = $1 AND topic_key = $2)`,
 				sessionID, it.Key, it.Kind, numbers[0], it.StartAt, fmt.Sprintf("s%d-%%", it.SessionNo), pq.Array(keys)); err != nil {
-				return moved, err
+				return result, err
 			}
 		}
 		var id uuid.UUID
@@ -135,13 +136,15 @@ func syncTopics(ctx context.Context, db *sql.DB, sessionID, sourceID uuid.UUID, 
 			continue // the topic is already open or finished
 		}
 		if err != nil {
-			return moved, err
+			return result, err
 		}
 		if changed {
-			moved = append(moved, id)
+			*moved = append(*moved, id)
 		}
 	}
-	return moved, nil
+	var err error
+	result.Removed, result.Selected, err = pruneStaleTopics(ctx, db, sessionID, items)
+	return result, err
 }
 
 // topicSlotMoved compares the stored slot with the new one ($9, $10) in syncTopics.
@@ -401,6 +404,12 @@ func (a *App) updateTranscriptionTopic(c *gin.Context) {
 	}
 	if !decodeJSON(c, &request) {
 		return
+	}
+	if request.Starred != nil && *request.Starred && topic.Status == "planned" {
+		if topics, err := loadTopics(c, a.DB, topic.SessionID); err == nil && topicSelectionClosed(topics, topic, time.Now()) {
+			writeError(c, http.StatusConflict, fmt.Errorf("this topic is already over"))
+			return
+		}
 	}
 	if request.Starred != nil {
 		if _, err := a.DB.ExecContext(c, `UPDATE transcription_topics SET starred = $2, updated_at = now() WHERE id = $1`, topic.ID, *request.Starred); err != nil {

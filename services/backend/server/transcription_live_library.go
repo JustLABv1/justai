@@ -57,7 +57,8 @@ func (a *App) listLiveTranscriptionLibrary(c *gin.Context) {
  ELSE s.status END state, COALESCE(p.stage,'') stage,
  COALESCE((SELECT src.kind FROM transcription_sources src WHERE src.session_id=s.id ORDER BY src.created_at LIMIT 1),'') source_kind,
  ` + bundestagSessionColumn + ` bundestag,
- topic.session_id parent_id, COALESCE(topic.sort_order,0) topic_order, COALESCE(topic.label,'') topic_label
+ topic.session_id parent_id, COALESCE(topic.sort_order,0) topic_order, COALESCE(topic.label,'') topic_label,
+ ` + librarySittingColumn + ` sitting_no
  FROM transcription_sessions s
  LEFT JOIN LATERAL (SELECT t.session_id, t.sort_order, t.label FROM transcription_topics t WHERE t.transcript_session_id=s.id LIMIT 1) topic ON TRUE LEFT JOIN transcription_live_processing p ON p.session_id=s.id
  WHERE s.user_id=$1 AND s.organization_id=$2 AND s.archived_at IS NULL
@@ -86,8 +87,14 @@ func (a *App) listLiveTranscriptionLibrary(c *gin.Context) {
 	total := counts[filter]
 	page = min(page, max(1, (total+size-1)/size))
 	items := make([]videoTranscriptionLibraryItem, 0)
+	// Sittings are listed as one entry each, so the versions of one sitting (a live
+	// capture, the protocol) are kept next to each other.
+	order := "COALESCE(started_at,created_at) DESC,id DESC"
+	if c.Query("source") == "bundestag" {
+		order = "sitting_no DESC NULLS LAST," + order
+	}
 	if total > 0 {
-		rows, e := a.DB.QueryContext(c, base+liveLibraryItemSelect+` WHERE `+top+` AND `+sourceFilter+condition+` ORDER BY created_at DESC,id DESC LIMIT $4 OFFSET $5`, principal.UserID, org, pattern, size, (page-1)*size)
+		rows, e := a.DB.QueryContext(c, base+liveLibraryItemSelect+` WHERE `+top+` AND `+sourceFilter+condition+` ORDER BY `+order+` LIMIT $4 OFFSET $5`, principal.UserID, org, pattern, size, (page-1)*size)
 		if e != nil {
 			writeError(c, 500, e)
 			return
@@ -163,10 +170,19 @@ func clipExcerpt(value string) string {
 	return string(runes) + "…"
 }
 
+// librarySittingColumn is the Bundestag sitting a session belongs to: the imported or
+// linked protocol's number, the sitting its capture follows, or its agenda items' keys.
+const librarySittingColumn = `COALESCE(
+ (SELECT imp.sitting_no FROM transcription_protocol_imports imp WHERE imp.session_id = s.id),
+ (SELECT link.sitting_no FROM transcription_protocol_links link WHERE link.session_id = s.id),
+ (SELECT substring(st.plan_key FROM '^bundestag-sitzung-([0-9]+)$')::int FROM transcription_stream_sources st JOIN transcription_sources src ON src.id = st.source_id
+   WHERE src.session_id = s.id AND st.plan_key ~ '^bundestag-sitzung-[0-9]+$' LIMIT 1),
+ (SELECT substring(tp.topic_key FROM '^s([0-9]+)-')::int FROM transcription_topics tp WHERE tp.session_id = s.id AND tp.topic_key ~ '^s[0-9]+-' LIMIT 1))`
+
 // liveLibraryItemSelect reads a list row from the recordings of listLiveTranscriptionLibrary.
 const liveLibraryItemSelect = `SELECT id,title,state,stage,language,
  CASE WHEN started_at IS NOT NULL AND ended_at IS NOT NULL THEN GREATEST(0,EXTRACT(EPOCH FROM (ended_at-started_at))*1000)::bigint ELSE 0 END,
- EXISTS(SELECT 1 FROM transcription_insights i WHERE i.session_id=recordings.id AND i.status='completed'),created_at,updated_at,done_at,
+ EXISTS(SELECT 1 FROM transcription_insights i WHERE i.session_id=recordings.id AND i.status='completed'),created_at,updated_at,started_at,done_at,
  COALESCE(src.kind,''),COALESCE(src.name,''),COALESCE(src.stream_status,''),COALESCE(src.end_reason,''),COALESCE(src.outage_count,0),
  (SELECT MIN(st.scheduled_start_at) FROM transcription_stream_sources st JOIN transcription_sources ss ON ss.id=st.source_id WHERE ss.session_id=recordings.id AND st.status IN ('scheduled','watching')),
  (SELECT COUNT(*) FROM transcription_topics tp WHERE tp.session_id=recordings.id AND (st_scope.scope<>'topics' OR tp.starred)),
@@ -175,7 +191,7 @@ const liveLibraryItemSelect = `SELECT id,title,state,stage,language,
  COALESCE((SELECT string_agg(first.line,' ' ORDER BY first.start_offset_ms) FROM (SELECT COALESCE(NULLIF(seg.edited_text,''),NULLIF(seg.polished_text,''),seg.text) line,seg.start_offset_ms
    FROM transcription_segments seg WHERE seg.session_id=recordings.id AND seg.canonical ORDER BY seg.start_offset_ms LIMIT 8) first),''),
  (SELECT COUNT(DISTINCT COALESCE(sp.merged_into,sp.id)) FROM transcription_segments seg JOIN transcription_speakers sp ON sp.id=seg.speaker_id WHERE seg.session_id=recordings.id AND seg.canonical),
- parent_id, COALESCE((SELECT ps.title FROM transcription_sessions ps WHERE ps.id=recordings.parent_id),''), topic_label
+ parent_id, COALESCE((SELECT ps.title FROM transcription_sessions ps WHERE ps.id=recordings.parent_id),''), topic_label, sitting_no
  FROM recordings
  LEFT JOIN LATERAL (SELECT s2.kind,s2.name,st.status stream_status,st.end_reason,st.outage_count FROM transcription_sources s2 LEFT JOIN transcription_stream_sources st ON st.source_id=s2.id WHERE s2.session_id=recordings.id ORDER BY s2.created_at LIMIT 1) src ON TRUE
  LEFT JOIN LATERAL (SELECT COALESCE(MAX(st.capture_scope),'all') scope FROM transcription_stream_sources st JOIN transcription_sources ss ON ss.id=st.source_id WHERE ss.session_id=recordings.id) st_scope ON TRUE`
@@ -187,7 +203,7 @@ func scanLiveLibraryItems(rows *sql.Rows) ([]videoTranscriptionLibraryItem, erro
 		var item videoTranscriptionLibraryItem
 		var summary, opening string
 		var parent uuid.NullUUID
-		if err := rows.Scan(&item.ID, &item.Title, &item.Status, &item.Stage, &item.Language, &item.DurationMs, &item.HasSummary, &item.CreatedAt, &item.UpdatedAt, &item.DoneAt, &item.SourceKind, &item.SourceName, &item.StreamStatus, &item.StreamEndReason, &item.OutageCount, &item.ScheduledStartAt, &item.TopicsTotal, &item.TopicsDone, &summary, &opening, &item.SpeakerCount, &parent, &item.ParentTitle, &item.TopicLabel); err != nil {
+		if err := rows.Scan(&item.ID, &item.Title, &item.Status, &item.Stage, &item.Language, &item.DurationMs, &item.HasSummary, &item.CreatedAt, &item.UpdatedAt, &item.StartedAt, &item.DoneAt, &item.SourceKind, &item.SourceName, &item.StreamStatus, &item.StreamEndReason, &item.OutageCount, &item.ScheduledStartAt, &item.TopicsTotal, &item.TopicsDone, &summary, &opening, &item.SpeakerCount, &parent, &item.ParentTitle, &item.TopicLabel, &item.SittingNo); err != nil {
 			return nil, err
 		}
 		if parent.Valid {

@@ -39,6 +39,7 @@ import {
   StreamScheduleEditDialog,
   StreamSourcePicker,
   StreamWhenFields,
+  chooseSitting,
   describeBundestagChannels,
   describeStreamSchedule,
   initialStreamSchedule,
@@ -48,6 +49,7 @@ import {
   type StreamSchedule,
 } from "@/components/livestream-setup"
 import { TopicSpeakerNotice } from "@/components/topic-speaker-notice"
+import { relayChoices, type RelaySource } from "@/lib/bundestag-sources"
 import { LiveTranscriptProcessingPanel } from "@/components/live-transcript-processing-panel"
 import { ConfirmActionDialog } from "@/components/confirm-action-dialog"
 import type { LiveTranscriptionSnapshot } from "@/components/live-transcription-orbit"
@@ -400,6 +402,12 @@ export function LiveTranscriptionView({
   const [externalSourceType, setExternalSourceType] =
     useState<ExternalSourceType>("stream")
   const [createStep, setCreateStep] = useState(0)
+  // A sitting (and topics) chosen elsewhere, e.g. in the Bundestag calendar; applied
+  // once the Bundestag stream's plan is loaded.
+  const [sittingPrefill, setSittingPrefill] = useState<{
+    sitting: number
+    topicKeys: string[]
+  } | null>(null)
   const [streamDialogOpen, setStreamDialogOpen] = useState(false)
   // Empty means "use the suggestion" (relay source or the checked stream's name).
   const [streamName, setStreamName] = useState("")
@@ -1032,6 +1040,12 @@ export function LiveTranscriptionView({
               }
             : current
         )
+        return
+      }
+      if (event.type === "transcription.topic.removed") {
+        // The published plan no longer lists this item (renumbered or misread before).
+        const topicId = String(data.topicId ?? "")
+        setTopics((current) => current.filter((item) => item.id !== topicId))
         return
       }
       if (event.type === "transcription.topic") {
@@ -1751,7 +1765,22 @@ export function LiveTranscriptionView({
     let cancelled = false
     queueMicrotask(() => {
       if (cancelled) return
+      // Read before the request is handled: handling it drops the query.
+      const params = new URLSearchParams(window.location.search)
+      const sitting = Number(params.get("sitting") ?? 0)
       openCreateWizard()
+      if (Number.isInteger(sitting) && sitting > 0) {
+        setCaptureMode("external")
+        setExternalSourceType("stream")
+        setCreateStep(1)
+        setSittingPrefill({
+          sitting,
+          topicKeys: (params.get("topics") ?? "")
+            .split(",")
+            .filter(Boolean)
+            .slice(0, 50),
+        })
+      } else setSittingPrefill(null)
       onCreateSessionRequestHandled?.()
     })
     return () => {
@@ -2295,6 +2324,51 @@ export function LiveTranscriptionView({
       )
     }
   }
+
+  useEffect(() => {
+    if (!sittingPrefill) return
+    const plan = checkedStreamReady ? (streamCheck?.plan ?? []) : []
+    const key = `bundestag-sitzung-${sittingPrefill.sitting}`
+    if (!plan.some((session) => session.key === key)) return
+    const { topicKeys } = sittingPrefill
+    queueMicrotask(() => {
+      setStreamSchedule((current) => {
+        const next = chooseSitting(current, key, plan)
+        return topicKeys.length
+          ? { ...next, captureScope: "topics", topicKeys }
+          : next
+      })
+      setSittingPrefill(null)
+      // Sitting and topics are set: go straight to "When & what" to confirm them.
+      setCreateStep(2)
+    })
+  }, [sittingPrefill, checkedStreamReady, streamCheck])
+
+  // A sitting chosen elsewhere is recorded from the Bundestag relay: pick it, so the
+  // stream is checked and its plan loaded without another click.
+  const prefillSitting = sittingPrefill?.sitting ?? 0
+  useEffect(() => {
+    if (!prefillSitting) return
+    let cancelled = false
+    void api
+      .get<{ enabled: boolean; sources: RelaySource[] }>(
+        "/api/v1/transcription/stream-relay/sources"
+      )
+      .then((result) => {
+        if (cancelled || !result.enabled) return
+        const choice = relayChoices(result.sources).find(
+          (candidate) => candidate.kind === "bundestag"
+        )
+        if (!choice) return
+        setStreamURL(choice.source.url)
+        setStreamRelayName(t("Bundestag"))
+      })
+      // Without a relay the user picks the source as usual.
+      .catch(() => undefined)
+    return () => {
+      cancelled = true
+    }
+  }, [prefillSitting, t])
 
   const selectedWizardSource: SessionSourceChoice =
     captureMode === "external" ? externalSourceType : captureMode

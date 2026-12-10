@@ -322,14 +322,20 @@ func (m *TranscriptionManager) refreshTopicPlans(ctx context.Context) {
 		if len(forSitting) == 0 {
 			continue
 		}
-		moved, err := syncTopics(ctx, m.DB, p.session, uuid.Nil, forSitting)
+		synced, err := syncTopics(ctx, m.DB, p.session, uuid.Nil, forSitting)
+		for _, id := range append(synced.Moved, synced.Selected...) {
+			m.broadcastTopic(p.session, id)
+		}
+		for _, id := range synced.Removed {
+			m.broadcast(p.session, "transcription.topic.removed", ginData{"topicId": id})
+		}
+		if len(synced.Removed) > 0 {
+			liveStreamEvents.inc("topic_removed")
+		}
 		if err != nil {
 			continue
 		}
-		for _, id := range moved {
-			m.broadcastTopic(p.session, id)
-		}
-		if len(moved) > 0 {
+		if len(synced.Moved) > 0 || len(synced.Selected) > 0 {
 			liveStreamEvents.inc("topic_plan_changed")
 			m.rescheduleTopicCapture(ctx, p.session, true)
 		}

@@ -25,7 +25,14 @@ const (
 	topicCaptureLead     = 30 * time.Minute // start this long before the planned slot
 	topicCaptureMinPause = 20 * time.Minute // shorter gaps keep the capture running
 	topicCaptureOverrun  = 3 * time.Hour    // hard stop after the last selected slot
+	// Sittings often run late, so an item stays selectable this long after its planned end.
+	topicSelectGrace = time.Hour
 )
+
+// topicSlotOver reports whether a planned item is too far in the past to be recorded.
+func topicSlotOver(it planItem, now time.Time) bool {
+	return now.After(it.EndAt.Add(topicSelectGrace))
+}
 
 // topicCapturePlan computes the first capture window for the selected items.
 func topicCapturePlan(selected []planItem, now time.Time) (start, end time.Time) {
@@ -50,6 +57,36 @@ type topicScopeDecision struct {
 	Finish   bool        // all selected items are done
 	ResumeAt *time.Time  // pause until then
 	Next     *models.TranscriptionTopic
+}
+
+// passedTopics are planned items the sitting has already gone past: a later item was
+// called up, so these will not come any more and cannot be selected for recording.
+func passedTopics(topics []models.TranscriptionTopic) map[uuid.UUID]bool {
+	reached := -1
+	for _, t := range topics {
+		if (t.Status == "active" || (t.Status == "done" && t.DetectedBy != "missed")) && t.Order > reached {
+			reached = t.Order
+		}
+	}
+	passed := map[uuid.UUID]bool{}
+	for _, t := range topics {
+		if t.Status == "planned" && t.Order < reached {
+			passed[t.ID] = true
+		}
+	}
+	return passed
+}
+
+// topicSelectionClosed reports whether a planned item can no longer be selected for
+// recording: the sitting has gone past it, or its planned slot ended long ago.
+func topicSelectionClosed(topics []models.TranscriptionTopic, topic models.TranscriptionTopic, now time.Time) bool {
+	if topic.Status != "planned" {
+		return false
+	}
+	if topic.PlannedEndAt != nil && topicSlotOver(planItem{EndAt: *topic.PlannedEndAt}, now) {
+		return true
+	}
+	return passedTopics(topics)[topic.ID]
 }
 
 // decideTopicScope is the pure part of the policy, so it can be tested without a database.
@@ -210,9 +247,14 @@ func (a *App) bundestagAgenda(c *gin.Context) {
 		writeError(c, http.StatusBadGateway, err)
 		return
 	}
-	forSitting := plenaryItemsForSession(items, sitting)
-	if forSitting == nil {
-		forSitting = []planItem{}
+	type agendaItem struct {
+		planItem
+		Over bool `json:"over"`
+	}
+	forSitting := []agendaItem{}
+	now := time.Now()
+	for _, it := range plenaryItemsForSession(items, sitting) {
+		forSitting = append(forSitting, agendaItem{it, topicSlotOver(it, now)})
 	}
 	c.JSON(http.StatusOK, gin.H{"items": forSitting, "leadMinutes": int(topicCaptureLead / time.Minute)})
 }

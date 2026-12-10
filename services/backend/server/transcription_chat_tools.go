@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/google/uuid"
@@ -181,6 +182,7 @@ func (a *App) chatUpdateTopics(ctx context.Context, sessionID uuid.UUID, args ma
 		return nil, fmt.Errorf("this transcription has no agenda items")
 	}
 	changes := map[uuid.UUID]bool{}
+	now := time.Now()
 	var problems []string
 	for _, pair := range []struct {
 		key   string
@@ -194,6 +196,10 @@ func (a *App) chatUpdateTopics(ctx context.Context, sessionID uuid.UUID, args ma
 			}
 			if topic.Status != "planned" && pair.value {
 				problems = append(problems, fmt.Sprintf("%s has already %s", strings.TrimSpace(topic.Label+" "+topic.Title), map[string]string{"active": "started", "done": "finished"}[topic.Status]))
+				continue
+			}
+			if pair.value && topicSelectionClosed(topics, topic, now) {
+				problems = append(problems, fmt.Sprintf("%s is already over", strings.TrimSpace(topic.Label+" "+topic.Title)))
 				continue
 			}
 			changes[topic.ID] = pair.value

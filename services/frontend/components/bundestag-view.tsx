@@ -1,11 +1,15 @@
 "use client"
 
-import { ChevronRight, Mic } from "lucide-react"
+import { Mic } from "lucide-react"
 import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
 import { useEffect, useState } from "react"
 
 import { ProtocolBrowser } from "@/components/bundestag-protocol-import"
+import {
+  BundestagWeekCalendar,
+  type CalendarSitting,
+} from "@/components/bundestag-week-calendar"
 import { HelpLink } from "@/components/help-link"
 import { useTranslations } from "@/components/locale-provider"
 import { Button } from "@/components/panelui/button"
@@ -94,13 +98,6 @@ export function BundestagView({ ownerId }: { ownerId: string }) {
   )
 }
 
-type UpcomingSitting = {
-  number: number
-  startAt: string
-  endAt: string
-  items: { key: string; label: string; title: string; startAt: string }[]
-}
-
 function useLoaded<T>(path: string) {
   const [state, setState] = useState<{
     data: T | null
@@ -127,88 +124,30 @@ function useLoaded<T>(path: string) {
   return state
 }
 
-/** The sittings of the published plan that are still to come. */
+/** The sittings of the published plan that are still to come, as a week. */
 function UpcomingSittings() {
-  const { t, locale } = useTranslations()
-  const state = useLoaded<{ sittings: UpcomingSitting[] }>(
+  const { t } = useTranslations()
+  const state = useLoaded<{ sittings: CalendarSitting[] }>(
     "/api/v1/transcription/bundestag/upcoming"
   )
-  const day = new Intl.DateTimeFormat(locale, {
-    weekday: "short",
-    day: "numeric",
-    month: "short",
-  })
-  const time = new Intl.DateTimeFormat(locale, {
-    hour: "2-digit",
-    minute: "2-digit",
-  })
   const sittings = state?.data?.sittings.slice(0, 6) ?? []
-  return (
-    <Card className="gap-0 p-0">
-      {state === null ? (
-        <p className="flex items-center gap-2 p-4 text-sm text-muted-foreground">
-          <Spinner /> {t("Loading the plan…")}
-        </p>
-      ) : state.error ? (
-        <p className="p-4 text-sm text-muted-foreground">
-          {t("The plan of the coming sittings could not be loaded.")}
-        </p>
-      ) : sittings.length === 0 ? (
-        <p className="p-4 text-sm text-muted-foreground">
-          {t("No sitting is planned at the moment.")}
-        </p>
-      ) : (
-        <ul className="divide-y divide-border/60">
-          {sittings.map((sitting) => (
-            <li key={sitting.number}>
-              <details className="group">
-                <summary className="flex cursor-pointer list-none items-center gap-2 px-4 py-2.5 text-sm hover:bg-muted/40 [&::-webkit-details-marker]:hidden">
-                  <ChevronRight
-                    aria-hidden="true"
-                    className="size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-90"
-                  />
-                  <span className="min-w-0 flex-1">
-                    <span className="block font-medium">
-                      {t("{value0}. sitting", { value0: sitting.number })}
-                    </span>
-                    <span className="block text-xs text-muted-foreground">
-                      {day.format(new Date(sitting.startAt))} ·{" "}
-                      {time.format(new Date(sitting.startAt))}–
-                      {time.format(new Date(sitting.endAt))} ·{" "}
-                      {t("{value0} agenda items", {
-                        value0: sitting.items.length,
-                      })}
-                    </span>
-                  </span>
-                </summary>
-                <div className="flex flex-col gap-2 px-4 pb-3">
-                  <ul className="flex flex-col gap-1.5 rounded-lg bg-muted/40 p-3 text-xs">
-                    {sitting.items.map((item) => (
-                      <li className="flex gap-2" key={item.key}>
-                        <span className="w-11 shrink-0 text-muted-foreground tabular-nums">
-                          {time.format(new Date(item.startAt))}
-                        </span>
-                        <span className="min-w-0">
-                          <span className="font-medium">{item.label}</span>{" "}
-                          {item.title}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                  <Button
-                    className="self-start"
-                    render={<Link href={recordSittingPath} />}
-                    size="sm"
-                    variant="secondary"
-                  >
-                    <Mic data-icon="inline-start" /> {t("Record")}
-                  </Button>
-                </div>
-              </details>
-            </li>
-          ))}
-        </ul>
-      )}
-    </Card>
-  )
+  if (state === null)
+    return (
+      <p className="flex items-center gap-2 text-sm text-muted-foreground">
+        <Spinner /> {t("Loading the plan…")}
+      </p>
+    )
+  if (state.error)
+    return (
+      <p className="text-sm text-muted-foreground">
+        {t("The plan of the coming sittings could not be loaded.")}
+      </p>
+    )
+  if (sittings.length === 0)
+    return (
+      <p className="text-sm text-muted-foreground">
+        {t("No sitting is planned at the moment.")}
+      </p>
+    )
+  return <BundestagWeekCalendar sittings={sittings} />
 }

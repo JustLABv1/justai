@@ -371,7 +371,13 @@ export function LiveTranscriptionConversationView({
             >
               <div className="flex min-h-full flex-col items-center justify-center gap-5">
                 <Mascot
-                  state="sleeping"
+                  mood={
+                    scheduledSources.some(
+                      (source) => source.transportStatus === "watching"
+                    )
+                      ? "listening"
+                      : "sleeping"
+                  }
                   size={88}
                   fallback={
                     <CalendarClock
@@ -717,7 +723,7 @@ export function LiveTranscriptionConversationView({
               role="status"
             >
               <Mascot
-                state="sleeping"
+                mood="listening"
                 size={lines.length === 0 ? 88 : 40}
                 fallback={
                   <CalendarClock
@@ -1083,7 +1089,7 @@ function TopicPauseDivider({ title }: { title?: string }) {
   return (
     <div className="flex items-center gap-3 py-4" role="separator">
       <Mascot
-        state="sleeping"
+        mood="sleeping"
         size={32}
         fallback={
           <CalendarClock

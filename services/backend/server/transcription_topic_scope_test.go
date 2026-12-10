@@ -29,6 +29,43 @@ func TestTopicCapturePlan(t *testing.T) {
 	}
 }
 
+func TestTopicSlotOver(t *testing.T) {
+	now := time.Date(2026, 12, 10, 13, 10, 0, 0, time.UTC)
+	if !topicSlotOver(planItem{EndAt: now.Add(-topicSelectGrace - time.Minute)}, now) {
+		t.Fatal("an item past the grace period must be over")
+	}
+	if topicSlotOver(planItem{EndAt: now.Add(-40 * time.Minute)}, now) {
+		t.Fatal("a late sitting may still reach a recently planned item")
+	}
+}
+
+func TestPassedTopics(t *testing.T) {
+	a, b, c, d := uuid.New(), uuid.New(), uuid.New(), uuid.New()
+	passed := passedTopics([]models.TranscriptionTopic{
+		{ID: a, Order: 0, Status: "planned"},
+		{ID: b, Order: 1, Status: "done", DetectedBy: "missed"},
+		{ID: c, Order: 2, Status: "active"},
+		{ID: d, Order: 3, Status: "planned"},
+	})
+	if !passed[a] || passed[b] || passed[c] || passed[d] {
+		t.Fatalf("only the planned item before the running one has passed: %v", passed)
+	}
+}
+
+func TestTopicSelectionClosed(t *testing.T) {
+	now := time.Date(2026, 12, 10, 14, 0, 0, 0, time.UTC)
+	longAgo, recent := now.Add(-2*time.Hour), now.Add(-30*time.Minute)
+	old := models.TranscriptionTopic{ID: uuid.New(), Status: "planned", PlannedEndAt: &longAgo}
+	late := models.TranscriptionTopic{ID: uuid.New(), Order: 1, Status: "planned", PlannedEndAt: &recent}
+	topics := []models.TranscriptionTopic{old, late}
+	if !topicSelectionClosed(topics, old, now) {
+		t.Fatal("an item whose slot ended long ago is over before anything was observed")
+	}
+	if topicSelectionClosed(topics, late, now) {
+		t.Fatal("a recently planned item may still come in a late sitting")
+	}
+}
+
 func TestDecideTopicScope(t *testing.T) {
 	day := time.Date(2026, 11, 24, 9, 0, 0, 0, time.UTC)
 	h := func(n float64) time.Time { return day.Add(time.Duration(n * float64(time.Hour))) }

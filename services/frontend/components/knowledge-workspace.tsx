@@ -1858,7 +1858,10 @@ export function KnowledgeWorkspace({
                     ) : visibleItems.length === 0 &&
                       childSpaces.length === 0 ? (
                       <div className="flex min-h-64 flex-col items-center justify-center gap-4 rounded-[22px] border border-dashed p-8 text-center">
-                        <Mascot size={64} />
+                        <Mascot
+                          mood={query ? "searching" : "default"}
+                          size={64}
+                        />
                         <div className="flex max-w-md flex-col gap-1">
                           <p className="font-medium">
                             {query

@@ -67,7 +67,7 @@ export function ChatBrandMark({
       >
         <Mascot
           size="100%"
-          state={active ? "working" : idle ? "sleeping" : "default"}
+          mood={active ? "thinking" : idle ? "sleeping" : "default"}
         />
       </span>
     )

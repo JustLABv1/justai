@@ -19,6 +19,8 @@ type AgendaItem = {
   startAt: string
   endAt: string
   note?: string
+  /** Planned so long ago that it can no longer be recorded. */
+  over?: boolean
 }
 
 /**
@@ -44,6 +46,7 @@ export function BundestagTopicPicker({
     sitting: number
     items: AgendaItem[]
     leadMinutes: number
+    loadedAt: number
     error?: string
   } | null>(null)
 
@@ -58,6 +61,7 @@ export function BundestagTopicPicker({
           setAgenda({
             sitting: sittingNo,
             items: result.items,
+            loadedAt: Date.now(),
             leadMinutes: result.leadMinutes,
           })
       })
@@ -67,6 +71,7 @@ export function BundestagTopicPicker({
             sitting: sittingNo,
             items: [],
             leadMinutes: 30,
+            loadedAt: Date.now(),
             // Raw backend errors ("Not Found") mean little here; say what failed.
             error: t("The agenda items could not be loaded."),
           })
@@ -81,6 +86,7 @@ export function BundestagTopicPicker({
     minute: "2-digit",
   })
   const current = agenda?.sitting === sittingNo ? agenda : null
+  const loadedAt = current?.loadedAt ?? 0
   const chosen = (current?.items ?? []).filter((item) =>
     selected.includes(item.key)
   )
@@ -139,17 +145,23 @@ export function BundestagTopicPicker({
             <ul className="flex max-h-72 flex-col divide-y divide-border/60 overflow-auto rounded-lg bg-muted/40">
               {current.items.map((item) => {
                 const checked = selected.includes(item.key)
+                // Past the planned end, but a late sitting may still reach it.
+                const late = !item.over && Date.parse(item.endAt) < loadedAt
                 return (
                   <li key={item.key}>
                     <label
                       className={cn(
-                        "flex cursor-pointer items-start gap-3 px-3 py-2 text-sm",
+                        "flex items-start gap-3 px-3 py-2 text-sm",
+                        item.over
+                          ? "cursor-not-allowed opacity-50"
+                          : "cursor-pointer",
                         checked && "bg-primary/5"
                       )}
                     >
                       <Checkbox
                         checked={checked}
                         className="mt-0.5"
+                        disabled={item.over}
                         onCheckedChange={(next) =>
                           onSelectedChange(
                             next
@@ -164,6 +176,10 @@ export function BundestagTopicPicker({
                           {item.label} · {t("planned")}{" "}
                           {time.format(new Date(item.startAt))}–
                           {time.format(new Date(item.endAt))}
+                          {item.over ? ` · ${t("over")}` : null}
+                          {late
+                            ? ` · ${t("planned time passed, may still be running late")}`
+                            : null}
                         </span>
                       </span>
                     </label>

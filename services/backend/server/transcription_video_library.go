@@ -26,6 +26,9 @@ type videoTranscriptionLibraryItem struct {
 	DoneAt       *time.Time `json:"doneAt,omitempty"`
 	CreatedAt    time.Time  `json:"createdAt"`
 	UpdatedAt    time.Time  `json:"updatedAt"`
+	// Live sessions only: when the capture first started. A sitting scheduled days ahead
+	// is created long before it runs, so lists date it by this, not by createdAt.
+	StartedAt *time.Time `json:"startedAt,omitempty"`
 	// Live sessions only: what is captured, when a scheduled capture starts and how far
 	// the agenda items have come.
 	SourceKind       string     `json:"sourceKind,omitempty"`
@@ -45,10 +48,12 @@ type videoTranscriptionLibraryItem struct {
 	// A topic's own transcript belongs to its sitting: ParentID and ParentTitle name
 	// the sitting, TopicLabel the agenda item ("TOP 6"). Without a search the sitting
 	// lists its topics' transcripts as Children instead of beside it.
-	ParentID    *uuid.UUID                      `json:"parentId,omitempty"`
-	ParentTitle string                          `json:"parentTitle,omitempty"`
-	TopicLabel  string                          `json:"topicLabel,omitempty"`
-	Children    []videoTranscriptionLibraryItem `json:"children,omitempty"`
+	ParentID    *uuid.UUID `json:"parentId,omitempty"`
+	ParentTitle string     `json:"parentTitle,omitempty"`
+	TopicLabel  string     `json:"topicLabel,omitempty"`
+	// SittingNo is the Bundestag sitting a live session or protocol belongs to.
+	SittingNo *int                            `json:"sittingNo,omitempty"`
+	Children  []videoTranscriptionLibraryItem `json:"children,omitempty"`
 }
 
 func videoLibraryPageValues(c *gin.Context) (int, int, error) {
