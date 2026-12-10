@@ -2,6 +2,7 @@
 
 import {
   Bell,
+  CircleCheck,
   BellOff,
   FileText,
   LocateFixed,
@@ -275,7 +276,9 @@ export function SittingScheduleStrip({
                         active
                           ? "active"
                           : done
-                            ? "done"
+                            ? topic.recorded
+                              ? "ready"
+                              : "done"
                             : over
                               ? "over"
                               : selected
@@ -343,6 +346,10 @@ export function SittingScheduleStrip({
             </li>
           ) : null}
           <li className="flex items-center gap-1.5">
+            <span className="size-2.5 rounded-sm border border-success/50 bg-success/15" />
+            {t("Transcript ready")}
+          </li>
+          <li className="flex items-center gap-1.5">
             <span className="size-2.5 rounded-sm bg-foreground/15" />
             {t("Finished")}
           </li>
@@ -372,7 +379,14 @@ export function SittingScheduleStrip({
   )
 }
 
-type StripState = "active" | "done" | "over" | "selected" | "planned"
+type StripState =
+  | "active"
+  /** Finished and its transcript is there. */
+  | "ready"
+  | "done"
+  | "over"
+  | "selected"
+  | "planned"
 
 /** One agenda item on the track; it opens its details and what can be done with it. */
 function StripTopic({
@@ -456,7 +470,7 @@ function StripTopic({
             value0: format(Date.parse(topic.calledAt)),
           })
         : t("Running now")
-      : state === "done"
+      : state === "done" || state === "ready"
         ? topic.recorded
           ? t("Finished")
           : t("Finished · not recorded")
@@ -475,18 +489,26 @@ function StripTopic({
           "flex size-full items-center overflow-hidden rounded-md border px-1.5 text-left text-[11px] leading-none outline-none focus-visible:ring-2 focus-visible:ring-ring motion-safe:transition-colors",
           state === "active"
             ? "border-primary bg-primary/20 font-semibold text-foreground hover:bg-primary/30"
-            : state === "done"
-              ? "border-transparent bg-foreground/15 text-foreground hover:bg-foreground/25"
-              : state === "over"
-                ? "border-transparent bg-muted/50 text-muted-foreground/60 line-through hover:bg-muted"
-                : state === "selected"
-                  ? "border-primary/60 bg-primary/10 font-medium text-foreground hover:bg-primary/20"
-                  : "border-border bg-muted/60 text-muted-foreground hover:bg-muted",
+            : state === "ready"
+              ? "border-success/50 bg-success/15 text-foreground hover:bg-success/25"
+              : state === "done"
+                ? "border-transparent bg-foreground/15 text-foreground hover:bg-foreground/25"
+                : state === "over"
+                  ? "border-transparent bg-muted/50 text-muted-foreground/60 line-through hover:bg-muted"
+                  : state === "selected"
+                    ? "border-primary/60 bg-primary/10 font-medium text-foreground hover:bg-primary/20"
+                    : "border-border bg-muted/60 text-muted-foreground hover:bg-muted",
           open && "ring-2 ring-primary"
         )}
         render={<button type="button" />}
         title={`${topic.label ? `${topic.label} · ` : ""}${topic.title}`}
       >
+        {state === "ready" ? (
+          <CircleCheck
+            aria-hidden="true"
+            className="mr-1 size-3 shrink-0 text-success"
+          />
+        ) : null}
         {state === "selected" ? (
           <span
             aria-hidden="true"
@@ -591,7 +613,7 @@ function StripTopic({
               {t("Finish")}
             </Button>
           ) : null}
-          {state === "done" && topic.recorded ? (
+          {(state === "done" || state === "ready") && topic.recorded ? (
             <Button
               disabled={busy}
               onClick={() => void openTranscript()}

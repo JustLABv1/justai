@@ -6745,4 +6745,6 @@ export const de = {
     "Verpasst",
   "Expected start":
     "Voraussichtlicher Beginn",
+  "Transcript ready":
+    "Transkript bereit",
 } as const
