@@ -5,12 +5,21 @@ import { ChevronDown, WifiOff } from "lucide-react"
 
 import { useTranslations } from "@/components/locale-provider"
 import { Micro } from "@/components/panelui/micro"
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover"
+import { cn } from "@/lib/utils"
 import type { TranscriptionSource } from "@/lib/types"
 
 export function StreamHealthNotice({
   sources,
+  compact = false,
 }: {
   sources: TranscriptionSource[]
+  /** One line of text that opens the details, for a status line. */
+  compact?: boolean
 }) {
   const { t, locale } = useTranslations()
   const [expanded, setExpanded] = useState<string | null>(null)
@@ -56,6 +65,67 @@ export function StreamHealthNotice({
         })
         const id = prefix + source.id
         const isOpen = expanded === source.id
+        const details = (
+          <>
+            {failed && (
+              <p>
+                {source.lastError || t("The stream could not be captured.")}
+              </p>
+            )}
+            {reconnecting && (
+              <p>
+                {currentStart
+                  ? t("Stream interrupted since {value0}", {
+                      value0: currentStart,
+                    })
+                  : t("JustAI is trying to reconnect.")}
+              </p>
+            )}
+            {history.length > 0 && (
+              <ul className="space-y-1">
+                {[...history].reverse().map(({ startedAt, endedAt }) => (
+                  <li key={startedAt}>
+                    {dateTime.formatRange(
+                      new Date(startedAt),
+                      new Date(endedAt)
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+            {hasMissingTimes && (
+              <p>
+                {t("Some earlier interruptions only have a total duration.")}
+              </p>
+            )}
+          </>
+        )
+        if (compact) {
+          return (
+            <Popover key={source.id}>
+              <PopoverTrigger
+                className={cn(
+                  "inline-flex items-center gap-1.5 rounded-sm underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring",
+                  failed
+                    ? "text-destructive"
+                    : reconnecting
+                      ? "text-warning"
+                      : "text-muted-foreground"
+                )}
+                render={<button type="button" />}
+              >
+                <WifiOff aria-hidden="true" className="size-3.5" />
+                {title} · {duration}
+              </PopoverTrigger>
+              <PopoverContent
+                align="start"
+                className="w-72 gap-1 text-xs text-muted-foreground"
+              >
+                {details}
+              </PopoverContent>
+            </Popover>
+          )
+        }
         return (
           <div key={source.id} className="max-w-full min-w-0 shrink-0">
             <Micro
@@ -95,37 +165,7 @@ export function StreamHealthNotice({
               hidden={!isOpen}
               className="mt-2 space-y-1 rounded-lg bg-muted/50 p-3 text-xs text-muted-foreground"
             >
-              {failed && (
-                <p>
-                  {source.lastError || t("The stream could not be captured.")}
-                </p>
-              )}
-              {reconnecting && (
-                <p>
-                  {currentStart
-                    ? t("Stream interrupted since {value0}", {
-                        value0: currentStart,
-                      })
-                    : t("JustAI is trying to reconnect.")}
-                </p>
-              )}
-              {history.length > 0 && (
-                <ul className="space-y-1">
-                  {[...history].reverse().map(({ startedAt, endedAt }) => (
-                    <li key={startedAt}>
-                      {dateTime.formatRange(
-                        new Date(startedAt),
-                        new Date(endedAt)
-                      )}
-                    </li>
-                  ))}
-                </ul>
-              )}
-              {hasMissingTimes && (
-                <p>
-                  {t("Some earlier interruptions only have a total duration.")}
-                </p>
-              )}
+              {details}
             </div>
           </div>
         )

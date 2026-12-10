@@ -52,6 +52,7 @@ import { ScheduledCaptureCard } from "@/components/scheduled-capture-card"
 import { StreamHealthNotice } from "@/components/stream-health"
 import { ViewLinkButton } from "@/components/transcription-view-link"
 import { notableDelay, sittingDelayMs } from "@/lib/topic-schedule"
+import { cn } from "@/lib/utils"
 import {
   TranscriptionLogButton,
   TranscriptionLogSheet,
@@ -451,6 +452,66 @@ export function LiveTranscriptionConversationView({
       </Workbench>
     )
 
+  const alertsBox =
+    alerts.length > 0 ? (
+      <div
+        className="flex flex-col gap-1 rounded-lg bg-amber-500/10 px-3 py-2 text-sm text-amber-900 dark:text-amber-200"
+        role="status"
+      >
+        {alerts.map((source) => (
+          <p key={source.id}>
+            <span className="font-medium">{source.name}:</span>{" "}
+            {translateStreamAlert(t, source.alert ?? "")}
+          </p>
+        ))}
+      </div>
+    ) : null
+  // With the agenda in the main area the stream's state is one line under the title.
+  const streamStatusLine = (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+      <span className="inline-flex items-center gap-1.5">
+        <span
+          aria-hidden="true"
+          className={cn(
+            "size-2 rounded-full",
+            streamTone === "destructive"
+              ? "bg-destructive"
+              : streamTone === "warning"
+                ? "bg-warning"
+                : streamTone === "success"
+                  ? "bg-success"
+                  : "bg-muted-foreground",
+            streamTone === "success" &&
+              live &&
+              hasSignal &&
+              "motion-safe:animate-pulse"
+          )}
+        />
+        <span className="font-medium text-foreground">{streamLabel}</span>
+        {primarySource?.name ? <span>{primarySource.name}</span> : null}
+      </span>
+      <span
+        className="inline-flex items-center gap-1.5"
+        title={t("Audio level")}
+      >
+        <Volume2 aria-hidden="true" className="size-3.5" />
+        <span
+          aria-hidden="true"
+          className="h-1 w-12 overflow-hidden rounded-full bg-muted"
+        >
+          <span
+            className="block h-full rounded-full bg-primary motion-safe:transition-[width]"
+            style={{ width: `${streamPercent}%` }}
+          />
+        </span>
+        <span className="tabular-nums">
+          <span className="sr-only">{t("Audio level")} </span>
+          {streamPercent}%
+        </span>
+      </span>
+      <StreamHealthNotice compact sources={snapshot.sources} />
+    </div>
+  )
   const header = (
     <header className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-3 border-b px-5 py-4 sm:px-6">
       <div className="min-w-0 flex-[1_1_16rem]">
@@ -471,9 +532,13 @@ export function LiveTranscriptionConversationView({
                 ? t("Waiting for topic")
                 : snapshot.session.status}
           </Badge>
-          <span className="text-xs text-muted-foreground">
-            {t("Hosted by")} {user.displayName}
-          </span>
+          {mode === "stream" && topicsInline ? (
+            streamStatusLine
+          ) : (
+            <span className="text-xs text-muted-foreground">
+              {t("Hosted by")} {user.displayName}
+            </span>
+          )}
         </div>
       </div>
       <div className="ml-auto flex max-w-full min-w-0 flex-wrap items-center justify-end gap-2">
@@ -612,7 +677,13 @@ export function LiveTranscriptionConversationView({
           : "flex min-w-0 flex-col self-start rounded-xl border bg-background p-5"
       }
     >
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-4">
+      <div
+        className={cn(
+          "flex flex-wrap items-center justify-between gap-3 border-b pb-4",
+          // The status badge and the schedule say all of this already.
+          topicsInline && "hidden"
+        )}
+      >
         <div>
           <div className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
             <AudioLines className="size-4" /> {t("Live conversation")}
@@ -846,19 +917,7 @@ export function LiveTranscriptionConversationView({
       )}
       {mode !== "stream" && <StreamHealthNotice sources={snapshot.sources} />}
       {mode === "stream" && !topicsInline && topicsPanel}
-      {alerts.length > 0 ? (
-        <div
-          className="flex flex-col gap-1 rounded-lg bg-amber-500/10 px-3 py-2 text-sm text-amber-900 dark:text-amber-200"
-          role="status"
-        >
-          {alerts.map((source) => (
-            <p key={source.id}>
-              <span className="font-medium">{source.name}:</span>{" "}
-              {translateStreamAlert(t, source.alert ?? "")}
-            </p>
-          ))}
-        </div>
-      ) : null}
+      {alertsBox}
       {isMicRoom ? (
         <section className="rounded-xl border bg-background p-4">
           <div className="flex items-center justify-between gap-3">
@@ -1091,8 +1150,8 @@ export function LiveTranscriptionConversationView({
             )}
             {/* With the agenda in the main area there is no sidebar; the stream's
                 state sits above the transcript. */}
-            {topicsInline ? (
-              <div className="px-4 pt-3 sm:px-5">{details}</div>
+            {topicsInline && alertsBox ? (
+              <div className="px-4 pt-3 sm:px-5">{alertsBox}</div>
             ) : null}
             {transcript}
           </div>

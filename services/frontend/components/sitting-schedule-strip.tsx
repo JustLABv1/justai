@@ -137,7 +137,7 @@ export function SittingScheduleStrip({
   return (
     <section
       aria-label={t("Sitting schedule")}
-      className="flex flex-col gap-3 border-b py-4"
+      className="flex flex-col gap-3 border-b pb-4"
     >
       <div className="flex items-start gap-3">
         <dl className="flex min-w-0 flex-1 flex-wrap gap-x-8 gap-y-2 text-sm">
