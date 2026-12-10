@@ -2,7 +2,7 @@
 
 import { motion } from "motion/react"
 import { LogoHorizontal, LogoMark } from "./logo"
-import { GITHUB_URL, INSTALL_URL, JUSTLAB_URL } from "./links"
+import { GITHUB_URL, INSTALL_URL, JUSTLAB_URL, LEGAL_NOTICE_URL, PRIVACY_URL } from "./links"
 import { GithubIcon } from "./nav"
 
 export function Closing() {
@@ -43,7 +43,7 @@ export function Closing() {
 export function Footer() {
   return (
     <footer className="border-t border-line px-4 py-10 sm:px-6">
-      <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 text-sm text-subtle sm:flex-row">
+      <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 text-sm text-subtle md:flex-row">
         <div className="flex items-center gap-3">
           <LogoHorizontal className="h-5 w-auto" />
           <span>
@@ -53,11 +53,13 @@ export function Footer() {
             </a>
           </span>
         </div>
-        <div className="flex gap-6">
+        <div className="flex flex-wrap justify-center gap-x-6 gap-y-2">
           <a href={JUSTLAB_URL} className="hover:text-fg">justlab.app</a>
           <a href={GITHUB_URL} className="hover:text-fg">GitHub</a>
           <a href={INSTALL_URL} className="hover:text-fg">Installation</a>
           <a href={`${GITHUB_URL}/blob/main/LICENSE`} className="hover:text-fg">AGPL-3.0</a>
+          <a href={LEGAL_NOTICE_URL} className="hover:text-fg">Impressum</a>
+          <a href={PRIVACY_URL} className="hover:text-fg">Datenschutz</a>
         </div>
       </div>
     </footer>

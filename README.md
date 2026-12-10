@@ -185,10 +185,15 @@ and native tool output to 16 files / 8 MiB total per node execution.
 
 ## License
 
-Copyright © 2026 JustLAB.
+Copyright © 2026 Justin Neubert (JustLAB).
 
 JustAI is free and open-source software licensed under the
 [GNU Affero General Public License v3.0 only](LICENSE) (`AGPL-3.0-only`). If you
 modify JustAI and distribute it, or make the modified software available to
 users over a network, you must make the corresponding source code available
 under the same license. See the `LICENSE` file for the complete terms.
+
+Organisations that cannot use the AGPL can obtain JustAI under commercial terms,
+and JustLAB offers hosting, setup and support; see
+[justlab.app](https://justlab.app). Contributions are welcome; please read
+[CONTRIBUTING.md](CONTRIBUTING.md) first.

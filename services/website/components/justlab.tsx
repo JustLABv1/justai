@@ -7,8 +7,8 @@ import { Reveal } from "./section"
 
 const family = [
   { name: "JustAI", what: "KI-Workspace", claim: "Dein Wissen. Ein Workspace.", href: null },
-  { name: "JustScan", what: "Container-Sicherheit", claim: "Risiken sehen. Sicher ausliefern.", href: "https://justlab.app/en/justscan" },
-  { name: "JustApps", what: "Interner App-Katalog", claim: "Deine Software. Endlich an einem Ort.", href: "https://justlab.app/en/justapps" },
+  { name: "JustScan", what: "Container-Sicherheit", claim: "Risiken sehen. Sicher ausliefern.", href: "https://justlab.app/de/justscan" },
+  { name: "JustApps", what: "Interner App-Katalog", claim: "Deine Software. Endlich an einem Ort.", href: "https://justlab.app/de/justapps" },
 ]
 
 export function JustLab() {
@@ -25,8 +25,7 @@ export function JustLab() {
             für Unternehmen und betreibt sie auf Wunsch auch – von der ersten Idee bis zum System in Produktion.
           </p>
           <p className="mt-4 leading-relaxed text-muted">
-            Du möchtest JustAI einsetzen, aber nicht selbst einrichten, anpassen oder betreiben? Sprich direkt mit
-            der Person, die es plant, baut und betreibt – ohne Übergaben.
+            Du sprichst direkt mit der Person, die plant, baut und betreibt – ohne Übergaben.
           </p>
           <div className="mt-8 flex flex-wrap gap-3">
             <a

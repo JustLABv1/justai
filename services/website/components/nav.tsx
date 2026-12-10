@@ -9,6 +9,7 @@ const items = [
   { href: "#transkription", label: "Transkription" },
   { href: "#architektur", label: "Architektur" },
   { href: "#self-hosting", label: "Self-Hosting" },
+  { href: "#angebote", label: "Angebote" },
   { href: "#justlab", label: "JustLAB" },
 ]
 
@@ -37,7 +38,7 @@ export function Nav() {
             von <span className="font-semibold text-muted">JustLAB</span>
           </a>
         </div>
-        <ul className="hidden items-center gap-8 text-sm text-muted md:flex">
+        <ul className="hidden items-center gap-7 text-sm text-muted lg:flex">
           {items.map((item) => (
             <li key={item.href}>
               <a href={item.href} className="transition-colors hover:text-fg">
