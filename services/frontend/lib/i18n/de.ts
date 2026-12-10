@@ -5197,6 +5197,11 @@ export const de = {
   "Collapse agenda": "Tagesordnung einklappen",
   "Expand agenda": "Tagesordnung ausklappen",
   "Next selected topic": "Nächstes ausgewähltes Thema",
+  "Current topic": "Aktuelles Thema",
+  "Go to current topic": "Zum laufenden TOP",
+  "Topic in progress · No recording": "Thema läuft · ohne Aufnahme",
+  "Recording in progress": "Aufnahme läuft",
+  "Schedule changed": "Verschoben",
   "Topic in progress": "Thema läuft",
   "Selected for recording": "Zur Aufnahme vorgemerkt",
   "Do not record this topic": "Thema nicht aufnehmen",
@@ -5762,6 +5767,9 @@ export const de = {
   "{value0} is linked, but the transcript could not be matched to its text, so names and times were not taken over.":
     "{value0} ist verknüpft, aber die Mitschrift ließ sich dem Text nicht zuordnen. Namen und Zeiten wurden daher nicht übernommen.",
   "Official protocol": "Amtliches Protokoll",
+  "Import official protocol": "Amtliches Protokoll importieren",
+  "The official text for this topic could not be found.":
+    "Der amtliche Text zu diesem Thema konnte nicht gefunden werden.",
   "{value0} could not be read.": "{value0} konnte nicht gelesen werden.",
   "{value0} is not published yet. It usually follows a day or two after the sitting; JustAI links it automatically, names the speakers from it and moves the official text onto this recording's times.":
     "{value0} ist noch nicht veröffentlicht. Es erscheint meist ein bis zwei Tage nach der Sitzung. JustAI verknüpft es dann automatisch, übernimmt daraus die Rednernamen und legt den amtlichen Text auf die Zeiten dieser Aufnahme.",
@@ -6485,4 +6493,58 @@ export const de = {
     "Eingeblendete Namen im Video werden den Stimmen zugeordnet.",
   "Read the speaker names shown on screen after speaker separation. Works for TV livestreams captured through a stream relay with images.":
     "Liest nach der Sprechertrennung die im Bild gezeigten Namen. Funktioniert bei TV-Livestreams, die über ein Stream-Relay mit Bildern aufgenommen werden.",
+  "MCP servers, Git repositories and Mattermost that give the chat and assistants their tools.":
+    "MCP-Server, Git-Repositorys und Mattermost, die Chat und Assistenten ihre Tools geben.",
+  "Mattermost":
+    "Mattermost",
+  "Let the chat post messages to Mattermost":
+    "Den Chat Nachrichten an Mattermost senden lassen",
+  "List Mattermost channels":
+    "Mattermost-Kanäle auflisten",
+  "Send Mattermost message":
+    "Mattermost-Nachricht senden",
+  "reply in thread":
+    "Antwort im Thread",
+  "My Mattermost accounts":
+    "Meine Mattermost-Konten",
+  "Connect Mattermost and ask the chat to post a message for you: to a channel, as a direct message or as a reply in a thread. You see every message and approve it in the chat before it is sent.":
+    "Verbinde Mattermost und lass den Chat Nachrichten für dich posten: in einen Kanal, als Direktnachricht oder als Antwort in einem Thread. Du siehst jede Nachricht und gibst sie im Chat frei, bevor sie gesendet wird.",
+  "No Mattermost account is connected yet.":
+    "Noch kein Mattermost-Konto verbunden.",
+  "Connect a Mattermost account":
+    "Mattermost-Konto verbinden",
+  "Edit Mattermost connection":
+    "Mattermost-Verbindung bearbeiten",
+  "The token is checked with the server and stored encrypted. The chat posts as this account, and only after you approve each message.":
+    "Das Token wird beim Server geprüft und verschlüsselt gespeichert. Der Chat postet als dieses Konto – und erst, nachdem du jede Nachricht freigegeben hast.",
+  "Server address":
+    "Serveradresse",
+  "Leave empty to keep the current token. A new token must belong to the same account.":
+    "Leer lassen, um das bisherige Token zu behalten. Ein neues Token muss zum selben Konto gehören.",
+  "Create a personal access token in Mattermost under Profile → Security → Personal access tokens, or use a bot account's token. If the option is missing, a system admin has to enable personal access tokens.":
+    "Erstelle in Mattermost unter Profil → Sicherheit → Persönliche Zugriffstoken ein Token oder nutze das Token eines Bot-Kontos. Fehlt die Option, muss ein Systemadmin persönliche Zugriffstoken erst aktivieren.",
+  "For example Team chat":
+    "Zum Beispiel Team-Chat",
+  "Mattermost connection saved.":
+    "Mattermost-Verbindung gespeichert.",
+  "Mattermost connection removed.":
+    "Mattermost-Verbindung entfernt.",
+  "Mattermost connections could not be loaded.":
+    "Die Mattermost-Verbindungen konnten nicht geladen werden.",
+  "The Mattermost connection could not be saved.":
+    "Die Mattermost-Verbindung konnte nicht gespeichert werden.",
+  "The Mattermost connection could not be removed.":
+    "Die Mattermost-Verbindung konnte nicht entfernt werden.",
+  "Remove Mattermost connection?":
+    "Mattermost-Verbindung entfernen?",
+  "The chat can no longer post as “{value0}”. The token is deleted from JustAI; revoke it in Mattermost too if you no longer need it.":
+    "Der Chat kann dann nicht mehr als „{value0}“ posten. Das Token wird aus JustAI gelöscht; widerrufe es auch in Mattermost, wenn du es nicht mehr brauchst.",
+  "Connect Mattermost and let the chat post to channels, direct messages and threads after your approval.":
+    "Mattermost verbinden und den Chat nach deiner Freigabe in Kanäle, Direktnachrichten und Threads posten lassen.",
+  "Send Mattermost messages from the chat":
+    "Mattermost-Nachrichten aus dem Chat senden",
+  "Connect your Mattermost account and ask the chat to post a summary, an update or an answer to a channel, a person or a thread. You read and approve every message before it is sent.":
+    "Verbinde dein Mattermost-Konto und lass den Chat eine Zusammenfassung, ein Update oder eine Antwort in einen Kanal, an eine Person oder in einen Thread posten. Du liest jede Nachricht und gibst sie frei, bevor sie gesendet wird.",
+  "Connect Mattermost":
+    "Mattermost verbinden",
 } as const

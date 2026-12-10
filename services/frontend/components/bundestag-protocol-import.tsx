@@ -5,6 +5,7 @@ import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useEffect, useState } from "react"
 
+import { useBundestagEnabled } from "@/components/platform-config"
 import { useTranslations } from "@/components/locale-provider"
 import { Badge } from "@/components/panelui/badge"
 import { Button } from "@/components/panelui/button"
@@ -77,6 +78,11 @@ export function useOpenProtocol(
       const topic = topicKey
         ? result.topics.find((item) => item.key === topicKey)
         : undefined
+      if (topicKey && !topic) {
+        throw new Error(
+          t("The official text for this topic could not be found.")
+        )
+      }
       if (topic) {
         sessionId = (
           await api.post<{ sessionId: string }>(
@@ -656,6 +662,63 @@ export function PastDebates({
         search={search}
       />
     </div>
+  )
+}
+
+type TopicProtocolAvailability =
+  | { available: false }
+  | { available: true; wahlperiode: number; number: number; topicKey: string }
+
+export function TopicProtocolImportAction({
+  sessionId,
+  onError,
+}: {
+  sessionId: string
+  onError: (message: string) => void
+}) {
+  const { t } = useTranslations()
+  const enabled = useBundestagEnabled()
+  const { busy, open } = useOpenProtocol(undefined, onError)
+  const [match, setMatch] = useState<{
+    sessionId: string
+    protocol: TopicProtocolAvailability
+  } | null>(null)
+
+  useEffect(() => {
+    if (!enabled) return
+    let cancelled = false
+    api
+      .get<TopicProtocolAvailability>(
+        `/api/v1/transcription/sessions/${sessionId}/topic-protocol`
+      )
+      .then((protocol) => {
+        if (!cancelled) setMatch({ sessionId, protocol })
+      })
+      .catch(() => undefined)
+    return () => {
+      cancelled = true
+    }
+  }, [enabled, sessionId])
+
+  const protocol = match?.sessionId === sessionId ? match.protocol : null
+  if (!enabled || !protocol?.available) return null
+
+  return (
+    <Button
+      disabled={Boolean(busy)}
+      onClick={() =>
+        void open(protocol.wahlperiode, protocol.number, protocol.topicKey)
+      }
+      size="sm"
+      variant="secondary"
+    >
+      {busy ? (
+        <Spinner data-icon="inline-start" />
+      ) : (
+        <FileText data-icon="inline-start" />
+      )}
+      {t("Import official protocol")}
+    </Button>
   )
 }
 

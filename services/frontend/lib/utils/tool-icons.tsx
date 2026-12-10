@@ -5,6 +5,7 @@ import {
   AlarmClockIcon,
   AiEditingIcon,
   BankIcon,
+  BubbleChatIcon,
   AiImageIcon,
   AiWebBrowsingIcon,
   Brain02Icon,
@@ -105,6 +106,14 @@ const iconConfigs: Record<string, IconConfig> = {
     bgColor: "bg-[#FC6D26]/20 backdrop-blur",
     bgColorLight: "bg-[#FC6D26]/15 dark:bg-[#FC6D26]/20",
     iconColor: "text-[#E24329] dark:text-[#FC6D26]",
+  },
+  // Built-in mattermost_* tools, in Mattermost's denim blue (#1E325C) and
+  // its link blue (#1C58D9).
+  mattermost: {
+    icon: BubbleChatIcon,
+    bgColor: "bg-[#1C58D9]/20 backdrop-blur",
+    bgColorLight: "bg-[#1C58D9]/15 dark:bg-[#1C58D9]/25",
+    iconColor: "text-[#1E325C] dark:text-[#7FA6F5]",
   },
   // Built-in git_* tools before the host is known.
   git: {

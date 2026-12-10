@@ -1,31 +1,27 @@
 "use client"
 
 import {
+  ArrowDownToLine,
+  ArrowRight,
   Bell,
   BellOff,
   CalendarClock,
-  ChevronDown,
   Check,
   Copy,
   FileText,
+  Ellipsis,
   Play,
   Settings2,
   Sparkles,
   X,
   Square,
 } from "lucide-react"
-import {
-  TopicIcon,
-  TopicNotifyIcon,
-  TopicQuietIcon,
-} from "@/components/topic-icons"
+import { TopicNotifyIcon, TopicQuietIcon } from "@/components/topic-icons"
 import { useRouter } from "next/navigation"
 import { useCallback, useEffect, useId, useState } from "react"
 
 import { HelpLink } from "@/components/help-link"
 import { useTranslations } from "@/components/locale-provider"
-import { Micro } from "@/components/panelui/micro"
-import { Badge } from "@/components/panelui/badge"
 import { Button } from "@/components/panelui/button"
 import { Checkbox } from "@/components/panelui/checkbox"
 import { Switch } from "@/components/panelui/switch"
@@ -46,8 +42,22 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/panelui/dialog"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
 import { Input } from "@/components/panelui/input"
 import { Spinner } from "@/components/panelui/spinner"
+import { Card } from "@/components/panelui/card"
+import { ProcessingStepRow } from "@/components/processing-step-row"
+import { ProcessingTimeline } from "@/components/processing-timeline"
+import type {
+  TimelineModel,
+  TimelineSegmentState,
+} from "@/lib/processing-timeline"
 import { api } from "@/lib/api"
 import type { TopicBoundaryProposal, TranscriptionTopic } from "@/lib/types"
 import { cn } from "@/lib/utils"
@@ -57,6 +67,12 @@ import { TopicExportMenu } from "@/components/topic-export-menu"
 import { TopicSubscriptionCard } from "@/components/topic-subscriptions"
 import { ProtocolLinkCard } from "@/components/bundestag-protocol-import"
 import { useBundestagEnabled } from "@/components/platform-config"
+
+function focusAgendaTopic(id: string) {
+  const row = document.getElementById(`agenda-topic-${id}`)
+  row?.focus({ preventScroll: true })
+  row?.scrollIntoView({ block: "nearest" })
+}
 
 function formatOffset(ms?: number) {
   if (ms === undefined) return ""
@@ -128,7 +144,6 @@ export function LiveTranscriptionTopics({
   const router = useRouter()
   const bundestagEnabled = useBundestagEnabled()
   const agendaId = useId()
-  const [agendaOpen, setAgendaOpen] = useState(true)
   const [openId, setOpenId] = useState<string | null>(null)
   const [sittingNo, setSittingNo] = useState(
     defaultSittingNo ? String(defaultSittingNo) : ""
@@ -155,6 +170,9 @@ export function LiveTranscriptionTopics({
   )
 
   const activeTopic = topics.find((topic) => topic.status === "active")
+  const currentStep = topics.findIndex(
+    currentOffsetMs === undefined ? (topic) => topic === activeTopic : isCurrent
+  )
   // The agenda has moved past an item once a later one has started; its slot time is
   // no guide, since sittings often run late.
   const reachedOrder = Math.max(
@@ -172,7 +190,10 @@ export function LiveTranscriptionTopics({
     topic.status === "planned" && topic.order < reachedOrder
   const nextSelectedTopic = topicsOnly
     ? topics
-        .filter((topic) => topic.starred && topic.status === "planned")
+        .filter(
+          (topic) =>
+            topic.starred && topic.status === "planned" && !passed(topic)
+        )
         .sort((a, b) => a.order - b.order)[0]
     : undefined
   const time = new Intl.DateTimeFormat(locale, {
@@ -243,76 +264,70 @@ export function LiveTranscriptionTopics({
     })
   }
 
-  const statusBadge = (topic: TranscriptionTopic) =>
-    notRecorded(topic) ? (
-      <Badge variant="outline">{t("Not recorded")}</Badge>
-    ) : topic.status === "active" ? (
-      <Badge variant={topicsOnly && !topic.starred ? "secondary" : "default"}>
-        {t("Topic in progress")}
-      </Badge>
-    ) : topic.status === "done" ? (
-      <Badge variant="secondary">{t("Finished")}</Badge>
-    ) : passed(topic) ? (
-      <Badge variant="outline">{t("Skipped")}</Badge>
-    ) : topicsOnly ? (
-      topic.starred ? (
-        <Badge variant="secondary">{t("Selected for recording")}</Badge>
-      ) : null
-    ) : (
-      <Badge variant="outline">{t("Planned")}</Badge>
-    )
+  const finishedCount = topics.filter((topic) => topic.status === "done").length
+  const activeStatus = (topic: TranscriptionTopic) =>
+    notBeingRecorded(topic, topicsOnly)
+      ? "Topic in progress · No recording"
+      : capturing && (!topicsOnly || topic.recorded)
+        ? "Recording in progress"
+        : "Topic in progress"
+
+  const topicState = (
+    topic: TranscriptionTopic,
+    index: number
+  ): TimelineSegmentState => {
+    if (index === currentStep) return "active"
+    if (passed(topic) || notRecorded(topic)) return "skipped"
+    return topic.status === "done" ? "completed" : "pending"
+  }
+
+  const timeline: TimelineModel = {
+    segments: topics.map((topic, index) => ({
+      key: topic.id,
+      label: topic.status === "active" ? activeStatus(topic) : "Current topic",
+      state: topicState(topic, index),
+      progress: null,
+      weight: 1,
+    })),
+    lanes: null,
+    laneStepKey: null,
+    fusing: false,
+  }
+
+  const agendaTitle = (topic: TranscriptionTopic) => (
+    <a
+      className="line-clamp-2 rounded-sm font-medium underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+      href={`#agenda-topic-${topic.id}`}
+      title={topic.title}
+    >
+      {topic.title}
+    </a>
+  )
 
   return (
     <section
       aria-label={t("Topics")}
       className="flex flex-col gap-3 text-left text-sm"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="flex items-center gap-2 font-medium">
-          {topics.length > 0 ? (
-            <Button
-              aria-controls={agendaId}
-              aria-expanded={agendaOpen}
-              aria-label={
-                agendaOpen ? t("Collapse agenda") : t("Expand agenda")
-              }
-              onClick={() => setAgendaOpen((open) => !open)}
-              size="sm"
-              variant="ghost"
-            >
-              <TopicIcon aria-hidden="true" className="size-4" />
-              {t("Topics")}
-              <ChevronDown
-                aria-hidden="true"
-                className={cn("size-4", !agendaOpen && "-rotate-90")}
-              />
-            </Button>
-          ) : (
-            <>
-              <TopicIcon className="size-4" /> {t("Topics")}
-            </>
-          )}
-        </h3>
+      <div className="flex min-w-0 items-center justify-between gap-2">
+        <h3 className="ps-2 text-sm font-medium">{t("Topics")}</h3>
         {topics.length > 0 ? (
-          <div className="flex flex-wrap items-center gap-2">
-            <Micro size="sm">
-              <Micro.Progress
-                label={t("Finished")}
-                max={topics.length}
-                value={topics.filter((topic) => topic.status === "done").length}
-                tone="info"
-              />
-            </Micro>
-            <HelpLink anchor="topic-list" article="user/bundestag" />
+          <div className="flex shrink-0 items-center gap-0.5">
             <SessionNotifyToggle sessionId={sessionId} />
             {topics.some((topic) => topic.startedOffsetMs !== undefined) ? (
               <TopicExportMenu
                 fileName={t("Topics")}
+                iconOnly
                 label={t("Export topics")}
                 onError={setError}
                 path={`/api/v1/transcription/sessions/${sessionId}/topics/export`}
               />
             ) : null}
+            <HelpLink
+              anchor="topic-list"
+              article="user/bundestag"
+              size="icon-sm"
+            />
           </div>
         ) : null}
       </div>
@@ -341,39 +356,38 @@ export function LiveTranscriptionTopics({
         ) : null
       )}
 
+      <p className="sr-only" role="status" aria-atomic="true">
+        {activeTopic
+          ? `${t(activeStatus(activeTopic))} · ${activeTopic.title}`
+          : ""}
+      </p>
+
       {nextSelectedTopic ? (
-        <div className="flex items-start gap-3 rounded-lg bg-muted/60 px-4 py-3">
-          <span className="grid size-9 shrink-0 place-items-center rounded-md bg-primary/10 text-primary">
-            <CalendarClock aria-hidden="true" className="size-4" />
-          </span>
-          <div className="min-w-0">
-            <p className="text-xs font-medium text-muted-foreground">
-              {t("Next selected topic")}
-            </p>
-            {agendaOpen ? (
-              <a
-                className="font-medium underline-offset-4 hover:underline"
-                href={`#agenda-topic-${nextSelectedTopic.id}`}
-              >
-                {nextSelectedTopic.title}
-              </a>
-            ) : (
-              <p className="font-medium">{nextSelectedTopic.title}</p>
-            )}
-            {nextSelectedTopic.plannedStartAt ? (
-              <p className="text-xs text-muted-foreground">
-                {t("Planned for {value0} (Berlin time)", {
-                  value0: time.format(
-                    new Date(nextSelectedTopic.plannedStartAt)
-                  ),
-                })}
+        <div className="rounded-xl bg-muted/50" aria-live="polite">
+          <div className="grid grid-cols-[1.75rem_minmax(0,1fr)] items-start gap-2.5 px-3 py-2.5">
+            <span className="grid size-7 place-items-center rounded-full bg-background text-muted-foreground">
+              <CalendarClock aria-hidden="true" className="size-4" />
+            </span>
+            <div>
+              <p className="text-xs font-medium text-muted-foreground">
+                {t("Next selected topic")}
               </p>
-            ) : null}
-            {!activeTopic?.starred ? (
-              <p className="mt-1 text-xs text-muted-foreground">
-                {t("Transcription begins when a selected topic is called.")}
-              </p>
-            ) : null}
+              {agendaTitle(nextSelectedTopic)}
+              {nextSelectedTopic.plannedStartAt ? (
+                <p className="mt-0.5 text-xs text-muted-foreground">
+                  {t("Planned for {value0} (Berlin time)", {
+                    value0: time.format(
+                      new Date(nextSelectedTopic.plannedStartAt)
+                    ),
+                  })}
+                </p>
+              ) : null}
+              {!activeTopic?.starred ? (
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {t("Transcription begins when a selected topic is called.")}
+                </p>
+              ) : null}
+            </div>
           </div>
         </div>
       ) : null}
@@ -448,169 +462,275 @@ export function LiveTranscriptionTopics({
           </div>
         </form>
       ) : (
-        <ul
-          id={agendaId}
-          hidden={!agendaOpen}
-          className="divide-y divide-border/60 overflow-hidden rounded-lg bg-muted/40"
-        >
-          {topics.map((topic) => (
-            <li
-              aria-current={isCurrent(topic) ? "true" : undefined}
-              className={cn(
-                "flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2",
-                (topic.status === "active" ||
-                  isCurrent(topic) ||
-                  (topicsOnly &&
-                    topic.starred &&
-                    topic.status === "planned")) &&
-                  "bg-primary/5",
-                topicsOnly &&
-                  !topic.starred &&
-                  topic.status === "planned" &&
-                  "text-muted-foreground"
-              )}
-              id={`agenda-topic-${topic.id}`}
-              key={topic.id}
-              tabIndex={-1}
-            >
-              {topicsOnly && topic.status === "planned" ? (
-                <Checkbox
-                  aria-label={t("Record “{value0}”", { value0: topic.title })}
-                  checked={topic.starred}
-                  disabled={busyId === topic.id}
-                  onCheckedChange={(next) =>
-                    toggleStarred(topic, Boolean(next))
-                  }
-                />
-              ) : topicsOnly ? (
-                <span
-                  className="grid size-4 shrink-0 place-items-center"
-                  aria-hidden="true"
-                >
-                  {topic.status === "active" ? (
-                    <span className="size-2 rounded-full bg-primary" />
-                  ) : (
-                    <Check className="size-3.5 text-muted-foreground" />
-                  )}
-                </span>
-              ) : (
-                <Button
-                  aria-label={
-                    topic.starred
-                      ? t("Do not notify me when this topic is finished")
-                      : t("Notify me when this topic is finished")
-                  }
-                  aria-pressed={topic.starred}
-                  disabled={busyId === topic.id}
-                  onClick={() => toggleStarred(topic, !topic.starred)}
-                  size="icon-sm"
-                  title={
-                    topic.starred
-                      ? t("Do not notify me when this topic is finished")
-                      : t("Notify me when this topic is finished")
-                  }
-                  variant="ghost"
-                >
-                  {topic.starred ? (
-                    <TopicNotifyIcon className="size-4 text-primary" />
-                  ) : (
-                    <TopicQuietIcon className="size-4 text-muted-foreground" />
-                  )}
-                </Button>
-              )}
-              <div className="min-w-0 flex-[1_1_12rem]">
-                {onJump &&
-                topic.startedOffsetMs !== undefined &&
-                !notRecorded(topic) ? (
-                  <button
-                    className="rounded-sm text-left font-medium hover:text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                    onClick={() => onJump(topic.startedOffsetMs!)}
-                    title={t("Jump to this topic in the transcript")}
-                    type="button"
-                  >
-                    {topic.title}
-                  </button>
-                ) : (
-                  <p className="font-medium">{topic.title}</p>
-                )}
-                <p className="text-xs text-muted-foreground">
-                  {topic.label}
-                  {topic.plannedStartAt
-                    ? ` · ${t("planned")} ${time.format(new Date(topic.plannedStartAt))}–${
-                        topic.plannedEndAt
-                          ? time.format(new Date(topic.plannedEndAt))
-                          : ""
-                      }`
-                    : ""}
-                  {topic.status === "planned" && topicMoved(topic) ? (
-                    <span className="ml-1 rounded bg-amber-500/10 px-1 text-amber-900 dark:text-amber-200">
-                      {t("moved, previously {value0}", {
-                        value0: time.format(new Date(topic.originalStartAt!)),
-                      })}
-                    </span>
-                  ) : null}
-                  {topic.startedOffsetMs !== undefined
-                    ? ` · ${formatOffset(topic.startedOffsetMs)}${
-                        topic.endedOffsetMs !== undefined
-                          ? `–${formatOffset(topic.endedOffsetMs)}`
-                          : ""
-                      }`
-                    : ""}
-                </p>
-              </div>
-              {statusBadge(topic)}
-              <div className="ml-auto flex shrink-0 gap-1.5">
-                {topic.status === "planned" && capturing && !passed(topic) ? (
-                  <Button
-                    disabled={busyId === topic.id}
-                    onClick={() =>
-                      void run(topic.id, async () => {
-                        const result = await api.post<{
-                          topic: TranscriptionTopic
-                        }>(`/api/v1/transcription/topics/${topic.id}/start`)
-                        upsert(result.topic)
-                      })
+        <Card className="min-w-0 gap-0 overflow-hidden py-0">
+          <div className="px-3 pt-2 pb-3">
+            <ProcessingTimeline
+              label={t("{value0} of {value1} finished", {
+                value0: finishedCount,
+                value1: topics.length,
+              })}
+              model={timeline}
+              showActiveLabel={false}
+            />
+            {activeTopic ? (
+              <Button
+                className="mt-1"
+                onClick={() => focusAgendaTopic(activeTopic.id)}
+                size="sm"
+                variant="ghost"
+              >
+                <ArrowDownToLine data-icon="inline-start" />
+                {t("Go to current topic")}
+              </Button>
+            ) : null}
+          </div>
+          <div className="border-t border-border px-2 py-2">
+            <div className="flex justify-end px-2 pt-1 pb-2">
+              <span className="text-xs text-muted-foreground tabular-nums">
+                {t("{value0} of {value1} finished", {
+                  value0: finishedCount,
+                  value1: topics.length,
+                })}
+              </span>
+            </div>
+            <ul aria-label={t("Topics")} className="flex flex-col gap-0.5">
+              {topics.map((topic, index) => {
+                const active = topic.status === "active"
+                const skipped = passed(topic)
+                const missed = notRecorded(topic)
+                const selectable = topicsOnly && topic.status === "planned"
+                const canStart =
+                  topic.status === "planned" && capturing && !skipped
+                const notifyLabel = topic.starred
+                  ? t("Do not notify me when this topic is finished")
+                  : t("Notify me when this topic is finished")
+                const moved = topic.status === "planned" && topicMoved(topic)
+                const start = topic.plannedStartAt
+                  ? time.format(new Date(topic.plannedStartAt))
+                  : null
+                const end = topic.plannedEndAt
+                  ? time.format(new Date(topic.plannedEndAt))
+                  : null
+                const status = active
+                  ? t(activeStatus(topic))
+                  : missed
+                    ? t("Not recorded")
+                    : topic.status === "done"
+                      ? t("Finished")
+                      : skipped
+                        ? t("Skipped")
+                        : null
+                const selectionId = `${agendaId}-record-${topic.id}`
+
+                return (
+                  <ProcessingStepRow
+                    action={
+                      canStart ? (
+                        <DropdownMenu>
+                          <DropdownMenuTrigger
+                            render={
+                              <Button
+                                aria-label={t("More actions for {value0}", {
+                                  value0: topic.title,
+                                })}
+                                disabled={busyId === topic.id}
+                                size="icon-sm"
+                                variant="ghost"
+                              />
+                            }
+                          >
+                            <Ellipsis />
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end">
+                            <DropdownMenuGroup>
+                              <DropdownMenuItem
+                                onClick={() =>
+                                  void run(topic.id, async () => {
+                                    const result = await api.post<{
+                                      topic: TranscriptionTopic
+                                    }>(
+                                      `/api/v1/transcription/topics/${topic.id}/start`
+                                    )
+                                    upsert(result.topic)
+                                  })
+                                }
+                                title={t(
+                                  "Use if the announcement was not recognised."
+                                )}
+                              >
+                                <Play /> {t("Start now")}
+                              </DropdownMenuItem>
+                              {!topicsOnly ? (
+                                <DropdownMenuItem
+                                  onClick={() =>
+                                    toggleStarred(topic, !topic.starred)
+                                  }
+                                >
+                                  {topic.starred ? (
+                                    <TopicNotifyIcon />
+                                  ) : (
+                                    <TopicQuietIcon />
+                                  )}
+                                  {notifyLabel}
+                                </DropdownMenuItem>
+                              ) : null}
+                            </DropdownMenuGroup>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      ) : null
                     }
-                    size="sm"
-                    title={t("Use if the announcement was not recognised.")}
-                    variant="ghost"
-                  >
-                    <Play data-icon="inline-start" /> {t("Start now")}
-                  </Button>
-                ) : null}
-                {topic.status === "active" ? (
-                  <Button
-                    disabled={busyId === topic.id}
-                    onClick={() =>
-                      void run(topic.id, async () => {
-                        const result = await api.post<{
-                          topic: TranscriptionTopic
-                        }>(`/api/v1/transcription/topics/${topic.id}/finish`)
-                        upsert(result.topic)
-                      })
+                    className="scroll-mt-3 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                    detail={[
+                      status,
+                      topic.label,
+                      start && !moved
+                        ? `${t("planned")} ${start}${end ? `–${end}` : ""}`
+                        : null,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                    id={`agenda-topic-${topic.id}`}
+                    index={index}
+                    key={topic.id}
+                    label={
+                      onJump &&
+                      topic.startedOffsetMs !== undefined &&
+                      !missed ? (
+                        <button
+                          className="rounded-sm text-left hover:text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                          onClick={() => onJump(topic.startedOffsetMs!)}
+                          title={t("Jump to this topic in the transcript")}
+                          type="button"
+                        >
+                          {topic.title}
+                        </button>
+                      ) : (
+                        topic.title
+                      )
                     }
-                    size="sm"
-                    variant="secondary"
+                    showSpinner={active && index === currentStep}
+                    state={topicState(topic, index)}
+                    tabIndex={-1}
                   >
-                    <Square data-icon="inline-start" /> {t("Finish")}
-                  </Button>
-                ) : null}
-                {topic.status !== "planned" &&
-                !notRecorded(topic) &&
-                !notBeingRecorded(topic, topicsOnly) ? (
-                  <Button
-                    disabled={busyId === topic.id}
-                    onClick={() => openTranscript(topic)}
-                    size="sm"
-                    variant="secondary"
-                  >
-                    <FileText data-icon="inline-start" /> {t("Transcript")}
-                  </Button>
-                ) : null}
-              </div>
-            </li>
-          ))}
-        </ul>
+                    <div className="flex flex-col gap-1 not-empty:pt-1">
+                      {moved ? (
+                        <p className="flex items-center gap-1.5 text-xs text-warning-foreground">
+                          <CalendarClock
+                            aria-hidden="true"
+                            className="size-3.5 shrink-0"
+                          />
+                          <span className="flex flex-wrap items-center gap-x-1 tabular-nums">
+                            {t("Schedule changed")}
+                            <span className="line-through">
+                              {time.format(new Date(topic.originalStartAt!))}
+                            </span>
+                            <ArrowRight
+                              aria-hidden="true"
+                              className="size-3 shrink-0 rtl:rotate-180"
+                            />
+                            <strong className="font-semibold">
+                              {start}
+                              {end ? `–${end}` : ""}
+                            </strong>
+                          </span>
+                        </p>
+                      ) : null}
+                      {topic.startedOffsetMs !== undefined ? (
+                        <p className="text-xs text-muted-foreground tabular-nums">
+                          {formatOffset(topic.startedOffsetMs)}
+                          {topic.endedOffsetMs !== undefined
+                            ? `–${formatOffset(topic.endedOffsetMs)}`
+                            : ""}
+                        </p>
+                      ) : null}
+                      <div className="flex flex-wrap items-center gap-1.5 empty:hidden">
+                        {selectable ? (
+                          <div className="me-auto flex min-h-8 items-center gap-2">
+                            <Checkbox
+                              aria-label={t("Record “{value0}”", {
+                                value0: topic.title,
+                              })}
+                              checked={topic.starred}
+                              disabled={busyId === topic.id}
+                              id={selectionId}
+                              onCheckedChange={(next) =>
+                                toggleStarred(topic, Boolean(next))
+                              }
+                            />
+                            <label
+                              className={cn(
+                                "cursor-pointer text-xs",
+                                topic.starred
+                                  ? "font-medium text-primary"
+                                  : "text-muted-foreground"
+                              )}
+                              htmlFor={selectionId}
+                            >
+                              {t(
+                                topic.starred
+                                  ? "Selected for recording"
+                                  : "Record this topic"
+                              )}
+                            </label>
+                          </div>
+                        ) : null}
+                        {!topicsOnly && !canStart ? (
+                          <Button
+                            aria-label={notifyLabel}
+                            aria-pressed={topic.starred}
+                            title={notifyLabel}
+                            disabled={busyId === topic.id}
+                            onClick={() => toggleStarred(topic, !topic.starred)}
+                            size="icon-sm"
+                            variant="ghost"
+                          >
+                            {topic.starred ? (
+                              <TopicNotifyIcon className="size-4 text-primary" />
+                            ) : (
+                              <TopicQuietIcon className="size-4 text-muted-foreground" />
+                            )}
+                          </Button>
+                        ) : null}
+                        {topic.status === "active" ? (
+                          <Button
+                            disabled={busyId === topic.id}
+                            onClick={() =>
+                              void run(topic.id, async () => {
+                                const result = await api.post<{
+                                  topic: TranscriptionTopic
+                                }>(
+                                  `/api/v1/transcription/topics/${topic.id}/finish`
+                                )
+                                upsert(result.topic)
+                              })
+                            }
+                            size="sm"
+                            variant="secondary"
+                          >
+                            <Square data-icon="inline-start" /> {t("Finish")}
+                          </Button>
+                        ) : null}
+                        {topic.status !== "planned" &&
+                        !missed &&
+                        !notBeingRecorded(topic, topicsOnly) ? (
+                          <Button
+                            disabled={busyId === topic.id}
+                            onClick={() => openTranscript(topic)}
+                            size="sm"
+                            variant="secondary"
+                          >
+                            <FileText data-icon="inline-start" />{" "}
+                            {t("Transcript")}
+                          </Button>
+                        ) : null}
+                      </div>
+                    </div>
+                  </ProcessingStepRow>
+                )
+              })}
+            </ul>
+          </div>
+        </Card>
       )}
 
       {topics.length > 0 && bundestagEnabled ? (

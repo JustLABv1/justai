@@ -1,11 +1,10 @@
 "use client"
 
-import { Spinner } from "@/components/panelui/spinner"
 import {
   useTranslations,
   useTranslatedConfig,
 } from "@/components/locale-provider"
-import { Check, CircleAlert, FileVideo, SkipForward, X } from "lucide-react"
+import { FileVideo } from "lucide-react"
 import { useMemo, type ReactNode } from "react"
 import { Alert } from "@/components/panelui/alert"
 import { Badge } from "@/components/panelui/badge"
@@ -18,7 +17,7 @@ import type {
 } from "@/lib/types"
 import { videoTimeline } from "@/lib/processing-timeline"
 import { videoStepProgress } from "@/lib/video-processing"
-import { cn } from "@/lib/utils"
+import { ProcessingStepRow } from "@/components/processing-step-row"
 
 const presentationMessages: Record<
   string,
@@ -331,70 +330,20 @@ export function VideoProcessingProgress({
               aria-label={t("Transcription progress")}
               className="flex flex-col gap-0.5"
             >
-              {visibleSteps.map((step, stepIndex) => {
-                const complete = step.status === "completed"
-                const skipped = step.status === "skipped"
+              {visibleSteps.map((step, index) => {
                 const active =
                   currentStep?.key === step.key && !cancelled && !completed
-                const error = step.status === "failed"
-                const stopped = step.status === "cancelled"
-                const time = stepTime(step)
                 return (
-                  <li
-                    aria-current={active ? "step" : undefined}
-                    className={cn(
-                      "grid grid-cols-[1.25rem_minmax(0,1fr)_auto] items-start gap-3 rounded-lg px-2 py-2 transition-colors",
-                      active && !error && "bg-primary/8",
-                      error && "bg-destructive/8"
-                    )}
+                  <ProcessingStepRow
+                    active={active}
+                    detail={stepDetail(step)}
+                    index={index}
                     key={step.key}
-                  >
-                    <span
-                      className={cn(
-                        "flex size-5 items-center justify-center text-muted-foreground [&_svg]:size-4",
-                        complete && "text-success",
-                        active && !error && "text-primary",
-                        error && "text-destructive"
-                      )}
-                    >
-                      {error ? (
-                        <CircleAlert aria-hidden="true" />
-                      ) : complete ? (
-                        <Check aria-hidden="true" />
-                      ) : skipped ? (
-                        <SkipForward aria-hidden="true" />
-                      ) : stopped ? (
-                        <X aria-hidden="true" />
-                      ) : active && !queued ? (
-                        <Spinner aria-hidden="true" className="size-4" />
-                      ) : (
-                        <span className="text-xs font-semibold tabular-nums">
-                          {stepIndex + 1}
-                        </span>
-                      )}
-                    </span>
-                    <span className="min-w-0">
-                      <span
-                        className={cn(
-                          "block text-sm font-medium",
-                          !active && !complete && "text-muted-foreground"
-                        )}
-                      >
-                        {presentation[step.key]?.label ?? step.key}
-                      </span>
-                      <span className="block text-xs text-muted-foreground tabular-nums">
-                        {stepDetail(step)}
-                      </span>
-                    </span>
-                    <span
-                      className={cn(
-                        "pt-0.5 text-xs whitespace-nowrap text-muted-foreground tabular-nums",
-                        active && "font-medium text-primary"
-                      )}
-                    >
-                      {time}
-                    </span>
-                  </li>
+                    label={presentation[step.key]?.label ?? step.key}
+                    showSpinner={active && !queued}
+                    state={step.status === "retrying" ? "active" : step.status}
+                    time={stepTime(step)}
+                  />
                 )
               })}
             </ul>

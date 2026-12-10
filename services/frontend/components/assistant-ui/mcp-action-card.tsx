@@ -58,7 +58,15 @@ export function MCPActionCard({
         : call.status === "failed"
           ? CircleAlert
           : Check
-  const parameters = Object.entries(call.inputs ?? {})
+  // A Mattermost message is shown in full, so the user reads what they approve.
+  const messagePreview =
+    call.tool_name === "mattermost_send_message" &&
+    typeof call.inputs?.message === "string"
+      ? call.inputs.message
+      : null
+  const parameters = Object.entries(call.inputs ?? {}).filter(
+    ([key]) => messagePreview === null || key !== "message"
+  )
   return (
     <section
       aria-label={call.message || formatToolName(call.tool_name)}
@@ -101,6 +109,14 @@ export function MCPActionCard({
               {status}
             </span>
           </div>
+          {messagePreview !== null && (
+            <blockquote
+              aria-label={t("Message")}
+              className="mt-3 max-h-72 overflow-auto rounded-lg bg-muted px-3 py-2 text-sm break-words whitespace-pre-wrap text-foreground"
+            >
+              {messagePreview}
+            </blockquote>
+          )}
           {parameters.length > 0 && (
             <dl className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs">
               {parameters.slice(0, 4).map(([key, value]) => (
@@ -181,5 +197,6 @@ function builtInSource(call: ToolCallEntry) {
   if (call.tool_name.startsWith("git_")) {
     return gitSources[call.tool_category] ?? "Git"
   }
+  if (call.tool_name.startsWith("mattermost_")) return "Mattermost"
   return "MCP"
 }

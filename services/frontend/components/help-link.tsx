@@ -12,10 +12,12 @@ export function HelpLink({
   article,
   anchor,
   className,
+  size = "icon",
 }: {
   article: string
   anchor?: string
   className?: string
+  size?: "icon" | "icon-sm"
 }) {
   const { t } = useTranslations()
   return (
@@ -23,7 +25,7 @@ export function HelpLink({
       aria-label={t("Help for this page")}
       className={className}
       render={<Link href={helpPath(article, anchor)} />}
-      size="icon"
+      size={size}
       title={t("Help for this page")}
       variant="ghost"
     >

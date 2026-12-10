@@ -91,6 +91,13 @@ export const helpArticles: HelpArticle[] = [
       "Connect GitHub or GitLab and ask the chat about repositories, issues, pull requests and code.",
   },
   {
+    id: "user/mattermost",
+    section: "user",
+    title: "Mattermost",
+    summary:
+      "Connect Mattermost and let the chat post to channels, direct messages and threads after your approval.",
+  },
+  {
     id: "user/storage-and-templates",
     section: "user",
     title: "Storage, knowledge and templates",

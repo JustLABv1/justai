@@ -55,8 +55,8 @@ const ease = (q: number) =>
   q < 0.5 ? 4 * q * q * q : 1 - (-2 * q + 2) ** 3 / 2
 const laneArea = (count: number) =>
   count ? count * (LANE_H + LANE_GAP) + 4 : 0
-const heightFor = (lanes: number) =>
-  TOP + laneArea(lanes) + LABEL_H + TRACK_H + BOTTOM
+const heightFor = (lanes: number, showActiveLabel: boolean) =>
+  TOP + laneArea(lanes) + (showActiveLabel ? LABEL_H : 0) + TRACK_H + BOTTOM
 
 /**
  * A run of processing steps as one track. While a step does several things at
@@ -67,11 +67,13 @@ export function ProcessingTimeline({
   model,
   className,
   label,
+  showActiveLabel = true,
 }: {
   model: TimelineModel
   className?: string
   /** Accessible summary; the drawing itself is decorative. */
   label?: string
+  showActiveLabel?: boolean
 }) {
   const { t } = useTranslations()
   const boxRef = useRef<HTMLDivElement>(null)
@@ -89,7 +91,9 @@ export function ProcessingTimeline({
   const mergedRef = useRef(new Set<string>())
   const shownRef = useRef(new Map<string, number>())
   // The drawing loop owns the height after mount, so React never resets it mid-merge.
-  const [initialHeight] = useState(() => heightFor(model.lanes?.length ?? 0))
+  const [initialHeight] = useState(() =>
+    heightFor(model.lanes?.length ?? 0, showActiveLabel)
+  )
 
   const text = useMemo<Text>(() => {
     const active =
@@ -100,21 +104,23 @@ export function ProcessingTimeline({
       lanes: (model.lanes ?? []).map((lane) =>
         t(lane.label, { value0: lane.index ?? "" })
       ),
-      active: active
-        ? fusingNow && active.key === model.laneStepKey
-          ? t(model.fusingLabel!)
-          : t(active.label)
-        : "",
-      detail: !active
-        ? ""
-        : active.state === "failed"
-          ? t("Needs attention")
-          : active.progress !== null && !model.fusing
-            ? `${Math.round(active.progress * 100)} %`
-            : t("In progress"),
+      active:
+        showActiveLabel && active
+          ? fusingNow && active.key === model.laneStepKey
+            ? t(model.fusingLabel!)
+            : t(active.label)
+          : "",
+      detail:
+        !showActiveLabel || !active
+          ? ""
+          : active.state === "failed"
+            ? t("Needs attention")
+            : active.progress !== null && !model.fusing
+              ? `${Math.round(active.progress * 100)} %`
+              : t("In progress"),
       failed: active?.state === "failed",
     }
-  }, [model, t])
+  }, [model, showActiveLabel, t])
 
   // Start a merge when lanes report they are combining, or when the step that
   // owned them finished before a poll caught the combining phase.
@@ -218,13 +224,17 @@ export function ProcessingTimeline({
 
     const segmentRects = (m: TimelineModel) => {
       const total = m.segments.reduce((sum, s) => sum + s.weight, 0) || 1
-      const avail = width - SEG_GAP * Math.max(0, m.segments.length - 1)
+      const gap = Math.min(
+        SEG_GAP,
+        width / (2 * Math.max(1, m.segments.length))
+      )
+      const avail = width - gap * Math.max(0, m.segments.length - 1)
       let x = 0
       const y = height - BOTTOM - TRACK_H
       return m.segments.map((s) => {
         const w = (avail * s.weight) / total
         const rect = { key: s.key, x, y, w, h: TRACK_H }
-        x += w + SEG_GAP
+        x += w + gap
         return rect
       })
     }
@@ -298,7 +308,7 @@ export function ProcessingTimeline({
         : m.lanes && !(merge && merge.key === m.laneStepKey)
           ? m.lanes.length
           : 0
-      const wanted = `${heightFor(laneCount)}px`
+      const wanted = `${heightFor(laneCount, showActiveLabel)}px`
       if (box.style.height !== wanted) box.style.height = wanted
 
       const dpr = window.devicePixelRatio || 1
@@ -366,7 +376,7 @@ export function ProcessingTimeline({
           ctx.fill()
           labelX = r.x + r.w / 2
         } else if (segment.state === "active") {
-          animating = true
+          if (!reduce.matches || segment.progress !== null) animating = true
           if (pattern) {
             ctx.fillStyle = pattern
             ctx.fill()
@@ -397,6 +407,8 @@ export function ProcessingTimeline({
             ctx.globalAlpha = 1
             ctx.fillRect(r.x + r.w * p - 1, r.y - 4, 2, r.h + 8)
             labelX = r.x + r.w * p
+          } else if (reduce.matches) {
+            labelX = r.x + r.w / 2
           } else {
             // Unmeasured work: a soft band sweeps across the step.
             const band = Math.max(24, r.w * 0.3)
@@ -513,7 +525,7 @@ export function ProcessingTimeline({
       observer.disconnect()
       themeObserver.disconnect()
     }
-  }, [])
+  }, [showActiveLabel])
 
   return (
     <div

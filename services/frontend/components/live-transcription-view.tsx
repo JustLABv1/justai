@@ -2,6 +2,7 @@
 import { ToastFeedback } from "@/components/toast-feedback"
 import { usePathname, useRouter } from "next/navigation"
 import { TranscriptionDeleteButton } from "@/components/transcription-delete-button"
+import { TopicProtocolImportAction } from "@/components/bundestag-protocol-import"
 import { TranscriptionDoneButton } from "@/components/transcription-done-button"
 
 import { Spinner } from "@/components/panelui/spinner"
@@ -2462,6 +2463,11 @@ export function LiveTranscriptionView({
               {backLabel}
             </Link>
             <div className="flex flex-wrap items-center gap-2">
+              <TopicProtocolImportAction
+                key={snapshot.session.id}
+                onError={setError}
+                sessionId={snapshot.session.id}
+              />
               <TranscriptionDeleteButton
                 ids={[snapshot.session.id]}
                 onDeleted={() => {

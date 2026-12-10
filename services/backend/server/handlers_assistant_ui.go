@@ -204,7 +204,7 @@ func (a *App) assistantUIChat(c *gin.Context) {
 	}
 	requestMessages := parseAssistantUIMessages(request.Messages)
 	approval := findAssistantUIApproval(requestMessages)
-	if approval != nil && !isGitWriteTool(approval.ToolName) && !isTopicCorrectionTool(approval.ToolName) && !a.featureEnabled(c, "mcp") {
+	if approval != nil && !isGitWriteTool(approval.ToolName) && !isTopicCorrectionTool(approval.ToolName) && !isMattermostSendTool(approval.ToolName) && !a.featureEnabled(c, "mcp") {
 		return
 	}
 	latestUser := latestAssistantUserMessage(requestMessages)
@@ -820,6 +820,12 @@ func (a *App) assistantUIChat(c *gin.Context) {
 			gitWrites = true
 		}
 	}
+	// Posting needs an approval, which "only selected sources" turns off.
+	mattermostConnections, mattermostTools := a.mattermostToolsForUser(c, principal.UserID, organizationID)
+	mattermostTools = mattermostTools && !selectedOnlyContext
+	if mattermostTools {
+		addMattermostChatTools(&builtInTools)
+	}
 	if a.platformCapabilityEnabled(c, "transcription") {
 		addTopicCorrectionTool(&builtInTools)
 	}
@@ -951,6 +957,9 @@ func (a *App) assistantUIChat(c *gin.Context) {
 			instructions += gitWriteInstructions(gitConnections)
 		} else if gitTools {
 			instructions += gitReadOnlyInstructions
+		}
+		if mattermostTools {
+			instructions += mattermostChatInstructions(mattermostConnections)
 		}
 		toolHistory = append([]provider.ToolMessage{{Role: "system", Content: instructions}}, toolHistory...)
 		if len(citations) > 0 {
@@ -1877,6 +1886,9 @@ func (a *App) resumeAssistantUIApproval(ctx context.Context, userID, organizatio
 	if event.Kind == "builtin_tool" && isGitWriteTool(event.ToolName) {
 		return a.resumeGitWriteApproval(ctx, userID, organizationID, conversationID, messageID, event, approval.Approved, approval.Reason)
 	}
+	if event.Kind == "builtin_tool" && isMattermostSendTool(event.ToolName) {
+		return a.resumeMattermostApproval(ctx, userID, organizationID, conversationID, messageID, event, approval.Approved, approval.Reason)
+	}
 	if event.Kind == "builtin_tool" && isTopicCorrectionTool(event.ToolName) {
 		return a.resumeTopicCorrectionApproval(ctx, userID, organizationID, conversationID, messageID, event, approval.Approved, approval.Reason)
 	}
@@ -2128,6 +2140,12 @@ func (a *App) streamAssistantUIWithTools(ctx context.Context, userID, organizati
 			var precheckErr error
 			if needsApproval && isTopicCorrectionTool(binding.ToolName) {
 				if _, precheckErr = a.prepareTopicCorrection(ctx, userID, organizationID, conversationID, arguments); precheckErr != nil {
+					needsApproval = false
+				}
+			}
+			// A message whose channel or user cannot be found goes back to the model.
+			if needsApproval && isMattermostSendTool(binding.ToolName) {
+				if _, precheckErr = a.prepareMattermostSend(ctx, userID, organizationID, arguments); precheckErr != nil {
 					needsApproval = false
 				}
 			}

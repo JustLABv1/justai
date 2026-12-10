@@ -24,6 +24,7 @@ export type SettingsTab =
   | "knowledge"
   | "mcp"
   | "git"
+  | "mattermost"
   | "members"
   | "privacy"
   | "admin"

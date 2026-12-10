@@ -23,14 +23,17 @@ export function TopicExportMenu({
   path,
   fileName,
   label,
+  iconOnly = false,
   onError,
 }: {
   path: string
   fileName: string
   label?: string
+  iconOnly?: boolean
   onError: (message: string) => void
 }) {
   const { t } = useTranslations()
+  const exportLabel = label ?? t("Export")
   const download = (format: "md" | "pdf", transcript: boolean) =>
     void downloadFile(
       `${path}/${format}${transcript ? "?transcript=1" : ""}`,
@@ -42,8 +45,18 @@ export function TopicExportMenu({
     )
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger render={<Button size="sm" variant="outline" />}>
-        <Download data-icon="inline-start" /> {label ?? t("Export")}
+      <DropdownMenuTrigger
+        render={
+          <Button
+            aria-label={iconOnly ? exportLabel : undefined}
+            size={iconOnly ? "icon-sm" : "sm"}
+            title={iconOnly ? exportLabel : undefined}
+            variant={iconOnly ? "ghost" : "outline"}
+          />
+        }
+      >
+        <Download aria-hidden="true" data-icon="inline-start" />
+        {iconOnly ? null : exportLabel}
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
         <DropdownMenuGroup>
