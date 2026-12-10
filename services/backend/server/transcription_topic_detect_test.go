@@ -176,3 +176,29 @@ func TestDetectCombinedItemsAndNumberWords(t *testing.T) {
 		t.Errorf("number words = %v", got)
 	}
 }
+
+// Sitting 115: the live recognizer finalizes about two seconds at a time, so a call is
+// spread over several segments and may cut a keyword in two.
+func TestCallSpreadOverShortSegments(t *testing.T) {
+	topics := []topicRef{
+		{Kind: "TOP", Numbers: []int{7}, Label: "TOP 7, ZP 3", Title: "Modernisierung des Städtebau- und Raumordnungsrechts", Status: "planned"},
+		{Kind: "TOP", Numbers: []int{8}, Label: "TOP 8, ZP 4", Title: "Bekämpfung von Rechtsextremismus", Status: "planned"},
+	}
+	for _, lines := range [][]string{
+		{"Die Sitzung ist eröffnet. Ich rufe die Tagesordnungspunkte", "sieben und", "Zusatzpunkt drei auf."},
+		{"Ich rufe den Tagesordnungs", "punkt sieben auf."},
+		{"Ich rufe den Zusatz-", "punkt drei auf."},
+		{"Guten Morgen. Ich rufe", "den Tagesordnungspunkt 7", "sowie den Zusatzpunkt 3 auf."},
+	} {
+		var pending topicCallBuffer
+		matched := -1
+		for i, text := range lines {
+			if got := detectTopicAnnouncement(pending.candidate(text, int64(i)*2000, int64(i)*2000+2000), topics); got >= 0 && matched < 0 {
+				matched = got
+			}
+		}
+		if matched != 0 {
+			t.Errorf("%q: matched %d", lines, matched)
+		}
+	}
+}

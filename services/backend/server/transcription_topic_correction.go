@@ -256,7 +256,7 @@ func calledTopic(line, quote string, topics []models.TranscriptionTopic, numbers
 		index = append(index, i)
 	}
 	// Only a number decides; the title fallback is too loose to veto the user's choice.
-	lower := strings.ToLower(text)
+	lower := callText(text)
 	calls := topicTrigger.FindAllStringIndex(lower, -1)
 	if len(calls) == 0 {
 		return nil

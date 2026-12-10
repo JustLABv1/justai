@@ -135,7 +135,17 @@ func titleTokens(title string) []string {
 
 // Providers may finalize the chair's introductory phrase before the item number.
 // Carry only an unfinished call, never a whole preceding speech.
-var unfinishedTopicCall = regexp.MustCompile(`(?i)\b(?:ich\s+rufe|wir\s+kommen|kommen\s+wir)(?:[[:punct:]\s]+(?:jetzt|nun|damit|dann|nunmehr|auf|zu|zum|zur|den|die|das|dem|einzelplan|einzelplänen|tagesordnungspunkt|zusatzpunkt))*[[:punct:]\s]*$`)
+// The live recognizer finalizes about two seconds at a time and may cut a keyword
+// ("Tagesordnungs" / "punkt sieben"), so the parts of a keyword count too.
+var unfinishedTopicCall = regexp.MustCompile(`(?i)\b(?:ich\s+rufe|wir\s+kommen|kommen\s+wir)(?:[[:punct:]\s]+(?:jetzt|nun|damit|dann|nunmehr|auf|zu|zum|zur|den|die|das|dem|der|einzelplan|einzelpläne|einzelplänen|tagesordnungspunkte?n?|tagesordnungs|tagesordnung|zusatzpunkte?n?|zusatz|top|römisch))*[[:punct:]\s]*$`)
+
+// splitKeyword rejoins a keyword the recognizer cut in two ("tagesordnungs punkt").
+var splitKeyword = regexp.MustCompile(`\b(tagesordnungs|zusatz)[\s-]+(punkt)`)
+
+// callText lower-cases a candidate and rejoins cut keywords.
+func callText(text string) string {
+	return splitKeyword.ReplaceAllString(strings.ToLower(text), "${1}${2}")
+}
 
 type topicCallBuffer struct {
 	text  string
@@ -166,7 +176,7 @@ func namedNumbers(re *regexp.Regexp, text string) []int {
 // opensTopicCall reports a line holding the chair's call of an item (not a vote), so a
 // boundary found on the following line can start where the call began.
 func opensTopicCall(text string) bool {
-	lower := strings.ToLower(text)
+	lower := callText(text)
 	if unfinishedTopicCall.MatchString(lower) {
 		return true // "... Wir kommen" with the rest on the next line
 	}
@@ -178,7 +188,7 @@ func opensTopicCall(text string) bool {
 // It returns the index into topics, or -1. Items already done are never matched again,
 // which keeps a repeated mention (for example after a recess) from reopening them.
 func detectTopicAnnouncement(text string, topics []topicRef) int {
-	lower := strings.ToLower(text)
+	lower := callText(text)
 	calls := topicTrigger.FindAllStringIndex(lower, -1)
 	if len(calls) == 0 {
 		return -1
