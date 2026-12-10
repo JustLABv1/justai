@@ -147,3 +147,32 @@ func TestOpensTopicCall(t *testing.T) {
 		}
 	}
 }
+
+// Sitting 115: an item whose label names a TOP and a ZP, and calls with number words.
+func TestDetectCombinedItemsAndNumberWords(t *testing.T) {
+	topics := []topicRef{
+		{ID: uuid.New(), Kind: "TOP", Numbers: []int{7}, Label: "TOP 7, ZP 3", Title: "Modernisierung des Städtebau- und Raumordnungsrechts", Status: "planned"},
+		{ID: uuid.New(), Kind: "ZP", Numbers: []int{5, 6, 7, 8, 9, 10, 11, 31, 32}, Label: "ZP 5 - ZP 11, ZP 31, 32", Title: "Energiepolitik", Status: "planned"},
+		{ID: uuid.New(), Kind: "TOP", Numbers: []int{28}, Label: "TOP 28, ZP 12", Title: "Überweisungen im vereinfachten Verfahren", Status: "planned"},
+		{ID: uuid.New(), Kind: "TOP", Numbers: []int{12}, Label: "TOP 12", Title: "Bürokratierückbau im BMLEH, Agrarpolitik, Nutzhanf", Status: "planned"},
+		{ID: uuid.New(), Kind: "TOP", Numbers: []int{21}, Label: "TOP 21, ZP 20, ZP 21", Title: "Arbeitsbedingungen in der Paketzustellung", Status: "planned"},
+	}
+	for text, want := range map[string]int{
+		"Ich rufe den Tagesordnungspunkt 7 und den Zusatzpunkt 3 auf.":           0,
+		"Ich rufe den Zusatzpunkt 3 auf.":                                        0,
+		"Ich rufe Tagesordnungspunkt sieben sowie Zusatzpunkt drei auf.":         0,
+		"Ich rufe die Zusatzpunkte 5 bis 11 sowie 31 und 32 auf.":                1,
+		"Wir kommen zu den Zusatzpunkten fünf bis elf.":                          1,
+		"Ich rufe Tagesordnungspunkt 12 auf.":                                    3,
+		"Ich rufe den Zusatzpunkt 12 auf.":                                       2,
+		"Ich rufe Tagesordnungspunkt einundzwanzig und Zusatzpunkt zwanzig auf.": 4,
+		"Ich rufe Tagesordnungspunkt 9 auf.":                                     -1,
+	} {
+		if got := detectTopicAnnouncement(text, topics); got != want {
+			t.Errorf("%q: got %d, want %d", text, got, want)
+		}
+	}
+	if got := listNumbers("fünf bis elf, zwölf und dreiundzwanzig"); len(got) != 4 || got[0] != 5 || got[3] != 23 {
+		t.Errorf("number words = %v", got)
+	}
+}

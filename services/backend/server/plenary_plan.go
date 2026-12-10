@@ -38,11 +38,152 @@ var (
 	planDayHeader = regexp.MustCompile(`^\s*\S+,\s*(\d{1,2})\.\s*([A-Za-zÄÖÜäöü]+)\s+(\d{4})\s*\((\d+)\.\s*Sitzung\)`)
 	planItemLine  = regexp.MustCompile(`^\s*(\d{1,2})[:.](\d{2})\s*-\s*(\d{1,2})[:.](\d{2})\s*Uhr\s+\d+\s*Min\.\s+(.*)$`)
 	planColumns   = regexp.MustCompile(`\s{2,}`)
-	planNumberRun = regexp.MustCompile(`^[\d,\s]+$`)
-	// Kind, a list of numbers (arabic or upper-case Roman), then any title text.
-	planKindLabel = regexp.MustCompile(`^(EPL|TOP|ZP|Zusatzpunkt)\b\s*((?:\d+|[IVXL]+)\b(?:\s*(?:,|und|bis)\s*(?:\d+|[IVXL]+)\b)*,?)\s*(.*)$`)
-	planKeyClean  = regexp.MustCompile(`[^a-z0-9]+`)
+	// One token of an item label: a kind, a number (arabic or upper-case Roman) or a
+	// separator. Labels combine kinds ("TOP 7, ZP 3") and ranges ("ZP 5 - ZP 11, ZP 31, 32").
+	planLabelToken = regexp.MustCompile(`^\s*(?:(EPL|TOP|ZP|Zusatzpunkt)\b|(\d{1,3}|[IVXL]+)\b|(,|-|bis\b|und\b))`)
+	// The slot type in the last column: "A", "Ü", "A, Ü", "Ü, Ü/A strittig" or "-".
+	planSlotType = regexp.MustCompile(`^(?:-|[AÜ](?:/[AÜ])?(?:\s*,\s*[AÜ](?:/[AÜ])?)*(?:\s+(?:strittig|offen))?)$`)
+	planKeyClean = regexp.MustCompile(`[^a-z0-9]+`)
 )
+
+// agendaRef is one kind of an item label with its numbers: "TOP 7, ZP 3" holds two.
+type agendaRef struct {
+	Kind    string
+	Numbers []int
+}
+
+// splitPlanLabel takes the label tokens off the front of a column. A label must start
+// with a kind unless it continues one (a wrapped "11, ZP 31,"). It returns the label
+// text and the rest, which is title text.
+func splitPlanLabel(col string, continuation bool) (string, string) {
+	rest := col
+	consumed := 0
+	expectNumber := continuation
+	started := continuation
+	for {
+		m := planLabelToken.FindStringSubmatchIndex(rest)
+		if m == nil {
+			break
+		}
+		switch {
+		case m[2] >= 0: // kind
+			started, expectNumber = true, true
+		case m[4] >= 0: // number
+			if !expectNumber {
+				return col[:consumed], col[consumed:]
+			}
+			expectNumber = false
+		default: // separator
+			if !started {
+				return col[:consumed], col[consumed:]
+			}
+			expectNumber = true
+		}
+		if !started {
+			break
+		}
+		consumed += m[1]
+		rest = col[consumed:]
+	}
+	return col[:consumed], col[consumed:]
+}
+
+// parseAgendaLabel reads "TOP 7, ZP 3" or "ZP 5 - ZP 11, ZP 31, 32" into its kinds
+// with their numbers, in label order. Ranges are expanded.
+func parseAgendaLabel(label string) []agendaRef {
+	var out []agendaRef
+	rest := strings.TrimSpace(strings.ReplaceAll(label, "\u00ad", "-"))
+	cur := -1
+	prev, pendingRange := 0, false
+	for rest != "" {
+		m := planLabelToken.FindStringSubmatch(rest)
+		if m == nil {
+			// Skip whatever does not belong to a label (for example a letter suffix).
+			if i := strings.IndexAny(rest, " ,"); i >= 0 {
+				rest = rest[i+1:]
+				continue
+			}
+			break
+		}
+		rest = rest[len(m[0]):]
+		switch {
+		case m[1] != "":
+			kind := strings.ToUpper(m[1])
+			if kind == "ZUSATZPUNKT" {
+				kind = "ZP"
+			}
+			if cur >= 0 && out[cur].Kind == kind {
+				continue // "ZP 5 - ZP 11" keeps the range open
+			}
+			pendingRange = false
+			cur = -1
+			for i := range out {
+				if out[i].Kind == kind {
+					cur = i
+				}
+			}
+			if cur < 0 {
+				out = append(out, agendaRef{Kind: kind})
+				cur = len(out) - 1
+			}
+		case m[2] != "":
+			if cur < 0 {
+				continue
+			}
+			n, err := strconv.Atoi(m[2])
+			if err != nil {
+				var ok bool
+				if n, ok = romanToInt(m[2]); !ok {
+					continue
+				}
+			}
+			if pendingRange && n > prev && n-prev <= 60 {
+				for v := prev + 1; v < n; v++ {
+					out[cur].Numbers = append(out[cur].Numbers, v)
+				}
+			}
+			out[cur].Numbers = append(out[cur].Numbers, n)
+			prev, pendingRange = n, false
+		default:
+			pendingRange = m[3] == "-" || m[3] == "bis"
+		}
+	}
+	return out
+}
+
+// planKeyLabel is the part of a label that names the item's key: its first kind, so a
+// key stays the same when further kinds of the label are read better.
+func planKeyLabel(label string) string {
+	first := true
+	rest := label
+	consumed := 0
+	for {
+		m := planLabelToken.FindStringSubmatchIndex(rest)
+		if m == nil {
+			break
+		}
+		if m[2] >= 0 {
+			if !first {
+				break
+			}
+			first = false
+		}
+		consumed += m[1]
+		rest = label[consumed:]
+	}
+	return strings.Trim(strings.TrimSpace(label[:consumed]), ",- ")
+}
+
+// trimSlotType drops the slot type column at the end of a row.
+func trimSlotType(cols []string) []string {
+	if n := len(cols); n > 1 {
+		last := strings.TrimSpace(cols[n-1])
+		if len([]rune(last)) <= 2 || planSlotType.MatchString(last) {
+			return cols[:n-1]
+		}
+	}
+	return cols
+}
 
 var germanMonths = map[string]time.Month{
 	"januar": 1, "februar": 2, "märz": 3, "april": 4, "mai": 5, "juni": 6, "juli": 7,
@@ -100,12 +241,18 @@ func parseBundestagAblaufplan(text string) ([]planItem, error) {
 		if current == nil {
 			return
 		}
-		current.Label, current.Title = strings.TrimSpace(label), strings.TrimSpace(title)
+		label = strings.Trim(strings.Join(strings.Fields(label), " "), ",- ")
+		label = strings.ReplaceAll(label, " ,", ",")
+		if refs := parseAgendaLabel(label); len(refs) > 0 {
+			current.Kind, current.Numbers = refs[0].Kind, refs[0].Numbers
+		}
+		current.Label, current.Title = label, strings.Join(strings.Fields(title), " ")
 		items = append(items, *current)
 		current, label, title = nil, "", ""
 	}
 	for _, line := range strings.Split(text, "\n") {
-		line = strings.TrimRight(line, " \t\r")
+		// The plan writes some time ranges and label ranges with a soft hyphen or a dash.
+		line = strings.NewReplacer("\u00ad", "-", "\u2013", "-", "\u2011", "-").Replace(strings.TrimRight(line, " \t\r"))
 		if m := planDayHeader.FindStringSubmatch(line); m != nil {
 			flush()
 			dayNum, _ := strconv.Atoi(m[1])
@@ -127,26 +274,16 @@ func parseBundestagAblaufplan(text string) ([]planItem, error) {
 			m1, _ := strconv.Atoi(m[2])
 			h2, _ := strconv.Atoi(m[3])
 			m2, _ := strconv.Atoi(m[4])
-			cols := planColumns.Split(strings.TrimSpace(m[5]), -1)
-			// The last column is the slot type (A, Ü, ...), a single short token.
-			if len(cols) > 1 && len([]rune(cols[len(cols)-1])) <= 2 {
-				cols = cols[:len(cols)-1]
-			}
+			cols := trimSlotType(planColumns.Split(strings.TrimSpace(m[5]), -1))
 			current = &planItem{SessionNo: sessionNo,
 				StartAt: time.Date(day.Year(), day.Month(), day.Day(), h1, m1, 0, 0, loc).UTC(),
 				EndAt:   time.Date(day.Year(), day.Month(), day.Day(), h2, m2, 0, 0, loc).UTC()}
 			if len(cols) > 0 {
-				// "EPL 04, 22 Bundeskanzler ..." may share one column when the numbers are long.
-				if km := planKindLabel.FindStringSubmatch(cols[0]); km != nil {
-					current.Kind = strings.ToUpper(km[1])
-					if current.Kind == "ZUSATZPUNKT" {
-						current.Kind = "ZP"
-					}
-					numbers := strings.TrimRight(strings.TrimSpace(km[2]), ", ")
-					label = km[1] + " " + numbers
-					current.Numbers = parseAgendaNumbers(numbers)
+				// "TOP 7, ZP 3 Modernisierung ..." may share one column when the label is long.
+				if l, rest := splitPlanLabel(cols[0], false); l != "" {
+					label = l
 					cols = cols[1:]
-					if rest := strings.TrimSpace(km[3]); rest != "" {
+					if rest = strings.TrimSpace(rest); rest != "" {
 						cols = append([]string{rest}, cols...)
 					}
 				}
@@ -168,15 +305,14 @@ func parseBundestagAblaufplan(text string) ([]planItem, error) {
 				current.Note += " " + note
 			}
 		default:
-			cols := planColumns.Split(trimmed, -1)
-			if len(cols) > 1 && len([]rune(cols[len(cols)-1])) <= 2 {
-				cols = cols[:len(cols)-1]
-			}
-			// A wrapped number column ("03") continues the label; other text continues the title.
-			if len(cols) > 0 && planNumberRun.MatchString(cols[0]) {
-				label += ", " + strings.TrimSpace(cols[0])
-				current.Numbers = append(current.Numbers, parseAgendaNumbers(cols[0])...)
-				cols = cols[1:]
+			cols := trimSlotType(planColumns.Split(trimmed, -1))
+			// A wrapped label column ("03", "11, ZP 31,") continues the label; other text
+			// continues the title.
+			if len(cols) > 0 && label != "" {
+				if l, rest := splitPlanLabel(cols[0], true); l != "" && strings.TrimSpace(rest) == "" {
+					label += " " + l
+					cols = cols[1:]
+				}
 			}
 			if len(cols) > 0 {
 				title += " " + strings.Join(cols, " ")
@@ -190,7 +326,7 @@ func parseBundestagAblaufplan(text string) ([]planItem, error) {
 	seen := map[string]int{}
 	for i := range items {
 		it := &items[i]
-		base := fmt.Sprintf("s%d-%s", it.SessionNo, strings.Trim(planKeyClean.ReplaceAllString(strings.ToLower(it.Label), "-"), "-"))
+		base := fmt.Sprintf("s%d-%s", it.SessionNo, strings.Trim(planKeyClean.ReplaceAllString(strings.ToLower(planKeyLabel(it.Label)), "-"), "-"))
 		if it.Label == "" {
 			base = fmt.Sprintf("s%d-%s", it.SessionNo, strings.Trim(planKeyClean.ReplaceAllString(strings.ToLower(it.Title), "-"), "-"))
 		}
