@@ -6476,6 +6476,8 @@ export const de = {
   "Transcript preview": "Transkript-Vorschau",
   "Speaker ?": "Sprecher ?",
   "Playback position": "Wiedergabeposition",
+  "Add to favorites": "Als Favorit markieren",
+  "Remove from favorites": "Aus Favoriten entfernen",
   "Playback speed": "Wiedergabegeschwindigkeit",
   "Every step has run. Skipped steps are marked; the transcript holds the results.":
     "Alle Schritte sind durchgelaufen. Übersprungene Schritte sind markiert, die Ergebnisse stehen im Transkript.",

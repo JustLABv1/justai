@@ -730,6 +730,7 @@ function Row({ item }: { item: ModelPickerItem }) {
       {variant === 'list' && item.contextWindow ? (
         <span className="text-xs text-muted-foreground tabular-nums">{compactTokens.format(item.contextWindow)}</span>
       ) : null}
+      {variant === 'detail' ? <Star item={item} /> : null}
       <End item={item} showNumber={variant === 'list'} />
     </ItemFrame>
   );
@@ -779,6 +780,7 @@ function Tags({ tags }: { tags: readonly string[] }) {
 function Pane({ item }: { item: ModelPickerItem }) {
   const { t } = useOptionalTranslations();
   const { picker, slots } = useRow();
+  const starred = picker.favorites.has(item.value);
   return (
     <aside className={slots.pane()}>
       <span aria-hidden="true" className={slots.paneIcon()}>
@@ -822,6 +824,20 @@ function Pane({ item }: { item: ModelPickerItem }) {
       </div>
       {item.tags?.length ? <Tags tags={item.tags} /> : null}
       <div className={slots.footer()}>
+        <button
+          type="button"
+          aria-pressed={starred}
+          className="inline-flex cursor-pointer items-center gap-1.5 rounded-md text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring aria-pressed:text-warning [&_svg]:size-4"
+          // Keep focus in the search field so the keyboard keeps working.
+          onPointerDown={(event) => event.preventDefault()}
+          onClick={() => picker.toggleFavorite(item.value)}
+        >
+          <StarIcon filled={starred} />
+          {starred ? t('Remove from favorites') : t('Add to favorites')}
+          <kbd className={slots.kbd()}>{isApple() ? '⌥S' : 'Alt+S'}</kbd>
+        </button>
+      </div>
+      <div className={slots.footer().replace('mt-auto', '')}>
         <kbd className={slots.kbd()}>↵</kbd>
         {item.value === picker.value ? t('In use') : t('Use this model')}
       </div>
