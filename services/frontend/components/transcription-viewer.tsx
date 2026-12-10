@@ -5,6 +5,7 @@ import { TopicIcon } from "@/components/topic-icons"
 import { useRouter, useSearchParams } from "next/navigation"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 
+import { ScrollArea } from "@/components/panelui/scroll-area"
 import { useTranslations } from "@/components/locale-provider"
 import { Badge } from "@/components/panelui/badge"
 import { Button } from "@/components/panelui/button"
@@ -314,7 +315,10 @@ export function TranscriptionViewer() {
                 </label>
               ) : null}
             </div>
-            <div className="flex max-h-[70vh] flex-col gap-4 overflow-auto px-4 pb-4">
+            <ScrollArea
+              className="max-h-[70vh]"
+              contentClassName="flex flex-col gap-4 px-4 pb-4"
+            >
               {turns.length === 0 ? (
                 <div className="flex flex-1 flex-col items-center justify-center gap-2 py-16 text-center text-sm text-muted-foreground">
                   <CalendarClock className="size-6" />
@@ -361,7 +365,7 @@ export function TranscriptionViewer() {
                 })
               )}
               <div ref={endRef} />
-            </div>
+            </ScrollArea>
           </section>
 
           {topics.length > 0 ? (

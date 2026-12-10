@@ -72,6 +72,7 @@ import {
 } from "@/components/panelui/dialog"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/panelui/button"
+import { ScrollArea } from "@/components/panelui/scroll-area"
 import { Field, FieldDescription, FieldLabel } from "@/components/panelui/field"
 import { Frame } from "@/components/panelui/frame"
 import { Input } from "@/components/panelui/input"
@@ -2499,7 +2500,10 @@ export function LiveTranscriptionView({
     Boolean(workspaceSpeaker)
 
   return (
-    <div className="flex min-h-0 w-full min-w-0 flex-1 flex-col gap-4 overflow-x-hidden overflow-y-auto p-4 sm:p-6">
+    <ScrollArea
+      className="w-full min-w-0 flex-1"
+      contentClassName="flex min-h-full w-full min-w-0 flex-col gap-4 p-4 sm:p-6"
+    >
       {error && !dialogOpen ? (
         <ToastFeedback message={error} type="destructive" />
       ) : null}
@@ -3866,7 +3870,7 @@ export function LiveTranscriptionView({
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </div>
+    </ScrollArea>
   )
 }
 

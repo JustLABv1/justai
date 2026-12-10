@@ -182,7 +182,7 @@ export function SummaryTemplateEditor({
         if (!open && !saving) onClose()
       }}
     >
-      <DialogContent className="max-h-[85dvh] overflow-y-auto sm:max-w-xl">
+      <DialogContent className="max-h-[85dvh] sm:max-w-xl">
         <DialogHeader>
           <DialogTitle>
             {t(
