@@ -110,7 +110,7 @@ func (a *App) sessionLanguage(c *gin.Context, sessionID uuid.UUID) (title, langu
 
 // exportTranscriptionTopic: GET /transcription/topics/:id/export/:format[?transcript=1]
 func (a *App) exportTranscriptionTopic(c *gin.Context) {
-	topic, ok := a.authorizeTopic(c)
+	topic, ok := a.authorizeTopic(c, accessView)
 	if !ok {
 		return
 	}
@@ -134,13 +134,12 @@ func (a *App) exportTranscriptionTopic(c *gin.Context) {
 // selected ones).
 func (a *App) exportTranscriptionTopics(c *gin.Context) {
 	principal, _ := middleware.GetPrincipal(c)
-	organizationID, _ := middleware.GetOrganizationID(c)
 	sessionID, err := uuid.Parse(c.Param("id"))
 	if err != nil {
 		writeError(c, http.StatusBadRequest, fmt.Errorf("invalid session id"))
 		return
 	}
-	if err := a.authorizeTranscriptionSession(c, sessionID, principal.UserID, organizationID); err != nil {
+	if err := a.authorizeTranscriptionAccess(c, sessionID, principal.UserID, accessView); err != nil {
 		writeError(c, http.StatusNotFound, err)
 		return
 	}

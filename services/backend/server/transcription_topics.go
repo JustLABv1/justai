@@ -369,9 +369,8 @@ func (a *App) currentTranscriptOffset(ctx context.Context, sessionID uuid.UUID) 
 
 // ---- HTTP ----
 
-func (a *App) authorizeTopic(c *gin.Context) (models.TranscriptionTopic, bool) {
+func (a *App) authorizeTopic(c *gin.Context, need string) (models.TranscriptionTopic, bool) {
 	principal, _ := middleware.GetPrincipal(c)
-	organizationID, _ := middleware.GetOrganizationID(c)
 	topicID, err := uuid.Parse(c.Param("id"))
 	if err != nil {
 		writeError(c, http.StatusBadRequest, fmt.Errorf("invalid topic id"))
@@ -382,7 +381,7 @@ func (a *App) authorizeTopic(c *gin.Context) (models.TranscriptionTopic, bool) {
 		writeError(c, http.StatusNotFound, fmt.Errorf("topic not found"))
 		return topic, false
 	}
-	if err := a.authorizeTranscriptionSession(c, topic.SessionID, principal.UserID, organizationID); err != nil {
+	if err := a.authorizeTranscriptionAccess(c, topic.SessionID, principal.UserID, need); err != nil {
 		writeError(c, http.StatusNotFound, fmt.Errorf("topic not found"))
 		return topic, false
 	}
@@ -391,13 +390,12 @@ func (a *App) authorizeTopic(c *gin.Context) (models.TranscriptionTopic, bool) {
 
 func (a *App) listTranscriptionTopics(c *gin.Context) {
 	principal, _ := middleware.GetPrincipal(c)
-	organizationID, _ := middleware.GetOrganizationID(c)
 	sessionID, err := uuid.Parse(c.Param("id"))
 	if err != nil {
 		writeError(c, http.StatusBadRequest, fmt.Errorf("invalid session id"))
 		return
 	}
-	if err := a.authorizeTranscriptionSession(c, sessionID, principal.UserID, organizationID); err != nil {
+	if err := a.authorizeTranscriptionAccess(c, sessionID, principal.UserID, accessView); err != nil {
 		writeError(c, http.StatusNotFound, err)
 		return
 	}
@@ -415,13 +413,12 @@ func (a *App) listTranscriptionTopics(c *gin.Context) {
 // The sitting is taken from the followed plan or given as `sessionNo`.
 func (a *App) syncTranscriptionTopics(c *gin.Context) {
 	principal, _ := middleware.GetPrincipal(c)
-	organizationID, _ := middleware.GetOrganizationID(c)
 	sessionID, err := uuid.Parse(c.Param("id"))
 	if err != nil {
 		writeError(c, http.StatusBadRequest, fmt.Errorf("invalid session id"))
 		return
 	}
-	if err := a.authorizeTranscriptionSession(c, sessionID, principal.UserID, organizationID); err != nil {
+	if err := a.authorizeTranscriptionAccess(c, sessionID, principal.UserID, accessEdit); err != nil {
 		writeError(c, http.StatusNotFound, err)
 		return
 	}
@@ -477,7 +474,7 @@ func (a *App) loadSittingTopics(ctx context.Context, sessionID, sourceID uuid.UU
 }
 
 func (a *App) updateTranscriptionTopic(c *gin.Context) {
-	topic, ok := a.authorizeTopic(c)
+	topic, ok := a.authorizeTopic(c, accessEdit)
 	if !ok {
 		return
 	}
@@ -519,7 +516,7 @@ func (a *App) updateTranscriptionTopic(c *gin.Context) {
 // startTranscriptionTopic and finishTranscriptionTopic are the manual fallback when the
 // chair's announcement was not recognised.
 func (a *App) startTranscriptionTopic(c *gin.Context) {
-	topic, ok := a.authorizeTopic(c)
+	topic, ok := a.authorizeTopic(c, accessEdit)
 	if !ok {
 		return
 	}
@@ -558,7 +555,7 @@ func (a *App) startTranscriptionTopic(c *gin.Context) {
 }
 
 func (a *App) finishTranscriptionTopic(c *gin.Context) {
-	topic, ok := a.authorizeTopic(c)
+	topic, ok := a.authorizeTopic(c, accessEdit)
 	if !ok {
 		return
 	}
@@ -622,7 +619,7 @@ func topicTranscriptText(topic models.TranscriptionTopic, rows []transcriptionEx
 }
 
 func (a *App) topicTranscript(c *gin.Context) {
-	topic, ok := a.authorizeTopic(c)
+	topic, ok := a.authorizeTopic(c, accessView)
 	if !ok {
 		return
 	}
@@ -649,7 +646,7 @@ func (a *App) topicTranscript(c *gin.Context) {
 // summarizeTranscriptionTopic summarises one topic in the background, reusing the
 // session's chat endpoint and the same chunked prompts as whole-session insights.
 func (a *App) summarizeTranscriptionTopic(c *gin.Context) {
-	topic, ok := a.authorizeTopic(c)
+	topic, ok := a.authorizeTopic(c, accessEdit)
 	if !ok {
 		return
 	}

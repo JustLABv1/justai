@@ -91,7 +91,9 @@ func (a *App) createStreamTicket(c *gin.Context) {
 			writeError(c, http.StatusBadRequest, fmt.Errorf("sessionId is required"))
 			return
 		}
-		if err := a.authorizeTranscriptionSession(c, parsedSession, principal.UserID, organizationID); err != nil {
+		// Following a transcription is reading it; capturing audio stays with the owner
+		// (checked with the source below).
+		if err := a.authorizeTranscriptionAccess(c, parsedSession, principal.UserID, accessView); err != nil {
 			writeError(c, http.StatusForbidden, err)
 			return
 		}
@@ -820,8 +822,7 @@ func (a *App) searchConversationTranscripts(ctx context.Context, conversationID 
 		JOIN conversations c ON c.id = cts.conversation_id
 		LEFT JOIN transcription_speakers sp ON sp.id = tsg.speaker_id
 		WHERE cts.conversation_id = $1
-		  AND ts.organization_id = c.organization_id
-		  AND (ts.user_id = c.user_id OR EXISTS (SELECT 1 FROM transcription_readers tr WHERE tr.session_id = ts.id AND tr.user_id = c.user_id))
+		  AND transcription_access(ts.id, c.user_id) IS NOT NULL
 		  AND tsg.canonical = TRUE
 		  AND to_tsvector('simple', tsg.text) @@ to_tsquery('simple', $2)
 		ORDER BY ts_rank(to_tsvector('simple', tsg.text), to_tsquery('simple', $2)) DESC,

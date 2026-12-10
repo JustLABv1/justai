@@ -181,10 +181,8 @@ func (a *App) linkSessionProtocol(ctx context.Context, sessionID uuid.UUID) (pro
 		return link, err
 	}
 	link.ProtocolSessionID = &protocolSession
-	// People the recording was shared with may read the official text too.
-	if _, err := a.DB.ExecContext(ctx, `INSERT INTO transcription_readers (session_id, user_id, organization_id) SELECT $2, user_id, organization_id FROM transcription_readers WHERE session_id = $1 ON CONFLICT DO NOTHING`, sessionID, protocolSession); err != nil {
-		return link, err
-	}
+	// People the recording is shared with read the official text too: access to the
+	// protocol follows the sitting (see transcription_access).
 
 	segments, err := a.recordedSegments(ctx, sessionID)
 	if err != nil {
@@ -338,15 +336,14 @@ func (a *App) runProtocolLinks(ctx context.Context) {
 
 // ---- handlers ----
 
-func (a *App) authorizedProtocolSession(c *gin.Context) (uuid.UUID, bool) {
+func (a *App) authorizedProtocolSession(c *gin.Context, need string) (uuid.UUID, bool) {
 	sessionID, err := uuid.Parse(c.Param("id"))
 	if err != nil {
 		writeError(c, http.StatusBadRequest, fmt.Errorf("invalid session id"))
 		return uuid.Nil, false
 	}
 	principal, _ := middleware.GetPrincipal(c)
-	organizationID, _ := middleware.GetOrganizationID(c)
-	if err := a.authorizeTranscriptionSession(c, sessionID, principal.UserID, organizationID); err != nil {
+	if err := a.authorizeTranscriptionAccess(c, sessionID, principal.UserID, need); err != nil {
 		writeError(c, http.StatusNotFound, err)
 		return uuid.Nil, false
 	}
@@ -356,7 +353,7 @@ func (a *App) authorizedProtocolSession(c *gin.Context) (uuid.UUID, bool) {
 // getSessionProtocol: GET /transcription/sessions/:id/protocol says whether the
 // sitting's protocol is linked, and how well the recording matched it.
 func (a *App) getSessionProtocol(c *gin.Context) {
-	sessionID, ok := a.authorizedProtocolSession(c)
+	sessionID, ok := a.authorizedProtocolSession(c, accessView)
 	if !ok {
 		return
 	}
@@ -382,7 +379,7 @@ func (a *App) getSessionProtocol(c *gin.Context) {
 // linkSessionProtocolNow: POST /transcription/sessions/:id/protocol checks for the
 // protocol right away and links it when it is published.
 func (a *App) linkSessionProtocolNow(c *gin.Context) {
-	sessionID, ok := a.authorizedProtocolSession(c)
+	sessionID, ok := a.authorizedProtocolSession(c, accessEdit)
 	if !ok {
 		return
 	}

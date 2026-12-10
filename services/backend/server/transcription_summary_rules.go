@@ -236,13 +236,12 @@ func classifySummarySource(ctx context.Context, endpoint provider.Endpoint, chun
 
 func (a *App) proposeTranscriptionSummaryRule(c *gin.Context) {
 	principal, _ := middleware.GetPrincipal(c)
-	organizationID, _ := middleware.GetOrganizationID(c)
 	sessionID, err := uuid.Parse(c.Param("id"))
 	if err != nil {
 		writeError(c, http.StatusBadRequest, fmt.Errorf("invalid session id"))
 		return
 	}
-	if err = a.authorizeTranscriptionSession(c, sessionID, principal.UserID, organizationID); err != nil {
+	if err = a.authorizeTranscriptionAccess(c, sessionID, principal.UserID, accessView); err != nil {
 		writeError(c, http.StatusNotFound, err)
 		return
 	}

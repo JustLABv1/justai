@@ -25,10 +25,12 @@ export function LiveTranscriptProcessingPanel({
   snapshot,
   onChange,
   onError,
+  readOnly = false,
 }: {
   snapshot: LiveTranscriptionSnapshot
   onChange: (next: LiveTranscriptionSnapshot) => void
   onError: (message: string) => void
+  readOnly?: boolean
 }) {
   const { t } = useTranslations()
 
@@ -214,26 +216,28 @@ export function LiveTranscriptProcessingPanel({
               : t("This step did not finish")}
           </Alert.Title>
           {p.error ? <Alert.Description>{p.error}</Alert.Description> : null}
-          <Alert.Actions>
-            <Button
-              size="sm"
-              variant="outline"
-              disabled={busy}
-              onClick={() => void act("retry")}
-            >
-              <RefreshCw data-icon="inline-start" />
-              {t("Retry step")}
-            </Button>
-            <Button
-              size="sm"
-              variant="ghost"
-              disabled={busy}
-              onClick={() => void act("skip")}
-            >
-              <SkipForward data-icon="inline-start" />
-              {t("Skip")}
-            </Button>
-          </Alert.Actions>
+          {readOnly ? null : (
+            <Alert.Actions>
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={busy}
+                onClick={() => void act("retry")}
+              >
+                <RefreshCw data-icon="inline-start" />
+                {t("Retry step")}
+              </Button>
+              <Button
+                size="sm"
+                variant="ghost"
+                disabled={busy}
+                onClick={() => void act("skip")}
+              >
+                <SkipForward data-icon="inline-start" />
+                {t("Skip")}
+              </Button>
+            </Alert.Actions>
+          )}
         </Alert>
       ) : null}
     </section>

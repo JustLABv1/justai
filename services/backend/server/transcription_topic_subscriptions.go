@@ -336,7 +336,7 @@ func (a *App) createTopicSubscription(c *gin.Context) {
 	if !decodeJSON(c, &request) {
 		return
 	}
-	if err := a.authorizeTranscriptionSession(c, request.SessionID, principal.UserID, organizationID); err != nil {
+	if err := a.authorizeTranscriptionAccess(c, request.SessionID, principal.UserID, accessView); err != nil {
 		writeError(c, http.StatusNotFound, err)
 		return
 	}

@@ -45,6 +45,8 @@ export type VideoTranscriptionLibraryItem = {
    */
   parentId?: string
   parentTitle?: string
+  /** The owner, when someone else shared this transcription with the viewer. */
+  sharedBy?: string
   topicLabel?: string
   children?: VideoTranscriptionLibraryItem[]
 }

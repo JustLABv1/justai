@@ -19,6 +19,7 @@ import {
   Landmark,
   Search,
   Upload,
+  Users,
 } from "lucide-react"
 import { HelpLink } from "@/components/help-link"
 import { useTranslations } from "@/components/locale-provider"
@@ -648,7 +649,7 @@ export function VideoTranscriptionLibrary({
                             </span>
                           </Link>
                         </h2>
-                        {!selecting ? (
+                        {!selecting && !item.sharedBy ? (
                           <div className="relative z-20 -mt-1 -mr-2 shrink-0">
                             <TranscriptionDeleteButton
                               iconOnly
@@ -708,6 +709,12 @@ export function VideoTranscriptionLibrary({
                           >
                             <FileText aria-hidden="true" className="size-3" />
                             {t("With summary")}
+                          </Badge>
+                        ) : null}
+                        {item.sharedBy ? (
+                          <Badge size="sm" variant="outline">
+                            <Users aria-hidden="true" className="size-3" />
+                            {t("Shared by {value0}", { value0: item.sharedBy })}
                           </Badge>
                         ) : null}
                       </div>

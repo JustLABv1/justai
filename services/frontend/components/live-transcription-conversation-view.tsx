@@ -166,6 +166,9 @@ export function LiveTranscriptionConversationView({
   const presentation = useTranslatedConfig(presentationMessages)
 
   const { t, locale } = useTranslations()
+  // Someone the transcription was shared with follows it; only the owner runs it.
+  const access = snapshot.access ?? "owner"
+  const isOwner = access === "owner"
 
   const config = presentation[mode]
   const SourceIcon = config.icon
@@ -363,35 +366,37 @@ export function LiveTranscriptionConversationView({
                     <PanelRight aria-hidden="true" /> {t("Topics")}
                   </Workbench.InspectorTrigger>
                 )}
-                <AlertDialog>
-                  <AlertDialogTrigger
-                    render={<Button size="sm" variant="destructive" />}
-                  >
-                    <X data-icon="inline-start" />{" "}
-                    {t("Cancel scheduled capture")}
-                  </AlertDialogTrigger>
-                  <AlertDialogContent>
-                    <AlertDialogTitle>
-                      {t("Cancel scheduled capture?")}
-                    </AlertDialogTitle>
-                    <AlertDialogDescription>
-                      {t(
-                        "The stream will no longer start automatically at the scheduled time."
-                      )}
-                    </AlertDialogDescription>
-                    <AlertDialogFooter>
-                      <AlertDialogCancel>
-                        {t("Keep scheduled")}
-                      </AlertDialogCancel>
-                      <AlertDialogAction
-                        tone="destructive"
-                        onClick={() => void onStopSession()}
-                      >
-                        {t("Cancel capture")}
-                      </AlertDialogAction>
-                    </AlertDialogFooter>
-                  </AlertDialogContent>
-                </AlertDialog>
+                {isOwner ? (
+                  <AlertDialog>
+                    <AlertDialogTrigger
+                      render={<Button size="sm" variant="destructive" />}
+                    >
+                      <X data-icon="inline-start" />{" "}
+                      {t("Cancel scheduled capture")}
+                    </AlertDialogTrigger>
+                    <AlertDialogContent>
+                      <AlertDialogTitle>
+                        {t("Cancel scheduled capture?")}
+                      </AlertDialogTitle>
+                      <AlertDialogDescription>
+                        {t(
+                          "The stream will no longer start automatically at the scheduled time."
+                        )}
+                      </AlertDialogDescription>
+                      <AlertDialogFooter>
+                        <AlertDialogCancel>
+                          {t("Keep scheduled")}
+                        </AlertDialogCancel>
+                        <AlertDialogAction
+                          tone="destructive"
+                          onClick={() => void onStopSession()}
+                        >
+                          {t("Cancel capture")}
+                        </AlertDialogAction>
+                      </AlertDialogFooter>
+                    </AlertDialogContent>
+                  </AlertDialog>
+                ) : null}
               </div>
             </header>
             <ScrollArea
@@ -542,7 +547,7 @@ export function LiveTranscriptionConversationView({
             streamStatusLine
           ) : (
             <span className="text-xs text-muted-foreground">
-              {t("Hosted by")} {user.displayName}
+              {t("Hosted by")} {isOwner ? user.displayName : snapshot.sharedBy}
             </span>
           )}
         </div>
@@ -560,14 +565,27 @@ export function LiveTranscriptionConversationView({
           <Button onClick={onShare} size="sm" variant="outline">
             <Share2 data-icon="inline-start" /> {t("Invite participants")}
           </Button>
-        ) : (
+        ) : isOwner ? (
           <ViewLinkButton
             key={snapshot.session.id}
             sessionId={snapshot.session.id}
             owner={user}
           />
+        ) : (
+          <Badge variant="secondary">
+            <Users data-icon="inline-start" />
+            {access === "edit"
+              ? t("Shared by {value0} · can edit", {
+                  value0: snapshot.sharedBy ?? "",
+                })
+              : t("Shared by {value0} · read only", {
+                  value0: snapshot.sharedBy ?? "",
+                })}
+          </Badge>
         )}
-        {!capturing && mode === "browser-system" && canStartCapture ? (
+        {!isOwner ? null : !capturing &&
+          mode === "browser-system" &&
+          canStartCapture ? (
           <Button onClick={() => void onStartCapture()} size="sm">
             <Play data-icon="inline-start" /> {t("Start source")}
           </Button>
@@ -639,13 +657,15 @@ export function LiveTranscriptionConversationView({
             >
               <History /> {t("Log")}
             </DropdownMenuItem>
-            <DropdownMenuItem
-              variant="destructive"
-              className="min-h-8 text-sm whitespace-nowrap"
-              onClick={() => setEndDialogOpen(true)}
-            >
-              <Square /> {t("End session")}
-            </DropdownMenuItem>
+            {isOwner ? (
+              <DropdownMenuItem
+                variant="destructive"
+                className="min-h-8 text-sm whitespace-nowrap"
+                onClick={() => setEndDialogOpen(true)}
+              >
+                <Square /> {t("End session")}
+              </DropdownMenuItem>
+            ) : null}
           </DropdownMenuContent>
         </DropdownMenu>
         <TranscriptionLogSheet

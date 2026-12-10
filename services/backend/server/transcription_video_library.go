@@ -52,8 +52,10 @@ type videoTranscriptionLibraryItem struct {
 	ParentTitle string     `json:"parentTitle,omitempty"`
 	TopicLabel  string     `json:"topicLabel,omitempty"`
 	// SittingNo is the Bundestag sitting a live session or protocol belongs to.
-	SittingNo *int                            `json:"sittingNo,omitempty"`
-	Children  []videoTranscriptionLibraryItem `json:"children,omitempty"`
+	SittingNo *int `json:"sittingNo,omitempty"`
+	// SharedBy names the owner of a transcription someone else shared with this user.
+	SharedBy string                          `json:"sharedBy,omitempty"`
+	Children []videoTranscriptionLibraryItem `json:"children,omitempty"`
 }
 
 func videoLibraryPageValues(c *gin.Context) (int, int, error) {
@@ -100,7 +102,7 @@ func (a *App) listVideoTranscriptionLibrary(c *gin.Context) {
 	// keeps multiple upload attempts from duplicating a session in the library.
 	from := ` FROM transcription_sessions s
  JOIN LATERAL (SELECT id,file_name,status,stage,duration_ms,expected_bytes,bytes,expires_at FROM transcription_video_uploads WHERE session_id=s.id ORDER BY created_at DESC,id DESC LIMIT 1) video ON TRUE
- WHERE s.user_id=$1 AND s.organization_id=$2 AND s.archived_at IS NULL
+ WHERE s.id IN (SELECT id FROM transcription_listed($1, $2)) AND s.archived_at IS NULL
  AND ($3='' OR s.title ILIKE $3 OR video.file_name ILIKE $3)`
 	var all, pending, completed, failed, cancelled, open, done int
 	if err = a.DB.QueryRowContext(c, `SELECT COUNT(*), COUNT(*) FILTER (WHERE video.status IN ('uploading','uploaded','queued','processing')), COUNT(*) FILTER (WHERE video.status='completed'), COUNT(*) FILTER (WHERE video.status='failed'), COUNT(*) FILTER (WHERE video.status='cancelled'), COUNT(*) FILTER (WHERE s.done_at IS NULL), COUNT(*) FILTER (WHERE s.done_at IS NOT NULL)`+from, principal.UserID, organizationID, pattern).Scan(&all, &pending, &completed, &failed, &cancelled, &open, &done); err != nil {
@@ -115,7 +117,8 @@ func (a *App) listVideoTranscriptionLibrary(c *gin.Context) {
 	if total > 0 {
 		rows, queryErr := a.DB.QueryContext(c, `SELECT s.id,s.title,video.file_name,video.status,s.language,video.duration_ms,
  EXISTS(SELECT 1 FROM transcription_insights insights WHERE insights.session_id=s.id AND insights.status='completed'),s.created_at,s.updated_at,video.stage,s.done_at,
- CASE WHEN video.duration_ms>0 AND video.expected_bytes>0 AND video.bytes>=video.expected_bytes AND video.status<>'uploading' AND (video.expires_at IS NULL OR video.expires_at>now()) THEN video.id::text ELSE '' END`+from+condition+` ORDER BY s.created_at DESC,s.id DESC LIMIT $4 OFFSET $5`, principal.UserID, organizationID, pattern, pageSize, (page-1)*pageSize)
+ CASE WHEN video.duration_ms>0 AND video.expected_bytes>0 AND video.bytes>=video.expected_bytes AND video.status<>'uploading' AND (video.expires_at IS NULL OR video.expires_at>now()) THEN video.id::text ELSE '' END,
+ CASE WHEN s.user_id<>$1 THEN (SELECT COALESCE(NULLIF(u.display_name,''),u.email) FROM users u WHERE u.id=s.user_id) ELSE '' END`+from+condition+` ORDER BY s.created_at DESC,s.id DESC LIMIT $4 OFFSET $5`, principal.UserID, organizationID, pattern, pageSize, (page-1)*pageSize)
 		if queryErr != nil {
 			writeError(c, http.StatusInternalServerError, queryErr)
 			return
@@ -124,7 +127,7 @@ func (a *App) listVideoTranscriptionLibrary(c *gin.Context) {
 		for rows.Next() {
 			var item videoTranscriptionLibraryItem
 			var thumbnailUploadID string
-			if err = rows.Scan(&item.ID, &item.Title, &item.FileName, &item.Status, &item.Language, &item.DurationMs, &item.HasSummary, &item.CreatedAt, &item.UpdatedAt, &item.Stage, &item.DoneAt, &thumbnailUploadID); err != nil {
+			if err = rows.Scan(&item.ID, &item.Title, &item.FileName, &item.Status, &item.Language, &item.DurationMs, &item.HasSummary, &item.CreatedAt, &item.UpdatedAt, &item.Stage, &item.DoneAt, &thumbnailUploadID, &item.SharedBy); err != nil {
 				writeError(c, http.StatusInternalServerError, err)
 				return
 			}

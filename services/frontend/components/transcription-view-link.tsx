@@ -1,6 +1,6 @@
 "use client"
 
-import { Check, Copy, Eye, Link2Off, RefreshCw } from "lucide-react"
+import { Building2, Check, Copy, Eye, Link2Off, RefreshCw } from "lucide-react"
 import { useEffect, useState } from "react"
 
 import { useTranslations } from "@/components/locale-provider"
@@ -26,12 +26,26 @@ function viewURL(token: string) {
   return `${window.location.origin}/transcription/view?token=${encodeURIComponent(token)}`
 }
 
-/**
- * A read-only link: colleagues follow the live transcript, speakers and agenda items
- * without an account, and cannot change anything.
- */
-type Reader = { id: string; name: string; email: string }
+type Member = {
+  email: string
+  role: "view" | "edit"
+  userId?: string
+  name?: string
+  inWorkspace: boolean
+  pending: boolean
+}
+type Sharing = {
+  workspaceAccess: "none" | "view" | "edit"
+  workspaceName: string
+  members: Member[]
+}
 
+/**
+ * Sharing a transcription: by default the whole workspace can see it; the owner can
+ * turn that off or let the workspace edit, invite anyone by email (also from outside
+ * the workspace) with a role of their own, and turn on a read-only link for people
+ * without an account.
+ */
 export function ViewLinkButton({
   sessionId,
   owner,
@@ -42,33 +56,48 @@ export function ViewLinkButton({
   const { t } = useTranslations()
   const [open, setOpen] = useState(false)
   const [manageLink, setManageLink] = useState(false)
-  const [readers, setReaders] = useState<Reader[]>([])
+  const [sharing, setSharing] = useState<Sharing | null>(null)
   const [hasLink, setHasLink] = useState(false)
-  const [ready, setReady] = useState(false)
   const [error, setError] = useState("")
-  const [busy, setBusy] = useState(false)
   const [recipients, setRecipients] = useState<string[]>([])
   const base = `/api/v1/transcription/sessions/${sessionId}`
-  const privateURL =
+  // Everyone with access opens the transcription itself, in their own workspace.
+  const pageURL =
     typeof window === "undefined"
       ? ""
-      : `${window.location.origin}/transcription/view?session=${sessionId}&org=${encodeURIComponent(api.getOrganizationId() ?? "")}`
+      : `${window.location.origin}${window.location.pathname}`
+  const roles = [
+    {
+      value: "view",
+      label: t("Can view"),
+      description: t("Read everything, including topic transcripts"),
+    },
+    {
+      value: "edit",
+      label: t("Can edit"),
+      description: t("Also correct lines, speakers and agenda items"),
+    },
+  ]
+  const workspaceOptions = [
+    { value: "none", label: t("No access") },
+    ...roles.map(({ value, label }) => ({ value, label })),
+  ]
+  const memberRoles = [...roles, { value: "remove", label: t("Remove access") }]
+
   useEffect(() => {
     if (manageLink) return
     let cancelled = false
-    setReady(false)
-    setError("")
     Promise.all([
-      api.get<{ readers: Reader[] }>(base + "/readers"),
+      api.get<Sharing>(base + "/sharing"),
       open
         ? api.get<{ link: ViewLink | null }>(base + "/view-link")
         : Promise.resolve({ link: null }),
     ])
-      .then(([people, access]) => {
+      .then(([result, access]) => {
         if (cancelled) return
-        setReaders(people.readers)
+        setError("")
+        setSharing(result)
         setHasLink(Boolean(access.link))
-        setReady(true)
       })
       .catch(() => {
         if (!cancelled) setError(t("Could not load sharing settings."))
@@ -78,31 +107,37 @@ export function ViewLinkButton({
     }
   }, [base, open, manageLink, t])
 
+  const change = async (request: Promise<Sharing>, failure: string) => {
+    setError("")
+    try {
+      setSharing(await request)
+    } catch {
+      setError(failure)
+    }
+  }
+  const people = sharing?.members ?? []
+
   return (
     <>
       <Share
         open={open}
         onOpenChange={setOpen}
-        link={privateURL}
-        onInvite={async ({ emails }) => {
-          setBusy(true)
+        link={pageURL}
+        defaultRole="view"
+        onInvite={async ({ emails, role }) => {
           setError("")
           try {
-            const result = await api.post<{ readers: Reader[] }>(
-              base + "/readers",
-              { emails }
+            setSharing(
+              await api.post<Sharing>(base + "/members", { emails, role })
             )
-            setReaders(result.readers)
             setRecipients(emails)
           } catch (err) {
             setError(
-              t(
-                "Could not grant access. Check that all addresses belong to active workspace members."
-              )
+              err instanceof Error && err.message
+                ? err.message
+                : t("Could not invite. Check the addresses.")
             )
             throw err
-          } finally {
-            setBusy(false)
           }
         }}
       >
@@ -113,17 +148,40 @@ export function ViewLinkButton({
               name: owner.displayName || owner.email,
               src: owner.avatarUrl ? resolveAPIURL(owner.avatarUrl) : undefined,
             },
-            ...readers.map((reader) => ({ name: reader.name || reader.email })),
+            ...people.map((member) => ({ name: member.name || member.email })),
           ]}
         >
           {t("Share")}
         </Share.Trigger>
         <Share.Content title={t("Share transcript")}>
-          {ready ? (
+          {sharing ? (
             <>
               <Share.Invite
-                roles={[]}
-                placeholder={t("Workspace member email")}
+                roles={roles}
+                placeholder={t("Email address, also outside the workspace")}
+              />
+              <Share.Access
+                icon={<Building2 className="size-4" />}
+                title={t("Everyone in {value0}", {
+                  value0: sharing.workspaceName,
+                })}
+                description={
+                  sharing.workspaceAccess === "none"
+                    ? t("Only you and the people listed below")
+                    : sharing.workspaceAccess === "edit"
+                      ? t("Every member can read and correct it")
+                      : t("Every member can read everything")
+                }
+                options={workspaceOptions}
+                value={sharing.workspaceAccess}
+                onValueChange={(value) =>
+                  void change(
+                    api.put<Sharing>(base + "/sharing", {
+                      workspaceAccess: value,
+                    }),
+                    t("Could not change the workspace access.")
+                  )
+                }
               />
               <Share.People label={t("People with access")}>
                 <Share.Person
@@ -134,46 +192,33 @@ export function ViewLinkButton({
                   description={owner.email}
                   role={t("Owner")}
                 />
-                {readers.map((reader) => (
+                {people.map((member) => (
                   <Share.Person
-                    key={reader.id}
-                    name={reader.name}
-                    role={t("Can view")}
-                    description={
-                      <>
-                        {reader.email}{" "}
-                        <button
-                          type="button"
-                          className="underline"
-                          disabled={busy}
-                          aria-label={t("Remove access for {value0}", {
-                            value0: reader.email,
-                          })}
-                          onClick={async () => {
-                            setBusy(true)
-                            try {
-                              const result = await api.delete<{
-                                readers: Reader[]
-                              }>(base + "/readers/" + reader.id)
-                              setReaders(result.readers)
-                              setRecipients((prev) =>
-                                prev.filter(
-                                  (email) =>
-                                    email.toLowerCase() !==
-                                    reader.email.toLowerCase()
-                                )
-                              )
-                            } catch {
-                              setError(t("Could not remove access."))
-                            } finally {
-                              setBusy(false)
-                            }
-                          }}
-                        >
-                          {t("Remove")}
-                        </button>
-                      </>
-                    }
+                    key={member.email}
+                    name={member.name || member.email}
+                    description={[
+                      member.name ? member.email : "",
+                      member.pending
+                        ? t("Invited, no account yet")
+                        : member.inWorkspace
+                          ? ""
+                          : t("Outside the workspace"),
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                    role={member.role}
+                    roles={memberRoles}
+                    onRoleChange={(role) => {
+                      const path = `${base}/members/${encodeURIComponent(member.email)}`
+                      void change(
+                        role === "remove"
+                          ? api.delete<Sharing>(path)
+                          : api.patch<Sharing>(path, { role }),
+                        role === "remove"
+                          ? t("Could not remove access.")
+                          : t("Could not change the role.")
+                      )
+                    }}
                   />
                 ))}
               </Share.People>
@@ -191,7 +236,7 @@ export function ViewLinkButton({
               {recipients.length > 0 && (
                 <a
                   className="mx-4 text-sm underline"
-                  href={`mailto:?bcc=${encodeURIComponent(recipients.join(","))}&subject=${encodeURIComponent(t("Share transcript"))}&body=${encodeURIComponent(privateURL)}`}
+                  href={`mailto:?bcc=${encodeURIComponent(recipients.join(","))}&subject=${encodeURIComponent(t("Share transcript"))}&body=${encodeURIComponent(pageURL)}`}
                 >
                   {t("Open invitation email")}
                 </a>
@@ -205,20 +250,16 @@ export function ViewLinkButton({
               {error}
             </p>
           )}
-          {ready && (
+          {sharing && (
             <Share.Footer className="flex-wrap gap-2 *:min-w-32 *:whitespace-nowrap">
-              <Share.CopyLink
-                title={t("Copy member link")}
-                copiedLabel={t("Copied")}
-              >
+              <Share.CopyLink copiedLabel={t("Copied")}>
                 {t("Copy link")}
               </Share.CopyLink>
               <Share.Send
-                {...(busy ? { disabled: true } : {})}
-                pendingLabel={t("Saving…")}
-                successLabel={t("Access granted")}
+                pendingLabel={t("Inviting…")}
+                successLabel={t("Invited")}
               >
-                {t("Grant access")}
+                {t("Invite")}
               </Share.Send>
             </Share.Footer>
           )}

@@ -215,7 +215,7 @@ func (a *App) claimNotificationEvents(ctx context.Context) []notificationEvent {
 		AND NOT EXISTS (SELECT 1 FROM transcription_topics c WHERE c.transcript_session_id = s.id)
 		AND NOT EXISTS (SELECT 1 FROM transcription_live_processing p WHERE p.session_id = s.id AND p.status IN ('queued', 'processing'))
 		AND NOT EXISTS (SELECT 1 FROM transcription_topics t WHERE t.session_id = s.id AND t.status = 'active')
-		AND (EXISTS (SELECT 1 FROM transcription_readers r WHERE r.session_id = s.id)
+		AND (EXISTS (SELECT 1 FROM transcription_members m WHERE m.session_id = s.id)
 			OR EXISTS (SELECT 1 FROM transcription_sources src WHERE src.session_id = s.id AND src.kind = 'stream'))
 		RETURNING s.id, s.organization_id, s.title,
 			(SELECT COUNT(*) FROM transcription_topics t WHERE t.session_id = s.id AND t.status = 'done' AND t.detected_by <> 'missed' AND t.transcript_session_id IS NOT NULL)`)
@@ -246,7 +246,7 @@ func (a *App) notificationRecipients(ctx context.Context, event notificationEven
 	query := `SELECT u.id, u.email, COALESCE(ns.email_enabled, TRUE), COALESCE(ns.locale, 'en')
 		FROM users u LEFT JOIN notification_settings ns ON ns.user_id = u.id
 		WHERE u.status = 'active'
-		AND (u.id = (SELECT user_id FROM transcription_sessions WHERE id = $1) OR (NOT $2 AND u.id IN (SELECT user_id FROM transcription_readers WHERE session_id = $1)))
+		AND (u.id = (SELECT user_id FROM transcription_sessions WHERE id = $1) OR (NOT $2 AND lower(u.email) IN (SELECT email FROM transcription_members WHERE session_id = $1)))
 		AND NOT EXISTS (SELECT 1 FROM transcription_notification_mutes mu WHERE mu.session_id = $1 AND mu.user_id = u.id)`
 	args := []any{event.SessionID, event.OwnerOnly}
 	if event.UserID != uuid.Nil {
@@ -549,13 +549,12 @@ func (a *App) testNotification(c *gin.Context) {
 // sessionNotifications: GET or PUT {"muted": bool} for one transcript.
 func (a *App) sessionNotifications(c *gin.Context) {
 	principal, _ := middleware.GetPrincipal(c)
-	organizationID, _ := middleware.GetOrganizationID(c)
 	sessionID, err := uuid.Parse(c.Param("id"))
 	if err != nil {
 		writeError(c, http.StatusBadRequest, fmt.Errorf("invalid session id"))
 		return
 	}
-	if err := a.authorizeTranscriptionSession(c, sessionID, principal.UserID, organizationID); err != nil {
+	if err := a.authorizeTranscriptionAccess(c, sessionID, principal.UserID, accessView); err != nil {
 		writeError(c, http.StatusNotFound, err)
 		return
 	}

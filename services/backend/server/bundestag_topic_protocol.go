@@ -59,7 +59,7 @@ func protocolTopicKey(p plenaryProtocol, topic protocolItem) string {
 
 // getTopicProtocol resolves the official counterpart of a derived topic transcript.
 func (a *App) getTopicProtocol(c *gin.Context) {
-	sessionID, ok := a.authorizedProtocolSession(c)
+	sessionID, ok := a.authorizedProtocolSession(c, accessView)
 	if !ok {
 		return
 	}

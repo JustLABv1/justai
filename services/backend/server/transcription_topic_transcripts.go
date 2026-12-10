@@ -112,10 +112,8 @@ func (a *App) syncTopicTranscript(ctx context.Context, topicID uuid.UUID, refres
 		if err != nil {
 			return uuid.Nil, err
 		}
-		// People the sitting was shared with may read its topics too.
-		if _, err := tx.ExecContext(ctx, `INSERT INTO transcription_readers (session_id, user_id, organization_id) SELECT $2, user_id, organization_id FROM transcription_readers WHERE session_id = $1 ON CONFLICT DO NOTHING`, parentID, copySession); err != nil {
-			return uuid.Nil, err
-		}
+		// People the sitting is shared with read its topics too: transcription_access
+		// follows the sitting, so the copy needs no sharing of its own.
 	} else {
 		if _, err := tx.ExecContext(ctx, `UPDATE transcription_sessions SET updated_at = now() WHERE id = $1`, copySession); err != nil {
 			return uuid.Nil, err
@@ -212,7 +210,7 @@ func (a *App) refreshTopicTranscripts(ctx context.Context, sessionID uuid.UUID) 
 // openTopicTranscript: POST /transcription/topics/:id/transcript-session returns the
 // topic's own transcript, creating it for topics that finished before it existed.
 func (a *App) openTopicTranscript(c *gin.Context) {
-	topic, ok := a.authorizeTopic(c)
+	topic, ok := a.authorizeTopic(c, accessView)
 	if !ok {
 		return
 	}

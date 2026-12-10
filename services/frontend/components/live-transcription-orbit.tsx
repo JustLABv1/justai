@@ -90,6 +90,10 @@ export type LiveTranscriptionSnapshot = {
   liveFrames?: boolean
   /** Read speaker names from the picture automatically after speaker separation. */
   captionOptions?: VideoCaptionOptions | null
+  /** What the viewer may do: the owner runs it, others view or edit what it holds. */
+  access?: "owner" | "edit" | "view"
+  /** Whose it is, when it was shared with the viewer. */
+  sharedBy?: string
 }
 
 export type LiveTranscriptionOrbitProps = {

@@ -100,6 +100,7 @@ import {
 } from "@/components/panelui/select"
 import { Button } from "@/components/panelui/button"
 import { Badge } from "@/components/panelui/badge"
+import { ViewLinkButton } from "@/components/transcription-view-link"
 import { Tabs, TabsList, TabsTrigger } from "@/components/panelui/tabs"
 import { api, resolveAPIURL } from "@/lib/api"
 import { groupTranscriptionSegments } from "@/lib/transcription"
@@ -137,6 +138,8 @@ type VideoSnapshot = {
   annotations?: TranscriptionAnnotation[]
   insights?: TranscriptionInsights
   videoUpload?: TranscriptionVideoUpload | null
+  access?: "owner" | "edit" | "view"
+  sharedBy?: string
 }
 
 type VideoSessionResponse = VideoSnapshot & {
@@ -228,6 +231,7 @@ export function VideoTranscriptionView({
     useState<VideoCaptionOptions | null>(null)
   useStoredCaptionOptions(setCaptionOptions)
   const [grammarChoice, setGrammarChoice] = useState("auto")
+  const [shareWithWorkspace, setShareWithWorkspace] = useState(true)
   const [modelSelections, setModelSelections] = useState<
     Record<string, string>
   >({})
@@ -498,6 +502,8 @@ export function VideoTranscriptionView({
         annotations: result.annotations ?? [],
         insights: result.insights,
         videoUpload: result.videoUpload ?? null,
+        access: result.access,
+        sharedBy: result.sharedBy,
       })
       setError("")
     } catch (caught) {
@@ -554,6 +560,8 @@ export function VideoTranscriptionView({
           speakers: result.speakers ?? [],
           annotations: result.annotations ?? current?.annotations ?? [],
           insights: result.insights ?? current?.insights,
+          access: result.access ?? current?.access,
+          sharedBy: result.sharedBy ?? current?.sharedBy,
           videoUpload: mergeVideoUploadSnapshot(
             current?.videoUpload ?? upload,
             result.videoUpload
@@ -693,6 +701,7 @@ export function VideoTranscriptionView({
         title: title.trim() || "Video transcript",
         language,
         recordAudio: false,
+        private: !shareWithWorkspace,
         transcriptionEndpointId: effectiveSelectedEndpoint,
         transcriptionModel: transcriptionModel || undefined,
         diarizationEndpointId: effectiveDiarizationEndpoint || undefined,
@@ -1253,7 +1262,11 @@ export function VideoTranscriptionView({
     }
   }
 
+  // Shared recordings open read-only or editable; the pipeline stays the owner's.
+  const access = snapshot?.access ?? "owner"
+  const isOwner = access === "owner"
   const canCancelVideo = Boolean(
+    isOwner &&
     snapshot?.videoUpload &&
     ["uploading", "queued", "processing"].includes(snapshot.videoUpload.status)
   )
@@ -1314,7 +1327,25 @@ export function VideoTranscriptionView({
                     <span>{cancelLabel}</span>
                   </Button>
                 ) : null}
-                {snapshot && !showProcessingView ? (
+                {isOwner ? (
+                  <ViewLinkButton
+                    key={snapshot.session.id}
+                    sessionId={snapshot.session.id}
+                    owner={user}
+                  />
+                ) : (
+                  <Badge variant="secondary">
+                    <Users data-icon="inline-start" />
+                    {access === "edit"
+                      ? t("Shared by {value0} · can edit", {
+                          value0: snapshot.sharedBy ?? "",
+                        })
+                      : t("Shared by {value0} · read only", {
+                          value0: snapshot.sharedBy ?? "",
+                        })}
+                  </Badge>
+                )}
+                {isOwner && snapshot && !showProcessingView ? (
                   <TranscriptionDoneButton
                     className="flex-1 sm:flex-none"
                     onChange={(doneAt) =>
@@ -1363,14 +1394,18 @@ export function VideoTranscriptionView({
                       <Plus />
                       {t("New transcription")}
                     </Menu.Item>
-                    <Menu.Separator />
-                    <Menu.Item
-                      variant="destructive"
-                      onClick={() => setDeleteOpen(true)}
-                    >
-                      <Trash2 />
-                      {t("Delete")}
-                    </Menu.Item>
+                    {isOwner ? (
+                      <>
+                        <Menu.Separator />
+                        <Menu.Item
+                          variant="destructive"
+                          onClick={() => setDeleteOpen(true)}
+                        >
+                          <Trash2 />
+                          {t("Delete")}
+                        </Menu.Item>
+                      </>
+                    ) : null}
                   </Menu.Content>
                 </Menu>
                 <TranscriptionDeleteButton
@@ -1410,7 +1445,11 @@ export function VideoTranscriptionView({
                   </span>
                 ) : null}
                 <span>
-                  {t("Uploaded by {value0}", { value0: user.displayName })}
+                  {t("Uploaded by {value0}", {
+                    value0: isOwner
+                      ? user.displayName
+                      : (snapshot.sharedBy ?? ""),
+                  })}
                 </span>
               </>
             }
@@ -1427,7 +1466,8 @@ export function VideoTranscriptionView({
             }
           />
 
-          {snapshot.videoUpload?.status === "processing" &&
+          {isOwner &&
+          snapshot.videoUpload?.status === "processing" &&
           snapshot.videoUpload.stage === "polishing" ? (
             <Button
               className="self-start"
@@ -1470,8 +1510,10 @@ export function VideoTranscriptionView({
               hasDiarizedSpeakers={snapshot.speakers.some((speaker) =>
                 /^speaker[_ -]?\d+$/i.test(speaker.label)
               )}
-              onRetryFailedStep={retryVideoPipelineStep}
-              onRequestSkipSpeakerSeparation={() => setSkipSpeakerOpen(true)}
+              onRetryFailedStep={isOwner ? retryVideoPipelineStep : undefined}
+              onRequestSkipSpeakerSeparation={
+                isOwner ? () => setSkipSpeakerOpen(true) : undefined
+              }
               retryingStep={retryingVideoStep}
               skipSpeakerInFlight={skipSpeakerInFlight}
               session={snapshot.session}
@@ -2063,6 +2105,7 @@ export function VideoTranscriptionView({
                 onError={setError}
                 onRefreshPlayback={refreshVideoPlayback}
                 onRenameSpeaker={openSpeakerRename}
+                readOnly={access === "view"}
                 hideAskAction
                 onStartChat={onStartChat}
                 onSnapshotChange={(updater) =>
@@ -2305,6 +2348,29 @@ export function VideoTranscriptionView({
                         onCheckedChange={(on) =>
                           setGrammarChoice(on ? "auto" : "none")
                         }
+                      />
+                    </Frame.Actions>
+                  </Frame.Row>
+                  <Frame.Row render={<label />}>
+                    <Frame.Content>
+                      <Frame.Title as="p">
+                        {t("Share with the workspace")}
+                      </Frame.Title>
+                      <Frame.Description className="overflow-visible! text-clip! whitespace-normal!">
+                        {shareWithWorkspace
+                          ? t(
+                              "Everyone in the workspace can read it. You can change this and invite others under Share."
+                            )
+                          : t(
+                              "Only you, and the people you invite under Share."
+                            )}
+                      </Frame.Description>
+                    </Frame.Content>
+                    <Frame.Actions>
+                      <Switch
+                        aria-label={t("Share with the workspace")}
+                        checked={shareWithWorkspace}
+                        onCheckedChange={setShareWithWorkspace}
                       />
                     </Frame.Actions>
                   </Frame.Row>
@@ -2931,8 +2997,8 @@ function VideoPipeline({
   segments: TranscriptionSegment[]
   speakers: TranscriptionSpeaker[]
   hasDiarizedSpeakers: boolean
-  onRetryFailedStep: (step: string) => void
-  onRequestSkipSpeakerSeparation: () => void
+  onRetryFailedStep?: (step: string) => void
+  onRequestSkipSpeakerSeparation?: () => void
   retryingStep: string | null
   skipSpeakerInFlight: boolean
   upload: TranscriptionVideoUpload
@@ -3058,7 +3124,7 @@ function VideoPipeline({
               prominent && "w-full"
             )}
           >
-            {failedStep && failedStep.key !== "upload" ? (
+            {onRetryFailedStep && failedStep && failedStep.key !== "upload" ? (
               <Button
                 disabled={Boolean(retryingStep)}
                 onClick={() => onRetryFailedStep(failedStep.key)}
@@ -3069,7 +3135,7 @@ function VideoPipeline({
                 {retryingStep ? t("Retrying…") : t("Retry step")}
               </Button>
             ) : null}
-            {showSpeakerSkipAction ? (
+            {onRequestSkipSpeakerSeparation && showSpeakerSkipAction ? (
               <Button
                 disabled={skipSpeakerInFlight || skipSpeakerRequested}
                 onClick={onRequestSkipSpeakerSeparation}

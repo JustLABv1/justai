@@ -83,7 +83,8 @@ func TestTranscriptionProblemsReachTheOwnerIntegration(t *testing.T) {
 		{`INSERT INTO organizations (id, name, slug) VALUES ($1, 'Lab', 'lab')`, []any{orgID}},
 		{`INSERT INTO organization_members (organization_id, user_id, role) VALUES ($1, $2, 'owner'), ($1, $3, 'member')`, []any{orgID, owner, reader}},
 		{`INSERT INTO transcription_sessions (id, user_id, organization_id, title, status) VALUES ($1, $2, $3, '113. Sitzung', 'live')`, []any{sessionID, owner, orgID}},
-		{`INSERT INTO transcription_readers (session_id, user_id, organization_id) VALUES ($1, $2, $3)`, []any{sessionID, reader, orgID}},
+		{`UPDATE transcription_sessions SET workspace_access = 'none' WHERE id = $1`, []any{sessionID}},
+		{`INSERT INTO transcription_members (session_id, email) VALUES ($1, 'reader@example.org')`, []any{sessionID}},
 		{`INSERT INTO transcription_sources (id, session_id, name, kind) VALUES ($1, $2, 'Bundestag', 'stream')`, []any{sourceID, sessionID}},
 		{`INSERT INTO transcription_stream_sources (source_id, url_ciphertext, protocol, status, interrupted_at) VALUES ($1, '\x00', 'https', 'reconnecting', now() - interval '5 minutes')`, []any{sourceID}},
 	} {

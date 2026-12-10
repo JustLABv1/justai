@@ -333,7 +333,7 @@ export function LiveSessionRow({
           <span className="absolute top-6 left-0 h-px w-[1.85rem] bg-border" />
         </span>
       ) : null}
-      {selecting ? (
+      {selecting && !item.sharedBy ? (
         <Checkbox
           aria-label={t("Select {value0}", { value0: title })}
           checked={selected}
@@ -384,6 +384,12 @@ export function LiveSessionRow({
               aria-label={t("With summary")}
               className="size-3.5 shrink-0 text-muted-foreground"
             />
+          ) : null}
+          {item.sharedBy && !nested ? (
+            <Badge className="shrink-0" size="sm" variant="outline">
+              <Users data-icon="inline-start" />
+              {t("Shared by {value0}", { value0: item.sharedBy })}
+            </Badge>
           ) : null}
         </div>
         <p className="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground">
@@ -439,7 +445,7 @@ export function LiveSessionRow({
             {t("Try again")}
           </Button>
         ) : null}
-        {!selecting ? (
+        {!selecting && !item.sharedBy ? (
           <div className="flex items-center gap-0.5 opacity-100 transition-opacity focus-within:opacity-100 sm:opacity-0 sm:group-hover:opacity-100">
             <Button
               aria-label={t(item.doneAt ? "Reopen" : "Mark as done")}

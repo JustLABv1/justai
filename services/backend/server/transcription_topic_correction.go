@@ -85,8 +85,8 @@ func (a *App) prepareTopicCorrection(ctx context.Context, userID, organizationID
 	// An item's own transcript is corrected on its sitting.
 	var parentID uuid.UUID
 	if err := a.DB.QueryRowContext(ctx, `SELECT session_id FROM transcription_topics WHERE transcript_session_id = $1 LIMIT 1`, sessionID).Scan(&parentID); err == nil {
-		if a.authorizeTranscriptionSession(ctx, parentID, userID, organizationID) != nil {
-			return plan, fmt.Errorf("only the owner of the sitting can correct its agenda items")
+		if a.authorizeTranscriptionAccess(ctx, parentID, userID, accessEdit) != nil {
+			return plan, fmt.Errorf("you cannot correct the agenda items of this sitting; it was shared with you read-only")
 		}
 		sessionID = parentID
 	} else if !errors.Is(err, sql.ErrNoRows) {

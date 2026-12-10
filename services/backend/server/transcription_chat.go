@@ -27,9 +27,9 @@ func (a *App) openTranscriptionChat(c *gin.Context) {
 	}
 	// The owner and the people the transcript is shared with may ask about it.
 	var allowed bool
-	if err := a.DB.QueryRowContext(c, `SELECT EXISTS (SELECT 1 FROM transcription_sessions s WHERE s.id = $1 AND s.organization_id = $2 AND s.archived_at IS NULL
-		AND (s.user_id = $3 OR EXISTS (SELECT 1 FROM transcription_readers r WHERE r.session_id = s.id AND r.user_id = $3 AND r.organization_id = $2)))`,
-		sessionID, organizationID, principal.UserID).Scan(&allowed); err != nil || !allowed {
+	if err := a.DB.QueryRowContext(c, `SELECT EXISTS (SELECT 1 FROM transcription_sessions s WHERE s.id = $1 AND s.archived_at IS NULL
+		AND transcription_access(s.id, $2) IS NOT NULL)`,
+		sessionID, principal.UserID).Scan(&allowed); err != nil || !allowed {
 		writeError(c, http.StatusNotFound, fmt.Errorf("transcription session not found"))
 		return
 	}
