@@ -5,6 +5,7 @@ import (
 	"context"
 	"fmt"
 	"image/jpeg"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os/exec"
@@ -166,5 +167,41 @@ func TestAudioOnlyHLSWithFramesStillDecodes(t *testing.T) {
 	_ = captureWithClient(ctx, upstream.URL+"/chunks.m3u8", func([]byte) { audio++ }, func(uint64, []byte) { frames++ }, upstream.Client(), SegmentBytes)
 	if audio == 0 || frames != 0 {
 		t.Fatalf("audio-only source: %d audio segments, %d frames", audio, frames)
+	}
+}
+
+func TestClientDeliversFramesBeforeTheirAudio(t *testing.T) {
+	relay := testRelay(t)
+	s := relay.sources["radio"]
+	image := []byte{0xFF, 0xD8, 7, 0xFF, 0xD9}
+	s.putFrame(1, image)
+	srv := httptest.NewTLSServer(relay)
+	defer srv.Close()
+	configureClient(t, srv.URL)
+	c, err := ForSource(srv.URL + "/v1/sources/radio")
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.http = srv.Client()
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	var mu sync.Mutex
+	var positions []int64
+	reader := c.OpenWithFrames(ctx, func(position int64, jpeg []byte) {
+		mu.Lock()
+		defer mu.Unlock()
+		if !bytes.Equal(jpeg, image) {
+			t.Error("frame changed")
+		}
+		positions = append(positions, position)
+	})
+	defer reader.Close()
+	if _, err := io.ReadFull(reader, make([]byte, SegmentBytes)); err != nil {
+		t.Fatal(err)
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if len(positions) != 1 || positions[0] != 0 {
+		t.Fatalf("frame positions %v, want [0]", positions)
 	}
 }

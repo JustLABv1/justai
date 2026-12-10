@@ -223,11 +223,17 @@ func (c *Client) Manifest(ctx context.Context) (Manifest, error) {
 	return m, nil
 }
 
-func (c *Client) Open(ctx context.Context) io.ReadCloser {
+func (c *Client) Open(ctx context.Context) io.ReadCloser { return c.OpenWithFrames(ctx, nil) }
+
+// OpenWithFrames is Open that also hands over the still image of each segment when
+// the relay serves them. position is the number of PCM bytes delivered before the
+// segment the image belongs to; it is called before that segment's audio is
+// written. Missing images are skipped silently.
+func (c *Client) OpenWithFrames(ctx context.Context, onFrame func(position int64, jpeg []byte)) io.ReadCloser {
 	ctx, cancel := context.WithCancel(ctx)
 	r, w := io.Pipe()
 	go func() {
-		err := c.copy(ctx, w)
+		err := c.copy(ctx, w, onFrame)
 		if err != nil && ctx.Err() == nil {
 			countClient("justai_stream_relay_reconnects_total", c.relay)
 		}
@@ -236,9 +242,10 @@ func (c *Client) Open(ctx context.Context) io.ReadCloser {
 	}()
 	return &audioReader{PipeReader: r, cancel: cancel}
 }
-func (c *Client) copy(ctx context.Context, w io.Writer) error {
+func (c *Client) copy(ctx context.Context, w io.Writer, onFrame func(int64, []byte)) error {
 	var epoch string
 	var next uint64
+	var written int64
 	lastAudio := time.Now()
 	for {
 		m, err := c.Manifest(ctx)
@@ -268,9 +275,16 @@ func (c *Client) copy(ctx context.Context, w io.Writer) error {
 			}
 			countClient("justai_stream_relay_segments_received_total", c.relay)
 			markClientSuccess(c.relay)
+			if onFrame != nil && m.Frames {
+				frame, _, err := c.get(ctx, "/frames/"+strconv.FormatUint(next, 10)+"?epoch="+url.QueryEscape(epoch), MaxFrameBytes)
+				if err == nil && IsJPEG(frame) {
+					onFrame(written, frame)
+				}
+			}
 			if _, err := w.Write(body[44:]); err != nil {
 				return err
 			}
+			written += int64(segBytes)
 			lastAudio = time.Now()
 			next++
 		}

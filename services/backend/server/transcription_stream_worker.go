@@ -469,6 +469,23 @@ func (m *TranscriptionManager) runLiveStreamAttempt(ctx context.Context, stream 
 	defer decoder.Close()
 	stdout := decoder.reader
 
+	// Still images of a TV source are kept with the recording, on the session
+	// timeline, for reading speaker names later.
+	var frameStore *liveFrameStore
+	if decoder.frames != nil && recordingID != uuid.Nil {
+		frameStore = m.startLiveFrameStore(context.WithoutCancel(ctx), recordingID, sessionID)
+		defer frameStore.close()
+	}
+	var rawRead int64
+	frames := framePlacer{frames: decoder.frames}
+	placeFrames := func(start, end, offsetAtStart int64, counted bool) {
+		if frameStore != nil {
+			frames.place(start, end, offsetAtStart, counted, frameStore.add)
+		} else {
+			frames.place(start, end, offsetAtStart, false, nil)
+		}
+	}
+
 	defer func() {
 		stream.Close()
 		eventErr := <-eventsDone
@@ -490,6 +507,8 @@ func (m *TranscriptionManager) runLiveStreamAttempt(ctx context.Context, stream 
 	for {
 		read, readErr := stdout.Read(buffer)
 		if read > 0 {
+			chunkStart := rawRead
+			rawRead += int64(read)
 			chunk := append([]byte(nil), buffer[:read]...)
 			pcm16 := provider.ResamplePCM16(chunk, 16000, 16000)
 			if len(pcm16) > 0 {
@@ -514,6 +533,7 @@ func (m *TranscriptionManager) runLiveStreamAttempt(ctx context.Context, stream 
 					}
 				}
 				if sessionPaused {
+					placeFrames(chunkStart, rawRead, 0, false)
 					goto readComplete
 				}
 				if !connected {
@@ -523,7 +543,7 @@ func (m *TranscriptionManager) runLiveStreamAttempt(ctx context.Context, stream 
 					m.broadcast(sessionID, "transcription.ready", ginData{"sessionId": sessionID, "sourceId": sourceID, "provider": streamProviderName(stream), "mode": mode})
 				}
 				chunkDuration := int64(len(pcm16)) * 1000 / (16000 * 2)
-				sourceOffset.Add(chunkDuration)
+				placeFrames(chunkStart, rawRead, sourceOffset.Add(chunkDuration)-chunkDuration, true)
 				m.appendPCM(sessionID, sourceID, pcm16)
 				if guard != nil && guard.feed(pcm16) {
 					resultErr = errLiveSilence
@@ -835,6 +855,8 @@ type livePCMDecoder struct {
 	wait   func() error
 	cancel context.CancelFunc
 	stderr *strings.Builder
+	// frames carries still images of relay video sources; nil otherwise.
+	frames chan liveFrame
 }
 
 func (d *livePCMDecoder) Close() { d.cancel(); _ = d.reader.Close(); _ = d.wait() }
@@ -846,7 +868,14 @@ func openLivePCM(ctx context.Context, raw, protocol string) (*livePCMDecoder, er
 		return nil, err
 	}
 	if relay != nil {
-		return &livePCMDecoder{reader: relay.Open(ctx), wait: func() error { return ctx.Err() }, cancel: cancel, stderr: &strings.Builder{}}, nil
+		frames := make(chan liveFrame, 8)
+		reader := relay.OpenWithFrames(ctx, func(position int64, jpeg []byte) {
+			select {
+			case frames <- liveFrame{pcmPosition: position, jpeg: jpeg}:
+			default: // the reader is behind; an image is not worth waiting for
+			}
+		})
+		return &livePCMDecoder{reader: reader, wait: func() error { return ctx.Err() }, cancel: cancel, stderr: &strings.Builder{}, frames: frames}, nil
 	}
 	cmd := exec.CommandContext(ctx, "ffmpeg", ffmpegLiveAudioArgs(raw, protocol)...)
 	env, err := outbound.MediaProxyEnv(raw)
