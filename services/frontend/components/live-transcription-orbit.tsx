@@ -85,6 +85,8 @@ export type LiveTranscriptionSnapshot = {
   recordings: TranscriptionRecording[]
   annotations?: TranscriptionAnnotation[]
   insights?: TranscriptionInsights
+  /** Still images of a TV livestream were kept: speaker names can be read from them. */
+  liveFrames?: boolean
 }
 
 export type LiveTranscriptionOrbitProps = {

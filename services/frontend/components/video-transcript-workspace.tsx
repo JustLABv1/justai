@@ -147,6 +147,8 @@ export type TranscriptWorkspaceSnapshot = {
   insights?: TranscriptionInsights
   recordings?: TranscriptionRecording[]
   videoUpload?: TranscriptionVideoUpload | null
+  /** Still images of a TV livestream were kept: speaker names can be read from them. */
+  liveFrames?: boolean
 }
 
 export type TranscriptWorkspaceMediaKind = "video" | "audio" | "none"
@@ -3761,11 +3763,16 @@ export function TranscriptWorkspace({
                       </CardHeader>
                       <CardContent className="flex flex-col gap-2 px-4 pb-4">
                         {speakerNotice}
-                        {mediaKind === "video" ? (
+                        {mediaKind === "video" || snapshot.liveFrames ? (
                           <SpeakerVideoCaptions
                             currentTimeMs={currentTimeMs}
                             actionSlot={captionActionSlot}
-                            playerActionSlot={captionPlayerActionSlot}
+                            // "Read name here" needs the video player.
+                            playerActionSlot={
+                              mediaKind === "video"
+                                ? captionPlayerActionSlot
+                                : null
+                            }
                             captureVideoPosition={() => {
                               const video = videoRef.current
                               video?.pause()
@@ -3776,8 +3783,9 @@ export function TranscriptWorkspace({
                             key={snapshot.session.id}
                             sessionId={snapshot.session.id}
                             available={
-                              snapshot.videoUpload?.status === "completed" &&
-                              !!snapshot.videoUpload?.playbackUrl
+                              (snapshot.videoUpload?.status === "completed" &&
+                                !!snapshot.videoUpload?.playbackUrl) ||
+                              !!snapshot.liveFrames
                             }
                             speakers={snapshot.speakers}
                             onSpeakersChange={(speakers) =>

@@ -70,6 +70,8 @@ targets on private or loopback addresses are rejected unless
   because they need their own credentials and consent.
 - **Names from video captions:** needs only a vision-capable endpoint and S3
   storage; see [speaker names from video captions](../development/speaker-video-captions.md).
+  Live captures of TV channels through a stream relay with `RELAY_FRAMES=true` keep
+  still images for the same analysis.
 
 ## Bundestag livestreams
 
@@ -108,6 +110,12 @@ forward proxy and needs no incoming connections to JustAI.
    ```
 
    Add further relays (up to eight in total) under `stream_relays`.
+
+3. Optional, to read speaker names from the picture: use the video variant of the
+   TV channels (`live_or_1000` instead of `live_or_128`), add the plenary as
+   `bundestag-hk1` and set `RELAY_FRAMES=true`. After speaker separation, users can
+   read the names shown on the lectern just as for uploaded videos. See
+   [speaker names from the picture](../../deploy/stream-relay/README.md#speaker-names-from-the-picture).
 
 JustAI combines all Bundestag channels of a relay into **one** "Bundestag" card.
 Users only pick the sitting; the backend automatically uses the channel the

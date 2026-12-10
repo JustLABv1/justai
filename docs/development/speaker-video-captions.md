@@ -31,6 +31,26 @@ must fall inside an unambiguous, unprotected speaker turn and always produces a
 reviewable suggestion, even when automatic application is enabled. Evidence
 previews use the same crop or full-frame view that was analyzed.
 
+## Live TV captures
+
+A livestream recording has no video file. When a stream relay serves still images
+(`RELAY_FRAMES=true`, see `deploy/stream-relay`), the live worker fetches the image
+of each five-second audio segment before that segment's audio and places it on the
+session timeline at the segment's start. Images of paused stretches, late images and
+images that arrive while storage is behind are dropped; the audio never waits.
+
+Each image is sealed with its recording's key and stored under the recording's
+prefix (`frame-<offset>`), indexed in `transcription_recording_frames`. Images share
+the recording's retention and are deleted with it. The session snapshot reports
+`liveFrames` so the interface offers the analysis.
+
+A run without `upload_id` reads these images: it starts once speaker separation of
+the recording is complete, takes the image nearest the sampled moment within three
+seconds that stays inside the speaker's turn, crops the lower half (the `sharp`
+view enlarges it twice, `full` keeps the whole image) and otherwise follows the same
+sampling, decisions and evidence review. A moment without a nearby image counts as
+no caption. "Read name here" needs the video player and is not offered.
+
 ## Sampling and decisions
 
 - Sample the first appearance, later turns, and points spread through long
