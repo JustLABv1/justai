@@ -3173,7 +3173,7 @@ export function LiveTranscriptionView({
                           {diarizationEndpoints.length === 0
                             ? t("No speaker separation endpoint is configured.")
                             : t(
-                                "Label who is talking after capture ends. Turns on audio recording."
+                                "Label who is talking. Agenda topics get their speakers shortly after each one ends, everything else after capture ends. Turns on audio recording."
                               )}
                         </Frame.Description>
                       </Frame.Content>
@@ -3370,7 +3370,7 @@ export function LiveTranscriptionView({
                           </Select>
                           <FieldDescription>
                             {t(
-                              "Runs after capture ends. Audio recording is required and enabled automatically."
+                              "Runs for each agenda topic shortly after it ends, otherwise after capture ends. Audio recording is required and enabled automatically."
                             )}
                           </FieldDescription>
                         </Field>

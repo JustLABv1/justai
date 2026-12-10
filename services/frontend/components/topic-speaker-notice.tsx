@@ -73,9 +73,7 @@ export function TopicSpeakerNotice({
         <Alert.Icon>
           <Spinner size="sm" />
         </Alert.Icon>
-        <Alert.Title>
-          {t("Separating the speakers of this topic")}
-        </Alert.Title>
+        <Alert.Title>{t("Separating the speakers of this topic")}</Alert.Title>
         <Alert.Description>
           {t("Until then, the whole topic is listed as one voice.")}
         </Alert.Description>
@@ -99,7 +97,7 @@ export function TopicSpeakerNotice({
               "This transcript was changed by hand, so speaker separation no longer replaces its speakers."
             )
           : t(
-              "The speakers of this topic are separated together with the sitting once its recording ends. Until then, the whole topic is listed as one voice."
+              "The speakers of this topic are separated shortly after it ends. Until then, the whole topic is listed as one voice."
             )}
       </Alert.Description>
     </Alert>

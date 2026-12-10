@@ -115,7 +115,18 @@ func (m *TranscriptionManager) processLiveTranscript(ctx context.Context, id uui
 			return err
 		}
 		endpoint.DiarizationModel = firstNonEmptyString(model, endpoint.DiarizationModel)
-		if err = m.diarizeLiveRecordings(ctx, id, endpoint, language); err != nil {
+		byTopic, err := m.sittingSeparatedByTopic(ctx, id)
+		if err != nil {
+			return err
+		}
+		if byTopic {
+			// Each selected item was separated when it finished; the sitting takes
+			// their speakers over instead of separating hours of audio again.
+			err = m.diarizeSittingByTopics(ctx, id)
+		} else {
+			err = m.diarizeLiveRecordings(ctx, id, endpoint, language)
+		}
+		if err != nil {
 			return err
 		}
 		// In a Bundestag sitting the chair names every speaker; carry those names over.

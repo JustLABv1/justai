@@ -1752,8 +1752,8 @@ export const de = {
   "Separate speakers": "Sprecher trennen",
   "No speaker separation endpoint is configured.":
     "Kein Endpunkt für Sprechertrennung konfiguriert.",
-  "Label who is talking after capture ends. Turns on audio recording.":
-    "Kennzeichnet nach der Aufnahme, wer spricht. Aktiviert die Audioaufzeichnung.",
+  "Label who is talking. Agenda topics get their speakers shortly after each one ends, everything else after capture ends. Turns on audio recording.":
+    "Kennzeichnet, wer spricht. Themen der Tagesordnung bekommen ihre Sprecher kurz nach ihrem Ende, alles andere nach der Aufnahme. Aktiviert die Audioaufzeichnung.",
   "Polish grammar": "Grammatik korrigieren",
   "No chat endpoint is configured.": "Kein Chat-Endpunkt konfiguriert.",
   "Clean up wording when capture ends. The verbatim transcript stays available.":
@@ -1769,8 +1769,8 @@ export const de = {
   "No speaker separation": "Keine Sprechertrennung",
   "Optional speaker separation": "Optionale Sprechertrennung",
   "Speaker providers": "Anbieter für Sprechertrennung",
-  "Runs after capture ends. Audio recording is required and enabled automatically.":
-    "Wird nach der Aufnahme ausgeführt. Die erforderliche Audioaufzeichnung wird automatisch aktiviert.",
+  "Runs for each agenda topic shortly after it ends, otherwise after capture ends. Audio recording is required and enabled automatically.":
+    "Läuft für jedes Thema der Tagesordnung kurz nach seinem Ende, sonst nach der Aufnahme. Die erforderliche Audioaufzeichnung wird automatisch aktiviert.",
   "Keep verbatim transcript": "Wortgetreues Transkript beibehalten",
   "Optional grammar polish": "Optionale Grammatikkorrektur",
   "Writing providers": "Schreibanbieter",
@@ -1994,8 +1994,8 @@ export const de = {
     "Bei einem bearbeiteten Transkript werden die Sprecher nicht getrennt",
   "This transcript was changed by hand, so speaker separation no longer replaces its speakers.":
     "Dieses Transkript wurde von Hand geändert, deshalb ersetzt die Sprechertrennung seine Sprecher nicht mehr.",
-  "The speakers of this topic are separated together with the sitting once its recording ends. Until then, the whole topic is listed as one voice.":
-    "Die Sprecher dieses Themas werden zusammen mit der Sitzung getrennt, sobald deren Aufnahme endet. Bis dahin wird das ganze Thema als eine Stimme angezeigt.",
+  "The speakers of this topic are separated shortly after it ends. Until then, the whole topic is listed as one voice.":
+    "Die Sprecher dieses Themas werden kurz nach seinem Ende getrennt. Bis dahin wird das ganze Thema als eine Stimme angezeigt.",
   "The speaker separation was interrupted.":
     "Die Sprechertrennung wurde unterbrochen.",
   "The speaker separation of the sitting failed.":

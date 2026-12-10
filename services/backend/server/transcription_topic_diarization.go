@@ -105,7 +105,7 @@ func (m *TranscriptionManager) diarizeTopicTranscript(ctx context.Context, topic
 		pending         bool
 	)
 	if err := m.DB.QueryRowContext(ctx, `SELECT s.diarization_endpoint_id, COALESCE(s.diarization_model, ''), s.language,
-		COALESCE(p.diarization_status IN ('queued', 'failed'), FALSE)
+		COALESCE(p.diarization_status IN ('queued', 'failed', 'processing'), FALSE)
 		FROM transcription_sessions s LEFT JOIN transcription_live_processing p ON p.session_id = s.id WHERE s.id = $1`, parentID).
 		Scan(&diarizationID, &model, &language, &pending); err != nil {
 		return err
@@ -163,31 +163,15 @@ func (m *TranscriptionManager) diarizeTopicTranscript(ctx context.Context, topic
 	if _, err := file.Write(liveStreamWAVHeader()); err != nil {
 		return err
 	}
-	// The recordings of a source continue each other; segment offsets count the same
-	// 16 kHz mono samples (32 bytes per millisecond).
-	want := (end.Int64 - start.Int64) * 32
-	cut := &pcmRangeWriter{writer: file, skip: start.Int64 * 32, remaining: want}
-	var readErr error
-	for _, r := range recordings {
-		if r.SourceID != audioSource {
-			continue
-		}
-		if _, err := m.decodeRecordingPCM(ctx, r.ID, cut); err != nil {
-			if cut.remaining == 0 {
-				break
-			}
-			if ctx.Err() != nil {
-				return ctx.Err()
-			}
-			readErr = err
-			slog.Warn("recording skipped for topic speaker separation", "topicId", topicID, "recordingId", r.ID, "error", err)
-		}
-		if cut.remaining == 0 {
-			break
-		}
+	spans, err := loadRecordingSpans(ctx, m.DB, parentID, audioSource)
+	if err != nil {
+		return err
 	}
-	got := want - cut.remaining
-	if got < topicDiarizationMinAudioMs*32 {
+	got, audio, readErr := cutTimelinePCM(ctx, spans, start.Int64, end.Int64, file, m.decodeRecordingPCM)
+	if readErr != nil {
+		slog.Warn("recording skipped for topic speaker separation", "topicId", topicID, "error", readErr)
+	}
+	if audio < topicDiarizationMinAudioMs*32 {
 		if readErr != nil {
 			return fmt.Errorf("the topic's audio could not be read: %w", readErr)
 		}
@@ -251,4 +235,105 @@ func (m *TranscriptionManager) topicTranscriptTouched(ctx context.Context, copyI
 	var touched bool
 	err := m.DB.QueryRowContext(ctx, topicTranscriptTouchedQuery, copyID, syncedAt).Scan(&touched)
 	return touched, err
+}
+
+// recordingSpan is one recording of a source and where it begins on the session's
+// timeline. Recordings made before the start was kept have none.
+type recordingSpan struct {
+	id      uuid.UUID
+	startMs sql.NullInt64
+}
+
+func loadRecordingSpans(ctx context.Context, db *sql.DB, sessionID, sourceID uuid.UUID) ([]recordingSpan, error) {
+	rows, err := db.QueryContext(ctx, `SELECT id, start_offset_ms FROM transcription_recordings WHERE session_id = $1 AND source_id = $2 ORDER BY created_at`, sessionID, sourceID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var spans []recordingSpan
+	for rows.Next() {
+		var span recordingSpan
+		if err := rows.Scan(&span.id, &span.startMs); err != nil {
+			return nil, err
+		}
+		spans = append(spans, span)
+	}
+	return spans, rows.Err()
+}
+
+type pcmDecoder func(ctx context.Context, recordingID uuid.UUID, output io.Writer) (int64, error)
+
+// cutTimelinePCM writes the audio of [startMs, endMs) on the session timeline as
+// 16 kHz mono PCM (32 bytes per millisecond). Each recording is placed at its own
+// start, so a pause or reconnect between recordings does not shift the cut; a gap
+// becomes silence, so the result stays aligned with the item's offsets. Recordings
+// without a known start are taken to continue each other from zero, as before.
+// It returns the bytes written, the bytes of real audio among them, and the last
+// read error of a recording that could not be read in full.
+func cutTimelinePCM(ctx context.Context, spans []recordingSpan, startMs, endMs int64, output io.Writer, decode pcmDecoder) (written, audio int64, readErr error) {
+	if endMs <= startMs || len(spans) == 0 {
+		return 0, 0, nil
+	}
+	placed := true
+	for _, span := range spans {
+		placed = placed && span.startMs.Valid
+	}
+	if !placed {
+		cut := &pcmRangeWriter{writer: output, skip: startMs * 32, remaining: (endMs - startMs) * 32}
+		want := cut.remaining
+		for _, span := range spans {
+			if _, err := decode(ctx, span.id, cut); err != nil && cut.remaining > 0 {
+				if ctx.Err() != nil {
+					return want - cut.remaining, want - cut.remaining, ctx.Err()
+				}
+				readErr = err
+			}
+			if cut.remaining == 0 {
+				break
+			}
+		}
+		return want - cut.remaining, want - cut.remaining, readErr
+	}
+	pos := startMs // the timeline position the output has reached
+	silence := make([]byte, 32_000)
+	for i, span := range spans {
+		begin := span.startMs.Int64
+		if begin >= endMs {
+			break
+		}
+		// A later recording begins before the cut: this one ends before it.
+		if i+1 < len(spans) && spans[i+1].startMs.Int64 <= pos {
+			continue
+		}
+		for gap := (begin - pos) * 32; gap > 0; {
+			n := min(gap, int64(len(silence)))
+			if _, err := output.Write(silence[:n]); err != nil {
+				return written, audio, err
+			}
+			gap -= n
+			written += n
+			pos = max(pos, begin)
+		}
+		cut := &pcmRangeWriter{writer: output, skip: (pos - begin) * 32, remaining: (endMs - pos) * 32}
+		want := cut.remaining
+		_, err := decode(ctx, span.id, cut)
+		got := want - cut.remaining
+		written += got
+		audio += got
+		pos += got / 32
+		if err != nil && cut.remaining > 0 {
+			if ctx.Err() != nil {
+				return written, audio, ctx.Err()
+			}
+			// A recording that ends before the item does is not an error by itself;
+			// the next recording, or silence, continues it.
+			if !errors.Is(err, errPCMRangeComplete) {
+				readErr = err
+			}
+		}
+		if pos >= endMs {
+			break
+		}
+	}
+	return written, audio, readErr
 }
