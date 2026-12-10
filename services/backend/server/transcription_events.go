@@ -31,7 +31,7 @@ const (
 	eventCaptureFinished    = "capture_finished"    // reason
 	eventTopicStarted       = "topic_started"       // by: announcement, ai, manual, …
 	eventTopicFinished      = "topic_finished"      // by
-	eventTopicMissed        = "topic_missed"        // a selected item passed before the capture
+	eventTopicMissed        = "topic_missed"        // a selected item passed unrecorded (data.unrecognised: during the capture)
 	eventTopicMoved         = "topic_moved"         // fromStart, toStart, fromEnd, toEnd
 	eventTopicRemoved       = "topic_removed"       // no longer on the published plan
 	eventTopicSelected      = "topic_selected"      // by: user, chat, plan
@@ -39,6 +39,8 @@ const (
 	eventBoundaryProposed   = "boundary_proposed"   // the AI suggests the next item began
 	eventBoundaryDecided    = "boundary_decided"    // accepted (by user or after the window) or rejected
 	eventTopicSplit         = "topic_split"         // a missed call found afterwards
+	eventTopicRecovered     = "topic_recovered"     // a selected item found in speech outside the selected topics
+	eventCallUnmatched      = "call_unmatched"      // the chair called something up that matched no open item
 	eventAllTopicsDone      = "all_topics_done"
 	eventProtocolLinked     = "protocol_linked" // status
 )

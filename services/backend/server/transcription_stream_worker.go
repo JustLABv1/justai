@@ -297,6 +297,9 @@ func (m *TranscriptionManager) runStreamSource(ctx context.Context, sessionID, s
 
 	var sourceOffset atomic.Int64
 	sourceOffset.Store(m.continueSourceOffset(ctx, sessionID, sourceID))
+	m.liveOffsets.Store(sourceID, &sourceOffset)
+	defer m.liveOffsets.Delete(sourceID)
+	m.purgeOffscope(ctx)
 	reconnectDeadline := time.Now().Add(time.Duration(reconnectGraceSeconds) * time.Second)
 	for {
 		if scheduledEndAt.Valid && !time.Now().Before(scheduledEndAt.Time) {
@@ -385,6 +388,7 @@ func (m *TranscriptionManager) runLiveStreamAttempt(ctx context.Context, stream 
 	go func() {
 		var eventErr error
 		var topicCall topicCallBuffer
+		var recent []offscopeLine // the last lines, for a second look at a split call
 		for event := range stream.Events() {
 			if event.Err != nil {
 				if eventErr == nil {
@@ -423,7 +427,19 @@ func (m *TranscriptionManager) runLiveStreamAttempt(ctx context.Context, stream 
 			persistCtx := context.WithoutCancel(ctx)
 			announcement := topicCall.candidate(textValue, startOffset, endOffset)
 			if topicsOnly {
+				recent = append(recent, offscopeLine{Text: textValue, Start: startOffset, End: endOffset})
+				for len(recent) > 4 || (len(recent) > 1 && recent[0].End < startOffset-callWindowMs) {
+					recent = recent[1:]
+				}
 				opened := m.observeTopics(persistCtx, sessionID, sourceID, announcement, startOffset)
+				lateCall := int64(-1)
+				if opened {
+					recent = nil
+				} else if hit, found := m.detectInWindow(persistCtx, sessionID, sourceID, recent); found {
+					recent = nil
+					lateCall = hit.At
+					m.applyTopicScope(persistCtx, sessionID, sourceID)
+				}
 				var selected bool
 				err := m.DB.QueryRowContext(persistCtx, `SELECT EXISTS (
 					SELECT 1 FROM transcription_topics WHERE session_id = $1
@@ -435,7 +451,12 @@ func (m *TranscriptionManager) runLiveStreamAttempt(ctx context.Context, stream 
 					continue
 				}
 				if !selected {
+					m.keepOffscope(persistCtx, sessionID, sourceID, textValue, rawText, startOffset, endOffset)
 					continue
+				}
+				if lateCall >= 0 {
+					// The call began on an earlier line, kept outside the selected topics.
+					m.promoteOffscope(persistCtx, sessionID, sourceID, lateCall, startOffset)
 				}
 				if boundary := topicTrigger.FindStringIndex(textValue); opened && boundary != nil && boundary[0] > 0 {
 					// Keep the announcement but discard speech preceding it in the same result.

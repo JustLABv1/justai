@@ -141,6 +141,31 @@ export function TopicSubscriptionCard({ sessionId }: { sessionId: string }) {
   )
 }
 
+/** The same invitation as a single icon, for places without room for the card. */
+export function TopicSubscribeButton({ sessionId }: { sessionId: string }) {
+  const { t } = useTranslations()
+  const [open, setOpen] = useState(false)
+  return (
+    <>
+      <Button
+        aria-label={t("Record coming sittings automatically")}
+        onClick={() => setOpen(true)}
+        size="icon-sm"
+        title={t("Record coming sittings automatically")}
+        variant="ghost"
+      >
+        <TopicSubscribeIcon aria-hidden="true" />
+      </Button>
+      {open ? (
+        <TopicSubscriptionDialog
+          onClose={() => setOpen(false)}
+          sessionId={sessionId}
+        />
+      ) : null}
+    </>
+  )
+}
+
 function TopicSubscriptionDialog({
   sessionId,
   onClose,

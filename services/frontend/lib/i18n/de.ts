@@ -6677,4 +6677,70 @@ export const de = {
     "{value0} zur Aufnahme ausgewählt",
   "{value0} speakers named from the protocol":
     "{value0} Redner aus dem Protokoll benannt",
+  "It was called up while the capture was running, but the call was not recognised.":
+    "Es wurde während der Aufnahme aufgerufen, aber der Aufruf wurde nicht erkannt.",
+  "A selected topic was called up while the capture was running, but the call was not recognised, so it was not recorded. The capture continues with the remaining topics.":
+    "Ein ausgewähltes Thema wurde während der Aufnahme aufgerufen, aber der Aufruf wurde nicht erkannt. Es wurde deshalb nicht aufgenommen. Die Aufnahme läuft mit den übrigen Themen weiter.",
+  "recognised from the chair's announcement over several lines":
+    "aus der Ansage des Präsidiums über mehrere Zeilen erkannt",
+  "{value0} recovered afterwards":
+    "{value0} nachträglich gerettet",
+  "Its call was found later in the speech heard outside the selected topics; {value0} lines were added to the transcript.":
+    "Der Aufruf wurde später im Text außerhalb der ausgewählten Themen gefunden; {value0} Zeilen wurden ins Transkript übernommen.",
+  "Call heard, but the number is not an open item of the plan":
+    "Aufruf gehört, aber die Nummer ist kein offener Punkt im Ablauf",
+  "Call heard, but no item could be matched":
+    "Aufruf gehört, aber keinem Punkt zuzuordnen",
+  "Capture resumed because a topic was started by hand":
+    "Aufnahme fortgesetzt, weil ein Thema von Hand gestartet wurde",
+  "Plenary":
+    "Plenum",
+  "since {value0}":
+    "seit {value0}",
+  "In the plenary":
+    "Im Plenum",
+  "No call recognised yet":
+    "Noch kein Aufruf erkannt",
+  "On schedule":
+    "Im Zeitplan",
+  "{value0} min behind the plan":
+    "{value0} Min. hinter dem Plan",
+  "{value0} min ahead of the plan":
+    "{value0} Min. vor dem Plan",
+  "Next selected":
+    "Nächstes ausgewählt",
+  "expected around {value0}":
+    "voraussichtlich gegen {value0}",
+  "planned for {value0}":
+    "geplant für {value0}",
+  "The sitting runs {value0} min late, so expected around {value1}":
+    "Die Sitzung liegt {value0} Min. zurück, daher voraussichtlich gegen {value1}",
+  "Sitting schedule":
+    "Sitzungsverlauf",
+  "Not known until an item is called":
+    "Erst bekannt, wenn ein Punkt aufgerufen wird",
+  "Agenda":
+    "Tagesordnung",
+  "running now":
+    "läuft gerade",
+  "finished":
+    "abgeschlossen",
+  "passed":
+    "vorbei",
+  "Passed":
+    "Vorbei",
+  "Back to now":
+    "Zurück zur aktuellen Stelle",
+  "Click a topic for details and actions":
+    "Thema anklicken für Details und Aktionen",
+  "Running since {value0}":
+    "Läuft seit {value0}",
+  "Finished · not recorded":
+    "Beendet · nicht aufgenommen",
+  "planned {value0}–{value1}":
+    "geplant {value0}–{value1}",
+  "Do not record":
+    "Nicht aufnehmen",
+  "Missed":
+    "Verpasst",
 } as const

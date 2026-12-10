@@ -17,6 +17,8 @@ export type TimelineSegment = {
   progress: number | null
   /** Relative width on the track. */
   weight: number
+  /** Shown beside the active label instead of its progress (already translated). */
+  detail?: string
 }
 
 export type TimelineLane = {

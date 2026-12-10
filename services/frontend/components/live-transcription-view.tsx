@@ -2399,6 +2399,10 @@ export function LiveTranscriptionView({
         (source) => source.kind === "stream" && /bundestag/i.test(source.name)
       )
     )
+  // While a sitting runs, its agenda is the schedule strip in the main area.
+  const topicsInline =
+    snapshot?.session.status === "live" &&
+    sessionTopics.some((topic) => topic.plannedStartAt)
   const wizardStepIds: WizardStepId[] =
     selectedWizardSource === "stream"
       ? ["source", "setup", "when", "options"]
@@ -2713,12 +2717,20 @@ export function LiveTranscriptionView({
             }
             onEditSchedule={setEditingSchedule}
             topics={sessionTopics}
+            topicsInline={topicsInline}
             topicsPanel={
               sessionTopicsVisible ? (
                 <LiveTranscriptionTopics
+                  inline={topicsInline}
                   capturing={snapshot.sources.some(
                     (source) =>
                       source.kind === "stream" && source.status === "connected"
+                  )}
+                  paused={snapshot.sources.some(
+                    (source) =>
+                      source.kind === "stream" &&
+                      source.captureScope === "topics" &&
+                      source.transportStatus === "scheduled"
                   )}
                   topicsOnly={snapshot.sources.some(
                     (source) => source.captureScope === "topics"

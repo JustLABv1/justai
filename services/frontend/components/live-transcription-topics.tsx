@@ -22,6 +22,11 @@ import { useRouter } from "next/navigation"
 import { useCallback, useEffect, useId, useState } from "react"
 
 import { HelpLink } from "@/components/help-link"
+import {
+  notableDelay,
+  plannedMinutes,
+  topicSchedule,
+} from "@/lib/topic-schedule"
 import { useTranslations } from "@/components/locale-provider"
 import { Button } from "@/components/panelui/button"
 import { Checkbox } from "@/components/panelui/checkbox"
@@ -64,8 +69,12 @@ import type { TopicBoundaryProposal, TranscriptionTopic } from "@/lib/types"
 import { cn } from "@/lib/utils"
 import { workspacePath } from "@/lib/workspace-routes"
 import { topicMoved } from "@/components/scheduled-capture-card"
+import { SittingScheduleStrip } from "@/components/sitting-schedule-strip"
 import { TopicExportMenu } from "@/components/topic-export-menu"
-import { TopicSubscriptionCard } from "@/components/topic-subscriptions"
+import {
+  TopicSubscribeButton,
+  TopicSubscriptionCard,
+} from "@/components/topic-subscriptions"
 import { ProtocolLinkCard } from "@/components/bundestag-protocol-import"
 import { useBundestagEnabled } from "@/components/platform-config"
 
@@ -136,9 +145,11 @@ export function LiveTranscriptionTopics({
   onDismissNotice,
   defaultSittingNo,
   capturing = true,
+  paused = false,
   topicsOnly = false,
   onJump,
   currentOffsetMs,
+  inline = false,
 }: {
   sessionId: string
   topics: TranscriptionTopic[]
@@ -149,12 +160,20 @@ export function LiveTranscriptionTopics({
   defaultSittingNo?: number
   /** A stream is being transcribed, so a topic can be started by hand. */
   capturing?: boolean
+  /** The capture waits for the next selected topic; starting one by hand resumes it. */
+  paused?: boolean
   /** Only starred topics are recorded ("only selected topics"). */
   topicsOnly?: boolean
   /** Shows the transcript where a topic begins (in a finished transcript). */
   onJump?: (offsetMs: number) => void
   /** The transcript position; the topic it falls in is marked. */
   currentOffsetMs?: number
+  /**
+   * Shown in the main area of a live sitting instead of a sidebar: the agenda is the
+   * schedule strip, whose items open their actions, and only what needs a decision
+   * (boundary proposals, a finished topic) is shown below it.
+   */
+  inline?: boolean
 }) {
   const { t, locale } = useTranslations()
   const router = useRouter()
@@ -304,18 +323,40 @@ export function LiveTranscriptionTopics({
     return topic.status === "done" ? "completed" : "pending"
   }
 
+  const live = capturing || paused
+  const schedule = topicSchedule(topics, now)
+  // Items are as wide as their planned slot.
   const timeline: TimelineModel = {
     segments: topics.map((topic, index) => ({
       key: topic.id,
-      label: topic.status === "active" ? activeStatus(topic) : "Current topic",
+      label: topic.label || topic.title,
       state: topicState(topic, index),
       progress: null,
-      weight: 1,
+      weight: plannedMinutes(topic),
     })),
     lanes: null,
     laneStepKey: null,
     fusing: false,
   }
+
+  const agendaActions = (
+    <>
+      <SessionNotifyToggle sessionId={sessionId} />
+      {topics.some((topic) => topic.startedOffsetMs !== undefined) ? (
+        <TopicExportMenu
+          fileName={t("Topics")}
+          iconOnly
+          label={t("Export topics")}
+          onError={setError}
+          path={`/api/v1/transcription/sessions/${sessionId}/topics/export`}
+        />
+      ) : null}
+      {inline && bundestagEnabled ? (
+        <TopicSubscribeButton sessionId={sessionId} />
+      ) : null}
+      <HelpLink anchor="topic-list" article="user/bundestag" size="icon-sm" />
+    </>
+  )
 
   const agendaTitle = (topic: TranscriptionTopic) => (
     <a
@@ -332,28 +373,24 @@ export function LiveTranscriptionTopics({
       aria-label={t("Topics")}
       className="flex flex-col gap-3 text-left text-sm"
     >
-      <div className="flex min-w-0 items-center justify-between gap-2">
-        <h3 className="ps-2 text-sm font-medium">{t("Topics")}</h3>
-        {topics.length > 0 ? (
-          <div className="flex shrink-0 items-center gap-0.5">
-            <SessionNotifyToggle sessionId={sessionId} />
-            {topics.some((topic) => topic.startedOffsetMs !== undefined) ? (
-              <TopicExportMenu
-                fileName={t("Topics")}
-                iconOnly
-                label={t("Export topics")}
-                onError={setError}
-                path={`/api/v1/transcription/sessions/${sessionId}/topics/export`}
-              />
-            ) : null}
-            <HelpLink
-              anchor="topic-list"
-              article="user/bundestag"
-              size="icon-sm"
-            />
-          </div>
-        ) : null}
-      </div>
+      {inline ? (
+        <SittingScheduleStrip
+          actions={agendaActions}
+          capturing={capturing}
+          paused={paused}
+          topics={topics}
+          topicsOnly={topicsOnly}
+        />
+      ) : (
+        <div className="flex min-w-0 items-center justify-between gap-2">
+          <h3 className="ps-2 text-sm font-medium">{t("Topics")}</h3>
+          {topics.length > 0 ? (
+            <div className="flex shrink-0 items-center gap-0.5">
+              {agendaActions}
+            </div>
+          ) : null}
+        </div>
+      )}
 
       {topics.map((topic) =>
         topic.boundaryProposal ? (
@@ -385,7 +422,7 @@ export function LiveTranscriptionTopics({
           : ""}
       </p>
 
-      {nextSelectedTopic ? (
+      {nextSelectedTopic && !inline ? (
         <div className="rounded-xl bg-muted/50" aria-live="polite">
           <div className="grid grid-cols-[1.75rem_minmax(0,1fr)] items-start gap-2.5 px-3 py-2.5">
             <span className="grid size-7 place-items-center rounded-full bg-background text-muted-foreground">
@@ -403,6 +440,13 @@ export function LiveTranscriptionTopics({
                       new Date(nextSelectedTopic.plannedStartAt)
                     ),
                   })}
+                  {notableDelay(schedule.delayMs) &&
+                  schedule.delayMs! > 0 &&
+                  schedule.next?.topic.id === nextSelectedTopic.id
+                    ? ` · ${t("expected around {value0}", {
+                        value0: time.format(new Date(schedule.next.expectedAt)),
+                      })}`
+                    : null}
                 </p>
               ) : null}
               {!activeTopic?.starred ? (
@@ -485,29 +529,34 @@ export function LiveTranscriptionTopics({
             </div>
           </div>
         </form>
-      ) : (
+      ) : inline ? null : (
         <Card className="min-w-0 gap-0 overflow-hidden py-0">
-          <div className="px-3 pt-2 pb-3">
-            <ProcessingTimeline
-              label={t("{value0} of {value1} finished", {
-                value0: finishedCount,
-                value1: topics.length,
-              })}
-              model={timeline}
-              showActiveLabel={false}
-            />
-            {activeTopic ? (
-              <Button
-                className="mt-1"
-                onClick={() => focusAgendaTopic(activeTopic.id)}
-                size="sm"
-                variant="ghost"
-              >
-                <ArrowDownToLine data-icon="inline-start" />
-                {t("Go to current topic")}
-              </Button>
-            ) : null}
-          </div>
+          {/* While live, the schedule is shown wide in the main area. */}
+          {!live || activeTopic ? (
+            <div className="px-3 pt-2 pb-3">
+              {!live ? (
+                <ProcessingTimeline
+                  label={t("{value0} of {value1} finished", {
+                    value0: finishedCount,
+                    value1: topics.length,
+                  })}
+                  model={timeline}
+                  showActiveLabel={false}
+                />
+              ) : null}
+              {activeTopic ? (
+                <Button
+                  className="mt-1"
+                  onClick={() => focusAgendaTopic(activeTopic.id)}
+                  size="sm"
+                  variant="ghost"
+                >
+                  <ArrowDownToLine data-icon="inline-start" />
+                  {t("Go to current topic")}
+                </Button>
+              ) : null}
+            </div>
+          ) : null}
           <div className="border-t border-border px-2 py-2">
             <div className="flex justify-end px-2 pt-1 pb-2">
               <span className="text-xs text-muted-foreground tabular-nums">
@@ -530,7 +579,9 @@ export function LiveTranscriptionTopics({
                 const selectable =
                   topicsOnly && topic.status === "planned" && !skipped && !over
                 const canStart =
-                  topic.status === "planned" && capturing && !skipped
+                  topic.status === "planned" &&
+                  (capturing || paused) &&
+                  !skipped
                 const notifyLabel = topic.starred
                   ? t("Do not notify me when this topic is finished")
                   : t("Notify me when this topic is finished")
@@ -769,10 +820,10 @@ export function LiveTranscriptionTopics({
         </Card>
       )}
 
-      {topics.length > 0 && bundestagEnabled ? (
+      {topics.length > 0 && bundestagEnabled && !inline ? (
         <ProtocolLinkCard capturing={capturing} sessionId={sessionId} />
       ) : null}
-      {topics.length > 0 && bundestagEnabled ? (
+      {topics.length > 0 && bundestagEnabled && !inline ? (
         <TopicSubscriptionCard sessionId={sessionId} />
       ) : null}
 

@@ -2,6 +2,7 @@ package server
 
 import (
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -62,19 +63,22 @@ func germanNumberWord(word string) (int, bool) {
 const topicKeywordGap = `\s*[.:,]?\s+`
 
 // Words the chair puts between "wir kommen" and "zu".
-const topicCallFillers = `(?:(?:nun|jetzt|damit|dann|nunmehr|zunächst|abschließend|als\s+nächstes)\s+)*`
+// "Ich komme jetzt auf zu ..." (sitting 115) and "Ich komme zurück zum ..." count too.
+const topicCallFillers = `(?:(?:nun|jetzt|damit|dann|nunmehr|zunächst|abschließend|als\s+nächstes|auf|zurück)\s+)*`
 
 var (
 	// The chair calls an item up with "Ich rufe ... auf" or "Wir kommen zu ...". Word
 	// boundaries keep "Zwischenrufe" and "rufen" from counting.
 	// "Wir kommen jetzt zum Einzelplan 17" and "Kommen wir damit zur ..." count too.
-	topicTrigger = regexp.MustCompile(`(?i)\b((?:ich\s+)?rufe|rufen\s+wir|(?:kommen\s+wir|wir\s+kommen)\s+` + topicCallFillers + `(?:zu|zum|zur)|treten\s+wir\s+ein)\b`)
+	topicTrigger = regexp.MustCompile(`(?i)\b((?:ich\s+)?rufe|rufen\s+wir|(?:kommen\s+wir|wir\s+kommen|ich\s+komme)\s+` + topicCallFillers + `(?:zu|zum|zur)|treten\s+wir\s+ein)\b`)
 	// A vote on an item ("Wir kommen zur Abstimmung über den Einzelplan 10") ends it.
 	topicVote = regexp.MustCompile(`^[[:punct:]\s]*abstimmung\b`)
 	topicEPL  = regexp.MustCompile(`\beinzelpl(?:an|ans|äne|änen)` + topicKeywordGap + `((?:\d{1,2}(?:\s*(?:,|und|bis)\s*)?)+)`)
 	// The chair reads Roman item numbers out as "Römisch 2", and the recognizer writes them that way.
-	topicTOP = regexp.MustCompile(`\b(?:tagesordnungspunkt(?:e|en)?|top)` + topicKeywordGap + `((?:römisch\s+)?(?:\d+|[ivx]+|` + topicNumberWord + `)\b(?:\s*[a-z]\b)?(?:\s*(?:,|und|bis)\s*(?:(?:dem|den|der)\s+)?(?:(?:tagesordnungspunkt(?:e|en)?|top)\s+)?(?:römisch\s+)?(?:\d+|[ivx]+|` + topicNumberWord + `)\b(?:\s*[a-z]\b)?)*)`)
-	topicZP  = regexp.MustCompile(`\bzusatzpunkt(?:e|en)?` + topicKeywordGap + `((?:\d+|` + topicNumberWord + `)\b(?:\s*[a-z]\b)?(?:\s*(?:,|und|bis)\s*(?:(?:dem|den|der)\s+)?(?:zusatzpunkt(?:e|en)?\s+)?(?:\d+|` + topicNumberWord + `)\b(?:\s*[a-z]\b)?)*)`)
+	// The recognizer may join a sub-item letter to its number ("28a"), and the chair may say
+	// "Zusatztagesordnungspunkt" for "Zusatzpunkt".
+	topicTOP = regexp.MustCompile(`\b(?:tagesordnungspunkt(?:e|en)?|top)` + topicKeywordGap + `((?:römisch\s+)?(?:\d+[a-z]?|[ivx]+|` + topicNumberWord + `)\b(?:\s*[a-z]\b)?(?:\s*(?:,|und|bis)\s*(?:(?:dem|den|der)\s+)?(?:(?:tagesordnungspunkt(?:e|en)?|top)\s+)?(?:römisch\s+)?(?:\d+[a-z]?|[ivx]+|` + topicNumberWord + `)\b(?:\s*[a-z]\b)?)*)`)
+	topicZP  = regexp.MustCompile(`\bzusatz(?:tagesordnungs)?punkt(?:e|en)?` + topicKeywordGap + `((?:\d+[a-z]?|` + topicNumberWord + `)\b(?:\s*[a-z]\b)?(?:\s*(?:,|und|bis)\s*(?:(?:dem|den|der)\s+)?(?:zusatz(?:tagesordnungs)?punkt(?:e|en)?\s+)?(?:\d+[a-z]?|` + topicNumberWord + `)\b(?:\s*[a-z]\b)?)*)`)
 	// The chair closes the sitting ("Ich schließe die Sitzung"), says the agenda is done
 	// ("Wir sind nun am Ende unserer heutigen Tagesordnung") or calls the next sitting
 	// ("Ich berufe die nächste Sitzung ... ein"). Speech recognition often writes
@@ -103,6 +107,8 @@ func intersects(a, b []int) bool {
 
 var listNumberSplit = regexp.MustCompile(`[^0-9a-zäöüß]+`)
 
+var numberWithLetter = regexp.MustCompile(`^(\d+)[a-z]$`)
+
 // listNumbers reads "08 und 20", "2 a bis 2 c" or "II, III" into numbers.
 func listNumbers(raw string) []int {
 	var out []int
@@ -110,6 +116,9 @@ func listNumbers(raw string) []int {
 	for _, part := range listNumberSplit.Split(raw, -1) {
 		if part == "" {
 			continue
+		}
+		if m := numberWithLetter.FindStringSubmatch(part); m != nil {
+			part = m[1] // "28a" is item 28
 		}
 		if n, err := strconv.Atoi(part); err == nil {
 			out = append(out, n)
@@ -137,10 +146,10 @@ func titleTokens(title string) []string {
 // Carry only an unfinished call, never a whole preceding speech.
 // The live recognizer finalizes about two seconds at a time and may cut a keyword
 // ("Tagesordnungs" / "punkt sieben"), so the parts of a keyword count too.
-var unfinishedTopicCall = regexp.MustCompile(`(?i)\b(?:ich\s+rufe|wir\s+kommen|kommen\s+wir)(?:[[:punct:]\s]+(?:jetzt|nun|damit|dann|nunmehr|auf|zu|zum|zur|den|die|das|dem|der|einzelplan|einzelpläne|einzelplänen|tagesordnungspunkte?n?|tagesordnungs|tagesordnung|zusatzpunkte?n?|zusatz|top|römisch))*[[:punct:]\s]*$`)
+var unfinishedTopicCall = regexp.MustCompile(`(?i)\b(?:ich\s+rufe|ich\s+komme|wir\s+kommen|kommen\s+wir)(?:[[:punct:]\s]+(?:jetzt|nun|damit|dann|nunmehr|auf|zurück|zu|zum|zur|den|die|das|dem|der|einzelplan|einzelpläne|einzelplänen|tagesordnungspunkte?n?|tagesordnungs|tagesordnung|zusatzpunkte?n?|zusatztagesordnungspunkte?n?|zusatztagesordnungs|zusatz|top|römisch))*[[:punct:]\s]*$`)
 
 // splitKeyword rejoins a keyword the recognizer cut in two ("tagesordnungs punkt").
-var splitKeyword = regexp.MustCompile(`\b(tagesordnungs|zusatz)[\s-]+(punkt)`)
+var splitKeyword = regexp.MustCompile(`\b(zusatztagesordnungs|tagesordnungs|zusatz)[\s-]+(punkt)`)
 
 // callText lower-cases a candidate and rejoins cut keywords.
 func callText(text string) string {
@@ -195,7 +204,10 @@ func detectTopicAnnouncement(text string, topics []topicRef) int {
 	}
 	// Only what follows the last call names the item; earlier words belong to the
 	// previous item (for example the vote that just closed it).
-	lower = lower[calls[len(calls)-1][1]:]
+	last := calls[len(calls)-1]
+	// Speakers say "Ich komme zum Schluss" too, so that phrase counts only with a number.
+	byNumberOnly := strings.HasPrefix(lower[last[0]:last[1]], "ich komme")
+	lower = lower[last[1]:]
 	if topicVote.MatchString(lower) {
 		return -1
 	}
@@ -210,7 +222,10 @@ func detectTopicAnnouncement(text string, topics []topicRef) int {
 			return i
 		}
 	}
-	if len(epl)+len(top)+len(zp) > 0 {
+	if i := clippedNumberMatch(top, zp, topics); i >= 0 {
+		return i
+	}
+	if len(epl)+len(top)+len(zp) > 0 || byNumberOnly {
 		return -1 // named by number, but not an item of this plan
 	}
 	// No number given: fall back to the item's title words ("Geschäftsbereich ... Verkehr").
@@ -239,6 +254,51 @@ func detectTopicAnnouncement(text string, topics []topicRef) int {
 		}
 	}
 	return best
+}
+
+// clippedNumberMatch catches a number the recognizer cut short: German says the units
+// first ("drei|zehn", "drei|undzwanzig"), and when the audio is split between the two
+// halves only "drei" arrives. A single digit that no item of the plan carries is taken
+// for the next open item whose number ends in it. Only the next two open items count,
+// so a stray digit cannot jump ahead in the agenda.
+func clippedNumberMatch(top, zp []int, topics []topicRef) int {
+	if len(top)+len(zp) != 1 {
+		return -1
+	}
+	kind, n := "TOP", 0
+	if len(top) == 1 {
+		n = top[0]
+	} else {
+		kind, n = "ZP", zp[0]
+	}
+	if n < 1 || n > 9 {
+		return -1
+	}
+	for _, t := range topics {
+		if slices.Contains(t.numbersOf(kind), n) {
+			return -1 // a real item of the plan
+		}
+	}
+	// The plan continues after the last item that ran.
+	from := 0
+	for i, t := range topics {
+		if t.Status == "active" || t.Status == "done" {
+			from = i + 1
+		}
+	}
+	seen := 0
+	for i := from; i < len(topics) && seen < 2; i++ {
+		if topics[i].Status != "planned" {
+			continue
+		}
+		seen++
+		for _, m := range topics[i].numbersOf(kind) {
+			if m >= 10 && m%10 == n {
+				return i
+			}
+		}
+	}
+	return -1
 }
 
 // isSittingClosed reports the chair closing the whole sitting.

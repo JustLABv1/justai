@@ -148,6 +148,14 @@ func decideTopicScope(topics []models.TranscriptionTopic, now time.Time) topicSc
 	return d
 }
 
+// missedWhileCapturing tells a selected item whose call went unrecognised from one
+// called up before the capture began. Sittings run late rather than early, so a
+// capture already running at the item's planned start was running at its call too.
+// Selected items never fall inside a pause, which only lasts until the next of them.
+func missedWhileCapturing(captureStart, plannedStart *time.Time) bool {
+	return captureStart != nil && plannedStart != nil && captureStart.Before(*plannedStart)
+}
+
 // applyTopicScope pauses, resumes or ends a topic-scoped capture after a topic changed.
 func (m *TranscriptionManager) applyTopicScope(ctx context.Context, sessionID, sourceID uuid.UUID) {
 	var scope string
@@ -164,15 +172,47 @@ func (m *TranscriptionManager) applyTopicScope(ctx context.Context, sessionID, s
 			mine = append(mine, t)
 		}
 	}
-	d := decideTopicScope(mine, time.Now())
-	for _, id := range d.Missed {
-		if _, err := m.DB.ExecContext(ctx, `UPDATE transcription_topics SET status = 'done', detected_by = 'missed', updated_at = now() WHERE id = $1 AND status = 'planned'`, id); err == nil {
-			liveStreamEvents.inc("topic_missed")
-			m.logTopicEvent(id, uuid.Nil, eventTopicMissed, nil)
-			m.broadcastTopic(sessionID, id)
+	// Before a selected item counts as missed, look for its call in the speech kept
+	// outside the selected topics.
+	if m.recoverMissedTopics(ctx, sessionID, sourceID, mine) {
+		if topics, err = loadTopics(ctx, m.DB, sessionID); err != nil {
+			return
+		}
+		mine = mine[:0]
+		for _, t := range topics {
+			if t.SourceID == nil || *t.SourceID == sourceID {
+				mine = append(mine, t)
+			}
 		}
 	}
+	d := decideTopicScope(mine, time.Now())
+	var captureStart *time.Time
 	if len(d.Missed) > 0 {
+		_ = m.DB.QueryRowContext(ctx, `SELECT started_at FROM transcription_sessions WHERE id = $1`, sessionID).Scan(&captureStart)
+	}
+	planned := map[uuid.UUID]*time.Time{}
+	for _, t := range mine {
+		planned[t.ID] = t.PlannedStartAt
+	}
+	unrecognised := false
+	for _, id := range d.Missed {
+		result, err := m.DB.ExecContext(ctx, `UPDATE transcription_topics SET status = 'done', detected_by = 'missed', updated_at = now() WHERE id = $1 AND status = 'planned'`, id)
+		if err != nil {
+			continue
+		}
+		if n, _ := result.RowsAffected(); n == 0 {
+			continue
+		}
+		liveStreamEvents.inc("topic_missed")
+		during := missedWhileCapturing(captureStart, planned[id])
+		unrecognised = unrecognised || during
+		m.logTopicEvent(id, uuid.Nil, eventTopicMissed, ginData{"unrecognised": during})
+		m.broadcastTopic(sessionID, id)
+	}
+	switch {
+	case unrecognised:
+		m.setStreamAlert(sessionID, sourceID, "topic_unrecognised", "A selected topic was called up while the capture was running, but the call was not recognised, so it was not recorded. The capture continues with the remaining topics.")
+	case len(d.Missed) > 0:
 		m.setStreamAlert(sessionID, sourceID, "topic_missed", "A selected topic was called up before the capture window began, so it was not recorded. The capture continues with the remaining topics.")
 	}
 	switch {
@@ -200,6 +240,18 @@ func (m *TranscriptionManager) applyTopicScope(ctx context.Context, sessionID, s
 	}
 }
 
+// resumePausedTopicCapture starts a capture that is paused until the next selected
+// item now, because an item was started by hand.
+func (m *TranscriptionManager) resumePausedTopicCapture(ctx context.Context, sessionID, sourceID uuid.UUID) {
+	result, err := m.DB.ExecContext(ctx, `UPDATE transcription_stream_sources SET scheduled_start_at = now(), updated_at = now() WHERE source_id = $1 AND status = 'scheduled' AND capture_scope = 'topics' AND scheduled_start_at > now()`, sourceID)
+	if err != nil {
+		return
+	}
+	if n, _ := result.RowsAffected(); n > 0 {
+		m.logEvent(sessionID, eventCaptureRescheduled, ginData{"startAt": time.Now().UTC(), "manual": true})
+	}
+}
+
 // continueSourceOffset returns where a restarted capture continues on the source's
 // timeline. Sessions with topics need one continuous timeline, because topic
 // boundaries are offsets; starting again at zero would overlap earlier topics.
@@ -208,8 +260,13 @@ func (m *TranscriptionManager) continueSourceOffset(ctx context.Context, session
 	if err := m.DB.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM transcription_topics WHERE session_id = $1)`, sessionID).Scan(&hasTopics); err != nil || !hasTopics {
 		return 0
 	}
+	// Speech outside the selected topics and the topics' own offsets count too: with
+	// "only selected topics" there may be no lines yet while topics already have ranges.
 	var last sql.NullInt64
-	_ = m.DB.QueryRowContext(ctx, `SELECT MAX(end_offset_ms) FROM transcription_segments WHERE session_id = $1 AND source_id = $2`, sessionID, sourceID).Scan(&last)
+	_ = m.DB.QueryRowContext(ctx, `SELECT GREATEST(
+		(SELECT MAX(end_offset_ms) FROM transcription_segments WHERE session_id = $1 AND source_id = $2),
+		(SELECT MAX(end_offset_ms) FROM transcription_offscope_segments WHERE session_id = $1 AND source_id = $2),
+		(SELECT MAX(GREATEST(COALESCE(started_offset_ms, 0), COALESCE(ended_offset_ms, 0))) FROM transcription_topics WHERE session_id = $1 AND (source_id IS NULL OR source_id = $2)))`, sessionID, sourceID).Scan(&last)
 	if !last.Valid || last.Int64 <= 0 {
 		return 0
 	}

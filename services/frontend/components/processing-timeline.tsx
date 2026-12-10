@@ -115,9 +115,11 @@ export function ProcessingTimeline({
           ? ""
           : active.state === "failed"
             ? t("Needs attention")
-            : active.progress !== null && !model.fusing
-              ? `${Math.round(active.progress * 100)} %`
-              : t("In progress"),
+            : active.detail
+              ? active.detail
+              : active.progress !== null && !model.fusing
+                ? `${Math.round(active.progress * 100)} %`
+                : t("In progress"),
       failed: active?.state === "failed",
     }
   }, [model, showActiveLabel, t])

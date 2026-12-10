@@ -51,6 +51,7 @@ import { Badge } from "@/components/panelui/badge"
 import { ScheduledCaptureCard } from "@/components/scheduled-capture-card"
 import { StreamHealthNotice } from "@/components/stream-health"
 import { ViewLinkButton } from "@/components/transcription-view-link"
+import { notableDelay, sittingDelayMs } from "@/lib/topic-schedule"
 import {
   TranscriptionLogButton,
   TranscriptionLogSheet,
@@ -87,6 +88,8 @@ type Props = LiveTranscriptionOrbitProps & {
   processingSettings?: ReactNode
   /** Agenda items of the session, readable as soon as each is finished. */
   topicsPanel?: ReactNode
+  /** The topics panel shows the schedule strip and belongs in the main area. */
+  topicsInline?: boolean
   topics?: TranscriptionTopic[]
   /** Reschedule a capture that has not started yet. */
   onEditSchedule?: (
@@ -137,6 +140,7 @@ export function LiveTranscriptionConversationView({
   processingSettings,
   onEditSchedule,
   topicsPanel,
+  topicsInline = false,
   topics = [],
   mode,
   snapshot,
@@ -256,6 +260,19 @@ export function LiveTranscriptionConversationView({
         hour12: false,
       })
     : undefined
+  // The sitting runs late: when the next item is likely to come instead.
+  const delayMs = sittingDelayMs(topics)
+  const expectedTime =
+    nextTopic?.plannedStartAt && notableDelay(delayMs) && delayMs! > 0
+      ? new Date(
+          Date.parse(nextTopic.plannedStartAt) + delayMs!
+        ).toLocaleTimeString(locale, {
+          timeZone: "Europe/Berlin",
+          hour: "2-digit",
+          minute: "2-digit",
+          hour12: false,
+        })
+      : undefined
   const sourceConnected = primarySource?.status === "connected"
   const streamFailed =
     primarySource?.transportStatus === "failed" ||
@@ -499,7 +516,7 @@ export function LiveTranscriptionConversationView({
               : t("Pause session")}
           </Button>
         )}
-        {mode === "stream" && (
+        {mode === "stream" && !topicsInline && (
           <>
             <Tooltip>
               <Tooltip.Trigger
@@ -617,6 +634,7 @@ export function LiveTranscriptionConversationView({
           </Badge>
         )}
       </div>
+      {topicsInline ? <div className="shrink-0">{topicsPanel}</div> : null}
       <div
         className={`relative flex min-w-0 flex-col ${mode === "stream" ? "min-h-0 flex-1" : ""}`}
       >
@@ -764,6 +782,17 @@ export function LiveTranscriptionConversationView({
                     })}
                   </p>
                 )}
+                {expectedTime && (
+                  <p className="text-sm text-warning">
+                    {t(
+                      "The sitting runs {value0} min late, so expected around {value1}",
+                      {
+                        value0: Math.round(delayMs! / 60_000),
+                        value1: expectedTime,
+                      }
+                    )}
+                  </p>
+                )}
                 <p className="mt-1 text-sm text-muted-foreground">
                   {t("Transcription begins when a selected topic is called.")}
                 </p>
@@ -816,7 +845,7 @@ export function LiveTranscriptionConversationView({
         />
       )}
       {mode !== "stream" && <StreamHealthNotice sources={snapshot.sources} />}
-      {mode === "stream" && topicsPanel}
+      {mode === "stream" && !topicsInline && topicsPanel}
       {alerts.length > 0 ? (
         <div
           className="flex flex-col gap-1 rounded-lg bg-amber-500/10 px-3 py-2 text-sm text-amber-900 dark:text-amber-200"
@@ -1060,14 +1089,21 @@ export function LiveTranscriptionConversationView({
                 status={transportStatus}
               />
             )}
+            {/* With the agenda in the main area there is no sidebar; the stream's
+                state sits above the transcript. */}
+            {topicsInline ? (
+              <div className="px-4 pt-3 sm:px-5">{details}</div>
+            ) : null}
             {transcript}
           </div>
         </Workbench.Canvas>
-        <Workbench.Inspector title={t("Stream details")} className="ps-2">
-          <div className="w-full overflow-y-auto rounded-[20px] bg-background p-4">
-            {details}
-          </div>
-        </Workbench.Inspector>
+        {topicsInline ? null : (
+          <Workbench.Inspector title={t("Stream details")} className="ps-2">
+            <div className="w-full overflow-y-auto rounded-[20px] bg-background p-4">
+              {details}
+            </div>
+          </Workbench.Inspector>
+        )}
       </Workbench>
     )
   }
@@ -1078,7 +1114,7 @@ export function LiveTranscriptionConversationView({
         {transcript}
         {details}
       </div>
-      {topicsPanel ? (
+      {topicsPanel && !topicsInline ? (
         <div className="border-t px-5 py-4 sm:px-6">{topicsPanel}</div>
       ) : null}
     </div>

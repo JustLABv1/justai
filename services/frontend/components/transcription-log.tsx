@@ -182,6 +182,12 @@ export function describeEvent(
         group: "capture",
       }
     case "capture_rescheduled":
+      if (d.manual)
+        return {
+          icon: CirclePlay,
+          text: t("Capture resumed because a topic was started by hand"),
+          group: "capture",
+        }
       return {
         icon: CalendarClock,
         text: d.planChanged
@@ -223,17 +229,50 @@ export function describeEvent(
         detail: [
           label ? title : "",
           by === "announcement"
-            ? t("recognised from the chair's announcement")
+            ? d.joined
+              ? t("recognised from the chair's announcement over several lines")
+              : t("recognised from the chair's announcement")
             : by === "ai"
               ? t("recognised by the AI")
               : by === "manual"
                 ? t("started by hand")
                 : "",
           atText,
+          text(d.call) ? `„${text(d.call)}“` : "",
         ]
           .filter(Boolean)
           .join(" · "),
         tone: "primary",
+        group: "topics",
+      }
+    case "topic_recovered":
+      return {
+        icon: History,
+        text: t("{value0} recovered afterwards", { value0: label || title }),
+        detail: [
+          label ? title : "",
+          t(
+            "Its call was found later in the speech heard outside the selected topics; {value0} lines were added to the transcript.",
+            { value0: typeof d.lines === "number" ? d.lines : 0 }
+          ),
+          text(d.call) ? `„${text(d.call)}“` : "",
+        ]
+          .filter(Boolean)
+          .join(" · "),
+        tone: "success",
+        group: "topics",
+      }
+    case "call_unmatched":
+      return {
+        icon: CircleAlert,
+        text:
+          d.reason === "unknown_number"
+            ? t("Call heard, but the number is not an open item of the plan")
+            : t("Call heard, but no item could be matched"),
+        detail: [atText, text(d.call) ? `„${text(d.call)}“` : ""]
+          .filter(Boolean)
+          .join(" · "),
+        tone: "warning",
         group: "topics",
       }
     case "topic_finished":
@@ -262,7 +301,11 @@ export function describeEvent(
       return {
         icon: CalendarX,
         text: t("{value0} missed", { value0: label || title }),
-        detail: t("It was called up before the capture began."),
+        detail: d.unrecognised
+          ? t(
+              "It was called up while the capture was running, but the call was not recognised."
+            )
+          : t("It was called up before the capture began."),
         tone: "warning",
         group: "topics",
       }

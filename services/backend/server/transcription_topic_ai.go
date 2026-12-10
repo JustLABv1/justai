@@ -128,20 +128,24 @@ func (m *TranscriptionManager) checkTopicBoundaries(ctx context.Context) {
 	}
 	rows.Close()
 	for _, id := range ids {
-		if err := m.proposeTopicBoundary(ctx, id); err != nil {
+		if err := m.proposeTopicBoundary(ctx, id, 0, false); err != nil {
 			slog.Warn("topic boundary check failed", "topicId", id, "error", err)
 		}
 	}
 }
 
 // proposeTopicBoundary asks the model whether one of the following items was called up
-// inside the running topic, and stores the answer as a proposal.
-func (m *TranscriptionManager) proposeTopicBoundary(ctx context.Context, topicID uuid.UUID) error {
+// inside the running topic, and stores the answer as a proposal. since > 0 reads only
+// from there (a call heard but not placed); force skips the spacing between checks.
+func (m *TranscriptionManager) proposeTopicBoundary(ctx context.Context, topicID uuid.UUID, since int64, force bool) error {
+	if m.app == nil {
+		return nil
+	}
 	topic, err := loadTopic(ctx, m.DB, topicID)
 	if err != nil || topic.StartedOffsetMs == nil {
 		return err
 	}
-	from := *topic.StartedOffsetMs
+	from := max(*topic.StartedOffsetMs, since)
 	var floor sql.NullInt64
 	var checkedUntil sql.NullInt64
 	if err := m.DB.QueryRowContext(ctx, `SELECT CASE WHEN boundary_status = 'rejected' THEN boundary_offset_ms END, boundary_checked_until_ms FROM transcription_topics WHERE id = $1`, topicID).Scan(&floor, &checkedUntil); err != nil {
@@ -156,9 +160,9 @@ func (m *TranscriptionManager) proposeTopicBoundary(ctx context.Context, topicID
 	}
 	// Claim the check; a finished topic whose range was already read is not read again.
 	claim, err := m.DB.ExecContext(ctx, `UPDATE transcription_topics SET boundary_checked_at = now(), boundary_checked_until_ms = $3
-		WHERE id = $1 AND boundary_status <> 'pending' AND (boundary_checked_at IS NULL OR boundary_checked_at < now() - $2 * interval '1 second')
+		WHERE id = $1 AND boundary_status <> 'pending' AND ($5 OR boundary_checked_at IS NULL OR boundary_checked_at < now() - $2 * interval '1 second')
 		AND NOT ($4 AND boundary_checked_until_ms IS NOT NULL AND boundary_checked_until_ms >= $3)`,
-		topicID, topicAICheckEvery.Seconds(), to, topic.Status == "done")
+		topicID, topicAICheckEvery.Seconds(), to, topic.Status == "done", force)
 	if err != nil {
 		return err
 	}
@@ -294,9 +298,15 @@ func (m *TranscriptionManager) followingTopics(ctx context.Context, topic models
 
 // topicAILines picks the lines worth reading: cue lines with two lines of context each.
 func (m *TranscriptionManager) topicAILines(ctx context.Context, topic models.TranscriptionTopic, from, to int64, following []topicAIItem) ([]topicAILine, error) {
-	rows, err := m.DB.QueryContext(ctx, `SELECT text, start_offset_ms FROM transcription_segments
-		WHERE session_id = $1 AND canonical AND start_offset_ms > $2 AND start_offset_ms <= $3 AND ($4::uuid IS NULL OR source_id IS NULL OR source_id = $4)
-		ORDER BY start_offset_ms, created_at`, topic.SessionID, from, to, topic.SourceID)
+	// While only selected items are recorded, the speech of the others is kept apart;
+	// a call hidden there is just as much a call.
+	rows, err := m.DB.QueryContext(ctx, `SELECT text, start_offset_ms FROM (
+			SELECT text, start_offset_ms, created_at FROM transcription_segments
+			WHERE session_id = $1 AND canonical AND start_offset_ms > $2 AND start_offset_ms <= $3 AND ($4::uuid IS NULL OR source_id IS NULL OR source_id = $4)
+			UNION ALL
+			SELECT text, start_offset_ms, created_at FROM transcription_offscope_segments
+			WHERE session_id = $1 AND start_offset_ms > $2 AND start_offset_ms <= $3 AND ($4::uuid IS NULL OR source_id = $4)
+		) lines ORDER BY start_offset_ms, created_at`, topic.SessionID, from, to, topic.SourceID)
 	if err != nil {
 		return nil, err
 	}
@@ -457,11 +467,16 @@ func (m *TranscriptionManager) decideBoundaryProposal(ctx context.Context, topic
 	}
 	switch topic.Status {
 	case "active":
-		m.switchTopic(ctx, topic.SessionID, sourceID, next.UUID, at.Int64, by)
+		if m.switchTopic(ctx, topic.SessionID, sourceID, next.UUID, at.Int64, by) {
+			m.promoteForTopic(ctx, topic.SessionID, sourceID, next.UUID, at.Int64, 0)
+		}
 	case "done":
 		if !m.splitTopicAt(ctx, topic, next.UUID, at.Int64, by) {
 			m.broadcastTopic(topic.SessionID, topicID)
 			return uuid.Nil, nil // the proposed item has started some other way meanwhile
+		}
+		if topic.EndedOffsetMs != nil {
+			m.promoteForTopic(ctx, topic.SessionID, sourceID, next.UUID, at.Int64, *topic.EndedOffsetMs)
 		}
 		m.topicFinished(topic.SessionID, topic.ID)
 		m.topicFinished(topic.SessionID, next.UUID)

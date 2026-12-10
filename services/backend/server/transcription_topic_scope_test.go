@@ -156,3 +156,26 @@ func TestTopicCaptureWindowFollowsMovedTopics(t *testing.T) {
 		t.Fatal("without a selected planned topic there is nothing to schedule")
 	}
 }
+
+func TestMissedWhileCapturing(t *testing.T) {
+	at := func(hhmm string) *time.Time {
+		v, _ := time.Parse("15:04", hhmm)
+		return &v
+	}
+	cases := []struct {
+		name          string
+		start, planed *time.Time
+		want          bool
+	}{
+		// Sitting 115: the capture ran from 12:18, TOP 28 was planned for 12:40.
+		{"capture ran before the slot", at("12:18"), at("12:40"), true},
+		{"capture began after the slot", at("13:00"), at("12:40"), false},
+		{"capture never started", nil, at("12:40"), false},
+		{"item without a slot", at("12:18"), nil, false},
+	}
+	for _, c := range cases {
+		if got := missedWhileCapturing(c.start, c.planed); got != c.want {
+			t.Errorf("%s: got %v", c.name, got)
+		}
+	}
+}

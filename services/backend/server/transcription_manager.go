@@ -75,6 +75,11 @@ type TranscriptionManager struct {
 	videoDiarizationToken   uint64
 
 	fanout atomic.Pointer[liveFanout]
+
+	// liveOffsets holds each running capture's position on its timeline (*atomic.Int64
+	// by source), so a topic started by hand begins where the capture is.
+	liveOffsets sync.Map
+	heard       heardCalls
 }
 
 func NewTranscriptionManager(cfg config.Config, db *sql.DB, secrets *security.SecretBox) *TranscriptionManager {
