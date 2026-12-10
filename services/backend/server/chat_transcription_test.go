@@ -17,7 +17,7 @@ func TestChatTranscriptionReadRequiresOwnership(t *testing.T) {
 	defer db.Close()
 	user, org, session := uuid.New(), uuid.New(), uuid.New()
 	mock.ExpectQuery("SELECT transcription_enabled").WillReturnRows(sqlmock.NewRows([]string{"enabled"}).AddRow(true))
-	mock.ExpectQuery("SELECT EXISTS").WithArgs(session, user, org).WillReturnRows(sqlmock.NewRows([]string{"exists"}).AddRow(false))
+	mock.ExpectQuery("SELECT transcription_access").WithArgs(session, user).WillReturnRows(sqlmock.NewRows([]string{"role"}).AddRow(nil))
 	_, err = (&App{DB: db}).transcriptionChatTool(context.Background(), user, org, "get_transcription", map[string]any{"sessionId": session.String()})
 	if err == nil {
 		t.Fatal("expected an inaccessible transcript to be rejected")
@@ -35,7 +35,7 @@ func TestChatTranscriptionReadsCanonicalEditedText(t *testing.T) {
 	defer db.Close()
 	user, org, session := uuid.New(), uuid.New(), uuid.New()
 	mock.ExpectQuery("SELECT transcription_enabled").WillReturnRows(sqlmock.NewRows([]string{"enabled"}).AddRow(true))
-	mock.ExpectQuery("SELECT EXISTS").WithArgs(session, user, org).WillReturnRows(sqlmock.NewRows([]string{"exists"}).AddRow(true))
+	mock.ExpectQuery("SELECT transcription_access").WithArgs(session, user).WillReturnRows(sqlmock.NewRows([]string{"role"}).AddRow("view"))
 	mock.ExpectQuery("SELECT title, status").WithArgs(session).WillReturnRows(sqlmock.NewRows([]string{"title", "status"}).AddRow("Meeting", "completed"))
 	mock.ExpectQuery("FROM transcription_topics WHERE session_id").WithArgs(session).WillReturnRows(sqlmock.NewRows(nil))
 	mock.ExpectQuery("SELECT COALESCE.*canonical = TRUE.*ORDER BY s.start_offset_ms, s.id").WithArgs(session, nil, nil).WillReturnRows(sqlmock.NewRows([]string{"speaker", "text"}).AddRow("Anna", "Corrected transcript").AddRow("Anna", "Second line").AddRow("", "Unknown voice"))

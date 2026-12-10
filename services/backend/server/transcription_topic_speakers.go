@@ -89,7 +89,7 @@ func loadTopicSpeakerState(ctx context.Context, db *sql.DB, copyID uuid.UUID) (*
 // retryTopicSpeakers: POST /transcription/topics/:id/speakers separates the speakers of
 // a finished item's transcript again.
 func (a *App) retryTopicSpeakers(c *gin.Context) {
-	topic, ok := a.authorizeTopic(c)
+	topic, ok := a.authorizeTopic(c, accessEdit)
 	if !ok {
 		return
 	}

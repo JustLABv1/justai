@@ -80,8 +80,8 @@ func (a *App) editableChatTranscription(ctx context.Context, userID, organizatio
 			return uuid.Nil, fmt.Errorf("several transcriptions are attached; give sessionId")
 		}
 	}
-	if a.authorizeTranscriptionSession(ctx, sessionID, userID, organizationID) != nil {
-		return uuid.Nil, fmt.Errorf("only the owner of this transcription can change it; it was shared with you read-only")
+	if a.authorizeTranscriptionAccess(ctx, sessionID, userID, accessEdit) != nil {
+		return uuid.Nil, fmt.Errorf("you cannot change this transcription; it was shared with you read-only")
 	}
 	return sessionID, nil
 }

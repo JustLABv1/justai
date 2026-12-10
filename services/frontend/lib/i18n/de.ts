@@ -1752,8 +1752,8 @@ export const de = {
   "Separate speakers": "Sprecher trennen",
   "No speaker separation endpoint is configured.":
     "Kein Endpunkt für Sprechertrennung konfiguriert.",
-  "Label who is talking after capture ends. Turns on audio recording.":
-    "Kennzeichnet nach der Aufnahme, wer spricht. Aktiviert die Audioaufzeichnung.",
+  "Label who is talking. Agenda topics get their speakers shortly after each one ends, everything else after capture ends. Turns on audio recording.":
+    "Kennzeichnet, wer spricht. Themen der Tagesordnung bekommen ihre Sprecher kurz nach ihrem Ende, alles andere nach der Aufnahme. Aktiviert die Audioaufzeichnung.",
   "Polish grammar": "Grammatik korrigieren",
   "No chat endpoint is configured.": "Kein Chat-Endpunkt konfiguriert.",
   "Clean up wording when capture ends. The verbatim transcript stays available.":
@@ -1769,8 +1769,8 @@ export const de = {
   "No speaker separation": "Keine Sprechertrennung",
   "Optional speaker separation": "Optionale Sprechertrennung",
   "Speaker providers": "Anbieter für Sprechertrennung",
-  "Runs after capture ends. Audio recording is required and enabled automatically.":
-    "Wird nach der Aufnahme ausgeführt. Die erforderliche Audioaufzeichnung wird automatisch aktiviert.",
+  "Runs for each agenda topic shortly after it ends, otherwise after capture ends. Audio recording is required and enabled automatically.":
+    "Läuft für jedes Thema der Tagesordnung kurz nach seinem Ende, sonst nach der Aufnahme. Die erforderliche Audioaufzeichnung wird automatisch aktiviert.",
   "Keep verbatim transcript": "Wortgetreues Transkript beibehalten",
   "Optional grammar polish": "Optionale Grammatikkorrektur",
   "Writing providers": "Schreibanbieter",
@@ -1994,8 +1994,8 @@ export const de = {
     "Bei einem bearbeiteten Transkript werden die Sprecher nicht getrennt",
   "This transcript was changed by hand, so speaker separation no longer replaces its speakers.":
     "Dieses Transkript wurde von Hand geändert, deshalb ersetzt die Sprechertrennung seine Sprecher nicht mehr.",
-  "The speakers of this topic are separated together with the sitting once its recording ends. Until then, the whole topic is listed as one voice.":
-    "Die Sprecher dieses Themas werden zusammen mit der Sitzung getrennt, sobald deren Aufnahme endet. Bis dahin wird das ganze Thema als eine Stimme angezeigt.",
+  "The speakers of this topic are separated shortly after it ends. Until then, the whole topic is listed as one voice.":
+    "Die Sprecher dieses Themas werden kurz nach seinem Ende getrennt. Bis dahin wird das ganze Thema als eine Stimme angezeigt.",
   "The speaker separation was interrupted.":
     "Die Sprechertrennung wurde unterbrochen.",
   "The speaker separation of the sitting failed.":
@@ -6750,4 +6750,57 @@ export const de = {
     "Voraussichtlicher Beginn",
   "Transcript ready":
     "Transkript bereit",
+  "Can edit":
+    "Kann bearbeiten",
+  "Read everything, including topic transcripts":
+    "Alles lesen, auch die Themen-Transkripte",
+  "Also correct lines, speakers and agenda items":
+    "Zusätzlich Zeilen, Sprecher und Tagesordnungspunkte korrigieren",
+  "Remove access":
+    "Zugriff entfernen",
+  "Could not invite. Check the addresses.":
+    "Einladen fehlgeschlagen. Bitte die Adressen prüfen.",
+  "Email address, also outside the workspace":
+    "E-Mail-Adresse, auch außerhalb des Workspaces",
+  "Everyone in {value0}":
+    "Alle in {value0}",
+  "Only you and the people listed below":
+    "Nur du und die unten aufgeführten Personen",
+  "Every member can read and correct it":
+    "Alle Mitglieder können es lesen und korrigieren",
+  "Every member can read everything":
+    "Alle Mitglieder können alles lesen",
+  "Invited, no account yet":
+    "Eingeladen, noch kein Konto",
+  "Outside the workspace":
+    "Außerhalb des Workspaces",
+  "Could not change the role.":
+    "Die Rolle konnte nicht geändert werden.",
+  "Could not change the workspace access.":
+    "Der Workspace-Zugriff konnte nicht geändert werden.",
+  "Inviting…":
+    "Wird eingeladen…",
+  "Invited":
+    "Eingeladen",
+  "Invite":
+    "Einladen",
+  "Shared by {value0} · can edit":
+    "Geteilt von {value0} · kann bearbeiten",
+  "Shared by {value0} · read only":
+    "Geteilt von {value0} · nur lesen",
+  "Share with the workspace":
+    "Mit dem Workspace teilen",
+  "Everyone in the workspace can read it. You can change this and invite others under Share.":
+    "Alle im Workspace können es lesen. Unter „Teilen“ kannst du das ändern und weitere Personen einladen.",
+  "Only you, and the people you invite under Share.":
+    "Nur du und die Personen, die du unter „Teilen“ einlädst.",
+  "Shared by {value0}":
+    "Geteilt von {value0}",
+  "Before the recording started": "Vor Aufnahmebeginn",
+  "After the recording ended": "Nach Aufnahmeende",
+  "1 topic recorded": "1 Thema aufgezeichnet",
+  "{value0} topics recorded": "{value0} Themen aufgezeichnet",
+  "No agenda item was recognised in this transcript.":
+    "In diesem Transkript wurde kein Tagesordnungspunkt erkannt.",
+  "Other agenda items ({value0})": "Weitere Tagesordnungspunkte ({value0})",
 } as const

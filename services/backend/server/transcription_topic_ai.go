@@ -491,7 +491,7 @@ func (m *TranscriptionManager) decideBoundaryProposal(ctx context.Context, topic
 
 // decideTopicBoundary: POST /transcription/topics/:id/boundary {"decision": "accept"|"reject"}.
 func (a *App) decideTopicBoundary(c *gin.Context) {
-	topic, ok := a.authorizeTopic(c)
+	topic, ok := a.authorizeTopic(c, accessEdit)
 	if !ok {
 		return
 	}

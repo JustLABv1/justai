@@ -39,6 +39,8 @@ type transcriptionSessionRequest struct {
 	GrammarModel          string `json:"grammarModel"`
 	Language              string `json:"language"`
 	RecordAudio           bool   `json:"recordAudio"`
+	// Private keeps a new transcription from being shared with the workspace.
+	Private bool `json:"private"`
 }
 
 type transcriptionSourceRequest struct {
@@ -93,7 +95,7 @@ func (a *App) listTranscriptionSessions(c *gin.Context) {
 		       EXISTS (SELECT 1 FROM transcription_video_uploads video WHERE video.session_id = s.id),
 		       `+bundestagSessionColumn+`
 		FROM transcription_sessions s
-		WHERE s.user_id = $1 AND s.organization_id = $2 AND `+archiveFilter+`
+		WHERE s.id IN (SELECT id FROM transcription_listed($1, $2)) AND `+archiveFilter+`
 		ORDER BY s.updated_at DESC`, principal.UserID, organizationID)
 	if err != nil {
 		writeError(c, http.StatusInternalServerError, err)
@@ -224,6 +226,12 @@ func (a *App) createTranscriptionSession(c *gin.Context) {
 		writeError(c, http.StatusInternalServerError, err)
 		return
 	}
+	if request.Private {
+		if _, err := transaction.ExecContext(c, `UPDATE transcription_sessions SET workspace_access = 'none' WHERE id = $1`, item.ID); err != nil {
+			writeError(c, http.StatusInternalServerError, err)
+			return
+		}
+	}
 	if transcriptionEndpointID.Valid {
 		item.TranscriptionEndpoint = &transcriptionEndpointID.UUID
 	}
@@ -256,18 +264,21 @@ func (a *App) createTranscriptionSession(c *gin.Context) {
 
 func (a *App) getTranscriptionSession(c *gin.Context) {
 	principal, _ := middleware.GetPrincipal(c)
-	organizationID, _ := middleware.GetOrganizationID(c)
 	id, err := uuid.Parse(c.Param("id"))
 	if err != nil {
 		writeError(c, http.StatusBadRequest, fmt.Errorf("invalid session id"))
 		return
 	}
-	if err := a.authorizeTranscriptionSession(c, id, principal.UserID, organizationID); err != nil {
+	if err := a.authorizeTranscriptionAccess(c, id, principal.UserID, accessView); err != nil {
 		writeError(c, http.StatusNotFound, err)
 		return
 	}
 	snapshot, err := a.transcriptionSnapshot(c, id)
 	if err != nil {
+		writeError(c, http.StatusInternalServerError, err)
+		return
+	}
+	if err := a.addViewerAccess(c, snapshot, id, principal.UserID); err != nil {
 		writeError(c, http.StatusInternalServerError, err)
 		return
 	}
@@ -731,7 +742,6 @@ func (a *App) setJoinRequestStatus(c *gin.Context, status string) {
 
 func (a *App) renameTranscriptionSpeaker(c *gin.Context) {
 	principal, _ := middleware.GetPrincipal(c)
-	organizationID, _ := middleware.GetOrganizationID(c)
 	sessionID, err := uuid.Parse(c.Param("id"))
 	if err != nil {
 		writeError(c, http.StatusBadRequest, fmt.Errorf("invalid session id"))
@@ -742,7 +752,7 @@ func (a *App) renameTranscriptionSpeaker(c *gin.Context) {
 		writeError(c, http.StatusBadRequest, fmt.Errorf("invalid speaker id"))
 		return
 	}
-	if err := a.authorizeTranscriptionSession(c, sessionID, principal.UserID, organizationID); err != nil {
+	if err := a.authorizeTranscriptionAccess(c, sessionID, principal.UserID, accessEdit); err != nil {
 		writeError(c, http.StatusNotFound, err)
 		return
 	}
@@ -772,13 +782,12 @@ func (a *App) renameTranscriptionSpeaker(c *gin.Context) {
 
 func (a *App) mergeTranscriptionSpeakers(c *gin.Context) {
 	principal, _ := middleware.GetPrincipal(c)
-	organizationID, _ := middleware.GetOrganizationID(c)
 	sessionID, err := uuid.Parse(c.Param("id"))
 	if err != nil {
 		writeError(c, http.StatusBadRequest, fmt.Errorf("invalid session id"))
 		return
 	}
-	if err := a.authorizeTranscriptionSession(c, sessionID, principal.UserID, organizationID); err != nil {
+	if err := a.authorizeTranscriptionAccess(c, sessionID, principal.UserID, accessEdit); err != nil {
 		writeError(c, http.StatusNotFound, err)
 		return
 	}
@@ -1023,6 +1032,9 @@ func (a *App) runRoomTranscriptionSocket(ctx *gin.Context, connection realtimeCo
 	defer a.Live.unregister(info.SessionID, client)
 	if info.Kind == "transcription-viewer" || info.Kind == "transcription" {
 		snapshot, err := a.transcriptionSnapshot(ctx, info.SessionID)
+		if err == nil {
+			err = a.addViewerAccess(ctx, snapshot, info.SessionID, info.UserID)
+		}
 		if err != nil {
 			_ = a.Live.send(client, "error", ginData{"message": err.Error()})
 			return
@@ -1627,13 +1639,12 @@ func (a *App) transcriptionSnapshot(ctx context.Context, sessionID uuid.UUID) (g
 
 func (a *App) listTranscriptionRecordings(c *gin.Context) {
 	principal, _ := middleware.GetPrincipal(c)
-	organizationID, _ := middleware.GetOrganizationID(c)
 	sessionID, err := uuid.Parse(c.Param("id"))
 	if err != nil {
 		writeError(c, http.StatusBadRequest, fmt.Errorf("invalid session id"))
 		return
 	}
-	if err := a.authorizeTranscriptionSession(c, sessionID, principal.UserID, organizationID); err != nil {
+	if err := a.authorizeTranscriptionAccess(c, sessionID, principal.UserID, accessView); err != nil {
 		writeError(c, http.StatusNotFound, err)
 		return
 	}
@@ -1743,14 +1754,13 @@ func (a *App) deleteTranscriptionRecording(c *gin.Context) {
 
 func (a *App) streamTranscriptionRecording(c *gin.Context) {
 	principal, _ := middleware.GetPrincipal(c)
-	organizationID, _ := middleware.GetOrganizationID(c)
 	recordingID, err := uuid.Parse(c.Param("id"))
 	if err != nil {
 		writeError(c, http.StatusBadRequest, fmt.Errorf("invalid recording id"))
 		return
 	}
 	var sessionID uuid.UUID
-	if err := a.DB.QueryRowContext(c, `SELECT session_id FROM transcription_recordings WHERE id = $1`, recordingID).Scan(&sessionID); err != nil || a.authorizeTranscriptionSession(c, sessionID, principal.UserID, organizationID) != nil {
+	if err := a.DB.QueryRowContext(c, `SELECT session_id FROM transcription_recordings WHERE id = $1`, recordingID).Scan(&sessionID); err != nil || a.authorizeTranscriptionAccess(c, sessionID, principal.UserID, accessView) != nil {
 		writeError(c, http.StatusNotFound, fmt.Errorf("recording not found"))
 		return
 	}

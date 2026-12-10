@@ -116,13 +116,12 @@ func (m *TranscriptionManager) logTopicEvent(topicID uuid.UUID, actorID uuid.UUI
 // listTranscriptionEvents: GET /transcription/sessions/:id/events, oldest first.
 func (a *App) listTranscriptionEvents(c *gin.Context) {
 	principal, _ := middleware.GetPrincipal(c)
-	organizationID, _ := middleware.GetOrganizationID(c)
 	sessionID, err := uuid.Parse(c.Param("id"))
 	if err != nil {
 		writeError(c, http.StatusBadRequest, fmt.Errorf("invalid session id"))
 		return
 	}
-	if err := a.authorizeTranscriptionSession(c, sessionID, principal.UserID, organizationID); err != nil {
+	if err := a.authorizeTranscriptionAccess(c, sessionID, principal.UserID, accessView); err != nil {
 		writeError(c, http.StatusNotFound, err)
 		return
 	}

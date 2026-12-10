@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/url"
 	"os/exec"
 	"strings"
@@ -298,6 +299,13 @@ func (m *TranscriptionManager) runStreamSource(ctx context.Context, sessionID, s
 	var sourceOffset atomic.Int64
 	sourceOffset.Store(m.continueSourceOffset(ctx, sessionID, sourceID))
 	m.liveOffsets.Store(sourceID, &sourceOffset)
+	// The recording's audio begins here on the timeline; an agenda item's audio is cut
+	// from it by the item's offsets.
+	if recordingID != uuid.Nil {
+		if _, err := m.DB.ExecContext(ctx, `UPDATE transcription_recordings SET start_offset_ms = $2 WHERE id = $1`, recordingID, sourceOffset.Load()); err != nil {
+			slog.Warn("recording start offset could not be saved", "recordingId", recordingID, "error", err)
+		}
+	}
 	defer m.liveOffsets.Delete(sourceID)
 	m.purgeOffscope(ctx)
 	reconnectDeadline := time.Now().Add(time.Duration(reconnectGraceSeconds) * time.Second)

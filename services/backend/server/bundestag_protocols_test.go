@@ -218,8 +218,13 @@ func TestImportPlenaryProtocolIntegration(t *testing.T) {
 	if err != nil || created || again != sessionID {
 		t.Fatalf("second import = %v, %v, %v; want the first session", again, created, err)
 	}
-	if theirs, created, err := a.importPlenaryProtocol(ctx, other, orgID, p); err != nil || !created || theirs == sessionID {
+	theirs, created, err := a.importPlenaryProtocol(ctx, other, orgID, p)
+	if err != nil || !created || theirs == sessionID {
 		t.Fatalf("another user's import = %v, %v, %v", theirs, created, err)
+	}
+	// Kept private, so the owner's library below holds only their own import.
+	if _, err := db.ExecContext(ctx, `UPDATE transcription_sessions SET workspace_access = 'none' WHERE id = $1`, theirs); err != nil {
+		t.Fatal(err)
 	}
 	var sessions int
 	if err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM transcription_sessions WHERE user_id = $1`, owner).Scan(&sessions); err != nil || sessions != 1 {

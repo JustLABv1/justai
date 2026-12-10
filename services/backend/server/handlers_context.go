@@ -404,8 +404,7 @@ func (a *App) attachConversationTranscription(c *gin.Context) {
 	}
 	sessionID, err := uuid.Parse(c.Param("sessionId"))
 	principal, _ := middleware.GetPrincipal(c)
-	organizationID, _ := middleware.GetOrganizationID(c)
-	if err != nil || a.authorizeTranscriptionSession(c, sessionID, principal.UserID, organizationID) != nil {
+	if err != nil || a.authorizeTranscriptionAccess(c, sessionID, principal.UserID, accessView) != nil {
 		writeError(c, http.StatusForbidden, fmt.Errorf("transcription session is not available"))
 		return
 	}

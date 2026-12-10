@@ -126,7 +126,7 @@ const selectedContextBudget = 24000
 
 // transcriptReadable lets the owner of a transcript and the people it is shared with
 // use it as chat context.
-const transcriptReadable = `(ts.user_id = $4 OR EXISTS (SELECT 1 FROM transcription_readers tr WHERE tr.session_id = ts.id AND tr.user_id = $4))`
+const transcriptReadable = `transcription_access(ts.id, $4) IS NOT NULL`
 
 func (a *App) selectedTranscriptContext(ctx context.Context, conversationID, organizationID, userID uuid.UUID, ids []uuid.UUID) ([]models.Citation, error) {
 	var result []models.Citation
@@ -147,7 +147,7 @@ func (a *App) selectedTranscriptContext(ctx context.Context, conversationID, org
 			JOIN transcription_sessions ts ON ts.id = cts.session_id
 			WHERE cts.conversation_id = $1 AND ts.id = $2
 			AND c.organization_id = $3 AND c.user_id = $4
-			AND ts.organization_id = $3 AND `+transcriptReadable, conversationID, id, organizationID, userID).Scan(&title, &status, &startedAt, &endedAt, &content)
+			AND $3::uuid IS NOT NULL AND `+transcriptReadable, conversationID, id, organizationID, userID).Scan(&title, &status, &startedAt, &endedAt, &content)
 		if err != nil {
 			return nil, fmt.Errorf("selected transcript is unavailable: %w", err)
 		}

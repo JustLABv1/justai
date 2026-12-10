@@ -127,13 +127,12 @@ var transcriptionInsightLanguageLabels = map[string]string{
 
 func (a *App) updateTranscriptionSegmentsBatch(c *gin.Context) {
 	principal, _ := middleware.GetPrincipal(c)
-	organizationID, _ := middleware.GetOrganizationID(c)
 	sessionID, err := uuid.Parse(c.Param("id"))
 	if err != nil {
 		writeError(c, http.StatusBadRequest, fmt.Errorf("invalid session id"))
 		return
 	}
-	if err := a.authorizeTranscriptionSession(c, sessionID, principal.UserID, organizationID); err != nil {
+	if err := a.authorizeTranscriptionAccess(c, sessionID, principal.UserID, accessEdit); err != nil {
 		writeError(c, http.StatusNotFound, err)
 		return
 	}
@@ -198,7 +197,6 @@ func (a *App) updateTranscriptionSegmentsBatch(c *gin.Context) {
 
 func (a *App) updateTranscriptionSegment(c *gin.Context) {
 	principal, _ := middleware.GetPrincipal(c)
-	organizationID, _ := middleware.GetOrganizationID(c)
 	sessionID, err := uuid.Parse(c.Param("id"))
 	if err != nil {
 		writeError(c, http.StatusBadRequest, fmt.Errorf("invalid session id"))
@@ -209,7 +207,7 @@ func (a *App) updateTranscriptionSegment(c *gin.Context) {
 		writeError(c, http.StatusBadRequest, fmt.Errorf("invalid segment id"))
 		return
 	}
-	if err := a.authorizeTranscriptionSession(c, sessionID, principal.UserID, organizationID); err != nil {
+	if err := a.authorizeTranscriptionAccess(c, sessionID, principal.UserID, accessEdit); err != nil {
 		writeError(c, http.StatusNotFound, err)
 		return
 	}
@@ -289,13 +287,12 @@ func (a *App) updateTranscriptionSegment(c *gin.Context) {
 
 func (a *App) assignTranscriptionSegments(c *gin.Context) {
 	principal, _ := middleware.GetPrincipal(c)
-	organizationID, _ := middleware.GetOrganizationID(c)
 	sessionID, err := uuid.Parse(c.Param("id"))
 	if err != nil {
 		writeError(c, http.StatusBadRequest, fmt.Errorf("invalid session id"))
 		return
 	}
-	if err := a.authorizeTranscriptionSession(c, sessionID, principal.UserID, organizationID); err != nil {
+	if err := a.authorizeTranscriptionAccess(c, sessionID, principal.UserID, accessEdit); err != nil {
 		writeError(c, http.StatusNotFound, err)
 		return
 	}
@@ -336,13 +333,12 @@ func (a *App) assignTranscriptionSegments(c *gin.Context) {
 
 func (a *App) listTranscriptionAnnotations(c *gin.Context) {
 	principal, _ := middleware.GetPrincipal(c)
-	organizationID, _ := middleware.GetOrganizationID(c)
 	sessionID, err := uuid.Parse(c.Param("id"))
 	if err != nil {
 		writeError(c, http.StatusBadRequest, fmt.Errorf("invalid session id"))
 		return
 	}
-	if err := a.authorizeTranscriptionSession(c, sessionID, principal.UserID, organizationID); err != nil {
+	if err := a.authorizeTranscriptionAccess(c, sessionID, principal.UserID, accessView); err != nil {
 		writeError(c, http.StatusNotFound, err)
 		return
 	}
@@ -356,13 +352,12 @@ func (a *App) listTranscriptionAnnotations(c *gin.Context) {
 
 func (a *App) createTranscriptionAnnotation(c *gin.Context) {
 	principal, _ := middleware.GetPrincipal(c)
-	organizationID, _ := middleware.GetOrganizationID(c)
 	sessionID, err := uuid.Parse(c.Param("id"))
 	if err != nil {
 		writeError(c, http.StatusBadRequest, fmt.Errorf("invalid session id"))
 		return
 	}
-	if err := a.authorizeTranscriptionSession(c, sessionID, principal.UserID, organizationID); err != nil {
+	if err := a.authorizeTranscriptionAccess(c, sessionID, principal.UserID, accessEdit); err != nil {
 		writeError(c, http.StatusNotFound, err)
 		return
 	}
@@ -420,7 +415,6 @@ func (a *App) createTranscriptionAnnotation(c *gin.Context) {
 
 func (a *App) updateTranscriptionAnnotation(c *gin.Context) {
 	principal, _ := middleware.GetPrincipal(c)
-	organizationID, _ := middleware.GetOrganizationID(c)
 	sessionID, err := uuid.Parse(c.Param("id"))
 	if err != nil {
 		writeError(c, http.StatusBadRequest, fmt.Errorf("invalid session id"))
@@ -431,7 +425,7 @@ func (a *App) updateTranscriptionAnnotation(c *gin.Context) {
 		writeError(c, http.StatusBadRequest, fmt.Errorf("invalid annotation id"))
 		return
 	}
-	if err := a.authorizeTranscriptionSession(c, sessionID, principal.UserID, organizationID); err != nil {
+	if err := a.authorizeTranscriptionAccess(c, sessionID, principal.UserID, accessEdit); err != nil {
 		writeError(c, http.StatusNotFound, err)
 		return
 	}
@@ -476,7 +470,6 @@ func (a *App) updateTranscriptionAnnotation(c *gin.Context) {
 
 func (a *App) deleteTranscriptionAnnotation(c *gin.Context) {
 	principal, _ := middleware.GetPrincipal(c)
-	organizationID, _ := middleware.GetOrganizationID(c)
 	sessionID, err := uuid.Parse(c.Param("id"))
 	if err != nil {
 		writeError(c, http.StatusBadRequest, fmt.Errorf("invalid session id"))
@@ -487,7 +480,7 @@ func (a *App) deleteTranscriptionAnnotation(c *gin.Context) {
 		writeError(c, http.StatusBadRequest, fmt.Errorf("invalid annotation id"))
 		return
 	}
-	if err := a.authorizeTranscriptionSession(c, sessionID, principal.UserID, organizationID); err != nil {
+	if err := a.authorizeTranscriptionAccess(c, sessionID, principal.UserID, accessEdit); err != nil {
 		writeError(c, http.StatusNotFound, err)
 		return
 	}
@@ -818,13 +811,12 @@ func transcriptionExportIncludesInsights(c *gin.Context, format string) bool {
 
 func (a *App) generateTranscriptionInsights(c *gin.Context) {
 	principal, _ := middleware.GetPrincipal(c)
-	organizationID, _ := middleware.GetOrganizationID(c)
 	sessionID, err := uuid.Parse(c.Param("id"))
 	if err != nil {
 		writeError(c, http.StatusBadRequest, fmt.Errorf("invalid session id"))
 		return
 	}
-	if err := a.authorizeTranscriptionSession(c, sessionID, principal.UserID, organizationID); err != nil {
+	if err := a.authorizeTranscriptionAccess(c, sessionID, principal.UserID, accessEdit); err != nil {
 		writeError(c, http.StatusNotFound, err)
 		return
 	}
@@ -956,13 +948,12 @@ func (a *App) generateTranscriptionInsights(c *gin.Context) {
 
 func (a *App) getTranscriptionInsights(c *gin.Context) {
 	principal, _ := middleware.GetPrincipal(c)
-	organizationID, _ := middleware.GetOrganizationID(c)
 	sessionID, err := uuid.Parse(c.Param("id"))
 	if err != nil {
 		writeError(c, http.StatusBadRequest, fmt.Errorf("invalid session id"))
 		return
 	}
-	if err := a.authorizeTranscriptionSession(c, sessionID, principal.UserID, organizationID); err != nil {
+	if err := a.authorizeTranscriptionAccess(c, sessionID, principal.UserID, accessView); err != nil {
 		writeError(c, http.StatusNotFound, err)
 		return
 	}
@@ -1061,13 +1052,12 @@ func (a *App) runTranscriptionInsights(ctx context.Context, sessionID uuid.UUID,
 
 func (a *App) exportTranscription(c *gin.Context) {
 	principal, _ := middleware.GetPrincipal(c)
-	organizationID, _ := middleware.GetOrganizationID(c)
 	sessionID, err := uuid.Parse(c.Param("id"))
 	if err != nil {
 		writeError(c, http.StatusBadRequest, fmt.Errorf("invalid session id"))
 		return
 	}
-	if err := a.authorizeTranscriptionSession(c, sessionID, principal.UserID, organizationID); err != nil {
+	if err := a.authorizeTranscriptionAccess(c, sessionID, principal.UserID, accessView); err != nil {
 		writeError(c, http.StatusNotFound, err)
 		return
 	}

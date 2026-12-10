@@ -390,6 +390,8 @@ export function LiveTranscriptionView({
     [language, t]
   )
   const [recordAudio, setRecordAudio] = useState(false)
+  // New transcriptions are shared with the workspace unless this is turned off.
+  const [shareWithWorkspace, setShareWithWorkspace] = useState(true)
   const [selectedEndpoint, setSelectedEndpoint] = useState("")
   // Set once the user switches speaker separation themselves; no preset after that.
   const [speakerChoiceMade, setSpeakerChoiceMade] = useState(false)
@@ -1828,6 +1830,7 @@ export function LiveTranscriptionView({
         title,
         language,
         recordAudio: recordAudio || Boolean(selectedDiarizationEndpoint),
+        private: !shareWithWorkspace,
         transcriptionEndpointId: effectiveSelectedEndpoint,
         diarizationEndpointId: selectedDiarizationEndpoint || undefined,
         grammarEndpointId: effectiveGrammarEndpoint || undefined,
@@ -2547,38 +2550,45 @@ export function LiveTranscriptionView({
             </Link>
             <div className="flex flex-wrap items-center gap-2">
               <TranscriptionLogButton sessionId={snapshot.session.id} />
-              <TopicProtocolImportAction
-                key={snapshot.session.id}
-                onError={setError}
-                sessionId={snapshot.session.id}
-              />
-              <TranscriptionDeleteButton
-                ids={[snapshot.session.id]}
-                onDeleted={() => {
-                  setSnapshot(null)
-                  onSessionsChanged()
-                  router.push(backHref)
-                }}
-              />
-              <TranscriptionDoneButton
-                onChange={(doneAt) =>
-                  setSnapshot((current) =>
-                    current
-                      ? {
-                          ...current,
-                          session: { ...current.session, doneAt },
-                        }
-                      : current
-                  )
-                }
-                session={snapshot.session}
-              />
+              {snapshot.access !== "view" ? (
+                <TopicProtocolImportAction
+                  key={snapshot.session.id}
+                  onError={setError}
+                  sessionId={snapshot.session.id}
+                />
+              ) : null}
+              {(snapshot.access ?? "owner") === "owner" ? (
+                <>
+                  <TranscriptionDeleteButton
+                    ids={[snapshot.session.id]}
+                    onDeleted={() => {
+                      setSnapshot(null)
+                      onSessionsChanged()
+                      router.push(backHref)
+                    }}
+                  />
+                  <TranscriptionDoneButton
+                    onChange={(doneAt) =>
+                      setSnapshot((current) =>
+                        current
+                          ? {
+                              ...current,
+                              session: { ...current.session, doneAt },
+                            }
+                          : current
+                      )
+                    }
+                    session={snapshot.session}
+                  />
+                </>
+              ) : null}
             </div>
           </div>
           <TranscriptWorkspace
             key={snapshot.session.id}
             // "Ask AI" beside the transcript offers the same chat.
             hideAskAction
+            readOnly={snapshot.access === "view"}
             currentTimeMs={workspaceTimeMs}
             mediaKind={workspaceMediaKind}
             onCurrentTimeChange={setWorkspaceTimeMs}
@@ -2596,6 +2606,7 @@ export function LiveTranscriptionView({
             topicsPanel={
               sessionTopics.length > 0 ? (
                 <WorkspaceTopics
+                  canEdit={snapshot.access !== "view"}
                   onTopics={setTopics}
                   sessionId={snapshot.session.id}
                   topics={sessionTopics}
@@ -2615,6 +2626,7 @@ export function LiveTranscriptionView({
                   snapshot={snapshot}
                   onChange={(next) => setSnapshot(next)}
                   onError={setError}
+                  readOnly={(snapshot.access ?? "owner") !== "owner"}
                 />
               ) : undefined
             }
@@ -2641,7 +2653,9 @@ export function LiveTranscriptionView({
               ) : undefined
             }
             speakerSeparation={
-              snapshot.liveProcessing && snapshot.session.diarizationEndpointId
+              snapshot.liveProcessing &&
+              snapshot.session.diarizationEndpointId &&
+              (!snapshot.access || snapshot.access === "owner")
                 ? {
                     running:
                       rediarizing ||
@@ -2694,14 +2708,16 @@ export function LiveTranscriptionView({
         <>
           <LiveTranscriptionConversationView
             processingSettings={
-              <LiveProcessingSettings
-                key={snapshot.session.id}
-                snapshot={snapshot}
-                endpoints={endpoints}
-                diarizationEndpoints={diarizationEndpoints}
-                grammarEndpoints={grammarEndpoints}
-                onChange={(next) => setSnapshot(next)}
-              />
+              snapshot.access && snapshot.access !== "owner" ? null : (
+                <LiveProcessingSettings
+                  key={snapshot.session.id}
+                  snapshot={snapshot}
+                  endpoints={endpoints}
+                  diarizationEndpoints={diarizationEndpoints}
+                  grammarEndpoints={grammarEndpoints}
+                  onChange={(next) => setSnapshot(next)}
+                />
+              )
             }
             capturing={capturing}
             canStartCapture
@@ -2719,12 +2735,17 @@ export function LiveTranscriptionView({
                 ? setShareOpen(true)
                 : rotateJoinCode())
             }
-            onEditSchedule={setEditingSchedule}
+            onEditSchedule={
+              snapshot.access && snapshot.access !== "owner"
+                ? undefined
+                : setEditingSchedule
+            }
             topics={sessionTopics}
             topicsInline={topicsInline}
             topicsPanel={
               sessionTopicsVisible ? (
                 <LiveTranscriptionTopics
+                  canEdit={snapshot.access !== "view"}
                   inline={topicsInline}
                   capturing={snapshot.sources.some(
                     (source) =>
@@ -3152,7 +3173,7 @@ export function LiveTranscriptionView({
                           {diarizationEndpoints.length === 0
                             ? t("No speaker separation endpoint is configured.")
                             : t(
-                                "Label who is talking after capture ends. Turns on audio recording."
+                                "Label who is talking. Agenda topics get their speakers shortly after each one ends, everything else after capture ends. Turns on audio recording."
                               )}
                         </Frame.Description>
                       </Frame.Content>
@@ -3224,6 +3245,31 @@ export function LiveTranscriptionView({
                           aria-label={t("Record source audio")}
                           id="session-option-record"
                           onCheckedChange={setRecordAudio}
+                        />
+                      </Frame.Actions>
+                    </Frame.Row>
+
+                    <Frame.Row>
+                      <Frame.Content>
+                        <Frame.Title as="p">
+                          {t("Share with the workspace")}
+                        </Frame.Title>
+                        <Frame.Description>
+                          {shareWithWorkspace
+                            ? t(
+                                "Everyone in the workspace can read it. You can change this and invite others under Share."
+                              )
+                            : t(
+                                "Only you, and the people you invite under Share."
+                              )}
+                        </Frame.Description>
+                      </Frame.Content>
+                      <Frame.Actions>
+                        <Switch
+                          checked={shareWithWorkspace}
+                          aria-label={t("Share with the workspace")}
+                          id="session-option-share"
+                          onCheckedChange={setShareWithWorkspace}
                         />
                       </Frame.Actions>
                     </Frame.Row>
@@ -3324,7 +3370,7 @@ export function LiveTranscriptionView({
                           </Select>
                           <FieldDescription>
                             {t(
-                              "Runs after capture ends. Audio recording is required and enabled automatically."
+                              "Runs for each agenda topic shortly after it ends, otherwise after capture ends. Audio recording is required and enabled automatically."
                             )}
                           </FieldDescription>
                         </Field>
@@ -3945,16 +3991,20 @@ function WorkspaceTopics({
   topics,
   onTopics,
   topicsOnly,
+  canEdit,
 }: {
   sessionId: string
   topics: TranscriptionTopic[]
   onTopics: (topics: TranscriptionTopic[]) => void
   topicsOnly: boolean
+  canEdit: boolean
 }) {
   const tools = useTranscriptTopicTools()
   return (
     <LiveTranscriptionTopics
+      canEdit={canEdit}
       capturing={false}
+      ended
       currentOffsetMs={tools?.currentTimeMs}
       finishedNotice={null}
       onDismissNotice={() => undefined}

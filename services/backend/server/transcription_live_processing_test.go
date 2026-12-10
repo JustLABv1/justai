@@ -188,6 +188,7 @@ func TestLiveProcessingStopsBeforePolishOnSpeakerFailure(t *testing.T) {
 	mock.ExpectQuery("SELECT diarization_endpoint_id").WithArgs(id).WillReturnRows(sqlmock.NewRows([]string{"endpoint", "model", "language"}).AddRow(endpointID, "", "de"))
 	mock.ExpectExec("UPDATE transcription_live_processing SET stage").WithArgs(id, "diarization").WillReturnResult(sqlmock.NewResult(0, 1))
 	mock.ExpectQuery("SELECT provider_type, base_url").WithArgs(endpointID).WillReturnRows(sqlmock.NewRows([]string{"type", "url", "path", "version", "chat", "vision", "image", "embedding", "transcription", "diarization", "speech", "capabilities", "credential", "timeout", "tokens", "temperature"}).AddRow("pyannote", "http://localhost:1234", "", "", "", "", "", "", "", "", "", []byte(`{"diarization":true}`), nil, 60, 1000, 0))
+	mock.ExpectQuery("capture_scope = 'topics'").WithArgs(id).WillReturnRows(sqlmock.NewRows([]string{"exists"}).AddRow(false))
 	mock.ExpectQuery("SELECT id, session_id, source_id, mime_type").WithArgs(id).WillReturnRows(sqlmock.NewRows([]string{"id", "session_id", "source_id", "mime_type", "bytes", "expires_at", "completed_at"}))
 	app := &App{DB: db, Config: config.Config{AllowPrivate: true}}
 	manager := &TranscriptionManager{DB: db, app: app}

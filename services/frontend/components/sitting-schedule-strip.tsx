@@ -52,6 +52,7 @@ export function SittingScheduleStrip({
   capturing,
   paused,
   actions,
+  canEdit = true,
 }: {
   topics: TranscriptionTopic[]
   /** Only selected items are recorded; those are highlighted. */
@@ -62,6 +63,8 @@ export function SittingScheduleStrip({
   paused: boolean
   /** Buttons for the whole agenda (notifications, export, help). */
   actions?: ReactNode
+  /** The viewer may change the agenda (select, start and finish items). */
+  canEdit?: boolean
 }) {
   const { t, locale } = useTranslations()
   const [now, setNow] = useState(() => Date.now())
@@ -263,6 +266,7 @@ export function SittingScheduleStrip({
                     }}
                   >
                     <StripTopic
+                      canEdit={canEdit}
                       capturing={capturing}
                       expectedAt={
                         expectedLate && schedule.next?.topic.id === topic.id
@@ -395,6 +399,7 @@ function StripTopic({
   topicsOnly,
   capturing,
   paused,
+  canEdit,
   delayMs,
   format,
   expectedAt,
@@ -406,6 +411,7 @@ function StripTopic({
   topicsOnly: boolean
   capturing: boolean
   paused: boolean
+  canEdit: boolean
   delayMs: number | null
   format: (ms: number) => string
 }) {
@@ -558,7 +564,7 @@ function StripTopic({
           </p>
         ) : null}
         <div className="flex flex-col gap-1.5">
-          {planned ? (
+          {planned && canEdit ? (
             <Button
               disabled={busy}
               onClick={() => void setStarred(!topic.starred)}
@@ -590,7 +596,7 @@ function StripTopic({
               )}
             </Button>
           ) : null}
-          {planned && live ? (
+          {planned && live && canEdit ? (
             <Button
               disabled={busy}
               onClick={() => void startNow()}
@@ -602,7 +608,7 @@ function StripTopic({
               {t("Start now")}
             </Button>
           ) : null}
-          {state === "active" && recorded && live ? (
+          {state === "active" && recorded && live && canEdit ? (
             <Button
               disabled={busy}
               onClick={() => void finish()}

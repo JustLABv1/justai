@@ -28,7 +28,8 @@ func TestTranscriptionChatIntegration(t *testing.T) {
 		{`INSERT INTO organizations (id, name, slug) VALUES ($1, 'Lab', 'lab')`, []any{orgID}},
 		{`INSERT INTO organization_members (organization_id, user_id, role) VALUES ($1, $2, 'owner'), ($1, $3, 'member'), ($1, $4, 'member')`, []any{orgID, owner, reader, stranger}},
 		{`INSERT INTO transcription_sessions (id, user_id, organization_id, title, status) VALUES ($1, $2, $3, '113. Sitzung', 'waiting')`, []any{sessionID, owner, orgID}},
-		{`INSERT INTO transcription_readers (session_id, user_id, organization_id) VALUES ($1, $2, $3)`, []any{sessionID, reader, orgID}},
+		{`UPDATE transcription_sessions SET workspace_access = 'none' WHERE id = $1`, []any{sessionID}},
+		{`INSERT INTO transcription_members (session_id, email) VALUES ($1, 'r@example.org')`, []any{sessionID}},
 		{`INSERT INTO transcription_topics (session_id, topic_key, sort_order, kind, label, title, planned_start_at, starred) VALUES ($1, 'top1', 0, 'TOP', 'TOP I', 'Haushaltsgesetz 2027', '2026-11-27T11:35:00Z', TRUE)`, []any{sessionID}},
 	} {
 		if _, err := db.ExecContext(ctx, q.query, q.args...); err != nil {
@@ -101,7 +102,8 @@ func TestTranscriptionChatToolsIntegration(t *testing.T) {
 		{`INSERT INTO organizations (id, name, slug) VALUES ($1, 'Lab', 'lab')`, []any{orgID}},
 		{`INSERT INTO organization_members (organization_id, user_id, role) VALUES ($1, $2, 'owner'), ($1, $3, 'member')`, []any{orgID, owner, reader}},
 		{`INSERT INTO transcription_sessions (id, user_id, organization_id, title, status) VALUES ($1, $2, $3, '113. Sitzung', 'live')`, []any{sessionID, owner, orgID}},
-		{`INSERT INTO transcription_readers (session_id, user_id, organization_id) VALUES ($1, $2, $3)`, []any{sessionID, reader, orgID}},
+		{`UPDATE transcription_sessions SET workspace_access = 'none' WHERE id = $1`, []any{sessionID}},
+		{`INSERT INTO transcription_members (session_id, email) VALUES ($1, 'r@example.org')`, []any{sessionID}},
 		{`INSERT INTO conversations (id, user_id, organization_id) VALUES ($1, $3, $5), ($2, $4, $5)`, []any{ownerChat, readerChat, owner, reader, orgID}},
 		{`INSERT INTO conversation_transcription_sessions (conversation_id, session_id, added_by) VALUES ($1, $3, $4), ($2, $3, $5)`, []any{ownerChat, readerChat, sessionID, owner, reader}},
 		{`INSERT INTO transcription_topics (session_id, topic_key, sort_order, kind, label, title, starred) VALUES
@@ -133,7 +135,7 @@ func TestTranscriptionChatToolsIntegration(t *testing.T) {
 	}
 
 	// A reader asks: nothing changes.
-	if _, err := a.transcriptionEditTool(ctx, reader, orgID, readerChat, "update_transcription_topics", map[string]any{"select": []any{"EPL 11"}}); err == nil || !strings.Contains(err.Error(), "only the owner") {
+	if _, err := a.transcriptionEditTool(ctx, reader, orgID, readerChat, "update_transcription_topics", map[string]any{"select": []any{"EPL 11"}}); err == nil || !strings.Contains(err.Error(), "read-only") {
 		t.Fatalf("a reader changed the selection: %v", err)
 	}
 

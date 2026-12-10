@@ -146,7 +146,7 @@ func (a *App) getVideoTranscriptionUpload(c *gin.Context) {
 		writeError(c, http.StatusBadRequest, fmt.Errorf("invalid video upload id"))
 		return
 	}
-	upload, err := a.authorizedVideoUpload(c, uploadID)
+	upload, err := a.authorizedVideoUpload(c, uploadID, accessView)
 	if err != nil {
 		writeError(c, http.StatusNotFound, err)
 		return
@@ -181,7 +181,7 @@ func (a *App) uploadVideoTranscriptionPart(c *gin.Context) {
 		writeError(c, http.StatusBadRequest, fmt.Errorf("invalid video upload part number"))
 		return
 	}
-	record, err := a.authorizedVideoUpload(c, uploadID)
+	record, err := a.authorizedVideoUpload(c, uploadID, accessOwner)
 	if err != nil {
 		writeError(c, http.StatusNotFound, err)
 		return
@@ -261,7 +261,7 @@ func (a *App) getVideoTranscriptionPlayback(c *gin.Context) {
 		writeError(c, http.StatusBadRequest, fmt.Errorf("invalid video upload id"))
 		return
 	}
-	record, err := a.authorizedVideoUpload(c, uploadID)
+	record, err := a.authorizedVideoUpload(c, uploadID, accessView)
 	if err != nil {
 		writeError(c, http.StatusNotFound, err)
 		return
@@ -288,7 +288,7 @@ func (a *App) completeVideoTranscriptionUpload(c *gin.Context) {
 		writeError(c, http.StatusBadRequest, fmt.Errorf("invalid video upload id"))
 		return
 	}
-	upload, err := a.authorizedVideoUpload(c, uploadID)
+	upload, err := a.authorizedVideoUpload(c, uploadID, accessOwner)
 	if err != nil {
 		writeError(c, http.StatusNotFound, err)
 		return
@@ -374,7 +374,7 @@ func (a *App) retryVideoTranscription(c *gin.Context) {
 		writeError(c, http.StatusBadRequest, fmt.Errorf("invalid video upload id"))
 		return
 	}
-	if _, err := a.authorizedVideoUpload(c, uploadID); err != nil {
+	if _, err := a.authorizedVideoUpload(c, uploadID, accessOwner); err != nil {
 		writeError(c, http.StatusNotFound, err)
 		return
 	}
@@ -400,7 +400,7 @@ func (a *App) skipVideoTranscription(c *gin.Context) {
 		writeError(c, http.StatusBadRequest, fmt.Errorf("only speaker separation or grammar polish can be skipped"))
 		return
 	}
-	if _, err := a.authorizedVideoUpload(c, uploadID); err != nil {
+	if _, err := a.authorizedVideoUpload(c, uploadID, accessOwner); err != nil {
 		writeError(c, http.StatusNotFound, err)
 		return
 	}
@@ -425,7 +425,7 @@ func (a *App) cancelVideoTranscription(c *gin.Context) {
 		writeError(c, http.StatusBadRequest, fmt.Errorf("invalid video upload id"))
 		return
 	}
-	upload, err := a.authorizedVideoUpload(c, uploadID)
+	upload, err := a.authorizedVideoUpload(c, uploadID, accessOwner)
 	if err != nil {
 		writeError(c, http.StatusNotFound, err)
 		return
@@ -453,14 +453,13 @@ func (a *App) cancelVideoTranscription(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"upload": updated})
 }
 
-func (a *App) authorizedVideoUpload(c *gin.Context, id uuid.UUID) (videoUploadRecord, error) {
+func (a *App) authorizedVideoUpload(c *gin.Context, id uuid.UUID, need string) (videoUploadRecord, error) {
 	principal, _ := middleware.GetPrincipal(c)
-	organizationID, _ := middleware.GetOrganizationID(c)
 	record, err := loadVideoUploadRecord(c, a.DB, id)
 	if err != nil {
 		return videoUploadRecord{}, err
 	}
-	if err := a.authorizeTranscriptionSession(c, record.model.SessionID, principal.UserID, organizationID); err != nil {
+	if err := a.authorizeTranscriptionAccess(c, record.model.SessionID, principal.UserID, need); err != nil {
 		return videoUploadRecord{}, err
 	}
 	_ = attachVideoWorkerStatus(c, a.DB, &record.model, a.Config)

@@ -61,7 +61,7 @@ func (a *App) listLiveTranscriptionLibrary(c *gin.Context) {
  ` + librarySittingColumn + ` sitting_no
  FROM transcription_sessions s
  LEFT JOIN LATERAL (SELECT t.session_id, t.sort_order, t.label FROM transcription_topics t WHERE t.transcript_session_id=s.id LIMIT 1) topic ON TRUE LEFT JOIN transcription_live_processing p ON p.session_id=s.id
- WHERE s.user_id=$1 AND s.organization_id=$2 AND s.archived_at IS NULL
+ WHERE s.id IN (SELECT id FROM transcription_listed($1, $2)) AND s.archived_at IS NULL
  AND NOT EXISTS(SELECT 1 FROM transcription_video_uploads v WHERE v.session_id=s.id)
  AND ($3='' OR s.title ILIKE $3)) `
 	pattern := literalVideoLibraryPattern(query)
@@ -191,7 +191,8 @@ const liveLibraryItemSelect = `SELECT id,title,state,stage,language,
  COALESCE((SELECT string_agg(first.line,' ' ORDER BY first.start_offset_ms) FROM (SELECT COALESCE(NULLIF(seg.edited_text,''),NULLIF(seg.polished_text,''),seg.text) line,seg.start_offset_ms
    FROM transcription_segments seg WHERE seg.session_id=recordings.id AND seg.canonical ORDER BY seg.start_offset_ms LIMIT 8) first),''),
  (SELECT COUNT(DISTINCT COALESCE(sp.merged_into,sp.id)) FROM transcription_segments seg JOIN transcription_speakers sp ON sp.id=seg.speaker_id WHERE seg.session_id=recordings.id AND seg.canonical),
- parent_id, COALESCE((SELECT ps.title FROM transcription_sessions ps WHERE ps.id=recordings.parent_id),''), topic_label, sitting_no
+ parent_id, COALESCE((SELECT ps.title FROM transcription_sessions ps WHERE ps.id=recordings.parent_id),''), topic_label, sitting_no,
+ CASE WHEN recordings.user_id<>$1 THEN (SELECT COALESCE(NULLIF(u.display_name,''),u.email) FROM users u WHERE u.id=recordings.user_id) ELSE '' END
  FROM recordings
  LEFT JOIN LATERAL (SELECT s2.kind,s2.name,st.status stream_status,st.end_reason,st.outage_count FROM transcription_sources s2 LEFT JOIN transcription_stream_sources st ON st.source_id=s2.id WHERE s2.session_id=recordings.id ORDER BY s2.created_at LIMIT 1) src ON TRUE
  LEFT JOIN LATERAL (SELECT COALESCE(MAX(st.capture_scope),'all') scope FROM transcription_stream_sources st JOIN transcription_sources ss ON ss.id=st.source_id WHERE ss.session_id=recordings.id) st_scope ON TRUE`
@@ -203,7 +204,7 @@ func scanLiveLibraryItems(rows *sql.Rows) ([]videoTranscriptionLibraryItem, erro
 		var item videoTranscriptionLibraryItem
 		var summary, opening string
 		var parent uuid.NullUUID
-		if err := rows.Scan(&item.ID, &item.Title, &item.Status, &item.Stage, &item.Language, &item.DurationMs, &item.HasSummary, &item.CreatedAt, &item.UpdatedAt, &item.StartedAt, &item.DoneAt, &item.SourceKind, &item.SourceName, &item.StreamStatus, &item.StreamEndReason, &item.OutageCount, &item.ScheduledStartAt, &item.TopicsTotal, &item.TopicsDone, &summary, &opening, &item.SpeakerCount, &parent, &item.ParentTitle, &item.TopicLabel, &item.SittingNo); err != nil {
+		if err := rows.Scan(&item.ID, &item.Title, &item.Status, &item.Stage, &item.Language, &item.DurationMs, &item.HasSummary, &item.CreatedAt, &item.UpdatedAt, &item.StartedAt, &item.DoneAt, &item.SourceKind, &item.SourceName, &item.StreamStatus, &item.StreamEndReason, &item.OutageCount, &item.ScheduledStartAt, &item.TopicsTotal, &item.TopicsDone, &summary, &opening, &item.SpeakerCount, &parent, &item.ParentTitle, &item.TopicLabel, &item.SittingNo, &item.SharedBy); err != nil {
 			return nil, err
 		}
 		if parent.Valid {

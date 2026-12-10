@@ -26,7 +26,7 @@ func (a *App) transcriptionChatTool(ctx context.Context, userID, organizationID 
 		if err != nil {
 			return nil, fmt.Errorf("a valid sessionId is required")
 		}
-		if err := a.authorizeTranscriptionSession(ctx, id, userID, organizationID); err != nil {
+		if err := a.authorizeTranscriptionAccess(ctx, id, userID, accessView); err != nil {
 			return nil, err
 		}
 		var title, status string

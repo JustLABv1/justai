@@ -194,6 +194,11 @@ export type TranscriptWorkspaceProps = {
    * Inside it, useTranscriptTopicTools jumps the transcript to a moment.
    */
   topicsPanel?: ReactNode
+  /**
+   * Shared with the viewer to read only: the transcript, speakers and summaries can be
+   * read and exported, but nothing in it can be changed.
+   */
+  readOnly?: boolean
 }
 
 export type TranscriptTopicTools = {
@@ -551,6 +556,7 @@ export function TranscriptWorkspace({
   processingActive = false,
   speakerNotice,
   speakerSeparation,
+  readOnly = false,
   topicsPanel,
   onError,
   mediaKind = "video",
@@ -1408,6 +1414,7 @@ export function TranscriptWorkspace({
   const polishProcessing =
     polishGenerating || snapshot.session.polishStatus === "processing"
   const canPolishTranscript =
+    !readOnly &&
     snapshot.session.kind === "live" &&
     Boolean(snapshot.session.grammarEndpointId) &&
     snapshot.segments.length > 0
@@ -2524,6 +2531,7 @@ export function TranscriptWorkspace({
             </Button>
             <Button
               disabled={
+                readOnly ||
                 standardLoading ||
                 insightsProcessing ||
                 excludedSourceIds.length >= snapshot.segments.length
@@ -2672,26 +2680,28 @@ export function TranscriptWorkspace({
                       >
                         <Download />
                       </Button>
-                      <Button
-                        disabled={!snapshot.segments.length}
-                        onClick={() => {
-                          setEditorOpen((current) => !current)
-                          setTranscriptMode(
-                            editorOpen && !editedAvailable
-                              ? "verbatim"
-                              : "edited"
-                          )
-                        }}
-                        size="sm"
-                        variant={editorOpen ? "default" : "outline"}
-                      >
-                        {editorOpen ? (
-                          <Check data-icon="inline-start" />
-                        ) : (
-                          <Pencil data-icon="inline-start" />
-                        )}
-                        {editorOpen ? t("Done editing") : t("Edit")}
-                      </Button>
+                      {readOnly ? null : (
+                        <Button
+                          disabled={!snapshot.segments.length}
+                          onClick={() => {
+                            setEditorOpen((current) => !current)
+                            setTranscriptMode(
+                              editorOpen && !editedAvailable
+                                ? "verbatim"
+                                : "edited"
+                            )
+                          }}
+                          size="sm"
+                          variant={editorOpen ? "default" : "outline"}
+                        >
+                          {editorOpen ? (
+                            <Check data-icon="inline-start" />
+                          ) : (
+                            <Pencil data-icon="inline-start" />
+                          )}
+                          {editorOpen ? t("Done editing") : t("Edit")}
+                        </Button>
+                      )}
                       <Menu>
                         <Menu.Trigger
                           render={
@@ -3127,6 +3137,7 @@ export function TranscriptWorkspace({
                                         value0: speakerName(speaker),
                                       })}
                                       className="group/speaker-name h-auto max-w-full justify-start p-0 hover:bg-transparent"
+                                      disabled={readOnly}
                                       onClick={() => onRenameSpeaker(speaker)}
                                       size="sm"
                                       title={t("Rename speaker")}
@@ -3908,6 +3919,7 @@ export function TranscriptWorkspace({
                                       aria-label={t("Rename {value0}", {
                                         value0: name,
                                       })}
+                                      disabled={readOnly}
                                       onClick={() =>
                                         onRenameSpeaker(summary.speaker)
                                       }
@@ -4000,6 +4012,7 @@ export function TranscriptWorkspace({
                                     </div>
                                     <div className="flex flex-wrap items-center gap-2">
                                       <Button
+                                        disabled={readOnly}
                                         onClick={() =>
                                           void resolveSpeakerSuggestion(
                                             summary.speaker,
@@ -4012,6 +4025,7 @@ export function TranscriptWorkspace({
                                         {t("Accept")}
                                       </Button>
                                       <Button
+                                        disabled={readOnly}
                                         onClick={() =>
                                           void resolveSpeakerSuggestion(
                                             summary.speaker,
@@ -4363,7 +4377,9 @@ export function TranscriptWorkspace({
             </Button>
             {!workflowRunId && workflowChoices.length > 0 ? (
               <Button
-                disabled={!workflowId || workflowLoading || workflowRunning}
+                disabled={
+                  readOnly || !workflowId || workflowLoading || workflowRunning
+                }
                 onClick={() => void runInsightWorkflow()}
               >
                 {workflowRunning ? (
@@ -4443,6 +4459,7 @@ export function TranscriptWorkspace({
             </Button>
             <Button
               disabled={
+                readOnly ||
                 annotationSaving ||
                 (annotationKind === "comment" && !annotationNote.trim())
               }
@@ -4501,7 +4518,7 @@ export function TranscriptWorkspace({
               {t("Cancel")}
             </Button>
             <Button
-              disabled={identifyRunning}
+              disabled={readOnly || identifyRunning}
               onClick={() => void identifySpeakers()}
             >
               {identifyRunning ? (
@@ -4598,6 +4615,7 @@ export function TranscriptWorkspace({
               disabled={
                 mergeSaving ||
                 !mergeSourceId ||
+                readOnly ||
                 !mergeTargetId ||
                 mergeSourceId === mergeTargetId
               }

@@ -189,7 +189,7 @@ func (a *App) universalSearch(c *gin.Context) {
 			       COALESCE((SELECT left(seg.text, 280) FROM transcription_segments seg WHERE seg.session_id = s.id AND lower(seg.text) LIKE $1 ORDER BY seg.start_offset_ms LIMIT 1), s.title),
 			       s.updated_at
 			FROM transcription_sessions s
-			WHERE s.user_id = $3 AND s.organization_id = $2
+			WHERE s.id IN (SELECT id FROM transcription_listed($3, $2))
 			  AND (lower(s.title) LIKE $1 OR EXISTS (SELECT 1 FROM transcription_segments seg WHERE seg.session_id = s.id AND lower(seg.text) LIKE $1))
 			ORDER BY s.updated_at DESC
 			LIMIT $4`, pattern, organizationID, principal.UserID, perKind)

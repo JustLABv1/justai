@@ -26,7 +26,8 @@ func TestNotificationsReachOwnerAndReadersIntegration(t *testing.T) {
 		{`INSERT INTO notification_settings (user_id, locale) VALUES ($1, 'de')`, []any{reader}},
 		{`INSERT INTO transcription_sessions (id, user_id, organization_id, title, status, started_at) VALUES ($1, $2, $3, '112. Sitzung', 'live', now() - interval '3 hours'), ($4, $2, $3, 'Landwirtschaft · 112. Sitzung', 'completed', now())`, []any{sessionID, owner, orgID, copyID}},
 		{`INSERT INTO transcription_sources (id, session_id, name, kind) VALUES ($1, $2, 'Bundestag', 'stream')`, []any{sourceID, sessionID}},
-		{`INSERT INTO transcription_readers (session_id, user_id, organization_id) VALUES ($1, $2, $4), ($1, $3, $4)`, []any{sessionID, reader, muted, orgID}},
+		{`UPDATE transcription_sessions SET workspace_access = 'none' WHERE id = $1`, []any{sessionID}},
+		{`INSERT INTO transcription_members (session_id, email) VALUES ($1, 'reader@example.org'), ($1, 'muted@example.org')`, []any{sessionID}},
 		{`INSERT INTO transcription_notification_mutes (session_id, user_id) VALUES ($1, $2)`, []any{sessionID, muted}},
 		{`INSERT INTO transcription_topics (id, session_id, source_id, topic_key, title, status, started_offset_ms, ended_offset_ms, detected_by, transcript_session_id, summary_status, updated_at) VALUES
 			($1, $2, $3, 'epl10', 'Landwirtschaft', 'done', 1000, 9000, 'announcement', $4, 'completed', now() - interval '5 minutes')`, []any{topicID, sessionID, sourceID, copyID}},
