@@ -3068,7 +3068,6 @@ function VideoPipeline({
 
   const output = (
     <VideoProcessingOutput
-      key={failedStep?.key ?? activeStep?.key ?? upload.stage}
       step={
         failedStep?.key ??
         activeStep?.key ??

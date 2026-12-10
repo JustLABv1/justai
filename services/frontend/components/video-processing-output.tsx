@@ -1,7 +1,7 @@
 "use client"
 
 import { useTranslations } from "@/components/locale-provider"
-import { useEffect, useRef } from "react"
+import { useEffect, useRef, useState } from "react"
 import { Alert } from "@/components/panelui/alert"
 import { Frame } from "@/components/panelui/frame"
 import type {
@@ -39,26 +39,49 @@ export function VideoProcessingOutput({
     (item) => item.key === "transcription"
   )?.parallel
   const preview = parallel?.previewSegments ?? []
-  const blocks = (
-    step === "grammar"
-      ? segments
-          .filter((s) => s.polishedText?.trim())
-          .map((s) => ({ ...s, text: s.polishedText! }))
-      : preview.length > 0
-        ? preview
-        : segments
+  const speakerById = new Map(speakers.map((speaker) => [speaker.id, speaker]))
+  // One transcript for every step after upload: speakers and corrections are
+  // added to the rows already on screen instead of replacing them.
+  const usePreview =
+    step === "transcription" &&
+    preview.length > 0 &&
+    !segments.some((s) => s.text.trim())
+  const blocks: TranscriptBlock[] = (
+    usePreview
+      ? preview.map((block, index) => ({
+          key: `${block.startOffsetMs}:${block.endOffsetMs}:${index}`,
+          startOffsetMs: block.startOffsetMs,
+          text: block.text,
+        }))
+      : segments.map((segment) => {
+          const speaker = segment.speakerId
+            ? speakerById.get(segment.speakerId)
+            : undefined
+          return {
+            key: segment.id,
+            startOffsetMs: segment.startOffsetMs,
+            text: segment.text,
+            polished: segment.polishedText?.trim() || undefined,
+            speaker: speaker
+              ? {
+                  name: speaker.displayName || speaker.label,
+                  color: speaker.color,
+                }
+              : undefined,
+          }
+        })
   )
-    .filter((s) => s.text.trim())
-    .slice()
-    .sort((a, b) => (a.startOffsetMs ?? 0) - (b.startOffsetMs ?? 0))
-    .map((block, index) => ({
-      ...block,
-      key:
-        "id" in block
-          ? String(block.id)
-          : `${block.startOffsetMs}:${block.endOffsetMs}:${index}`,
-    }))
+    .filter((block) => block.text.trim())
+    .sort((a, b) => a.startOffsetMs - b.startOffsetMs)
     .slice(-200)
+  const polishedCount = blocks.filter((block) => block.polished).length
+  const showsTranscript = [
+    "transcription",
+    "diarization",
+    "speaker_names",
+    "grammar",
+    "finalization",
+  ].includes(step)
   const lastBlock = blocks.at(-1)
   useEffect(() => {
     following.current = true
@@ -85,11 +108,16 @@ export function VideoProcessingOutput({
           value0: parallel.completedSlices ?? 0,
           value1: parallel.sliceCount,
         })
-      : step === "diarization" && speakers.length
+      : (step === "diarization" || step === "speaker_names") && speakers.length
         ? t("{value0} speakers", { value0: speakers.length })
-        : (step === "transcription" || step === "grammar") && blocks.length
-          ? t("{value0} text blocks", { value0: blocks.length })
-          : null
+        : step === "grammar" && blocks.length
+          ? t("{value0} / {value1} text blocks polished", {
+              value0: polishedCount,
+              value1: blocks.length,
+            })
+          : blocks.length
+            ? t("{value0} text blocks", { value0: blocks.length })
+            : null
   const muted = "text-sm text-muted-foreground"
   return (
     <Frame aria-label={t("Current step output")}>
@@ -137,73 +165,33 @@ export function VideoProcessingOutput({
               </Frame.Description>
             </Frame.Content>
           </Frame.Row>
-        ) : step === "transcription" || step === "grammar" ? (
-          blocks.length ? (
-            <Frame.Row className="items-start">
-              <div
-                ref={viewport}
-                onScroll={() => {
-                  const el = viewport.current
-                  if (el)
-                    following.current =
-                      el.scrollHeight - el.scrollTop - el.clientHeight < 40
-                }}
-                tabIndex={0}
-                aria-label={heading}
-                className="flex max-h-72 min-w-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain rounded-md focus-visible:outline-2 focus-visible:outline-ring"
-              >
-                {blocks.map((block) => (
-                  <div
-                    key={block.key}
-                    className={`${styles.result} grid grid-cols-[3rem_minmax(0,1fr)] gap-2`}
-                  >
-                    <p className="pt-0.5 font-mono text-[11px] text-muted-foreground tabular-nums">
-                      {timestamp(block.startOffsetMs ?? 0)}
-                    </p>
-                    <p className="text-sm leading-6">{block.text}</p>
-                  </div>
-                ))}
-              </div>
-            </Frame.Row>
-          ) : (
-            <Frame.Row>
-              <Frame.Content>
-                <p className={muted}>
-                  {step === "grammar"
-                    ? t(
-                        "Corrected paragraphs will appear when they are available."
-                      )
-                    : t("Text blocks will appear here as they arrive.")}
-                </p>
-              </Frame.Content>
-            </Frame.Row>
-          )
-        ) : step === "diarization" ? (
-          speakers.length ? (
-            speakers.map((speaker) => (
-              <Frame.Row className={styles.result} key={speaker.id}>
-                <Frame.Content>
-                  <Frame.Title as="p">
-                    {speaker.displayName || speaker.label}
-                  </Frame.Title>
-                </Frame.Content>
-              </Frame.Row>
-            ))
-          ) : (
-            <Frame.Row>
-              <Frame.Content>
-                <p className={muted}>
-                  {error
-                    ? t(
-                        "No speaker assignments are available. Retry or continue without speaker separation."
-                      )
-                    : t(
-                        "Speaker assignments will appear when recognition finishes."
-                      )}
-                </p>
-              </Frame.Content>
-            </Frame.Row>
-          )
+        ) : showsTranscript && blocks.length ? (
+          <Frame.Row className="items-start">
+            <div
+              ref={viewport}
+              onScroll={() => {
+                const el = viewport.current
+                if (el)
+                  following.current =
+                    el.scrollHeight - el.scrollTop - el.clientHeight < 40
+              }}
+              tabIndex={0}
+              aria-label={heading}
+              className="flex max-h-80 min-w-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain rounded-md focus-visible:outline-2 focus-visible:outline-ring"
+            >
+              {blocks.map((block) => (
+                <TranscriptRow block={block} key={block.key} />
+              ))}
+            </div>
+          </Frame.Row>
+        ) : showsTranscript ? (
+          <Frame.Row>
+            <Frame.Content>
+              <p className={muted}>
+                {t("Text blocks will appear here as they arrive.")}
+              </p>
+            </Frame.Content>
+          </Frame.Row>
         ) : (
           <Frame.Row>
             <Frame.Content>
@@ -215,17 +203,79 @@ export function VideoProcessingOutput({
             </Frame.Content>
           </Frame.Row>
         )}
-        {(step === "transcription" || step === "grammar") &&
-        blocks.length > 0 ? (
+        {showsTranscript && blocks.length > 0 ? (
           <Frame.Row>
             <Frame.Content>
               <Frame.Description className="overflow-visible! text-clip! whitespace-normal!">
-                {t("Preview · text and speaker assignments may still change.")}
+                {step === "diarization" && !speakers.length
+                  ? error
+                    ? t(
+                        "No speaker assignments are available. Retry or continue without speaker separation."
+                      )
+                    : t(
+                        "Speaker assignments will appear when recognition finishes."
+                      )
+                  : t(
+                      "Preview · text and speaker assignments may still change."
+                    )}
               </Frame.Description>
             </Frame.Content>
           </Frame.Row>
         ) : null}
       </Frame.Panel>
     </Frame>
+  )
+}
+
+type TranscriptBlock = {
+  key: string
+  startOffsetMs: number
+  text: string
+  polished?: string
+  speaker?: { name: string; color: string }
+}
+
+/** A transcript line; its corrected wording fades in over the raw text when it arrives. */
+function TranscriptRow({ block }: { block: TranscriptBlock }) {
+  // Only lines corrected while on screen are highlighted, not ones that arrived corrected.
+  const [arrivedPolished] = useState(() => Boolean(block.polished))
+  const polished = Boolean(block.polished)
+  return (
+    <div
+      className={`${styles.result} grid grid-cols-[3rem_minmax(0,1fr)] gap-x-2 gap-y-0.5`}
+      data-polished={polished || undefined}
+    >
+      <p className="pt-0.5 font-mono text-[11px] text-muted-foreground tabular-nums">
+        {timestamp(block.startOffsetMs)}
+      </p>
+      <div className="min-w-0">
+        {block.speaker ? (
+          <p
+            className={`${styles.speaker} flex items-center gap-1.5 text-xs font-medium`}
+            style={{ color: block.speaker.color }}
+          >
+            <span
+              aria-hidden="true"
+              className="size-1.5 rounded-full bg-current"
+            />
+            {block.speaker.name}
+          </p>
+        ) : null}
+        <p
+          className={`${styles.text} text-sm leading-6`}
+          data-flash={polished && !arrivedPolished ? "" : undefined}
+        >
+          <span
+            aria-hidden={polished || undefined}
+            className={`${styles.raw} text-muted-foreground`}
+          >
+            {block.text}
+          </span>
+          {block.polished ? (
+            <span className={styles.polished}>{block.polished}</span>
+          ) : null}
+        </p>
+      </div>
+    </div>
   )
 }

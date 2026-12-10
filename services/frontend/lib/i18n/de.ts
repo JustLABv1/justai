@@ -6468,4 +6468,9 @@ export const de = {
   "Tools & integrations": "Tools & Integrationen",
   "Tools and repositories": "Tools und Repositorys",
   "{value0} · shared by the workspace": "{value0} · vom Workspace geteilt",
+  "Track {value0}": "Spur {value0}",
+  "Raw transcript": "Rohtext",
+  "Polished text": "Korrigierter Text",
+  Audio: "Audio",
+  "Transcribed text": "Transkribierter Text",
 } as const

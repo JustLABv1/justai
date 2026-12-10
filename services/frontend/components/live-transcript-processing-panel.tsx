@@ -2,13 +2,15 @@
 
 import { Spinner } from "@/components/panelui/spinner"
 import { useTranslations } from "@/components/locale-provider"
-import { useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { Check, CircleAlert, RefreshCw, SkipForward } from "lucide-react"
 import { Alert } from "@/components/panelui/alert"
 import { Badge } from "@/components/panelui/badge"
 import { Button } from "@/components/panelui/button"
 import { Frame } from "@/components/panelui/frame"
+import { ProcessingTimeline } from "@/components/processing-timeline"
 import { api } from "@/lib/api"
+import { liveTimeline } from "@/lib/processing-timeline"
 import { cn } from "@/lib/utils"
 import type { LiveTranscriptionSnapshot } from "./live-transcription-orbit"
 
@@ -32,7 +34,32 @@ export function LiveTranscriptProcessingPanel({
 
   const [busy, setBusy] = useState(false)
   const p = snapshot.liveProcessing
-  if (!p || !snapshot.session.startedAt || p.status === "completed") return null
+  // Stay a moment after the last step so the merge of raw and polished text is seen.
+  const [finishing, setFinishing] = useState(false)
+  const wasRunning = useRef(false)
+  const status = p?.status
+  useEffect(() => {
+    if (status && status !== "completed") {
+      wasRunning.current = true
+      return
+    }
+    if (status !== "completed" || !wasRunning.current) return
+    wasRunning.current = false
+    setFinishing(true)
+    const timer = window.setTimeout(() => setFinishing(false), 2600)
+    return () => window.clearTimeout(timer)
+  }, [status])
+  const timeline = useMemo(
+    () => (p ? liveTimeline(p, snapshot.segments) : null),
+    [p, snapshot.segments]
+  )
+  if (
+    !p ||
+    !timeline ||
+    !snapshot.session.startedAt ||
+    (p.status === "completed" && !finishing)
+  )
+    return null
   const act = async (action: "retry" | "skip") => {
     setBusy(true)
     try {
@@ -109,8 +136,22 @@ export function LiveTranscriptProcessingPanel({
           <h2 className="text-sm font-semibold">
             {t("Transcript post-processing")}
           </h2>
-          <Badge dot size="sm" variant={failed ? "destructive" : "info"}>
-            {failed ? t("Processing paused") : t("In progress")}
+          <Badge
+            dot
+            size="sm"
+            variant={
+              failed
+                ? "destructive"
+                : p.status === "completed"
+                  ? "success"
+                  : "info"
+            }
+          >
+            {failed
+              ? t("Processing paused")
+              : p.status === "completed"
+                ? t("Completed")
+                : t("In progress")}
           </Badge>
         </div>
         <p className="text-xs text-muted-foreground">
@@ -121,6 +162,8 @@ export function LiveTranscriptProcessingPanel({
               )}
         </p>
       </div>
+
+      <ProcessingTimeline model={timeline} />
 
       <Frame>
         <Frame.Panel aria-label={t("Transcript post-processing")} role="list">

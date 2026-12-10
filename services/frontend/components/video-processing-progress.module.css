@@ -32,8 +32,63 @@
   }
 }
 
+/* Raw and corrected wording share one cell, so a correction never moves the lines below it. */
+.text {
+  display: grid;
+  border-radius: 0.375rem;
+}
+
+.raw,
+.polished {
+  grid-area: 1 / 1;
+}
+
+.raw {
+  transition: opacity 600ms ease;
+}
+
+[data-polished] .raw {
+  opacity: 0;
+}
+
+.polished {
+  animation: polished-enter 600ms ease both;
+}
+
+.text[data-flash] {
+  animation: polish-flash 1600ms ease-out;
+}
+
+.speaker {
+  animation: result-enter 300ms ease-out both;
+}
+
+@keyframes polished-enter {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes polish-flash {
+  from {
+    background: color-mix(in oklab, var(--primary) 16%, transparent);
+  }
+  to {
+    background: transparent;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .result {
+  .result,
+  .polished,
+  .speaker,
+  .text[data-flash] {
     animation: none;
+  }
+  .raw {
+    transition: none;
   }
 }

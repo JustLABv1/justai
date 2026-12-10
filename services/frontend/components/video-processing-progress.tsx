@@ -6,17 +6,17 @@ import {
   useTranslatedConfig,
 } from "@/components/locale-provider"
 import { Check, CircleAlert, FileVideo, SkipForward, X } from "lucide-react"
-import type { ReactNode } from "react"
+import { useMemo, type ReactNode } from "react"
 import { Alert } from "@/components/panelui/alert"
 import { Badge } from "@/components/panelui/badge"
 import { Card } from "@/components/panelui/card"
-import { Frame } from "@/components/panelui/frame"
-import { Progress } from "@/components/ui/progress"
+import { ProcessingTimeline } from "@/components/processing-timeline"
 import type {
   TranscriptionSegment,
   TranscriptionVideoPipelineStep,
   TranscriptionVideoUpload,
 } from "@/lib/types"
+import { videoTimeline } from "@/lib/processing-timeline"
 import { videoStepProgress } from "@/lib/video-processing"
 import { cn } from "@/lib/utils"
 
@@ -171,6 +171,10 @@ export function VideoProcessingProgress({
     .slice(currentIndex + 1)
     .find((step) => step.status === "pending" && step.key !== "finalization")
   const measured = videoStepProgress(upload, currentStep, segments)
+  const timeline = useMemo(
+    () => videoTimeline(steps, upload, segments),
+    [steps, upload, segments]
+  )
   const running = !failed && !cancelled && !completed && !queued
   const phase =
     currentStep?.key === "transcription"
@@ -251,176 +255,215 @@ export function VideoProcessingProgress({
     return t("Pending")
   }
 
+  const finishedCount = visibleSteps.filter((step) =>
+    ["completed", "skipped"].includes(step.status)
+  ).length
+  const stepDetail = (step: TranscriptionVideoPipelineStep) => {
+    const isActive = currentStep?.key === step.key && !cancelled && !completed
+    if (isActive && !queued && step.status !== "failed" && measured.detail)
+      return localizeDetail(measured.detail, t)
+    if (step.status === "completed") return t("Completed")
+    return stepStateLabel(step)
+  }
+  const stepTime = (step: TranscriptionVideoPipelineStep) => {
+    const isActive = currentStep?.key === step.key && !cancelled && !completed
+    if (step.status === "completed")
+      return formatStepDuration(step.durationMs ?? 0, t)
+    return isActive && !queued && elapsed ? elapsed : ""
+  }
+
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-4">
-      <div className="flex min-w-0 flex-wrap items-center gap-3">
-        <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-muted text-primary">
-          <FileVideo aria-hidden="true" className="size-5" />
-        </span>
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-medium" title={upload.fileName}>
-            {upload.fileName}
-          </p>
-          <p className="text-xs text-muted-foreground">
-            {[formatSize(upload.expectedBytes), t("Video transcription")]
-              .filter(Boolean)
-              .join(" · ")}
-          </p>
+      <Card className="min-w-0 gap-0 overflow-hidden py-0">
+        <div className="flex min-w-0 flex-wrap items-center gap-3 px-5 py-4">
+          <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-muted text-primary">
+            <FileVideo aria-hidden="true" className="size-5" />
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-sm font-medium" title={upload.fileName}>
+              {upload.fileName}
+            </p>
+            <p className="text-xs text-muted-foreground">
+              {[formatSize(upload.expectedBytes), t("Video transcription")]
+                .filter(Boolean)
+                .join(" · ")}
+            </p>
+          </div>
+          <Badge dot variant={overall.tone}>
+            {overall.label}
+          </Badge>
         </div>
-        <Badge dot variant={overall.tone}>
-          {overall.label}
-        </Badge>
-      </div>
 
-      <div className="grid min-w-0 items-start gap-4 lg:grid-cols-[17rem_minmax(0,1fr)]">
-        <Frame>
-          <Frame.Header>
-            <Frame.Title>{t("Transcription progress")}</Frame.Title>
-          </Frame.Header>
-          <Frame.Panel aria-label={t("Transcription progress")} role="list">
-            {visibleSteps.map((step, stepIndex) => {
-              const complete = step.status === "completed"
-              const skipped = step.status === "skipped"
-              const active =
-                currentStep?.key === step.key && !cancelled && !completed
-              const error = step.status === "failed"
-              const stopped = step.status === "cancelled"
-              return (
-                <Frame.Row
-                  aria-current={active ? "step" : undefined}
-                  key={step.key}
-                  role="listitem"
-                >
-                  <Frame.Media
+        <div className="border-t border-border px-5 pt-3 pb-4">
+          <ProcessingTimeline
+            label={t("{value0} progress", { value0: current.label })}
+            model={timeline}
+          />
+        </div>
+
+        <div className="grid min-w-0 border-t border-border lg:grid-cols-[18rem_minmax(0,1fr)]">
+          <div className="flex min-w-0 flex-col gap-2 border-b border-border p-3 lg:border-r lg:border-b-0">
+            <div className="flex items-baseline justify-between gap-2 px-2 pt-1">
+              <h3 className="text-sm font-medium">{t("Steps")}</h3>
+              <span className="text-xs text-muted-foreground tabular-nums">
+                {t("{value0} of {value1} finished", {
+                  value0: finishedCount,
+                  value1: visibleSteps.length,
+                })}
+              </span>
+            </div>
+            <ul
+              aria-label={t("Transcription progress")}
+              className="flex flex-col gap-0.5"
+            >
+              {visibleSteps.map((step, stepIndex) => {
+                const complete = step.status === "completed"
+                const skipped = step.status === "skipped"
+                const active =
+                  currentStep?.key === step.key && !cancelled && !completed
+                const error = step.status === "failed"
+                const stopped = step.status === "cancelled"
+                const time = stepTime(step)
+                return (
+                  <li
+                    aria-current={active ? "step" : undefined}
                     className={cn(
-                      complete && "text-success",
-                      active && !error && "text-primary",
-                      error && "text-destructive"
+                      "grid grid-cols-[1.25rem_minmax(0,1fr)_auto] items-start gap-3 rounded-lg px-2 py-2 transition-colors",
+                      active && !error && "bg-primary/8",
+                      error && "bg-destructive/8"
                     )}
+                    key={step.key}
                   >
-                    {error ? (
-                      <CircleAlert aria-hidden="true" />
-                    ) : complete ? (
-                      <Check aria-hidden="true" />
-                    ) : skipped ? (
-                      <SkipForward aria-hidden="true" />
-                    ) : stopped ? (
-                      <X aria-hidden="true" />
-                    ) : active && !queued ? (
-                      <Spinner aria-hidden="true" className="size-4" />
-                    ) : (
-                      <span className="text-xs font-semibold tabular-nums">
-                        {stepIndex + 1}
-                      </span>
-                    )}
-                  </Frame.Media>
-                  <Frame.Content>
-                    <Frame.Title
-                      as="p"
+                    <span
                       className={cn(
-                        "overflow-visible! text-clip! whitespace-normal!",
-                        !active && !complete && "text-muted-foreground"
+                        "flex size-5 items-center justify-center text-muted-foreground [&_svg]:size-4",
+                        complete && "text-success",
+                        active && !error && "text-primary",
+                        error && "text-destructive"
                       )}
                     >
-                      {presentation[step.key]?.label ?? step.key}
-                    </Frame.Title>
-                    <Frame.Description className="overflow-visible! text-clip! whitespace-normal!">
-                      {stepStateLabel(step)}
-                    </Frame.Description>
-                  </Frame.Content>
-                </Frame.Row>
-              )
-            })}
-          </Frame.Panel>
-        </Frame>
+                      {error ? (
+                        <CircleAlert aria-hidden="true" />
+                      ) : complete ? (
+                        <Check aria-hidden="true" />
+                      ) : skipped ? (
+                        <SkipForward aria-hidden="true" />
+                      ) : stopped ? (
+                        <X aria-hidden="true" />
+                      ) : active && !queued ? (
+                        <Spinner aria-hidden="true" className="size-4" />
+                      ) : (
+                        <span className="text-xs font-semibold tabular-nums">
+                          {stepIndex + 1}
+                        </span>
+                      )}
+                    </span>
+                    <span className="min-w-0">
+                      <span
+                        className={cn(
+                          "block text-sm font-medium",
+                          !active && !complete && "text-muted-foreground"
+                        )}
+                      >
+                        {presentation[step.key]?.label ?? step.key}
+                      </span>
+                      <span className="block text-xs text-muted-foreground tabular-nums">
+                        {stepDetail(step)}
+                      </span>
+                    </span>
+                    <span
+                      className={cn(
+                        "pt-0.5 text-xs whitespace-nowrap text-muted-foreground tabular-nums",
+                        active && "font-medium text-primary"
+                      )}
+                    >
+                      {time}
+                    </span>
+                  </li>
+                )
+              })}
+            </ul>
+          </div>
 
-        <Card className="min-w-0">
-          <Card.Header>
-            <div className="flex flex-wrap items-center gap-2">
-              <Badge size="sm" variant="outline">
-                {failed
-                  ? t("Processing paused")
-                  : cancelled
-                    ? t("Cancelled")
-                    : completed
-                      ? t("Completed")
-                      : currentStep?.key === "finalization"
-                        ? t("Finishing up")
-                        : t("Step {value0} of {value1}", {
-                            value0: Math.max(0, index) + 1,
-                            value1: visibleSteps.length,
-                          })}
-              </Badge>
-            </div>
-            <Card.Title aria-atomic="true" aria-live="polite" role="status">
-              {title}
-            </Card.Title>
-            <Card.Description>{description}</Card.Description>
-          </Card.Header>
-          <Card.Content className="flex flex-col gap-4">
-            {running && measured.percent !== null ? (
-              <div className="flex flex-col gap-2">
-                <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 tabular-nums">
-                  <span
-                    aria-hidden="true"
-                    className="text-2xl font-semibold tracking-tight"
-                  >
-                    {measured.percent}%
-                  </span>
-                  <span className="text-xs text-muted-foreground">
-                    {localizeDetail(measured.detail, t)}
-                  </span>
-                </div>
-                <Progress
-                  aria-label={t("{value0} progress", {
-                    value0: current.label,
-                  })}
-                  value={measured.percent}
-                />
-                {elapsed ? (
-                  <p className="text-xs text-muted-foreground tabular-nums">
-                    {t("{value0} elapsed", { value0: elapsed })}
-                    {" · "}
-                    {elapsedMs !== undefined &&
-                    measured.percent >= 3 &&
-                    measured.percent < 100 &&
-                    elapsedMs >= 4000
-                      ? t("about {value0} left", {
-                          value0: formatRemaining(
-                            (elapsedMs * (100 - measured.percent)) /
-                              measured.percent,
-                            t
-                          ),
-                        })
-                      : t("Estimating the remaining time…")}
-                  </p>
-                ) : null}
+          <div className="flex min-w-0 flex-col gap-4 p-5">
+            <div className="flex flex-col gap-1.5">
+              <div>
+                <Badge size="sm" variant="outline">
+                  {failed
+                    ? t("Processing paused")
+                    : cancelled
+                      ? t("Cancelled")
+                      : completed
+                        ? t("Completed")
+                        : currentStep?.key === "finalization"
+                          ? t("Finishing up")
+                          : t("Step {value0} of {value1}", {
+                              value0: Math.max(0, index) + 1,
+                              value1: visibleSteps.length,
+                            })}
+                </Badge>
               </div>
+              <h3
+                aria-atomic="true"
+                aria-live="polite"
+                className="text-lg font-semibold tracking-tight"
+                role="status"
+              >
+                {title}
+              </h3>
+              <p className="text-sm text-muted-foreground">{description}</p>
+            </div>
+            {running && measured.percent !== null ? (
+              <p className="text-xs text-muted-foreground tabular-nums">
+                <span className="font-medium text-foreground">
+                  {measured.percent}%
+                </span>
+                {measured.detail
+                  ? ` · ${localizeDetail(measured.detail, t)}`
+                  : ""}
+                {elapsed
+                  ? ` · ${t("{value0} elapsed", { value0: elapsed })} · ${
+                      elapsedMs !== undefined &&
+                      measured.percent >= 3 &&
+                      measured.percent < 100 &&
+                      elapsedMs >= 4000
+                        ? t("about {value0} left", {
+                            value0: formatRemaining(
+                              (elapsedMs * (100 - measured.percent)) /
+                                measured.percent,
+                              t
+                            ),
+                          })
+                        : t("Estimating the remaining time…")
+                    }`
+                  : ""}
+              </p>
             ) : null}
             {children}
-          </Card.Content>
-          {actions || running ? (
-            <Card.Footer variant="panel">
-              <div className="flex w-full flex-wrap items-center justify-between gap-3">
-                {running ? (
-                  <p className="min-w-0 text-xs text-muted-foreground">
-                    {next
-                      ? t("Next: {value0}", {
-                          value0: presentation[next.key]?.title ?? next.key,
-                        })
-                      : currentStep?.key !== "finalization"
-                        ? t("Next: save your transcript for review")
-                        : t("Your transcript will open when it is ready.")}
-                  </p>
-                ) : (
-                  <span />
-                )}
-                {actions}
-              </div>
-            </Card.Footer>
-          ) : null}
-        </Card>
-      </div>
+          </div>
+        </div>
+
+        {actions || running ? (
+          <Card.Footer variant="panel">
+            <div className="flex w-full flex-wrap items-center justify-between gap-3">
+              {running ? (
+                <p className="min-w-0 text-xs text-muted-foreground">
+                  {next
+                    ? t("Next: {value0}", {
+                        value0: presentation[next.key]?.title ?? next.key,
+                      })
+                    : currentStep?.key !== "finalization"
+                      ? t("Next: save your transcript for review")
+                      : t("Your transcript will open when it is ready.")}
+                </p>
+              ) : (
+                <span />
+              )}
+              {actions}
+            </div>
+          </Card.Footer>
+        ) : null}
+      </Card>
 
       <Alert
         tone={failed || cancelled ? "warning" : completed ? "success" : "info"}
