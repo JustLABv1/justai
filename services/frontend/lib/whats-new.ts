@@ -28,6 +28,19 @@ export type WhatsNewEntry = {
 
 export const whatsNewEntries: WhatsNewEntry[] = [
   {
+    id: "2026-12-mattermost-messages",
+    publishedAt: "2026-12-10",
+    title: "Send Mattermost messages from the chat",
+    summary:
+      "Connect your Mattermost account and ask the chat to post a summary, an update or an answer to a channel, a person or a thread. You read and approve every message before it is sent.",
+    audience: "everyone",
+    action: {
+      label: "Connect Mattermost",
+      href: "/workspace-settings?tab=mattermost",
+    },
+    helpArticle: "user/mattermost",
+  },
+  {
     id: "2026-12-git-repositories",
     publishedAt: "2026-12-09",
     title: "Your Git repositories in the chat",

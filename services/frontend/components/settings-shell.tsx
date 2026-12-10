@@ -16,6 +16,7 @@ import {
 import { AdminView } from "@/components/admin-view"
 import { EndpointsView } from "@/components/endpoints-view"
 import { GitIntegrationView } from "@/components/git-integration-view"
+import { MattermostIntegrationView } from "@/components/mattermost-integration-view"
 import { MCPView } from "@/components/mcp-view"
 import { PrivacyView } from "@/components/privacy-view"
 import { SettingsView } from "@/components/settings-view"
@@ -133,15 +134,23 @@ export function SettingsShell({
       eyebrow: t("Connected tools"),
       title: t("Tools & integrations"),
       description: t(
-        "MCP servers and Git repositories that give the chat and assistants their tools."
+        "MCP servers, Git repositories and Mattermost that give the chat and assistants their tools."
       ),
     },
-    // Git is a section of the Tools & integrations page, not its own entry.
+    // Git and Mattermost are sections of the Tools & integrations page, not
+    // their own entries.
     git: {
       eyebrow: t("Connected tools"),
       title: t("Tools & integrations"),
       description: t(
-        "MCP servers and Git repositories that give the chat and assistants their tools."
+        "MCP servers, Git repositories and Mattermost that give the chat and assistants their tools."
+      ),
+    },
+    mattermost: {
+      eyebrow: t("Connected tools"),
+      title: t("Tools & integrations"),
+      description: t(
+        "MCP servers, Git repositories and Mattermost that give the chat and assistants their tools."
       ),
     },
     members: {
@@ -221,11 +230,14 @@ export function SettingsShell({
     knowledge: ["user/storage-and-templates"],
     mcp: ["owner/models-and-tools", "mcp"],
     git: ["user/git"],
+    mattermost: ["user/mattermost"],
     privacy: ["user/profile", "your-data"],
     admin: ["owner/defaults-and-limits"],
     lifecycle: ["owner/data-and-lifecycle"],
   }
   const [helpArticle, helpAnchor] = settingsHelp[activeTab]
+  // Git and Mattermost are tabs of the Tools & integrations section.
+  const integrationTab = activeTab === "git" || activeTab === "mattermost"
   const showHelp = managesWorkspace || helpArticle.startsWith("user/")
 
   return (
@@ -240,7 +252,7 @@ export function SettingsShell({
 
       <SettingsLayout
         groups={visibleGroups}
-        value={activeTab === "git" ? "mcp" : activeTab}
+        value={integrationTab ? "mcp" : activeTab}
         onValueChange={onTabChange}
         label={t("Workspace settings sections")}
         hiddenItems={(["admin", "knowledge"] as const).map((id) => ({
@@ -250,7 +262,7 @@ export function SettingsShell({
           icon: Settings2,
         }))}
       >
-        <div key={activeTab === "git" ? "mcp" : activeTab} className="min-w-0">
+        <div key={integrationTab ? "mcp" : activeTab} className="min-w-0">
           {activeTab === "workspace" ||
           activeTab === "members" ||
           activeTab === "lifecycle" ? (
@@ -282,11 +294,12 @@ export function SettingsShell({
               onRetryResource={onRetryResource}
             />
           ) : null}
-          {activeTab === "mcp" || activeTab === "git" ? (
+          {activeTab === "mcp" || integrationTab ? (
             <Tabs
               className="mb-5"
               onValueChange={(value) => {
-                if (value === "mcp" || value === "git") onTabChange(value)
+                if (value === "mcp" || value === "git" || value === "mattermost")
+                  onTabChange(value)
               }}
               value={activeTab}
               variant="underline"
@@ -294,6 +307,9 @@ export function SettingsShell({
               <Tabs.List aria-label={t("Tools & integrations")}>
                 <Tabs.Trigger value="mcp">{t("MCP servers")}</Tabs.Trigger>
                 <Tabs.Trigger value="git">{t("Git")}</Tabs.Trigger>
+                <Tabs.Trigger value="mattermost">
+                  {t("Mattermost")}
+                </Tabs.Trigger>
               </Tabs.List>
             </Tabs>
           ) : null}
@@ -311,6 +327,11 @@ export function SettingsShell({
           ) : null}
           {activeTab === "git" ? (
             <GitIntegrationView organizationId={activeOrganization?.id} />
+          ) : null}
+          {activeTab === "mattermost" ? (
+            <MattermostIntegrationView
+              organizationId={activeOrganization?.id}
+            />
           ) : null}
           {activeTab === "privacy" ? <PrivacyView /> : null}
           {activeTab === "admin" ? (

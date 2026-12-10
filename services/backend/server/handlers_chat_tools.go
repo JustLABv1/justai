@@ -81,7 +81,7 @@ func assistantBuiltInToolDiscovery() voiceToolDiscovery {
 }
 
 func isAssistantBuiltInToolName(name string) bool {
-	if isTemplateTool(name) || isAttachmentReadTool(name) || isReminderTool(name) || isTranscriptionEditTool(name) || isTopicCorrectionTool(name) || isBundestagChatTool(name) || isGitChatTool(name) {
+	if isTemplateTool(name) || isAttachmentReadTool(name) || isReminderTool(name) || isTranscriptionEditTool(name) || isTopicCorrectionTool(name) || isBundestagChatTool(name) || isGitChatTool(name) || isMattermostTool(name) {
 		return true
 	}
 	switch name {
@@ -129,6 +129,13 @@ func (a *App) executeBuiltInChatTool(ctx context.Context, userID, organizationID
 	}
 	if isGitChatTool(toolName) {
 		return a.gitChatTool(ctx, userID, organizationID, toolName, arguments)
+	}
+	if isMattermostSendTool(toolName) {
+		// Messages are sent only from an approved request (resumeMattermostApproval).
+		return nil, fmt.Errorf("%s posts to Mattermost and needs the user's approval in the chat", toolName)
+	}
+	if isMattermostTool(toolName) {
+		return a.mattermostChatTool(ctx, userID, organizationID, toolName, arguments)
 	}
 	if isTemplateTool(toolName) {
 		result, artifact, err := a.templateTool(ctx, userID, organizationID, toolName, arguments)

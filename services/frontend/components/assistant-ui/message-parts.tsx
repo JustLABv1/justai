@@ -314,6 +314,8 @@ const toolLabelsMessages: Record<string, string> = {
   git_commit_files: "Commit files",
   git_create_pull_request: "Open pull or merge request",
   git_link_issues: "Link issues",
+  mattermost_list_channels: "List Mattermost channels",
+  mattermost_send_message: "Send Mattermost message",
 }
 
 /**
@@ -362,6 +364,7 @@ function toolCategory(
   if (!serverName && toolName.startsWith("git_")) {
     return gitToolCategory(inputs, result)
   }
+  if (!serverName && toolName.startsWith("mattermost_")) return "mattermost"
   if (
     !serverName &&
     [
@@ -420,9 +423,18 @@ function toolMessage(
   inputs: Record<string, unknown> | undefined,
   t: (key: string, values?: Record<string, string | number>) => string
 ) {
-  if (toolName !== "correct_transcription_topic" || !inputs) return label
+  if (!inputs) return label
   const text = (key: string) =>
     typeof inputs[key] === "string" ? (inputs[key] as string).trim() : ""
+  if (toolName === "mattermost_send_message") {
+    const user = text("user")
+    const target =
+      text("channel") ||
+      (user && !user.startsWith("@") ? `@${user}` : user) ||
+      (text("replyTo") && t("reply in thread"))
+    return target ? `${label}: ${target}` : label
+  }
+  if (toolName !== "correct_transcription_topic") return label
   const topic = text("topic")
   const start = text("start")
   if (!topic || !start) return label

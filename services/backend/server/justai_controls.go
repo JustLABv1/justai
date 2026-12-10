@@ -52,7 +52,7 @@ func justAIPage(destination, tab string) (string, string, error) {
 		return "", "", fmt.Errorf("unknown JustAI destination")
 	}
 	if tab != "" {
-		valid := map[string]string{"agents": "agents workflows runs", "workspace_settings": "workspace endpoints mcp git members privacy lifecycle", "admin": "overview users workspaces endpoints mcp controls authentication announcements health analytics audit"}
+		valid := map[string]string{"agents": "agents workflows runs", "workspace_settings": "workspace endpoints mcp git mattermost members privacy lifecycle", "admin": "overview users workspaces endpoints mcp controls authentication announcements health analytics audit"}
 		allowed := false
 		for _, value := range strings.Fields(valid[destination]) {
 			if value == tab {
