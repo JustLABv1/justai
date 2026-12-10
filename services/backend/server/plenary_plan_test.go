@@ -69,3 +69,70 @@ func TestParseAgendaNumbers(t *testing.T) {
 		t.Errorf("XIV = %d", n)
 	}
 }
+
+// Plan of the week of 7 Dec 2026: labels that combine kinds ("TOP 7, ZP 3"), ranges
+// written with a soft hyphen ("ZP 5 ­ ZP 11") and time ranges with one ("11:20 ­ 12:30").
+func TestParseBundestagAblaufplanCombinedLabels(t *testing.T) {
+	text, err := os.ReadFile("testdata/bundestag_ablaufplan_combined.txt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	items, err := parseBundestagAblaufplan(string(text))
+	if err != nil {
+		t.Fatal(err)
+	}
+	sitting := plenaryItemsForSession(items, 115)
+	if len(sitting) != 21 {
+		t.Fatalf("sitting 115 has %d items, want 21", len(sitting))
+	}
+	byKey := map[string]planItem{}
+	for _, it := range sitting {
+		byKey[it.Key] = it
+	}
+	for key, want := range map[string]struct{ label, title string }{
+		"s115-top-7":  {"TOP 7, ZP 3", "Modernisierung des Städtebau- und Raumordnungsrechts"},
+		"s115-top-8":  {"TOP 8, ZP 4", "Bekämpfung von Rechtsextremismus"},
+		"s115-zp-5":   {"ZP 5 - ZP 11, ZP 31, 32", "Energiepolitik"},
+		"s115-top-28": {"TOP 28, ZP 12", "Überweisungen im vereinfachten Verfahren"},
+		"s115-zp-14":  {"ZP 14", "Aktuelle Stunde: Bürokratieabbau in Milliardenhöhe"},
+		"s115-top-12": {"TOP 12", "Bürokratierückbau im BMLEH, Agrarpolitik, Nutzhanf"},
+		"s115-top-20": {"TOP 20, ZP 18, ZP 19", "Gesetz gegen Wettbewerbsbeschränkungen"},
+		"s115-zp-22":  {"ZP 22, ZP 23", "Wärmeplanung, Europäisches Gas- und Wasserstoffpaket"},
+	} {
+		it, ok := byKey[key]
+		if !ok {
+			t.Errorf("%s missing (keys %v)", key, keysOf(byKey))
+			continue
+		}
+		if it.Label != want.label || it.Title != want.title {
+			t.Errorf("%s = %q / %q, want %q / %q", key, it.Label, it.Title, want.label, want.title)
+		}
+	}
+	if top := byKey["s115-top-28"]; top.Kind != "TOP" || len(top.Numbers) != 1 || top.Numbers[0] != 28 {
+		t.Errorf("the ZP number leaked into the TOP numbers: %+v", top)
+	}
+	energy := byKey["s115-zp-5"]
+	if energy.Kind != "ZP" || len(energy.Numbers) != 9 || energy.Numbers[6] != 11 || energy.Numbers[8] != 32 {
+		t.Errorf("range not expanded: %v", energy.Numbers)
+	}
+	berlin, _ := time.LoadLocation("Europe/Berlin")
+	if energy.StartAt.In(berlin).Format("15:04") != "11:20" {
+		t.Errorf("slot with a soft hyphen = %v", energy.StartAt)
+	}
+}
+
+func TestParseAgendaLabel(t *testing.T) {
+	refs := parseAgendaLabel("TOP 22, ZP 27 - ZP 30")
+	if len(refs) != 2 || refs[0].Kind != "TOP" || refs[0].Numbers[0] != 22 || refs[1].Kind != "ZP" || len(refs[1].Numbers) != 4 {
+		t.Errorf("refs = %+v", refs)
+	}
+	if refs := parseAgendaLabel("TOP II, III"); len(refs) != 1 || len(refs[0].Numbers) != 2 || refs[0].Numbers[1] != 3 {
+		t.Errorf("Roman refs = %+v", refs)
+	}
+	if got := planKeyLabel("TOP 7, ZP 3"); got != "TOP 7" {
+		t.Errorf("key label = %q", got)
+	}
+	if got := planKeyLabel("EPL 01, 02, 03"); got != "EPL 01, 02, 03" {
+		t.Errorf("key label = %q", got)
+	}
+}

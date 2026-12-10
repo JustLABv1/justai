@@ -13,8 +13,48 @@ type topicRef struct {
 	ID      uuid.UUID
 	Kind    string // EPL, TOP or ZP
 	Numbers []int
+	Label   string // "TOP 7, ZP 3": an item may hold numbers of several kinds
 	Title   string
 	Status  string // planned, active, done
+}
+
+// numbersOf returns the item's numbers of one kind, from its kind and its label.
+func (t topicRef) numbersOf(kind string) []int {
+	var out []int
+	if t.Kind == kind {
+		out = append(out, t.Numbers...)
+	}
+	for _, ref := range parseAgendaLabel(t.Label) {
+		if ref.Kind == kind {
+			out = append(out, ref.Numbers...)
+		}
+	}
+	return out
+}
+
+// Number words the recognizer may write instead of digits ("Tagesordnungspunkt sieben").
+const germanUnitWords = `ein|zwei|drei|vier|fünf|sechs|sieben|acht|neun`
+const germanTensWords = `zwanzig|dreißig|dreissig|vierzig|fünfzig|sechzig|siebzig|achtzig|neunzig`
+const topicNumberWord = `(?:(?:` + germanUnitWords + `)und(?:` + germanTensWords + `)|` + germanTensWords + `|dreizehn|vierzehn|fünfzehn|sechzehn|siebzehn|achtzehn|neunzehn|zehn|elf|zwölf|eins|zwei|drei|vier|fünf|sechs|sieben|acht|neun)`
+
+var germanNumberWords = map[string]int{
+	"eins": 1, "ein": 1, "zwei": 2, "drei": 3, "vier": 4, "fünf": 5, "sechs": 6, "sieben": 7, "acht": 8, "neun": 9,
+	"zehn": 10, "elf": 11, "zwölf": 12, "dreizehn": 13, "vierzehn": 14, "fünfzehn": 15, "sechzehn": 16,
+	"siebzehn": 17, "achtzehn": 18, "neunzehn": 19, "zwanzig": 20, "dreißig": 30, "dreissig": 30,
+	"vierzig": 40, "fünfzig": 50, "sechzig": 60, "siebzig": 70, "achtzig": 80, "neunzig": 90,
+}
+
+var compoundNumberWord = regexp.MustCompile(`^(` + germanUnitWords + `)und(` + germanTensWords + `)$`)
+
+func germanNumberWord(word string) (int, bool) {
+	if m := compoundNumberWord.FindStringSubmatch(word); m != nil {
+		return germanNumberWords[m[1]] + germanNumberWords[m[2]], true
+	}
+	if word == "ein" {
+		return 0, false // only inside a compound
+	}
+	n, ok := germanNumberWords[word]
+	return n, ok
 }
 
 // What may stand between an item keyword and its number. The recognizer sometimes ends
@@ -33,8 +73,8 @@ var (
 	topicVote = regexp.MustCompile(`^[[:punct:]\s]*abstimmung\b`)
 	topicEPL  = regexp.MustCompile(`\beinzelpl(?:an|ans|äne|änen)` + topicKeywordGap + `((?:\d{1,2}(?:\s*(?:,|und|bis)\s*)?)+)`)
 	// The chair reads Roman item numbers out as "Römisch 2", and the recognizer writes them that way.
-	topicTOP = regexp.MustCompile(`\b(?:tagesordnungspunkt(?:e|en)?|top)` + topicKeywordGap + `((?:römisch\s+)?(?:\d+|[ivx]+)\b(?:\s*[a-z]\b)?(?:\s*(?:,|und|bis)\s*(?:römisch\s+)?(?:\d+|[ivx]+)\b(?:\s*[a-z]\b)?)*)`)
-	topicZP  = regexp.MustCompile(`\bzusatzpunkt(?:e|en)?` + topicKeywordGap + `((?:\d+)\b(?:\s*[a-z]\b)?(?:\s*(?:,|und|bis)\s*\d+\b(?:\s*[a-z]\b)?)*)`)
+	topicTOP = regexp.MustCompile(`\b(?:tagesordnungspunkt(?:e|en)?|top)` + topicKeywordGap + `((?:römisch\s+)?(?:\d+|[ivx]+|` + topicNumberWord + `)\b(?:\s*[a-z]\b)?(?:\s*(?:,|und|bis)\s*(?:(?:dem|den|der)\s+)?(?:(?:tagesordnungspunkt(?:e|en)?|top)\s+)?(?:römisch\s+)?(?:\d+|[ivx]+|` + topicNumberWord + `)\b(?:\s*[a-z]\b)?)*)`)
+	topicZP  = regexp.MustCompile(`\bzusatzpunkt(?:e|en)?` + topicKeywordGap + `((?:\d+|` + topicNumberWord + `)\b(?:\s*[a-z]\b)?(?:\s*(?:,|und|bis)\s*(?:(?:dem|den|der)\s+)?(?:zusatzpunkt(?:e|en)?\s+)?(?:\d+|` + topicNumberWord + `)\b(?:\s*[a-z]\b)?)*)`)
 	// The chair closes the sitting ("Ich schließe die Sitzung"), says the agenda is done
 	// ("Wir sind nun am Ende unserer heutigen Tagesordnung") or calls the next sitting
 	// ("Ich berufe die nächste Sitzung ... ein"). Speech recognition often writes
@@ -61,15 +101,19 @@ func intersects(a, b []int) bool {
 	return false
 }
 
+var listNumberSplit = regexp.MustCompile(`[^0-9a-zäöüß]+`)
+
 // listNumbers reads "08 und 20", "2 a bis 2 c" or "II, III" into numbers.
 func listNumbers(raw string) []int {
 	var out []int
 	raw = strings.ReplaceAll(strings.ToLower(raw), "römisch", " ")
-	for _, part := range regexp.MustCompile(`[^0-9a-z]+`).Split(raw, -1) {
+	for _, part := range listNumberSplit.Split(raw, -1) {
 		if part == "" {
 			continue
 		}
 		if n, err := strconv.Atoi(part); err == nil {
+			out = append(out, n)
+		} else if n, ok := germanNumberWord(part); ok {
 			out = append(out, n)
 		} else if n, ok := romanToInt(strings.ToUpper(part)); ok {
 			out = append(out, n)
@@ -91,7 +135,17 @@ func titleTokens(title string) []string {
 
 // Providers may finalize the chair's introductory phrase before the item number.
 // Carry only an unfinished call, never a whole preceding speech.
-var unfinishedTopicCall = regexp.MustCompile(`(?i)\b(?:ich\s+rufe|wir\s+kommen|kommen\s+wir)(?:[[:punct:]\s]+(?:jetzt|nun|damit|dann|nunmehr|auf|zu|zum|zur|den|die|das|dem|einzelplan|einzelplänen|tagesordnungspunkt|zusatzpunkt))*[[:punct:]\s]*$`)
+// The live recognizer finalizes about two seconds at a time and may cut a keyword
+// ("Tagesordnungs" / "punkt sieben"), so the parts of a keyword count too.
+var unfinishedTopicCall = regexp.MustCompile(`(?i)\b(?:ich\s+rufe|wir\s+kommen|kommen\s+wir)(?:[[:punct:]\s]+(?:jetzt|nun|damit|dann|nunmehr|auf|zu|zum|zur|den|die|das|dem|der|einzelplan|einzelpläne|einzelplänen|tagesordnungspunkte?n?|tagesordnungs|tagesordnung|zusatzpunkte?n?|zusatz|top|römisch))*[[:punct:]\s]*$`)
+
+// splitKeyword rejoins a keyword the recognizer cut in two ("tagesordnungs punkt").
+var splitKeyword = regexp.MustCompile(`\b(tagesordnungs|zusatz)[\s-]+(punkt)`)
+
+// callText lower-cases a candidate and rejoins cut keywords.
+func callText(text string) string {
+	return splitKeyword.ReplaceAllString(strings.ToLower(text), "${1}${2}")
+}
 
 type topicCallBuffer struct {
 	text  string
@@ -122,7 +176,7 @@ func namedNumbers(re *regexp.Regexp, text string) []int {
 // opensTopicCall reports a line holding the chair's call of an item (not a vote), so a
 // boundary found on the following line can start where the call began.
 func opensTopicCall(text string) bool {
-	lower := strings.ToLower(text)
+	lower := callText(text)
 	if unfinishedTopicCall.MatchString(lower) {
 		return true // "... Wir kommen" with the rest on the next line
 	}
@@ -134,7 +188,7 @@ func opensTopicCall(text string) bool {
 // It returns the index into topics, or -1. Items already done are never matched again,
 // which keeps a repeated mention (for example after a recess) from reopening them.
 func detectTopicAnnouncement(text string, topics []topicRef) int {
-	lower := strings.ToLower(text)
+	lower := callText(text)
 	calls := topicTrigger.FindAllStringIndex(lower, -1)
 	if len(calls) == 0 {
 		return -1
@@ -152,10 +206,7 @@ func detectTopicAnnouncement(text string, topics []topicRef) int {
 		if t.Status == "done" {
 			continue
 		}
-		switch {
-		case t.Kind == "EPL" && intersects(epl, t.Numbers),
-			t.Kind == "TOP" && intersects(top, t.Numbers),
-			t.Kind == "ZP" && intersects(zp, t.Numbers):
+		if intersects(epl, t.numbersOf("EPL")) || intersects(top, t.numbersOf("TOP")) || intersects(zp, t.numbersOf("ZP")) {
 			return i
 		}
 	}
