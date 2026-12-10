@@ -45,8 +45,8 @@ spec:
       {{- end }}
       containers:
         - name: meeting-bot
-          image: "{{ .Values.meetingBot.image.repository }}:{{ $imageTag }}"
-          imagePullPolicy: {{ .Values.meetingBot.image.pullPolicy }}
+          image: "{{ .Values.meetingBot.image.repository | default .Values.image.repository }}:{{ $imageTag }}"
+          imagePullPolicy: {{ .Values.meetingBot.image.pullPolicy | default .Values.image.pullPolicy }}
           args: ["serve"]
           {{- with .Values.meetingBot.securityContext }}
           securityContext:

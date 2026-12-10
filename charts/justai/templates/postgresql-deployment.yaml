@@ -60,7 +60,7 @@ spec:
                   name: {{ $passwordName | quote }}
                   key: {{ $passwordKey | quote }}
             - name: PGDATA
-              value: {{ printf "%s/pgdata" .Values.postgresql.mountPath | quote }}
+              value: {{ printf "%s/pgdata" (.Values.postgresql.mountPath | default "/var/lib/postgresql/data") | quote }}
             {{- with .Values.postgresql.env }}
             {{- toYaml . | nindent 12 }}
             {{- end }}
@@ -92,7 +92,7 @@ spec:
           {{- end }}
           volumeMounts:
             - name: data
-              mountPath: {{ .Values.postgresql.mountPath }}
+              mountPath: {{ (.Values.postgresql.mountPath | default "/var/lib/postgresql/data") }}
       volumes:
         - name: data
           {{- if .Values.postgresql.persistence.enabled }}

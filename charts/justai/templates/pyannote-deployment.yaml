@@ -7,15 +7,15 @@
 {{- $proxyHTTPValue := .Values.secrets.data.pyannoteHttpProxy | default "" -}}
 {{- $proxyHTTPSValue := .Values.secrets.data.pyannoteHttpsProxy | default "" -}}
 {{- $proxyNoProxyValue := .Values.secrets.data.pyannoteNoProxy | default "" -}}
-{{- $hfTokenRefName := .Values.secrets.refs.pyannoteHfToken.name | default "" -}}
-{{- $serviceTokenRefName := .Values.secrets.refs.pyannoteServiceToken.name | default "" -}}
-{{- $proxyHTTPRefName := .Values.secrets.refs.pyannoteHttpProxy.name | default "" -}}
-{{- $proxyHTTPSRefName := .Values.secrets.refs.pyannoteHttpsProxy.name | default "" -}}
-{{- $proxyNoProxyRefName := .Values.secrets.refs.pyannoteNoProxy.name | default "" -}}
+{{- $hfTokenRefName := include "justai.secretRefOverride" (dict "root" . "ref" "pyannoteHfToken") -}}
+{{- $serviceTokenRefName := include "justai.secretRefOverride" (dict "root" . "ref" "pyannoteServiceToken") -}}
+{{- $proxyHTTPRefName := include "justai.secretRefOverride" (dict "root" . "ref" "pyannoteHttpProxy") -}}
+{{- $proxyHTTPSRefName := include "justai.secretRefOverride" (dict "root" . "ref" "pyannoteHttpsProxy") -}}
+{{- $proxyNoProxyRefName := include "justai.secretRefOverride" (dict "root" . "ref" "pyannoteNoProxy") -}}
 {{- $s3AccessKeyValue := .Values.secrets.data.s3AccessKey | default "" -}}
 {{- $s3SecretKeyValue := .Values.secrets.data.s3SecretKey | default "" -}}
-{{- $s3AccessKeyRefName := .Values.secrets.refs.s3AccessKey.name | default "" -}}
-{{- $s3SecretKeyRefName := .Values.secrets.refs.s3SecretKey.name | default "" -}}
+{{- $s3AccessKeyRefName := include "justai.secretRefOverride" (dict "root" . "ref" "s3AccessKey") -}}
+{{- $s3SecretKeyRefName := include "justai.secretRefOverride" (dict "root" . "ref" "s3SecretKey") -}}
 {{- $maxSourceBytes := int64 .Values.pyannote.maxSourceBytes -}}
 {{- range $key := list "segmentationBatchSize" "embeddingBatchSize" }}
 {{- $value := get $.Values.pyannote $key | toString -}}
@@ -149,8 +149,8 @@ spec:
       {{- if $trustedCAEnabled }}
       initContainers:
         - name: trusted-ca-bundle
-          image: "{{ .Values.pyannote.image.repository }}:{{ $imageTag }}"
-          imagePullPolicy: {{ .Values.pyannote.image.pullPolicy }}
+          image: "{{ .Values.pyannote.image.repository | default .Values.image.repository }}:{{ $imageTag }}"
+          imagePullPolicy: {{ .Values.pyannote.image.pullPolicy | default .Values.image.pullPolicy }}
           command: ["/opt/venv/bin/python", "-c"]
           args:
             - >-
@@ -172,8 +172,8 @@ spec:
       initContainers:
       {{- end }}
         - name: fetch-pyannote-models
-          image: "{{ .Values.pyannote.image.repository }}:{{ $imageTag }}"
-          imagePullPolicy: {{ .Values.pyannote.image.pullPolicy }}
+          image: "{{ .Values.pyannote.image.repository | default .Values.image.repository }}:{{ $imageTag }}"
+          imagePullPolicy: {{ .Values.pyannote.image.pullPolicy | default .Values.image.pullPolicy }}
           {{- with .Values.pyannote.securityContext }}
           securityContext:
             {{- toYaml . | nindent 12 }}
@@ -226,8 +226,8 @@ spec:
       {{- end }}
       containers:
         - name: pyannote
-          image: "{{ .Values.pyannote.image.repository }}:{{ $imageTag }}"
-          imagePullPolicy: {{ .Values.pyannote.image.pullPolicy }}
+          image: "{{ .Values.pyannote.image.repository | default .Values.image.repository }}:{{ $imageTag }}"
+          imagePullPolicy: {{ .Values.pyannote.image.pullPolicy | default .Values.image.pullPolicy }}
           {{- with .Values.pyannote.securityContext }}
           securityContext:
             {{- toYaml . | nindent 12 }}
