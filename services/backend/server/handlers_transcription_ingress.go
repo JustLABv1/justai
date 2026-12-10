@@ -118,6 +118,10 @@ func (a *App) createTranscriptionStreamSource(c *gin.Context) {
 		}
 		for _, it := range sittingItems {
 			if wanted[it.Key] {
+				if topicSlotOver(it, now) {
+					writeError(c, http.StatusBadRequest, fmt.Errorf("a selected topic is already over"))
+					return
+				}
 				selectedItems = append(selectedItems, it)
 			}
 		}
@@ -209,6 +213,10 @@ func (a *App) createTranscriptionStreamSource(c *gin.Context) {
 		writeError(c, http.StatusInternalServerError, err)
 		return
 	}
+	a.Live.logEventBy(sessionID, principal.UserID, eventCaptureScheduled, ginData{
+		"source": name, "startAt": scheduledStartAt, "endAt": scheduledEndAt, "startMode": watch.StartMode,
+		"planKey": watch.PlanKey, "scope": captureScope, "topics": planItemsEventData(selectedItems),
+	})
 	if scheduledStartAt == nil {
 		a.activateTranscriptionIngressSession(sessionID)
 		a.Live.startStreamSource(sessionID, source.ID)

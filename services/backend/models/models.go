@@ -888,6 +888,9 @@ type TranscriptionTopic struct {
 	// OriginalStartAt is the first planned start when the published plan moved the item.
 	OriginalStartAt *time.Time `json:"originalStartAt,omitempty"`
 	PlanChangedAt   *time.Time `json:"planChangedAt,omitempty"`
+	// CalledAt is when the chair called the item up (wall clock), unset when it was
+	// found only afterwards.
+	CalledAt        *time.Time `json:"calledAt,omitempty"`
 	Status          string     `json:"status"` // planned, active or done
 	StartedOffsetMs *int64     `json:"startedOffsetMs,omitempty"`
 	EndedOffsetMs   *int64     `json:"endedOffsetMs,omitempty"`

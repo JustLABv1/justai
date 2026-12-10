@@ -239,6 +239,7 @@ const problemKinds = new Set([
   "stream_unreachable",
   "watch_missed",
   "topic_missed",
+  "topic_unrecognised",
   "plan_missing",
   "stream_outage",
   "transcription_failed",

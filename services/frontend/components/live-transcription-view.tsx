@@ -3,6 +3,7 @@ import { ToastFeedback } from "@/components/toast-feedback"
 import { usePathname, useRouter } from "next/navigation"
 import { TranscriptionDeleteButton } from "@/components/transcription-delete-button"
 import { TopicProtocolImportAction } from "@/components/bundestag-protocol-import"
+import { TranscriptionLogButton } from "@/components/transcription-log"
 import { TranscriptionDoneButton } from "@/components/transcription-done-button"
 
 import { Spinner } from "@/components/panelui/spinner"
@@ -39,6 +40,7 @@ import {
   StreamScheduleEditDialog,
   StreamSourcePicker,
   StreamWhenFields,
+  chooseSitting,
   describeBundestagChannels,
   describeStreamSchedule,
   initialStreamSchedule,
@@ -48,6 +50,7 @@ import {
   type StreamSchedule,
 } from "@/components/livestream-setup"
 import { TopicSpeakerNotice } from "@/components/topic-speaker-notice"
+import { relayChoices, type RelaySource } from "@/lib/bundestag-sources"
 import { LiveTranscriptProcessingPanel } from "@/components/live-transcript-processing-panel"
 import { ConfirmActionDialog } from "@/components/confirm-action-dialog"
 import type { LiveTranscriptionSnapshot } from "@/components/live-transcription-orbit"
@@ -69,6 +72,7 @@ import {
 } from "@/components/panelui/dialog"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/panelui/button"
+import { ScrollArea } from "@/components/panelui/scroll-area"
 import { Field, FieldDescription, FieldLabel } from "@/components/panelui/field"
 import { Frame } from "@/components/panelui/frame"
 import { Input } from "@/components/panelui/input"
@@ -400,6 +404,12 @@ export function LiveTranscriptionView({
   const [externalSourceType, setExternalSourceType] =
     useState<ExternalSourceType>("stream")
   const [createStep, setCreateStep] = useState(0)
+  // A sitting (and topics) chosen elsewhere, e.g. in the Bundestag calendar; applied
+  // once the Bundestag stream's plan is loaded.
+  const [sittingPrefill, setSittingPrefill] = useState<{
+    sitting: number
+    topicKeys: string[]
+  } | null>(null)
   const [streamDialogOpen, setStreamDialogOpen] = useState(false)
   // Empty means "use the suggestion" (relay source or the checked stream's name).
   const [streamName, setStreamName] = useState("")
@@ -1032,6 +1042,12 @@ export function LiveTranscriptionView({
               }
             : current
         )
+        return
+      }
+      if (event.type === "transcription.topic.removed") {
+        // The published plan no longer lists this item (renumbered or misread before).
+        const topicId = String(data.topicId ?? "")
+        setTopics((current) => current.filter((item) => item.id !== topicId))
         return
       }
       if (event.type === "transcription.topic") {
@@ -1751,7 +1767,22 @@ export function LiveTranscriptionView({
     let cancelled = false
     queueMicrotask(() => {
       if (cancelled) return
+      // Read before the request is handled: handling it drops the query.
+      const params = new URLSearchParams(window.location.search)
+      const sitting = Number(params.get("sitting") ?? 0)
       openCreateWizard()
+      if (Number.isInteger(sitting) && sitting > 0) {
+        setCaptureMode("external")
+        setExternalSourceType("stream")
+        setCreateStep(1)
+        setSittingPrefill({
+          sitting,
+          topicKeys: (params.get("topics") ?? "")
+            .split(",")
+            .filter(Boolean)
+            .slice(0, 50),
+        })
+      } else setSittingPrefill(null)
       onCreateSessionRequestHandled?.()
     })
     return () => {
@@ -2296,6 +2327,51 @@ export function LiveTranscriptionView({
     }
   }
 
+  useEffect(() => {
+    if (!sittingPrefill) return
+    const plan = checkedStreamReady ? (streamCheck?.plan ?? []) : []
+    const key = `bundestag-sitzung-${sittingPrefill.sitting}`
+    if (!plan.some((session) => session.key === key)) return
+    const { topicKeys } = sittingPrefill
+    queueMicrotask(() => {
+      setStreamSchedule((current) => {
+        const next = chooseSitting(current, key, plan)
+        return topicKeys.length
+          ? { ...next, captureScope: "topics", topicKeys }
+          : next
+      })
+      setSittingPrefill(null)
+      // Sitting and topics are set: go straight to "When & what" to confirm them.
+      setCreateStep(2)
+    })
+  }, [sittingPrefill, checkedStreamReady, streamCheck])
+
+  // A sitting chosen elsewhere is recorded from the Bundestag relay: pick it, so the
+  // stream is checked and its plan loaded without another click.
+  const prefillSitting = sittingPrefill?.sitting ?? 0
+  useEffect(() => {
+    if (!prefillSitting) return
+    let cancelled = false
+    void api
+      .get<{ enabled: boolean; sources: RelaySource[] }>(
+        "/api/v1/transcription/stream-relay/sources"
+      )
+      .then((result) => {
+        if (cancelled || !result.enabled) return
+        const choice = relayChoices(result.sources).find(
+          (candidate) => candidate.kind === "bundestag"
+        )
+        if (!choice) return
+        setStreamURL(choice.source.url)
+        setStreamRelayName(t("Bundestag"))
+      })
+      // Without a relay the user picks the source as usual.
+      .catch(() => undefined)
+    return () => {
+      cancelled = true
+    }
+  }, [prefillSitting, t])
+
   const selectedWizardSource: SessionSourceChoice =
     captureMode === "external" ? externalSourceType : captureMode
   const selectedWizardSourceLabel =
@@ -2324,6 +2400,10 @@ export function LiveTranscriptionView({
         (source) => source.kind === "stream" && /bundestag/i.test(source.name)
       )
     )
+  // While a sitting runs, its agenda is the schedule strip in the main area.
+  const topicsInline =
+    snapshot?.session.status === "live" &&
+    sessionTopics.some((topic) => topic.plannedStartAt)
   const wizardStepIds: WizardStepId[] =
     selectedWizardSource === "stream"
       ? ["source", "setup", "when", "options"]
@@ -2420,7 +2500,10 @@ export function LiveTranscriptionView({
     Boolean(workspaceSpeaker)
 
   return (
-    <div className="flex min-h-0 w-full min-w-0 flex-1 flex-col gap-4 overflow-x-hidden overflow-y-auto p-4 sm:p-6">
+    <ScrollArea
+      className="w-full min-w-0 flex-1"
+      contentClassName="flex min-h-full w-full min-w-0 flex-col gap-4 p-4 sm:p-6"
+    >
       {error && !dialogOpen ? (
         <ToastFeedback message={error} type="destructive" />
       ) : null}
@@ -2463,6 +2546,7 @@ export function LiveTranscriptionView({
               {backLabel}
             </Link>
             <div className="flex flex-wrap items-center gap-2">
+              <TranscriptionLogButton sessionId={snapshot.session.id} />
               <TopicProtocolImportAction
                 key={snapshot.session.id}
                 onError={setError}
@@ -2637,12 +2721,20 @@ export function LiveTranscriptionView({
             }
             onEditSchedule={setEditingSchedule}
             topics={sessionTopics}
+            topicsInline={topicsInline}
             topicsPanel={
               sessionTopicsVisible ? (
                 <LiveTranscriptionTopics
+                  inline={topicsInline}
                   capturing={snapshot.sources.some(
                     (source) =>
                       source.kind === "stream" && source.status === "connected"
+                  )}
+                  paused={snapshot.sources.some(
+                    (source) =>
+                      source.kind === "stream" &&
+                      source.captureScope === "topics" &&
+                      source.transportStatus === "scheduled"
                   )}
                   topicsOnly={snapshot.sources.some(
                     (source) => source.captureScope === "topics"
@@ -3778,7 +3870,7 @@ export function LiveTranscriptionView({
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </div>
+    </ScrollArea>
   )
 }
 

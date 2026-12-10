@@ -250,6 +250,7 @@ func (a *App) createTranscriptionSession(c *gin.Context) {
 	item.PolishStatus = polishStatus
 	item.Kind = "live"
 	item.JoinCode = code
+	a.Live.logEventBy(item.ID, principal.UserID, eventSessionCreated, ginData{"origin": "manual"})
 	c.JSON(http.StatusCreated, gin.H{"session": item, "joinCode": code})
 }
 

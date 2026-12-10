@@ -7,6 +7,7 @@ import { ToastFeedback } from "@/components/toast-feedback"
 
 import { Spinner } from "@/components/panelui/spinner"
 import { Frame } from "@/components/panelui/frame"
+import { ScrollArea } from "@/components/panelui/scroll-area"
 import { useTranslations } from "@/components/locale-provider"
 import {
   VideoCaptionSettings,
@@ -1262,7 +1263,10 @@ export function VideoTranscriptionView({
       : t("Cancel transcription")
 
   return (
-    <div className="flex min-h-0 w-full min-w-0 flex-1 flex-col gap-4 overflow-x-hidden overflow-y-auto p-4 sm:p-6">
+    <ScrollArea
+      className="w-full min-w-0 flex-1"
+      contentClassName="flex min-h-full w-full min-w-0 flex-col gap-4 p-4 sm:p-6"
+    >
       {error && <ToastFeedback message={error} type={"destructive"} />}
 
       {!sessionId && !snapshot && !createOpen ? (
@@ -1551,137 +1555,142 @@ export function VideoTranscriptionView({
                     />
                   </div>
                 </CardHeader>
-                <CardContent className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-3 sm:px-4">
-                  {filteredTranscript.length > 0 ? (
-                    <div className="flex flex-col gap-1">
-                      {filteredTranscript.map((message) => {
-                        const active = message.id === activeMessageId
-                        const speaker = speakerById.get(message.speakerKey)
-                        return (
-                          <div
-                            className={cn(
-                              "grid w-full grid-cols-[4.5rem_minmax(0,1fr)] gap-3 rounded-lg px-2.5 py-3 text-left transition-colors focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none",
-                              active
-                                ? "bg-primary/10 ring-1 ring-primary/30"
-                                : "hover:bg-muted/50"
-                            )}
-                            key={message.id}
-                            onClick={(event) => {
-                              if (
-                                event.target instanceof Element &&
-                                event.target.closest("button")
-                              ) {
-                                return
-                              }
-                              seekToMessage(message.startOffsetMs)
-                            }}
-                            role="group"
-                          >
-                            <button
-                              aria-current={active ? "true" : undefined}
-                              aria-label={t("Jump to {value0}", {
-                                value0: formatVideoTimestamp(
-                                  message.startOffsetMs
-                                ),
-                              })}
+                <CardContent className="flex min-h-0 flex-1 flex-col p-0">
+                  <ScrollArea
+                    className="min-h-0 flex-1"
+                    contentClassName="px-3 py-3 sm:px-4"
+                  >
+                    {filteredTranscript.length > 0 ? (
+                      <div className="flex flex-col gap-1">
+                        {filteredTranscript.map((message) => {
+                          const active = message.id === activeMessageId
+                          const speaker = speakerById.get(message.speakerKey)
+                          return (
+                            <div
                               className={cn(
-                                "flex h-fit items-start gap-1 rounded-sm pt-0.5 text-left font-mono text-[11px] tabular-nums focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none",
+                                "grid w-full grid-cols-[4.5rem_minmax(0,1fr)] gap-3 rounded-lg px-2.5 py-3 text-left transition-colors focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none",
                                 active
-                                  ? "text-primary"
-                                  : "text-muted-foreground"
+                                  ? "bg-primary/10 ring-1 ring-primary/30"
+                                  : "hover:bg-muted/50"
                               )}
-                              onClick={() =>
+                              key={message.id}
+                              onClick={(event) => {
+                                if (
+                                  event.target instanceof Element &&
+                                  event.target.closest("button")
+                                ) {
+                                  return
+                                }
                                 seekToMessage(message.startOffsetMs)
-                              }
-                              type="button"
+                              }}
+                              role="group"
                             >
-                              {active ? (
-                                <Play
-                                  aria-hidden="true"
-                                  className="mt-0.5 size-3 fill-current"
-                                />
-                              ) : null}
-                              {formatVideoTimestamp(message.startOffsetMs)}
-                            </button>
-                            <span className="min-w-0">
-                              {speaker ? (
-                                <Button
-                                  aria-label={t("Rename {value0}", {
-                                    value0:
-                                      speaker.displayName || speaker.label,
-                                  })}
-                                  className="group/speaker-name mb-1 h-auto max-w-full justify-start p-0 hover:bg-transparent"
-                                  onClick={() => openSpeakerRename(speaker)}
-                                  size="sm"
-                                  title={t("Rename speaker")}
-                                  variant="ghost"
-                                >
-                                  <Badge
-                                    className="max-w-full truncate"
-                                    variant="outline"
-                                  >
-                                    {speaker.displayName || speaker.label}
-                                  </Badge>
-                                  <Pencil
+                              <button
+                                aria-current={active ? "true" : undefined}
+                                aria-label={t("Jump to {value0}", {
+                                  value0: formatVideoTimestamp(
+                                    message.startOffsetMs
+                                  ),
+                                })}
+                                className={cn(
+                                  "flex h-fit items-start gap-1 rounded-sm pt-0.5 text-left font-mono text-[11px] tabular-nums focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none",
+                                  active
+                                    ? "text-primary"
+                                    : "text-muted-foreground"
+                                )}
+                                onClick={() =>
+                                  seekToMessage(message.startOffsetMs)
+                                }
+                                type="button"
+                              >
+                                {active ? (
+                                  <Play
                                     aria-hidden="true"
-                                    className="text-muted-foreground transition-colors group-hover/speaker-name:text-foreground group-focus-visible/speaker-name:text-foreground"
-                                    data-icon="inline-end"
+                                    className="mt-0.5 size-3 fill-current"
                                   />
-                                </Button>
-                              ) : null}
-                              <span className="block min-w-0 text-sm leading-6 text-foreground">
-                                {message.text}
+                                ) : null}
+                                {formatVideoTimestamp(message.startOffsetMs)}
+                              </button>
+                              <span className="min-w-0">
+                                {speaker ? (
+                                  <Button
+                                    aria-label={t("Rename {value0}", {
+                                      value0:
+                                        speaker.displayName || speaker.label,
+                                    })}
+                                    className="group/speaker-name mb-1 h-auto max-w-full justify-start p-0 hover:bg-transparent"
+                                    onClick={() => openSpeakerRename(speaker)}
+                                    size="sm"
+                                    title={t("Rename speaker")}
+                                    variant="ghost"
+                                  >
+                                    <Badge
+                                      className="max-w-full truncate"
+                                      variant="outline"
+                                    >
+                                      {speaker.displayName || speaker.label}
+                                    </Badge>
+                                    <Pencil
+                                      aria-hidden="true"
+                                      className="text-muted-foreground transition-colors group-hover/speaker-name:text-foreground group-focus-visible/speaker-name:text-foreground"
+                                      data-icon="inline-end"
+                                    />
+                                  </Button>
+                                ) : null}
+                                <span className="block min-w-0 text-sm leading-6 text-foreground">
+                                  {message.text}
+                                </span>
                               </span>
-                            </span>
-                          </div>
-                        )
-                      })}
-                    </div>
-                  ) : transcript.length > 0 && transcriptQuery ? (
-                    <Empty className="min-h-48 border-0 p-4">
-                      <EmptyHeader>
-                        <EmptyTitle>{t("No matching lines")}</EmptyTitle>
-                        <EmptyDescription>
-                          {t(
-                            "Try another word or clear the transcript search."
-                          )}
-                        </EmptyDescription>
-                      </EmptyHeader>
-                      <Button
-                        onClick={() => setTranscriptQuery("")}
-                        size="sm"
-                        variant="outline"
-                      >
-                        {t("Clear search")}
-                      </Button>
-                    </Empty>
-                  ) : livePreviewSegments.length > 0 ? (
-                    <LiveTranscriptPreview segments={livePreviewSegments} />
-                  ) : isVideoProcessing ? (
-                    <Empty className="min-h-48 border-0 p-4">
-                      <EmptyHeader>
-                        <EmptyTitle>
-                          {t("Waiting for the first slice")}
-                        </EmptyTitle>
-                        <EmptyDescription>
-                          {t(
-                            "Workers are transcribing in parallel. Preview lines will appear as output arrives."
-                          )}
-                        </EmptyDescription>
-                      </EmptyHeader>
-                    </Empty>
-                  ) : (
-                    <Empty className="min-h-48 border-0 p-4">
-                      <EmptyHeader>
-                        <EmptyTitle>{t("No transcript yet")}</EmptyTitle>
-                        <EmptyDescription>
-                          {t(
-                            "The transcript will appear here after video processing starts."
-                          )}
-                        </EmptyDescription>
-                      </EmptyHeader>
-                    </Empty>
-                  )}
+                            </div>
+                          )
+                        })}
+                      </div>
+                    ) : transcript.length > 0 && transcriptQuery ? (
+                      <Empty className="min-h-48 border-0 p-4">
+                        <EmptyHeader>
+                          <EmptyTitle>{t("No matching lines")}</EmptyTitle>
+                          <EmptyDescription>
+                            {t(
+                              "Try another word or clear the transcript search."
+                            )}
+                          </EmptyDescription>
+                        </EmptyHeader>
+                        <Button
+                          onClick={() => setTranscriptQuery("")}
+                          size="sm"
+                          variant="outline"
+                        >
+                          {t("Clear search")}
+                        </Button>
+                      </Empty>
+                    ) : livePreviewSegments.length > 0 ? (
+                      <LiveTranscriptPreview segments={livePreviewSegments} />
+                    ) : isVideoProcessing ? (
+                      <Empty className="min-h-48 border-0 p-4">
+                        <EmptyHeader>
+                          <EmptyTitle>
+                            {t("Waiting for the first slice")}
+                          </EmptyTitle>
+                          <EmptyDescription>
+                            {t(
+                              "Workers are transcribing in parallel. Preview lines will appear as output arrives."
+                            )}
+                          </EmptyDescription>
+                        </EmptyHeader>
+                      </Empty>
+                    ) : (
+                      <Empty className="min-h-48 border-0 p-4">
+                        <EmptyHeader>
+                          <EmptyTitle>{t("No transcript yet")}</EmptyTitle>
+                          <EmptyDescription>
+                            {t(
+                              "The transcript will appear here after video processing starts."
+                            )}
+                          </EmptyDescription>
+                        </EmptyHeader>
+                      </Empty>
+                    )}
+                  </ScrollArea>
                 </CardContent>
               </Card>
 
@@ -2790,7 +2799,7 @@ export function VideoTranscriptionView({
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </div>
+    </ScrollArea>
   )
 }
 

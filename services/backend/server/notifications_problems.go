@@ -18,6 +18,7 @@ var notifiedStreamAlerts = map[string]bool{
 	"stream_unreachable": true,
 	"watch_missed":       true,
 	"topic_missed":       true,
+	"topic_unrecognised": true,
 	"plan_missing":       true,
 }
 

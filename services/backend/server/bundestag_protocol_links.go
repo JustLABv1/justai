@@ -331,6 +331,7 @@ func (a *App) runProtocolLinks(ctx context.Context) {
 		}
 		if link.Status == "linked" {
 			liveStreamEvents.inc("protocol_linked")
+			a.Live.logEvent(id, eventProtocolLinked, ginData{"sittingNo": link.Number, "wordErrorRate": link.WordErrorRate, "namedSpeakers": link.NamedSpeakers})
 		}
 	}
 }

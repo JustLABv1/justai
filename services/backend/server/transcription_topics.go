@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -19,7 +20,7 @@ import (
 	"justai-backend/provider"
 )
 
-const topicColumns = `id, session_id, source_id, topic_key, sort_order, kind, label, title, planned_start_at, planned_end_at, status, started_offset_ms, ended_offset_ms, detected_by, starred, summary, summary_status, summary_error, updated_at, original_start_at, plan_changed_at, transcript_session_id, boundary_status, boundary_topic_id, boundary_offset_ms, boundary_quote, boundary_reason, boundary_deadline, ` + topicRecordedColumn
+const topicColumns = `id, session_id, source_id, topic_key, sort_order, kind, label, title, planned_start_at, planned_end_at, status, started_offset_ms, ended_offset_ms, detected_by, starred, summary, summary_status, summary_error, updated_at, original_start_at, plan_changed_at, transcript_session_id, boundary_status, boundary_topic_id, boundary_offset_ms, boundary_quote, boundary_reason, boundary_deadline, called_at, ` + topicRecordedColumn
 
 // topicRecordedColumn: a topic has lines of its own. An item called up while only other
 // topics were being recorded gets offsets but no lines.
@@ -33,9 +34,9 @@ func scanTopic(scan func(...any) error) (models.TranscriptionTopic, error) {
 	var source, transcript, boundaryTopic uuid.NullUUID
 	var start, end, boundaryOffset sql.NullInt64
 	var boundaryStatus, boundaryQuote, boundaryReason string
-	var boundaryDeadline sql.NullTime
+	var boundaryDeadline, calledAt sql.NullTime
 	var plannedStart, plannedEnd, originalStart, planChanged sql.NullTime
-	if err := scan(&t.ID, &t.SessionID, &source, &t.Key, &t.Order, &t.Kind, &t.Label, &t.Title, &plannedStart, &plannedEnd, &t.Status, &start, &end, &t.DetectedBy, &t.Starred, &t.Summary, &t.SummaryStatus, &t.SummaryError, &t.UpdatedAt, &originalStart, &planChanged, &transcript, &boundaryStatus, &boundaryTopic, &boundaryOffset, &boundaryQuote, &boundaryReason, &boundaryDeadline, &t.Recorded); err != nil {
+	if err := scan(&t.ID, &t.SessionID, &source, &t.Key, &t.Order, &t.Kind, &t.Label, &t.Title, &plannedStart, &plannedEnd, &t.Status, &start, &end, &t.DetectedBy, &t.Starred, &t.Summary, &t.SummaryStatus, &t.SummaryError, &t.UpdatedAt, &originalStart, &planChanged, &transcript, &boundaryStatus, &boundaryTopic, &boundaryOffset, &boundaryQuote, &boundaryReason, &boundaryDeadline, &calledAt, &t.Recorded); err != nil {
 		return t, err
 	}
 	if source.Valid {
@@ -49,6 +50,9 @@ func scanTopic(scan func(...any) error) (models.TranscriptionTopic, error) {
 	}
 	if plannedStart.Valid {
 		t.PlannedStartAt = &plannedStart.Time
+	}
+	if calledAt.Valid {
+		t.CalledAt = &calledAt.Time
 	}
 	if plannedEnd.Valid {
 		t.PlannedEndAt = &plannedEnd.Time
@@ -92,8 +96,22 @@ func loadTopic(ctx context.Context, db *sql.DB, topicID uuid.UUID) (models.Trans
 // syncTopics stores the items of a sitting as planned topics. Items already opened keep
 // their state; only planned ones follow later changes of the published plan. It returns
 // the planned topics whose slot moved by more than a minute.
-func syncTopics(ctx context.Context, db *sql.DB, sessionID, sourceID uuid.UUID, items []planItem) ([]uuid.UUID, error) {
-	var moved []uuid.UUID
+func syncTopics(ctx context.Context, db *sql.DB, sessionID, sourceID uuid.UUID, items []planItem) (topicSyncResult, error) {
+	var result topicSyncResult
+	moved := &result.Moved
+	// The slots as stored, so a moved item can say where it was before.
+	type slot struct{ start, end *time.Time }
+	before := map[string]slot{}
+	if rows, err := db.QueryContext(ctx, `SELECT topic_key, planned_start_at, planned_end_at FROM transcription_topics WHERE session_id = $1`, sessionID); err == nil {
+		for rows.Next() {
+			var key string
+			var s slot
+			if rows.Scan(&key, &s.start, &s.end) == nil {
+				before[key] = s
+			}
+		}
+		_ = rows.Close()
+	}
 	keys := make([]string, len(items))
 	for i, it := range items {
 		keys[i] = it.Key
@@ -116,7 +134,7 @@ func syncTopics(ctx context.Context, db *sql.DB, sessionID, sourceID uuid.UUID, 
 					AND numbers[1] = $4 AND planned_start_at = $5 AND topic_key LIKE $6 AND NOT (topic_key = ANY($7)) LIMIT 1)
 				AND NOT EXISTS (SELECT 1 FROM transcription_topics WHERE session_id = $1 AND topic_key = $2)`,
 				sessionID, it.Key, it.Kind, numbers[0], it.StartAt, fmt.Sprintf("s%d-%%", it.SessionNo), pq.Array(keys)); err != nil {
-				return moved, err
+				return result, err
 			}
 		}
 		var id uuid.UUID
@@ -135,13 +153,21 @@ func syncTopics(ctx context.Context, db *sql.DB, sessionID, sourceID uuid.UUID, 
 			continue // the topic is already open or finished
 		}
 		if err != nil {
-			return moved, err
+			return result, err
 		}
 		if changed {
-			moved = append(moved, id)
+			*moved = append(*moved, id)
+			previous := before[it.Key]
+			result.Moves = append(result.Moves, topicMove{ID: id, Label: it.Label, Title: it.Title,
+				FromStart: previous.start, FromEnd: previous.end, ToStart: it.StartAt, ToEnd: it.EndAt})
 		}
 	}
-	return moved, nil
+	var err error
+	result.RemovedTopics, result.Selected, err = pruneStaleTopics(ctx, db, sessionID, items)
+	for _, t := range result.RemovedTopics {
+		result.Removed = append(result.Removed, t.ID)
+	}
+	return result, err
 }
 
 // topicSlotMoved compares the stored slot with the new one ($9, $10) in syncTopics.
@@ -154,7 +180,7 @@ func (m *TranscriptionManager) broadcastTopic(sessionID, topicID uuid.UUID) {
 }
 
 func (m *TranscriptionManager) loadOpenTopics(ctx context.Context, sessionID, sourceID uuid.UUID) ([]topicRef, error) {
-	rows, err := m.DB.QueryContext(ctx, `SELECT id, kind, numbers, label, title, status FROM transcription_topics WHERE session_id = $1 AND (source_id IS NULL OR source_id = $2) AND status <> 'done' ORDER BY sort_order`, sessionID, sourceID)
+	rows, err := m.DB.QueryContext(ctx, `SELECT id, kind, numbers, label, title, status, sort_order FROM transcription_topics WHERE session_id = $1 AND (source_id IS NULL OR source_id = $2) AND status <> 'done' ORDER BY sort_order`, sessionID, sourceID)
 	if err != nil {
 		return nil, err
 	}
@@ -163,7 +189,7 @@ func (m *TranscriptionManager) loadOpenTopics(ctx context.Context, sessionID, so
 	for rows.Next() {
 		var t topicRef
 		var raw pq.Int64Array
-		if err := rows.Scan(&t.ID, &t.Kind, &raw, &t.Label, &t.Title, &t.Status); err != nil {
+		if err := rows.Scan(&t.ID, &t.Kind, &raw, &t.Label, &t.Title, &t.Status, &t.Order); err != nil {
 			return nil, err
 		}
 		for _, n := range raw {
@@ -191,10 +217,27 @@ func (m *TranscriptionManager) observeTopics(ctx context.Context, sessionID, sou
 		return false
 	}
 	idx := detectTopicAnnouncement(text, topics)
-	if idx < 0 || topics[idx].Status == "active" {
+	if idx >= 0 && topics[idx].Status == "active" {
 		return false
 	}
-	m.switchTopic(ctx, sessionID, sourceID, topics[idx].ID, startOffsetMs, "announcement")
+	if idx < 0 {
+		if reason := unmatchedCall(text, topics); reason != "" && !m.heard.seen(sourceID, text) {
+			m.logEvent(sessionID, eventCallUnmatched, ginData{"call": clipCall(text), "reason": reason, "offsetMs": startOffsetMs})
+			m.checkAfterUnmatchedCall(sessionID, startOffsetMs)
+		}
+		return false
+	}
+	// An item the sitting has gone past may be a misheard number: wait for its title.
+	if m.isBehindPlan(ctx, sessionID, topics[idx].ID) {
+		if !m.heard.seen(sourceID, text) {
+			m.logEvent(sessionID, eventCallUnmatched, ginData{"call": clipCall(text), "reason": "out_of_order", "label": topics[idx].Label, "offsetMs": startOffsetMs})
+			m.checkOutOfOrderCall(sessionID, sourceID, topics[idx].ID, startOffsetMs, text)
+		}
+		return false
+	}
+	if !m.switchTopic(ctx, sessionID, sourceID, topics[idx].ID, startOffsetMs, "announcement", ginData{"call": clipCall(text)}) {
+		return false
+	}
 	m.applyTopicScope(ctx, sessionID, sourceID)
 	return true
 }
@@ -215,16 +258,17 @@ func (m *TranscriptionManager) endTopicCaptureAtSittingClose(ctx context.Context
 }
 
 // switchTopic finishes the active topic and opens another at the given offset.
-func (m *TranscriptionManager) switchTopic(ctx context.Context, sessionID, sourceID, topicID uuid.UUID, offsetMs int64, by string) {
+func (m *TranscriptionManager) switchTopic(ctx context.Context, sessionID, sourceID, topicID uuid.UUID, offsetMs int64, by string, extra ...ginData) bool {
 	tx, err := m.DB.BeginTx(ctx, nil)
 	if err != nil {
-		return
+		return false
 	}
 	defer tx.Rollback()
 	var closed []uuid.UUID
 	rows, err := tx.QueryContext(ctx, `UPDATE transcription_topics SET status = 'done', ended_offset_ms = GREATEST($3, COALESCE(started_offset_ms, 0)), updated_at = now() WHERE session_id = $1 AND status = 'active' AND id <> $2 AND (source_id IS NULL OR source_id = $4) RETURNING id`, sessionID, topicID, offsetMs, sourceID)
 	if err != nil {
-		return
+		slog.Warn("could not finish the running topic", "sessionId", sessionID, "error", err)
+		return false
 	}
 	for rows.Next() {
 		var id uuid.UUID
@@ -233,21 +277,39 @@ func (m *TranscriptionManager) switchTopic(ctx context.Context, sessionID, sourc
 		}
 	}
 	_ = rows.Close()
-	result, err := tx.ExecContext(ctx, `UPDATE transcription_topics SET status = 'active', started_offset_ms = $2, ended_offset_ms = NULL, detected_by = $3, source_id = COALESCE(source_id, $4), updated_at = now() WHERE id = $1 AND status = 'planned'`, topicID, offsetMs, by, sourceID)
+	result, err := tx.ExecContext(ctx, `UPDATE transcription_topics SET status = 'active', started_offset_ms = $2, ended_offset_ms = NULL, detected_by = $3, source_id = COALESCE(source_id, $4), called_at = now(), updated_at = now() WHERE id = $1 AND status = 'planned'`, topicID, offsetMs, by, sourceID)
 	if err != nil {
-		return
+		slog.Warn("could not open the called topic", "sessionId", sessionID, "topicId", topicID, "error", err)
+		return false
 	}
 	if opened, _ := result.RowsAffected(); opened == 0 {
-		return
+		return false
 	}
 	if err := tx.Commit(); err != nil {
-		return
+		slog.Warn("could not switch topics", "sessionId", sessionID, "topicId", topicID, "error", err)
+		return false
 	}
 	liveStreamEvents.inc("topic_started")
+	for _, id := range closed {
+		m.logTopicEvent(id, uuid.Nil, eventTopicFinished, ginData{"by": "next_topic", "offsetMs": offsetMs})
+	}
+	started := ginData{"by": by, "offsetMs": offsetMs}
+	for _, e := range extra {
+		for k, v := range e {
+			started[k] = v
+		}
+	}
+	actor := uuid.Nil
+	if id, ok := started["actorId"].(uuid.UUID); ok {
+		actor = id
+		delete(started, "actorId")
+	}
+	m.logTopicEvent(topicID, actor, eventTopicStarted, started)
 	for _, id := range closed {
 		m.topicFinished(sessionID, id)
 	}
 	m.broadcastTopic(sessionID, topicID)
+	return true
 }
 
 // finishActiveTopics ends whichever topic is open at the given offset.
@@ -265,6 +327,7 @@ func (m *TranscriptionManager) finishActiveTopics(ctx context.Context, sessionID
 	}
 	_ = rows.Close()
 	for _, id := range ids {
+		m.logTopicEvent(id, uuid.Nil, eventTopicFinished, ginData{"by": by, "offsetMs": offsetMs})
 		m.topicFinished(sessionID, id)
 	}
 }
@@ -276,9 +339,31 @@ func (m *TranscriptionManager) finishTopicsAtStreamEnd(sessionID, sourceID uuid.
 	m.finishActiveTopics(context.Background(), sessionID, sourceID, last.Int64, "stream_ended")
 }
 
+// currentTranscriptOffset is where the session's timeline is now: the running
+// capture's position, else the end of what was heard (inside or outside the selected
+// topics).
 func (a *App) currentTranscriptOffset(ctx context.Context, sessionID uuid.UUID) int64 {
+	var best int64
+	if a.Live != nil {
+		rows, err := a.DB.QueryContext(ctx, `SELECT id FROM transcription_sources WHERE session_id = $1`, sessionID)
+		if err == nil {
+			for rows.Next() {
+				var id uuid.UUID
+				if rows.Scan(&id) != nil {
+					continue
+				}
+				if value, ok := a.Live.liveOffsets.Load(id); ok {
+					best = max(best, value.(*atomic.Int64).Load())
+				}
+			}
+			rows.Close()
+		}
+		if best > 0 {
+			return best
+		}
+	}
 	var last sql.NullInt64
-	_ = a.DB.QueryRowContext(ctx, `SELECT MAX(end_offset_ms) FROM transcription_segments WHERE session_id = $1`, sessionID).Scan(&last)
+	_ = a.DB.QueryRowContext(ctx, `SELECT GREATEST((SELECT MAX(end_offset_ms) FROM transcription_segments WHERE session_id = $1), (SELECT MAX(end_offset_ms) FROM transcription_offscope_segments WHERE session_id = $1))`, sessionID).Scan(&last)
 	return last.Int64
 }
 
@@ -402,10 +487,24 @@ func (a *App) updateTranscriptionTopic(c *gin.Context) {
 	if !decodeJSON(c, &request) {
 		return
 	}
+	if request.Starred != nil && *request.Starred && topic.Status == "planned" {
+		if topics, err := loadTopics(c, a.DB, topic.SessionID); err == nil && topicSelectionClosed(topics, topic, time.Now()) {
+			writeError(c, http.StatusConflict, fmt.Errorf("this topic is already over"))
+			return
+		}
+	}
 	if request.Starred != nil {
 		if _, err := a.DB.ExecContext(c, `UPDATE transcription_topics SET starred = $2, updated_at = now() WHERE id = $1`, topic.ID, *request.Starred); err != nil {
 			writeError(c, http.StatusInternalServerError, err)
 			return
+		}
+		if *request.Starred != topic.Starred {
+			principal, _ := middleware.GetPrincipal(c)
+			kind := eventTopicDeselected
+			if *request.Starred {
+				kind = eventTopicSelected
+			}
+			a.Live.logEventBy(topic.SessionID, principal.UserID, kind, topicEventData(topic))
 		}
 	}
 	updated, _ := loadTopic(c, a.DB, topic.ID)
@@ -434,7 +533,25 @@ func (a *App) startTranscriptionTopic(c *gin.Context) {
 		writeError(c, http.StatusConflict, fmt.Errorf("this topic is already finished"))
 		return
 	}
-	a.Live.switchTopic(c, topic.SessionID, sourceID, topic.ID, a.currentTranscriptOffset(c, topic.SessionID), "manual")
+	principal, _ := middleware.GetPrincipal(c)
+	offset := a.currentTranscriptOffset(c, topic.SessionID)
+	extra := ginData{"actorId": principal.UserID}
+	// Started by hand because its call was heard but not understood: the item begins
+	// at that call, and what was said since is taken into the transcript.
+	call, callAt, heard := a.Live.lastUnmatchedCall(c, topic.SessionID, offset)
+	if heard {
+		offset = callAt
+		extra["call"] = call
+		extra["fromUnmatchedCall"] = true
+	}
+	if a.Live.switchTopic(c, topic.SessionID, sourceID, topic.ID, offset, "manual", extra) {
+		if heard {
+			a.Live.backdateCall(c, topic.SessionID, topic.ID, a.currentTranscriptOffset(c, topic.SessionID)-callAt)
+			a.Live.promoteForTopic(c, topic.SessionID, sourceID, topic.ID, callAt, 0)
+		}
+		// A capture paused until the next selected item resumes right away.
+		a.Live.resumePausedTopicCapture(c, topic.SessionID, sourceID)
+	}
 	a.Live.applyTopicScope(c, topic.SessionID, sourceID)
 	updated, _ := loadTopic(c, a.DB, topic.ID)
 	c.JSON(http.StatusOK, gin.H{"topic": updated})
@@ -454,6 +571,8 @@ func (a *App) finishTranscriptionTopic(c *gin.Context) {
 		writeError(c, http.StatusInternalServerError, err)
 		return
 	}
+	principal, _ := middleware.GetPrincipal(c)
+	a.Live.logTopicEvent(topic.ID, principal.UserID, eventTopicFinished, ginData{"by": "manual", "offsetMs": offset})
 	a.Live.topicFinished(topic.SessionID, topic.ID)
 	if topic.SourceID != nil {
 		a.Live.applyTopicScope(c, topic.SessionID, *topic.SourceID)

@@ -29,6 +29,43 @@ func TestTopicCapturePlan(t *testing.T) {
 	}
 }
 
+func TestTopicSlotOver(t *testing.T) {
+	now := time.Date(2026, 12, 10, 13, 10, 0, 0, time.UTC)
+	if !topicSlotOver(planItem{EndAt: now.Add(-topicSelectGrace - time.Minute)}, now) {
+		t.Fatal("an item past the grace period must be over")
+	}
+	if topicSlotOver(planItem{EndAt: now.Add(-40 * time.Minute)}, now) {
+		t.Fatal("a late sitting may still reach a recently planned item")
+	}
+}
+
+func TestPassedTopics(t *testing.T) {
+	a, b, c, d := uuid.New(), uuid.New(), uuid.New(), uuid.New()
+	passed := passedTopics([]models.TranscriptionTopic{
+		{ID: a, Order: 0, Status: "planned"},
+		{ID: b, Order: 1, Status: "done", DetectedBy: "missed"},
+		{ID: c, Order: 2, Status: "active"},
+		{ID: d, Order: 3, Status: "planned"},
+	})
+	if !passed[a] || passed[b] || passed[c] || passed[d] {
+		t.Fatalf("only the planned item before the running one has passed: %v", passed)
+	}
+}
+
+func TestTopicSelectionClosed(t *testing.T) {
+	now := time.Date(2026, 12, 10, 14, 0, 0, 0, time.UTC)
+	longAgo, recent := now.Add(-2*time.Hour), now.Add(-30*time.Minute)
+	old := models.TranscriptionTopic{ID: uuid.New(), Status: "planned", PlannedEndAt: &longAgo}
+	late := models.TranscriptionTopic{ID: uuid.New(), Order: 1, Status: "planned", PlannedEndAt: &recent}
+	topics := []models.TranscriptionTopic{old, late}
+	if !topicSelectionClosed(topics, old, now) {
+		t.Fatal("an item whose slot ended long ago is over before anything was observed")
+	}
+	if topicSelectionClosed(topics, late, now) {
+		t.Fatal("a recently planned item may still come in a late sitting")
+	}
+}
+
 func TestDecideTopicScope(t *testing.T) {
 	day := time.Date(2026, 11, 24, 9, 0, 0, 0, time.UTC)
 	h := func(n float64) time.Time { return day.Add(time.Duration(n * float64(time.Hour))) }
@@ -117,5 +154,28 @@ func TestTopicCaptureWindowFollowsMovedTopics(t *testing.T) {
 	topics[1].Starred = false
 	if _, _, ok := topicCaptureWindow(topics, at(12, 50), now); ok {
 		t.Fatal("without a selected planned topic there is nothing to schedule")
+	}
+}
+
+func TestMissedWhileCapturing(t *testing.T) {
+	at := func(hhmm string) *time.Time {
+		v, _ := time.Parse("15:04", hhmm)
+		return &v
+	}
+	cases := []struct {
+		name          string
+		start, planed *time.Time
+		want          bool
+	}{
+		// Sitting 115: the capture ran from 12:18, TOP 28 was planned for 12:40.
+		{"capture ran before the slot", at("12:18"), at("12:40"), true},
+		{"capture began after the slot", at("13:00"), at("12:40"), false},
+		{"capture never started", nil, at("12:40"), false},
+		{"item without a slot", at("12:18"), nil, false},
+	}
+	for _, c := range cases {
+		if got := missedWhileCapturing(c.start, c.planed); got != c.want {
+			t.Errorf("%s: got %v", c.name, got)
+		}
 	}
 }

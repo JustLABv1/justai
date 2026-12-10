@@ -19,6 +19,7 @@ import {
   Check,
   Mic2,
   MonitorUp,
+  History,
   MoreHorizontal,
   PanelRight,
   PanelRightClose,
@@ -48,8 +49,15 @@ import type { LiveTranscriptionOrbitProps } from "@/components/live-transcriptio
 import type { LiveTranscriptionCaptureViewMode } from "@/components/live-transcription-source-view"
 import { Badge } from "@/components/panelui/badge"
 import { ScheduledCaptureCard } from "@/components/scheduled-capture-card"
+import { ScrollArea } from "@/components/panelui/scroll-area"
 import { StreamHealthNotice } from "@/components/stream-health"
 import { ViewLinkButton } from "@/components/transcription-view-link"
+import { notableDelay, sittingDelayMs } from "@/lib/topic-schedule"
+import { cn } from "@/lib/utils"
+import {
+  TranscriptionLogButton,
+  TranscriptionLogSheet,
+} from "@/components/transcription-log"
 import type { TranscriptionSegment, TranscriptionTopic } from "@/lib/types"
 import { Button } from "@/components/panelui/button"
 import { RealtimeConnectionStatus } from "@/components/realtime-connection-status"
@@ -82,6 +90,8 @@ type Props = LiveTranscriptionOrbitProps & {
   processingSettings?: ReactNode
   /** Agenda items of the session, readable as soon as each is finished. */
   topicsPanel?: ReactNode
+  /** The topics panel shows the schedule strip and belongs in the main area. */
+  topicsInline?: boolean
   topics?: TranscriptionTopic[]
   /** Reschedule a capture that has not started yet. */
   onEditSchedule?: (
@@ -132,6 +142,7 @@ export function LiveTranscriptionConversationView({
   processingSettings,
   onEditSchedule,
   topicsPanel,
+  topicsInline = false,
   topics = [],
   mode,
   snapshot,
@@ -251,6 +262,19 @@ export function LiveTranscriptionConversationView({
         hour12: false,
       })
     : undefined
+  // The sitting runs late: when the next item is likely to come instead.
+  const delayMs = sittingDelayMs(topics)
+  const expectedTime =
+    nextTopic?.plannedStartAt && notableDelay(delayMs) && delayMs! > 0
+      ? new Date(
+          Date.parse(nextTopic.plannedStartAt) + delayMs!
+        ).toLocaleTimeString(locale, {
+          timeZone: "Europe/Berlin",
+          hour: "2-digit",
+          minute: "2-digit",
+          hour12: false,
+        })
+      : undefined
   const sourceConnected = primarySource?.status === "connected"
   const streamFailed =
     primarySource?.transportStatus === "failed" ||
@@ -280,6 +304,7 @@ export function LiveTranscriptionConversationView({
   )
   const [focus, setFocus] = useState(false)
   const [endDialogOpen, setEndDialogOpen] = useState(false)
+  const [logOpen, setLogOpen] = useState(false)
   const [updatingRequestId, setUpdatingRequestId] = useState<string | null>(
     null
   )
@@ -326,6 +351,10 @@ export function LiveTranscriptionConversationView({
               </div>
               <div className="ml-auto flex max-w-full min-w-0 flex-wrap items-center justify-end gap-2">
                 {processingSettings}
+                <TranscriptionLogButton
+                  iconOnly
+                  sessionId={snapshot.session.id}
+                />
                 {topicsPanel && (
                   <Workbench.InspectorTrigger
                     aria-label={t("Topics")}
@@ -365,13 +394,21 @@ export function LiveTranscriptionConversationView({
                 </AlertDialog>
               </div>
             </header>
-            <section
+            <ScrollArea
               aria-label={t("Scheduled capture")}
-              className="min-h-0 flex-1 overflow-y-auto px-5 py-6 text-center sm:px-6"
+              className="min-h-0 flex-1"
+              contentClassName="flex min-h-full flex-col px-5 py-6 text-center sm:px-6"
+              role="region"
             >
               <div className="flex min-h-full flex-col items-center justify-center gap-5">
                 <Mascot
-                  state="sleeping"
+                  mood={
+                    scheduledSources.some(
+                      (source) => source.transportStatus === "watching"
+                    )
+                      ? "listening"
+                      : "sleeping"
+                  }
                   size={88}
                   fallback={
                     <CalendarClock
@@ -405,19 +442,82 @@ export function LiveTranscriptionConversationView({
                   ))}
                 </div>
               </div>
-            </section>
+            </ScrollArea>
           </div>
         </Workbench.Canvas>
         {topicsPanel && (
           <Workbench.Inspector title={t("Topics")} className="ps-2">
-            <div className="w-full overflow-y-auto rounded-[20px] bg-background p-4">
+            <ScrollArea
+              className="w-full rounded-[20px] bg-background"
+              contentClassName="p-4"
+            >
               {topicsPanel}
-            </div>
+            </ScrollArea>
           </Workbench.Inspector>
         )}
       </Workbench>
     )
 
+  const alertsBox =
+    alerts.length > 0 ? (
+      <div
+        className="flex flex-col gap-1 rounded-lg bg-amber-500/10 px-3 py-2 text-sm text-amber-900 dark:text-amber-200"
+        role="status"
+      >
+        {alerts.map((source) => (
+          <p key={source.id}>
+            <span className="font-medium">{source.name}:</span>{" "}
+            {translateStreamAlert(t, source.alert ?? "")}
+          </p>
+        ))}
+      </div>
+    ) : null
+  // With the agenda in the main area the stream's state is one line under the title.
+  const streamStatusLine = (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+      <span className="inline-flex items-center gap-1.5">
+        <span
+          aria-hidden="true"
+          className={cn(
+            "size-2 rounded-full",
+            streamTone === "destructive"
+              ? "bg-destructive"
+              : streamTone === "warning"
+                ? "bg-warning"
+                : streamTone === "success"
+                  ? "bg-success"
+                  : "bg-muted-foreground",
+            streamTone === "success" &&
+              live &&
+              hasSignal &&
+              "motion-safe:animate-pulse"
+          )}
+        />
+        <span className="font-medium text-foreground">{streamLabel}</span>
+        {primarySource?.name ? <span>{primarySource.name}</span> : null}
+      </span>
+      <span
+        className="inline-flex items-center gap-1.5"
+        title={t("Audio level")}
+      >
+        <Volume2 aria-hidden="true" className="size-3.5" />
+        <span
+          aria-hidden="true"
+          className="h-1 w-12 overflow-hidden rounded-full bg-muted"
+        >
+          <span
+            className="block h-full rounded-full bg-primary motion-safe:transition-[width]"
+            style={{ width: `${streamPercent}%` }}
+          />
+        </span>
+        <span className="tabular-nums">
+          <span className="sr-only">{t("Audio level")} </span>
+          {streamPercent}%
+        </span>
+      </span>
+      <StreamHealthNotice compact sources={snapshot.sources} />
+    </div>
+  )
   const header = (
     <header className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-3 border-b px-5 py-4 sm:px-6">
       <div className="min-w-0 flex-[1_1_16rem]">
@@ -438,9 +538,13 @@ export function LiveTranscriptionConversationView({
                 ? t("Waiting for topic")
                 : snapshot.session.status}
           </Badge>
-          <span className="text-xs text-muted-foreground">
-            {t("Hosted by")} {user.displayName}
-          </span>
+          {mode === "stream" && topicsInline ? (
+            streamStatusLine
+          ) : (
+            <span className="text-xs text-muted-foreground">
+              {t("Hosted by")} {user.displayName}
+            </span>
+          )}
         </div>
       </div>
       <div className="ml-auto flex max-w-full min-w-0 flex-wrap items-center justify-end gap-2">
@@ -483,7 +587,7 @@ export function LiveTranscriptionConversationView({
               : t("Pause session")}
           </Button>
         )}
-        {mode === "stream" && (
+        {mode === "stream" && !topicsInline && (
           <>
             <Tooltip>
               <Tooltip.Trigger
@@ -530,6 +634,12 @@ export function LiveTranscriptionConversationView({
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-max min-w-44">
             <DropdownMenuItem
+              className="min-h-8 text-sm whitespace-nowrap"
+              onClick={() => setLogOpen(true)}
+            >
+              <History /> {t("Log")}
+            </DropdownMenuItem>
+            <DropdownMenuItem
               variant="destructive"
               className="min-h-8 text-sm whitespace-nowrap"
               onClick={() => setEndDialogOpen(true)}
@@ -538,6 +648,11 @@ export function LiveTranscriptionConversationView({
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
+        <TranscriptionLogSheet
+          onOpenChange={setLogOpen}
+          open={logOpen}
+          sessionId={snapshot.session.id}
+        />
         <AlertDialog open={endDialogOpen} onOpenChange={setEndDialogOpen}>
           <AlertDialogContent>
             <AlertDialogTitle>{t("End this transcription?")}</AlertDialogTitle>
@@ -568,7 +683,13 @@ export function LiveTranscriptionConversationView({
           : "flex min-w-0 flex-col self-start rounded-xl border bg-background p-5"
       }
     >
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-4">
+      <div
+        className={cn(
+          "flex flex-wrap items-center justify-between gap-3 border-b pb-4",
+          // The status badge and the schedule say all of this already.
+          topicsInline && "hidden"
+        )}
+      >
         <div>
           <div className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
             <AudioLines className="size-4" /> {t("Live conversation")}
@@ -590,160 +711,184 @@ export function LiveTranscriptionConversationView({
           </Badge>
         )}
       </div>
+      {topicsInline ? <div className="shrink-0">{topicsPanel}</div> : null}
       <div
         className={`relative flex min-w-0 flex-col ${mode === "stream" ? "min-h-0 flex-1" : ""}`}
       >
-        <div
-          aria-label={t("Transcript")}
-          className={`divide-y overflow-y-auto focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring ${mode === "stream" ? "min-h-0 flex-1" : "max-h-[min(55dvh,32rem)]"}`}
-          onScroll={onTranscriptScroll}
-          ref={transcriptRef}
-          role="region"
-          tabIndex={
-            lines.length > 0 || (partial && !waitingForTopic) ? 0 : undefined
+        <ScrollArea.Root
+          className={
+            mode === "stream" ? "min-h-0 flex-1" : "max-h-[min(55dvh,32rem)]"
           }
         >
-          {lines.length === 0 && !partial && !waitingForTopic ? (
-            <div className="flex flex-1 flex-col items-center justify-center py-10 text-center">
-              <div className="relative grid size-24 place-items-center rounded-full border border-primary/20 bg-primary/5 text-primary shadow-[0_0_0_12px_hsl(var(--primary)/0.035)]">
-                <span className="absolute inset-[-7px] rounded-full border border-primary/20 motion-safe:animate-pulse" />
-                <AudioLines className="size-7" />
-              </div>
-              <h3 className="mt-6 text-sm font-semibold">
-                {t("Listening for the first words")}
-              </h3>
-              <p className="mt-2 max-w-sm text-xs leading-5 text-muted-foreground">
-                {isMicRoom
-                  ? t(
-                      "When someone in the room speaks, their words will appear here in real time."
-                    )
-                  : t(
-                      "{value0} is ready. The transcript starts as soon as audio arrives.",
-                      { value0: config.label }
-                    )}
-              </p>
-              <div className="mt-6 flex flex-wrap justify-center gap-2 text-xs">
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-muted px-3 py-1.5 text-muted-foreground">
-                  <span
-                    className={
-                      hasSignal
-                        ? "size-1.5 rounded-full bg-emerald-500"
-                        : "size-1.5 rounded-full bg-amber-500"
-                    }
-                  />{" "}
-                  {hasSignal ? t("Audio detected") : t("Room is quiet")}
-                </span>
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-muted px-3 py-1.5 text-muted-foreground">
-                  <SourceIcon className="size-3.5" />{" "}
-                  {primarySource?.deviceLabel || config.label}
-                </span>
-              </div>
-              {isMicRoom ? (
-                <div
-                  className="mt-5 flex items-center -space-x-2"
-                  aria-label={t("{value0} people in the room", {
-                    value0: snapshot.speakers.length || 1,
-                  })}
-                >
-                  {(snapshot.speakers.length
-                    ? snapshot.speakers
-                    : [{ id: user.id, displayName: user.displayName }]
-                  )
-                    .slice(0, 4)
-                    .map((speaker, index) => {
-                      const name =
-                        speaker.displayName ||
-                        ("label" in speaker ? speaker.label : "") ||
-                        `Speaker ${index + 1}`
-                      return (
-                        <span
-                          className="grid size-7 place-items-center rounded-full border-2 border-background bg-muted text-[9px] font-semibold"
-                          key={speaker.id}
-                        >
-                          {initials(name)}
-                        </span>
+          <ScrollArea.Viewport
+            aria-label={t("Transcript")}
+            className="focus-visible:ring-0 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+            onScroll={onTranscriptScroll}
+            ref={transcriptRef}
+            role="region"
+            tabIndex={
+              lines.length > 0 || (partial && !waitingForTopic) ? 0 : undefined
+            }
+          >
+            {/* Lines wrap to the width; nothing here scrolls sideways. */}
+            <ScrollArea.Content className="divide-y" style={{ minWidth: 0 }}>
+              {lines.length === 0 && !partial && !waitingForTopic ? (
+                <div className="flex flex-1 flex-col items-center justify-center py-10 text-center">
+                  <div className="relative grid size-24 place-items-center rounded-full border border-primary/20 bg-primary/5 text-primary shadow-[0_0_0_12px_hsl(var(--primary)/0.035)]">
+                    <span className="absolute inset-[-7px] rounded-full border border-primary/20 motion-safe:animate-pulse" />
+                    <AudioLines className="size-7" />
+                  </div>
+                  <h3 className="mt-6 text-sm font-semibold">
+                    {t("Listening for the first words")}
+                  </h3>
+                  <p className="mt-2 max-w-sm text-xs leading-5 text-muted-foreground">
+                    {isMicRoom
+                      ? t(
+                          "When someone in the room speaks, their words will appear here in real time."
+                        )
+                      : t(
+                          "{value0} is ready. The transcript starts as soon as audio arrives.",
+                          { value0: config.label }
+                        )}
+                  </p>
+                  <div className="mt-6 flex flex-wrap justify-center gap-2 text-xs">
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-muted px-3 py-1.5 text-muted-foreground">
+                      <span
+                        className={
+                          hasSignal
+                            ? "size-1.5 rounded-full bg-emerald-500"
+                            : "size-1.5 rounded-full bg-amber-500"
+                        }
+                      />{" "}
+                      {hasSignal ? t("Audio detected") : t("Room is quiet")}
+                    </span>
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-muted px-3 py-1.5 text-muted-foreground">
+                      <SourceIcon className="size-3.5" />{" "}
+                      {primarySource?.deviceLabel || config.label}
+                    </span>
+                  </div>
+                  {isMicRoom ? (
+                    <div
+                      className="mt-5 flex items-center -space-x-2"
+                      aria-label={t("{value0} people in the room", {
+                        value0: snapshot.speakers.length || 1,
+                      })}
+                    >
+                      {(snapshot.speakers.length
+                        ? snapshot.speakers
+                        : [{ id: user.id, displayName: user.displayName }]
                       )
-                    })}
+                        .slice(0, 4)
+                        .map((speaker, index) => {
+                          const name =
+                            speaker.displayName ||
+                            ("label" in speaker ? speaker.label : "") ||
+                            `Speaker ${index + 1}`
+                          return (
+                            <span
+                              className="grid size-7 place-items-center rounded-full border-2 border-background bg-muted text-[9px] font-semibold"
+                              key={speaker.id}
+                            >
+                              {initials(name)}
+                            </span>
+                          )
+                        })}
+                    </div>
+                  ) : null}
                 </div>
+              ) : (
+                blocks.map((block, blockIndex) => (
+                  <Fragment key={block.topic?.id ?? "before-topics"}>
+                    {blockIndex > 0 ? (
+                      <TopicPauseDivider title={block.topic?.title} />
+                    ) : block.topic ? (
+                      <p className="py-3 text-xs font-medium text-muted-foreground">
+                        {block.topic.title}
+                      </p>
+                    ) : null}
+                    {block.lines.map((line) => (
+                      <article
+                        className="grid grid-cols-[3.75rem_minmax(0,1fr)] gap-3 py-4"
+                        key={line.id}
+                      >
+                        <time className="pt-0.5 text-xs text-muted-foreground">
+                          {formatOffset(line.startOffsetMs)}
+                        </time>
+                        <p className="text-sm leading-6 wrap-anywhere">
+                          <span className="mr-2 font-semibold text-foreground">
+                            {t(speakerName(snapshot, line.speakerKey))}
+                          </span>
+                          {line.text}
+                        </p>
+                      </article>
+                    ))}
+                  </Fragment>
+                ))
+              )}
+              {partial && !waitingForTopic ? (
+                <article className="grid grid-cols-[3.75rem_minmax(0,1fr)] gap-3 py-4 text-muted-foreground">
+                  <time className="pt-0.5 text-xs">{t("Live")}</time>
+                  <p className="text-sm leading-6 wrap-anywhere">
+                    <span className="mr-2 font-semibold">
+                      {partialSourceId ? t("Speaker") : t("Listening")}
+                    </span>
+                    {partial}
+                  </p>
+                </article>
               ) : null}
-            </div>
-          ) : (
-            blocks.map((block, blockIndex) => (
-              <Fragment key={block.topic?.id ?? "before-topics"}>
-                {blockIndex > 0 ? (
-                  <TopicPauseDivider title={block.topic?.title} />
-                ) : block.topic ? (
-                  <p className="py-3 text-xs font-medium text-muted-foreground">
-                    {block.topic.title}
-                  </p>
-                ) : null}
-                {block.lines.map((line) => (
-                  <article
-                    className="grid grid-cols-[3.75rem_minmax(0,1fr)] gap-3 py-4"
-                    key={line.id}
-                  >
-                    <time className="pt-0.5 text-xs text-muted-foreground">
-                      {formatOffset(line.startOffsetMs)}
-                    </time>
-                    <p className="text-sm leading-6 wrap-anywhere">
-                      <span className="mr-2 font-semibold text-foreground">
-                        {t(speakerName(snapshot, line.speakerKey))}
-                      </span>
-                      {line.text}
-                    </p>
-                  </article>
-                ))}
-              </Fragment>
-            ))
-          )}
-          {partial && !waitingForTopic ? (
-            <article className="grid grid-cols-[3.75rem_minmax(0,1fr)] gap-3 py-4 text-muted-foreground">
-              <time className="pt-0.5 text-xs">{t("Live")}</time>
-              <p className="text-sm leading-6 wrap-anywhere">
-                <span className="mr-2 font-semibold">
-                  {partialSourceId ? t("Speaker") : t("Listening")}
-                </span>
-                {partial}
-              </p>
-            </article>
-          ) : null}
-          {waitingForTopic && (
-            <div
-              className={
-                lines.length === 0
-                  ? "flex min-h-full flex-col items-center justify-center gap-4 px-4 py-8 text-center"
-                  : "flex items-center gap-3 py-4"
-              }
-              role="status"
-            >
-              <Mascot
-                state="sleeping"
-                size={lines.length === 0 ? 88 : 40}
-                fallback={
-                  <CalendarClock
-                    aria-hidden="true"
-                    className="size-6 shrink-0 text-muted-foreground"
+              {waitingForTopic && (
+                <div
+                  className={
+                    lines.length === 0
+                      ? "flex min-h-full flex-col items-center justify-center gap-4 px-4 py-8 text-center"
+                      : "flex items-center gap-3 py-4"
+                  }
+                  role="status"
+                >
+                  <Mascot
+                    mood="listening"
+                    size={lines.length === 0 ? 88 : 40}
+                    fallback={
+                      <CalendarClock
+                        aria-hidden="true"
+                        className="size-6 shrink-0 text-muted-foreground"
+                      />
+                    }
                   />
-                }
-              />
-              <div className="max-w-md">
-                {nextTopic && (
-                  <p className="text-sm font-medium">{nextTopic.title}</p>
-                )}
-                {plannedTime && (
-                  <p className="text-sm">
-                    {t("Planned for {value0} (Berlin time)", {
-                      value0: plannedTime,
-                    })}
-                  </p>
-                )}
-                <p className="mt-1 text-sm text-muted-foreground">
-                  {t("Transcription begins when a selected topic is called.")}
-                </p>
-              </div>
-            </div>
-          )}
-        </div>
+                  <div className="max-w-md">
+                    {nextTopic && (
+                      <p className="text-sm font-medium">{nextTopic.title}</p>
+                    )}
+                    {plannedTime && (
+                      <p className="text-sm">
+                        {t("Planned for {value0} (Berlin time)", {
+                          value0: plannedTime,
+                        })}
+                      </p>
+                    )}
+                    {expectedTime && (
+                      <p className="text-sm text-warning">
+                        {t(
+                          "The sitting runs {value0} min late, so expected around {value1}",
+                          {
+                            value0: Math.round(delayMs! / 60_000),
+                            value1: expectedTime,
+                          }
+                        )}
+                      </p>
+                    )}
+                    <p className="mt-1 text-sm text-muted-foreground">
+                      {t(
+                        "Transcription begins when a selected topic is called."
+                      )}
+                    </p>
+                  </div>
+                </div>
+              )}
+            </ScrollArea.Content>
+          </ScrollArea.Viewport>
+          <ScrollArea.Scrollbar orientation="vertical" />
+        </ScrollArea.Root>
         {!following && lines.length > 0 ? (
           <Button
             className="absolute bottom-3 left-1/2 -translate-x-1/2 shadow-md"
@@ -789,20 +934,8 @@ export function LiveTranscriptionConversationView({
         />
       )}
       {mode !== "stream" && <StreamHealthNotice sources={snapshot.sources} />}
-      {mode === "stream" && topicsPanel}
-      {alerts.length > 0 ? (
-        <div
-          className="flex flex-col gap-1 rounded-lg bg-amber-500/10 px-3 py-2 text-sm text-amber-900 dark:text-amber-200"
-          role="status"
-        >
-          {alerts.map((source) => (
-            <p key={source.id}>
-              <span className="font-medium">{source.name}:</span>{" "}
-              {translateStreamAlert(t, source.alert ?? "")}
-            </p>
-          ))}
-        </div>
-      ) : null}
+      {mode === "stream" && !topicsInline && topicsPanel}
+      {alertsBox}
       {isMicRoom ? (
         <section className="rounded-xl border bg-background p-4">
           <div className="flex items-center justify-between gap-3">
@@ -1033,14 +1166,24 @@ export function LiveTranscriptionConversationView({
                 status={transportStatus}
               />
             )}
+            {/* With the agenda in the main area there is no sidebar; the stream's
+                state sits above the transcript. */}
+            {topicsInline && alertsBox ? (
+              <div className="px-4 pt-3 sm:px-5">{alertsBox}</div>
+            ) : null}
             {transcript}
           </div>
         </Workbench.Canvas>
-        <Workbench.Inspector title={t("Stream details")} className="ps-2">
-          <div className="w-full overflow-y-auto rounded-[20px] bg-background p-4">
-            {details}
-          </div>
-        </Workbench.Inspector>
+        {topicsInline ? null : (
+          <Workbench.Inspector title={t("Stream details")} className="ps-2">
+            <ScrollArea
+              className="w-full rounded-[20px] bg-background"
+              contentClassName="p-4"
+            >
+              {details}
+            </ScrollArea>
+          </Workbench.Inspector>
+        )}
       </Workbench>
     )
   }
@@ -1051,7 +1194,7 @@ export function LiveTranscriptionConversationView({
         {transcript}
         {details}
       </div>
-      {topicsPanel ? (
+      {topicsPanel && !topicsInline ? (
         <div className="border-t px-5 py-4 sm:px-6">{topicsPanel}</div>
       ) : null}
     </div>
@@ -1083,7 +1226,7 @@ function TopicPauseDivider({ title }: { title?: string }) {
   return (
     <div className="flex items-center gap-3 py-4" role="separator">
       <Mascot
-        state="sleeping"
+        mood="sleeping"
         size={32}
         fallback={
           <CalendarClock

@@ -223,7 +223,10 @@ export function TemplatesView() {
       ) : visible.length === 0 ? (
         <Card className="border-dashed">
           <Card.Content className="flex min-h-72 flex-col items-center justify-center gap-4 text-center">
-            <Mascot size={64} />
+            <Mascot
+              mood={templates.length ? "searching" : "default"}
+              size={64}
+            />
             <div className="flex max-w-md flex-col gap-1">
               <p className="font-medium">
                 {templates.length

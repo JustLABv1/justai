@@ -5,6 +5,7 @@ import {
   liveLibraryGroups,
   liveLibrarySource,
   nestedTopicTitle,
+  sittingsOf,
   videoLibraryPath,
   type VideoTranscriptionLibraryItem,
 } from "../lib/video-transcription-library.ts"
@@ -28,6 +29,18 @@ function item(
     updatedAt: createdAt.toISOString(),
   }
 }
+
+test("a sitting created days ahead is dated by when its capture started", () => {
+  const sitting = {
+    ...item("sitting", new Date(2026, 10, 20, 9, 52)),
+    startedAt: new Date(2026, 10, 27, 13, 0).toISOString(),
+  }
+  const groups = liveLibraryGroups([sitting], now)
+  assert.deepEqual(
+    groups.map((group) => group.key),
+    ["today"]
+  )
+})
 
 test("live sessions are grouped by what runs now, what is planned, then by day and month", () => {
   const groups = liveLibraryGroups(
@@ -102,4 +115,48 @@ test("a topic transcript below its sitting drops the sitting's name and its labe
     }),
     "Meine Notizen zum Haushalt"
   )
+})
+
+test("a sitting's live capture and protocol are one entry, opened at the protocol", () => {
+  const capture = {
+    ...item("capture", new Date(2026, 11, 9, 15, 54)),
+    sittingNo: 114,
+    sourceKind: "stream",
+  }
+  const protocol = {
+    ...item("protocol", new Date(2026, 11, 10, 9, 36)),
+    startedAt: new Date(2026, 11, 9, 14, 0).toISOString(),
+    sittingNo: 114,
+    sourceKind: "protocol",
+  }
+  const loose = item("loose", new Date(2026, 11, 8, 10, 0))
+  const sittings = sittingsOf([capture, protocol, loose])
+  assert.deepEqual(
+    sittings.map((sitting) => [
+      sitting.key,
+      sitting.primary.id,
+      sitting.versions.map((version) => version.id),
+    ]),
+    [
+      ["sitting-114", "protocol", ["capture", "protocol"]],
+      ["loose", "loose", ["loose"]],
+    ]
+  )
+  assert.equal(
+    sittings[0].representative.startedAt,
+    new Date(2026, 11, 9, 14, 0).toISOString()
+  )
+})
+
+test("a running capture is what a sitting opens while it is live", () => {
+  const sittings = sittingsOf([
+    { ...item("done", new Date(2026, 11, 10, 10, 49)), sittingNo: 115 },
+    {
+      ...item("running", new Date(2026, 11, 10, 13, 17), "live"),
+      sittingNo: 115,
+    },
+  ])
+  assert.equal(sittings.length, 1)
+  assert.equal(sittings[0].primary.id, "running")
+  assert.equal(sittings[0].representative.status, "live")
 })

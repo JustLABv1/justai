@@ -23,6 +23,10 @@ export type VideoTranscriptionLibraryItem = {
   doneAt?: string | null
   createdAt: string
   updatedAt: string
+  /** The Bundestag sitting a live session or imported protocol belongs to. */
+  sittingNo?: number | null
+  /** Live sessions: when the capture first started (unset until it does). */
+  startedAt?: string | null
   /** Live sessions: the first source, a scheduled start and the agenda progress. */
   sourceKind?: string
   sourceName?: string
@@ -188,6 +192,14 @@ export function videoLibraryStep(item: VideoTranscriptionLibraryItem) {
   }
 }
 
+/**
+ * The date a list shows for a session: when its capture started. A sitting scheduled
+ * days ahead is created long before it runs; until it starts, its creation date stands.
+ */
+export function libraryItemDate(item: VideoTranscriptionLibraryItem) {
+  return item.startedAt ?? item.createdAt
+}
+
 export type LiveLibraryGroupKey =
   "now" | "scheduled" | "today" | "yesterday" | "week" | `month:${string}`
 
@@ -212,12 +224,12 @@ export function liveLibraryGroups(
   const keyOf = (item: VideoTranscriptionLibraryItem): LiveLibraryGroupKey => {
     if (item.status === "live" || item.status === "paused") return "now"
     if (item.status === "waiting") return "scheduled"
-    const created = new Date(item.createdAt)
-    const started = startOfDay(created)
+    const date = new Date(libraryItemDate(item))
+    const started = startOfDay(date)
     if (started >= today) return "today"
     if (started >= today - day) return "yesterday"
     if (started >= today - 6 * day) return "week"
-    return `month:${created.getFullYear()}-${String(created.getMonth() + 1).padStart(2, "0")}`
+    return `month:${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`
   }
   const groups: LiveLibraryGroup[] = []
   for (const item of items) {
@@ -250,4 +262,85 @@ export function nestedTopicTitle(item: VideoTranscriptionLibraryItem) {
     title = title.slice(0, -(label.length + 2)).trim()
   title = title.replace(/^hier:\s*/i, "")
   return title || item.title
+}
+
+export type LibrarySitting = {
+  key: string
+  number: number | null
+  /** The version a click opens: the protocol once it is there, else the capture. */
+  primary: VideoTranscriptionLibraryItem
+  versions: VideoTranscriptionLibraryItem[]
+  /** Stands for the sitting when grouping by time. */
+  representative: VideoTranscriptionLibraryItem
+}
+
+const running = ["live", "paused"]
+
+export function isProtocolSession(item: VideoTranscriptionLibraryItem) {
+  return item.sourceKind === "protocol"
+}
+
+/**
+ * One entry per sitting: its live capture and its imported plenary protocol are
+ * versions of the same sitting, not two sittings. Sessions without a known sitting
+ * stay entries of their own.
+ */
+export function sittingsOf(
+  items: VideoTranscriptionLibraryItem[]
+): LibrarySitting[] {
+  const byNumber = new Map<number, VideoTranscriptionLibraryItem[]>()
+  const out: LibrarySitting[] = []
+  for (const item of items) {
+    if (!item.sittingNo) {
+      out.push({
+        key: item.id,
+        number: null,
+        primary: item,
+        versions: [item],
+        representative: item,
+      })
+      continue
+    }
+    const versions = byNumber.get(item.sittingNo)
+    if (versions) versions.push(item)
+    else {
+      const list = [item]
+      byNumber.set(item.sittingNo, list)
+      // Placeholder in list order; filled once all versions are known.
+      out.push({
+        key: `sitting-${item.sittingNo}`,
+        number: item.sittingNo,
+        primary: item,
+        versions: list,
+        representative: item,
+      })
+    }
+  }
+  for (const sitting of out) {
+    if (sitting.number === null) continue
+    const versions = sitting.versions
+    const live = versions.find((item) => running.includes(item.status))
+    const protocol = versions.find(
+      (item) => isProtocolSession(item) && item.status === "completed"
+    )
+    const primary = live ?? protocol ?? versions[0]
+    const started = versions
+      .filter((item) => item.status !== "waiting")
+      .map((item) => Date.parse(libraryItemDate(item)))
+    const date = started.length
+      ? new Date(Math.min(...started)).toISOString()
+      : (primary.scheduledStartAt ?? libraryItemDate(primary))
+    sitting.primary = primary
+    sitting.representative = {
+      ...primary,
+      id: sitting.key,
+      status: live
+        ? live.status
+        : versions.every((item) => item.status === "waiting")
+          ? "waiting"
+          : primary.status,
+      startedAt: date,
+    }
+  }
+  return out
 }

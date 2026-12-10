@@ -1,6 +1,7 @@
 "use client"
 
 import { Spinner } from "@/components/panelui/spinner"
+import { ScrollArea } from "@/components/panelui/scroll-area"
 import {
   MediaPlayerBar,
   type PlayerSegment,
@@ -2231,7 +2232,10 @@ export function TranscriptWorkspace({
               {t("Choose a template. We will take care of the rest.")}
             </DialogDescription>
           </DialogHeader>
-          <div className="flex min-h-0 flex-col gap-4 overflow-y-auto px-5 pb-4 sm:px-6">
+          <ScrollArea
+            className="min-h-0"
+            contentClassName="flex flex-col gap-4 px-5 pb-4 sm:px-6"
+          >
             <SummaryTemplatePicker
               templates={summaryTemplates}
               selectedId={summaryTemplateId}
@@ -2432,7 +2436,10 @@ export function TranscriptWorkspace({
                     ) : null}
                   </div>
                 </details>
-                <div className="flex max-h-80 flex-col gap-3 overflow-y-auto rounded-lg bg-muted p-3">
+                <ScrollArea
+                  className="max-h-80 rounded-lg bg-muted"
+                  contentClassName="flex flex-col gap-3 p-3"
+                >
                   {sourcePassages.map((passage) => {
                     const includedCount = passage.segmentIds.filter(
                       (id) => !excludedSourceIds.includes(id)
@@ -2486,7 +2493,7 @@ export function TranscriptWorkspace({
                       </Field>
                     )
                   })}
-                </div>
+                </ScrollArea>
                 <p className="text-sm text-muted-foreground">
                   {t(
                     "Generation replaces the shared summary, chapters, topics, and action items. The original transcript is preserved."
@@ -2510,7 +2517,7 @@ export function TranscriptWorkspace({
                 {t(standardError)}
               </p>
             ) : null}
-          </div>
+          </ScrollArea>
           <DialogFooter className="shrink-0 px-5 py-4 sm:px-6">
             <Button variant="ghost" onClick={() => setSummarySetupOpen(false)}>
               {t("Cancel")}
@@ -2905,340 +2912,357 @@ export function TranscriptWorkspace({
                     </div>
                   ) : null}
                 </CardHeader>
-                <CardContent className="min-h-0 flex-1 overflow-y-auto overscroll-contain [mask-image:linear-gradient(to_bottom,#000_calc(100%-2rem),transparent)] px-3 pt-3 pb-8 sm:px-4">
-                  {editorOpen ? (
-                    editParagraphs.length > 0 ? (
-                      <div className="flex flex-col gap-4">
-                        <p className="text-xs text-muted-foreground">
-                          {t(
-                            "Edit the text below. Your recording stays unchanged."
-                          )}
-                        </p>
-                        {editParagraphs.map((message) => {
-                          const segments = message.segmentIds
-                            .map((id) =>
-                              snapshot.segments.find(
-                                (segment) => segment.id === id
+                <CardContent className="flex min-h-0 flex-1 flex-col p-0">
+                  <ScrollArea
+                    className="min-h-0 flex-1"
+                    contentClassName="px-3 pt-3 pb-8 sm:px-4"
+                    fade
+                  >
+                    {editorOpen ? (
+                      editParagraphs.length > 0 ? (
+                        <div className="flex flex-col gap-4">
+                          <p className="text-xs text-muted-foreground">
+                            {t(
+                              "Edit the text below. Your recording stays unchanged."
+                            )}
+                          </p>
+                          {editParagraphs.map((message) => {
+                            const segments = message.segmentIds
+                              .map((id) =>
+                                snapshot.segments.find(
+                                  (segment) => segment.id === id
+                                )
                               )
+                              .filter(
+                                (segment): segment is TranscriptionSegment =>
+                                  Boolean(segment)
+                              )
+                            const draft =
+                              paragraphDrafts[message.id] ?? message.text
+                            const selectedCount = segments.filter((segment) =>
+                              selectedSegmentIds.includes(segment.id)
+                            ).length
+                            return (
+                              <div
+                                className="rounded-xl bg-muted/30 p-3 sm:p-4"
+                                key={message.id}
+                              >
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <input
+                                    aria-label={t(
+                                      "Select paragraph at {value0}",
+                                      {
+                                        value0: formatVideoTimestamp(
+                                          message.startOffsetMs
+                                        ),
+                                      }
+                                    )}
+                                    checked={
+                                      segments.length > 0 &&
+                                      selectedCount === segments.length
+                                    }
+                                    className="size-4 accent-primary"
+                                    onChange={(event) =>
+                                      setSelectedSegmentIds((current) =>
+                                        event.target.checked
+                                          ? [
+                                              ...new Set([
+                                                ...current,
+                                                ...message.segmentIds,
+                                              ]),
+                                            ]
+                                          : current.filter(
+                                              (id) =>
+                                                !message.segmentIds.includes(id)
+                                            )
+                                      )
+                                    }
+                                    type="checkbox"
+                                  />
+                                  <button
+                                    className="font-mono text-xs text-primary hover:underline"
+                                    disabled={!canSeek}
+                                    onClick={() =>
+                                      seekTo(message.startOffsetMs)
+                                    }
+                                    type="button"
+                                  >
+                                    {formatVideoTimestamp(
+                                      message.startOffsetMs
+                                    )}
+                                  </button>
+                                  <span className="text-xs text-muted-foreground">
+                                    {speakerName(
+                                      speakerById.get(message.speakerKey)
+                                    )}
+                                  </span>
+                                  <Button
+                                    className="ml-auto"
+                                    disabled={
+                                      savingSegmentId === message.id ||
+                                      draft.trim() === message.text.trim()
+                                    }
+                                    onClick={() =>
+                                      void saveParagraphEdit(message)
+                                    }
+                                    size="sm"
+                                    variant="outline"
+                                  >
+                                    {savingSegmentId === message.id ? (
+                                      <Spinner data-icon="inline-start" />
+                                    ) : (
+                                      <Check data-icon="inline-start" />
+                                    )}
+                                    {t("Save paragraph")}
+                                  </Button>
+                                </div>
+                                <Textarea
+                                  aria-label={t("Edit paragraph at {value0}", {
+                                    value0: formatVideoTimestamp(
+                                      message.startOffsetMs
+                                    ),
+                                  })}
+                                  className="mt-3 min-h-32 resize-y bg-background text-sm leading-6"
+                                  onChange={(event) =>
+                                    setParagraphDrafts((current) => ({
+                                      ...current,
+                                      [message.id]: event.target.value,
+                                    }))
+                                  }
+                                  value={draft}
+                                />
+                              </div>
+                            )
+                          })}
+                        </div>
+                      ) : (
+                        <Empty className="min-h-48 border-0 p-4">
+                          <EmptyHeader>
+                            <EmptyTitle>{t("No lines need review")}</EmptyTitle>
+                            <EmptyDescription>
+                              {t(
+                                "Try clearing a filter or turn off Review flags."
+                              )}
+                            </EmptyDescription>
+                          </EmptyHeader>
+                        </Empty>
+                      )
+                    ) : filteredTranscript.length > 0 ? (
+                      <div className="flex flex-col gap-1">
+                        {filteredTranscript.map((message) => {
+                          const active = message.id === activeMessageId
+                          const speaker = speakerById.get(message.speakerKey)
+                          const issues = message.segmentIds
+                            .flatMap((id) =>
+                              qualityIssues(
+                                displaySegmentById.get(id) ??
+                                  ({ text: "" } as TranscriptionSegment)
+                              )
+                            )
+                            .filter(
+                              (issue, index, list) =>
+                                list.indexOf(issue) === index
+                            )
+                          const firstSegment = displaySegmentById.get(
+                            message.segmentIds[0]
+                          )
+                          const messageSegments = message.segmentIds
+                            .map((segmentId) =>
+                              displaySegmentById.get(segmentId)
                             )
                             .filter(
                               (segment): segment is TranscriptionSegment =>
                                 Boolean(segment)
                             )
-                          const draft =
-                            paragraphDrafts[message.id] ?? message.text
-                          const selectedCount = segments.filter((segment) =>
-                            selectedSegmentIds.includes(segment.id)
-                          ).length
                           return (
                             <div
-                              className="rounded-xl bg-muted/30 p-3 sm:p-4"
+                              className={cn(
+                                "group flex w-full flex-col gap-1.5 rounded-xl px-3 py-2.5 text-left transition-colors",
+                                active
+                                  ? "bg-primary/10 ring-1 ring-primary/30"
+                                  : "hover:bg-muted/50"
+                              )}
                               key={message.id}
+                              ref={(element) => {
+                                if (element)
+                                  messageRefs.current.set(message.id, element)
+                                else messageRefs.current.delete(message.id)
+                              }}
                             >
-                              <div className="flex flex-wrap items-center gap-2">
-                                <input
-                                  aria-label={t(
-                                    "Select paragraph at {value0}",
-                                    {
+                              <div className="min-w-0">
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <button
+                                    aria-current={active ? "true" : undefined}
+                                    aria-label={t("Jump to {value0}", {
                                       value0: formatVideoTimestamp(
                                         message.startOffsetMs
                                       ),
+                                    })}
+                                    disabled={!canSeek}
+                                    className={cn(
+                                      "flex h-6 shrink-0 items-center gap-1 rounded-md px-1.5 text-left font-mono text-[11px] tabular-nums transition-colors hover:bg-muted",
+                                      active
+                                        ? "text-primary"
+                                        : "text-muted-foreground"
+                                    )}
+                                    onClick={() =>
+                                      seekTo(message.startOffsetMs)
                                     }
-                                  )}
-                                  checked={
-                                    segments.length > 0 &&
-                                    selectedCount === segments.length
-                                  }
-                                  className="size-4 accent-primary"
-                                  onChange={(event) =>
-                                    setSelectedSegmentIds((current) =>
-                                      event.target.checked
-                                        ? [
-                                            ...new Set([
-                                              ...current,
-                                              ...message.segmentIds,
-                                            ]),
-                                          ]
-                                        : current.filter(
-                                            (id) =>
-                                              !message.segmentIds.includes(id)
-                                          )
-                                    )
-                                  }
-                                  type="checkbox"
-                                />
+                                    type="button"
+                                  >
+                                    {active ? (
+                                      <Play
+                                        aria-hidden="true"
+                                        className="mt-0.5 size-3 fill-current"
+                                      />
+                                    ) : null}
+                                    {formatVideoTimestamp(
+                                      message.startOffsetMs
+                                    )}
+                                  </button>
+
+                                  {speaker ? (
+                                    <Button
+                                      aria-label={t("Rename {value0}", {
+                                        value0: speakerName(speaker),
+                                      })}
+                                      className="group/speaker-name h-auto max-w-full justify-start p-0 hover:bg-transparent"
+                                      onClick={() => onRenameSpeaker(speaker)}
+                                      size="sm"
+                                      title={t("Rename speaker")}
+                                      variant="ghost"
+                                    >
+                                      <Badge
+                                        className="max-w-full truncate"
+                                        variant="outline"
+                                      >
+                                        {speakerName(speaker)}
+                                      </Badge>
+                                      <Pencil
+                                        aria-hidden="true"
+                                        className="text-muted-foreground transition-colors group-hover/speaker-name:text-foreground"
+                                        data-icon="inline-end"
+                                      />
+                                    </Button>
+                                  ) : null}
+                                  {filtersOpen || qualityOnly
+                                    ? issues.map((issue) => (
+                                        <Badge
+                                          className="text-[10px]"
+                                          key={issue}
+                                          variant="destructive"
+                                        >
+                                          {issue}
+                                        </Badge>
+                                      ))
+                                    : null}
+                                  <div className="ml-auto flex items-center gap-0.5 opacity-100 transition-opacity sm:opacity-0 sm:group-focus-within:opacity-100 sm:group-hover:opacity-100">
+                                    <Button
+                                      aria-label={t("Add bookmark")}
+                                      onClick={() => {
+                                        setAnnotationKind("bookmark")
+                                        setAnnotationNote("")
+                                        setAnnotationTarget({
+                                          segmentId:
+                                            firstSegment?.id ??
+                                            message.segmentIds[0],
+                                          startOffsetMs: message.startOffsetMs,
+                                          endOffsetMs: message.endOffsetMs,
+                                        })
+                                      }}
+                                      size="icon-sm"
+                                      title={t("Add bookmark")}
+                                      variant="ghost"
+                                    >
+                                      <Bookmark />
+                                    </Button>
+                                    <Button
+                                      aria-label={t("Add comment")}
+                                      onClick={() => {
+                                        setAnnotationKind("comment")
+                                        setAnnotationNote("")
+                                        setAnnotationTarget({
+                                          segmentId:
+                                            firstSegment?.id ??
+                                            message.segmentIds[0],
+                                          startOffsetMs: message.startOffsetMs,
+                                          endOffsetMs: message.endOffsetMs,
+                                        })
+                                      }}
+                                      size="icon-sm"
+                                      title={t("Add comment")}
+                                      variant="ghost"
+                                    >
+                                      <MessageSquarePlus />
+                                    </Button>
+                                  </div>
+                                </div>
                                 <button
-                                  className="font-mono text-xs text-primary hover:underline"
+                                  className="block min-w-0 text-left text-sm leading-6 text-foreground"
                                   disabled={!canSeek}
                                   onClick={() => seekTo(message.startOffsetMs)}
                                   type="button"
                                 >
-                                  {formatVideoTimestamp(message.startOffsetMs)}
+                                  {highlightActiveTranscriptSegment(
+                                    message.text,
+                                    messageSegments,
+                                    activeMessageId === message.id
+                                      ? activeSegmentId
+                                      : null,
+                                    transcriptQuery
+                                  )}
                                 </button>
-                                <span className="text-xs text-muted-foreground">
-                                  {speakerName(
-                                    speakerById.get(message.speakerKey)
-                                  )}
-                                </span>
-                                <Button
-                                  className="ml-auto"
-                                  disabled={
-                                    savingSegmentId === message.id ||
-                                    draft.trim() === message.text.trim()
-                                  }
-                                  onClick={() =>
-                                    void saveParagraphEdit(message)
-                                  }
-                                  size="sm"
-                                  variant="outline"
-                                >
-                                  {savingSegmentId === message.id ? (
-                                    <Spinner data-icon="inline-start" />
-                                  ) : (
-                                    <Check data-icon="inline-start" />
-                                  )}
-                                  {t("Save paragraph")}
-                                </Button>
                               </div>
-                              <Textarea
-                                aria-label={t("Edit paragraph at {value0}", {
-                                  value0: formatVideoTimestamp(
-                                    message.startOffsetMs
-                                  ),
-                                })}
-                                className="mt-3 min-h-32 resize-y bg-background text-sm leading-6"
-                                onChange={(event) =>
-                                  setParagraphDrafts((current) => ({
-                                    ...current,
-                                    [message.id]: event.target.value,
-                                  }))
-                                }
-                                value={draft}
-                              />
                             </div>
                           )
                         })}
                       </div>
-                    ) : (
+                    ) : transcript.length > 0 && transcriptQuery ? (
                       <Empty className="min-h-48 border-0 p-4">
                         <EmptyHeader>
-                          <EmptyTitle>{t("No lines need review")}</EmptyTitle>
+                          <EmptyTitle>{t("No matching lines")}</EmptyTitle>
                           <EmptyDescription>
                             {t(
-                              "Try clearing a filter or turn off Review flags."
+                              "Try another word or clear the transcript search."
+                            )}
+                          </EmptyDescription>
+                        </EmptyHeader>
+                        <Button
+                          onClick={() => setTranscriptQuery("")}
+                          size="sm"
+                          variant="outline"
+                        >
+                          {t("Clear search")}
+                        </Button>
+                      </Empty>
+                    ) : preview.length > 0 ? (
+                      <LiveTranscriptPreview segments={preview} />
+                    ) : isVideoProcessing ? (
+                      <Empty className="min-h-48 border-0 p-4">
+                        <EmptyHeader>
+                          <EmptyTitle>
+                            {t("Your transcript is on its way")}
+                          </EmptyTitle>
+                          <EmptyDescription>
+                            {t(
+                              "Text appears here as the recording is transcribed."
                             )}
                           </EmptyDescription>
                         </EmptyHeader>
                       </Empty>
-                    )
-                  ) : filteredTranscript.length > 0 ? (
-                    <div className="flex flex-col gap-1">
-                      {filteredTranscript.map((message) => {
-                        const active = message.id === activeMessageId
-                        const speaker = speakerById.get(message.speakerKey)
-                        const issues = message.segmentIds
-                          .flatMap((id) =>
-                            qualityIssues(
-                              displaySegmentById.get(id) ??
-                                ({ text: "" } as TranscriptionSegment)
-                            )
-                          )
-                          .filter(
-                            (issue, index, list) =>
-                              list.indexOf(issue) === index
-                          )
-                        const firstSegment = displaySegmentById.get(
-                          message.segmentIds[0]
-                        )
-                        const messageSegments = message.segmentIds
-                          .map((segmentId) => displaySegmentById.get(segmentId))
-                          .filter((segment): segment is TranscriptionSegment =>
-                            Boolean(segment)
-                          )
-                        return (
-                          <div
-                            className={cn(
-                              "group flex w-full flex-col gap-1.5 rounded-xl px-3 py-2.5 text-left transition-colors",
-                              active
-                                ? "bg-primary/10 ring-1 ring-primary/30"
-                                : "hover:bg-muted/50"
+                    ) : (
+                      <Empty className="min-h-48 border-0 p-4">
+                        <EmptyHeader>
+                          <EmptyTitle>{t("No transcript yet")}</EmptyTitle>
+                          <EmptyDescription>
+                            {t(
+                              "The transcript will appear here after video processing starts."
                             )}
-                            key={message.id}
-                            ref={(element) => {
-                              if (element)
-                                messageRefs.current.set(message.id, element)
-                              else messageRefs.current.delete(message.id)
-                            }}
-                          >
-                            <div className="min-w-0">
-                              <div className="flex flex-wrap items-center gap-1.5">
-                                <button
-                                  aria-current={active ? "true" : undefined}
-                                  aria-label={t("Jump to {value0}", {
-                                    value0: formatVideoTimestamp(
-                                      message.startOffsetMs
-                                    ),
-                                  })}
-                                  disabled={!canSeek}
-                                  className={cn(
-                                    "flex h-6 shrink-0 items-center gap-1 rounded-md px-1.5 text-left font-mono text-[11px] tabular-nums transition-colors hover:bg-muted",
-                                    active
-                                      ? "text-primary"
-                                      : "text-muted-foreground"
-                                  )}
-                                  onClick={() => seekTo(message.startOffsetMs)}
-                                  type="button"
-                                >
-                                  {active ? (
-                                    <Play
-                                      aria-hidden="true"
-                                      className="mt-0.5 size-3 fill-current"
-                                    />
-                                  ) : null}
-                                  {formatVideoTimestamp(message.startOffsetMs)}
-                                </button>
-
-                                {speaker ? (
-                                  <Button
-                                    aria-label={t("Rename {value0}", {
-                                      value0: speakerName(speaker),
-                                    })}
-                                    className="group/speaker-name h-auto max-w-full justify-start p-0 hover:bg-transparent"
-                                    onClick={() => onRenameSpeaker(speaker)}
-                                    size="sm"
-                                    title={t("Rename speaker")}
-                                    variant="ghost"
-                                  >
-                                    <Badge
-                                      className="max-w-full truncate"
-                                      variant="outline"
-                                    >
-                                      {speakerName(speaker)}
-                                    </Badge>
-                                    <Pencil
-                                      aria-hidden="true"
-                                      className="text-muted-foreground transition-colors group-hover/speaker-name:text-foreground"
-                                      data-icon="inline-end"
-                                    />
-                                  </Button>
-                                ) : null}
-                                {filtersOpen || qualityOnly
-                                  ? issues.map((issue) => (
-                                      <Badge
-                                        className="text-[10px]"
-                                        key={issue}
-                                        variant="destructive"
-                                      >
-                                        {issue}
-                                      </Badge>
-                                    ))
-                                  : null}
-                                <div className="ml-auto flex items-center gap-0.5 opacity-100 transition-opacity sm:opacity-0 sm:group-focus-within:opacity-100 sm:group-hover:opacity-100">
-                                  <Button
-                                    aria-label={t("Add bookmark")}
-                                    onClick={() => {
-                                      setAnnotationKind("bookmark")
-                                      setAnnotationNote("")
-                                      setAnnotationTarget({
-                                        segmentId:
-                                          firstSegment?.id ??
-                                          message.segmentIds[0],
-                                        startOffsetMs: message.startOffsetMs,
-                                        endOffsetMs: message.endOffsetMs,
-                                      })
-                                    }}
-                                    size="icon-sm"
-                                    title={t("Add bookmark")}
-                                    variant="ghost"
-                                  >
-                                    <Bookmark />
-                                  </Button>
-                                  <Button
-                                    aria-label={t("Add comment")}
-                                    onClick={() => {
-                                      setAnnotationKind("comment")
-                                      setAnnotationNote("")
-                                      setAnnotationTarget({
-                                        segmentId:
-                                          firstSegment?.id ??
-                                          message.segmentIds[0],
-                                        startOffsetMs: message.startOffsetMs,
-                                        endOffsetMs: message.endOffsetMs,
-                                      })
-                                    }}
-                                    size="icon-sm"
-                                    title={t("Add comment")}
-                                    variant="ghost"
-                                  >
-                                    <MessageSquarePlus />
-                                  </Button>
-                                </div>
-                              </div>
-                              <button
-                                className="block min-w-0 text-left text-sm leading-6 text-foreground"
-                                disabled={!canSeek}
-                                onClick={() => seekTo(message.startOffsetMs)}
-                                type="button"
-                              >
-                                {highlightActiveTranscriptSegment(
-                                  message.text,
-                                  messageSegments,
-                                  activeMessageId === message.id
-                                    ? activeSegmentId
-                                    : null,
-                                  transcriptQuery
-                                )}
-                              </button>
-                            </div>
-                          </div>
-                        )
-                      })}
-                    </div>
-                  ) : transcript.length > 0 && transcriptQuery ? (
-                    <Empty className="min-h-48 border-0 p-4">
-                      <EmptyHeader>
-                        <EmptyTitle>{t("No matching lines")}</EmptyTitle>
-                        <EmptyDescription>
-                          {t(
-                            "Try another word or clear the transcript search."
-                          )}
-                        </EmptyDescription>
-                      </EmptyHeader>
-                      <Button
-                        onClick={() => setTranscriptQuery("")}
-                        size="sm"
-                        variant="outline"
-                      >
-                        {t("Clear search")}
-                      </Button>
-                    </Empty>
-                  ) : preview.length > 0 ? (
-                    <LiveTranscriptPreview segments={preview} />
-                  ) : isVideoProcessing ? (
-                    <Empty className="min-h-48 border-0 p-4">
-                      <EmptyHeader>
-                        <EmptyTitle>
-                          {t("Your transcript is on its way")}
-                        </EmptyTitle>
-                        <EmptyDescription>
-                          {t(
-                            "Text appears here as the recording is transcribed."
-                          )}
-                        </EmptyDescription>
-                      </EmptyHeader>
-                    </Empty>
-                  ) : (
-                    <Empty className="min-h-48 border-0 p-4">
-                      <EmptyHeader>
-                        <EmptyTitle>{t("No transcript yet")}</EmptyTitle>
-                        <EmptyDescription>
-                          {t(
-                            "The transcript will appear here after video processing starts."
-                          )}
-                        </EmptyDescription>
-                      </EmptyHeader>
-                    </Empty>
-                  )}
+                          </EmptyDescription>
+                        </EmptyHeader>
+                      </Empty>
+                    )}
+                  </ScrollArea>
                 </CardContent>
               </Card>
             </div>
@@ -4053,7 +4077,10 @@ export function TranscriptWorkspace({
                     </CardHeader>
                     <CardContent className="flex min-h-0 flex-1 flex-col px-4 pb-4">
                       {annotations.length > 0 ? (
-                        <div className="min-h-0 flex-1 space-y-2 overflow-y-auto pr-1">
+                        <ScrollArea
+                          className="min-h-0 flex-1"
+                          contentClassName="space-y-2 pr-1"
+                        >
                           {annotations.map((annotation) => (
                             <div
                               className="rounded-lg bg-muted/40 p-2.5"
@@ -4109,7 +4136,7 @@ export function TranscriptWorkspace({
                               </Button>
                             </div>
                           ))}
-                        </div>
+                        </ScrollArea>
                       ) : (
                         <p className="text-xs text-muted-foreground">
                           {t(

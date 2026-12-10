@@ -167,6 +167,13 @@ func TestDetectCombinedItemsAndNumberWords(t *testing.T) {
 		"Ich rufe den Zusatzpunkt 12 auf.":                                       2,
 		"Ich rufe Tagesordnungspunkt einundzwanzig und Zusatzpunkt zwanzig auf.": 4,
 		"Ich rufe Tagesordnungspunkt 9 auf.":                                     -1,
+		// Sitting 115, as transcribed: "Ich komme ... zu", letters joined to numbers, and
+		// "Zusatztagesordnungspunkte" (which must not be read as TOP 12).
+		"Ich komme jetzt auf zu Tagesordnungspunkten 28a und c bis 28g sowie zu Zusatztagesordnungspunkte 12a und 12b.": 2,
+		"Ich komme zu den Zusatztagesordnungspunkten 12a und 12b.":                                                      2,
+		"Ich komme jetzt zurück zum Tagesordnungspunkt 21.":                                                             4,
+		// Speakers say "Ich komme ..." as well; without a number it is no call.
+		"Ich komme zum Schluss: Überweisungen im vereinfachten Verfahren sind gut.": -1,
 	} {
 		if got := detectTopicAnnouncement(text, topics); got != want {
 			t.Errorf("%q: got %d, want %d", text, got, want)
@@ -188,6 +195,7 @@ func TestCallSpreadOverShortSegments(t *testing.T) {
 		{"Die Sitzung ist eröffnet. Ich rufe die Tagesordnungspunkte", "sieben und", "Zusatzpunkt drei auf."},
 		{"Ich rufe den Tagesordnungs", "punkt sieben auf."},
 		{"Ich rufe den Zusatz-", "punkt drei auf."},
+		{"Ich komme jetzt", "zu Tagesordnungspunkt 7a", "bis 7c."},
 		{"Guten Morgen. Ich rufe", "den Tagesordnungspunkt 7", "sowie den Zusatzpunkt 3 auf."},
 	} {
 		var pending topicCallBuffer
@@ -200,5 +208,34 @@ func TestCallSpreadOverShortSegments(t *testing.T) {
 		if matched != 0 {
 			t.Errorf("%q: matched %d", lines, matched)
 		}
+	}
+}
+
+// Sitting 115: "Tagesordnungspunkt dreizehn" arrived as "Tagesordnungspunkt 3." because
+// the audio was split between "drei" and "zehn". TOP 3 is not on the plan; TOP 13 is next.
+func TestClippedNumberMeansTheNextItem(t *testing.T) {
+	topics := []topicRef{
+		{ID: uuid.New(), Kind: "TOP", Numbers: []int{12}, Label: "TOP 12", Title: "Bürokratierückbau", Status: "planned"},
+		{ID: uuid.New(), Kind: "ZP", Numbers: []int{38}, Label: "ZP 38", Title: "Einspruch gegen Ordnungsmaßnahme", Status: "active"},
+		{ID: uuid.New(), Kind: "TOP", Numbers: []int{13}, Label: "TOP 13", Title: "Kinder- und Jugendschutz, Schulpolitik", Status: "planned"},
+		{ID: uuid.New(), Kind: "ZP", Numbers: []int{15, 16, 17}, Label: "ZP 15 - ZP 17", Title: "Modernisierung der Arbeitsförderung", Status: "planned"},
+		{ID: uuid.New(), Kind: "TOP", Numbers: []int{15}, Label: "TOP 15", Title: "Tier- und Pflanzenschutz", Status: "planned"},
+		{ID: uuid.New(), Kind: "TOP", Numbers: []int{23}, Label: "TOP 23", Title: "Wärmeplanung", Status: "planned"},
+	}
+	for text, want := range map[string]int{
+		"Ich rufe jetzt auf den Tagesordnungspunkt 3.": 2,
+		"Ich rufe den Zusatzpunkt 5 auf.":              3,  // ZP 15, the next ZP item
+		"Ich rufe Tagesordnungspunkt 5 auf.":           -1, // TOP 15 is third in line, too far ahead
+		"Ich rufe Tagesordnungspunkt 2 auf.":           -1, // TOP 12 lies behind
+		"Ich rufe Tagesordnungspunkt 13 auf.":          2,
+	} {
+		if got := detectTopicAnnouncement(text, topics); got != want {
+			t.Errorf("%q: got %d, want %d", text, got, want)
+		}
+	}
+	// A digit that is a real item of the plan is never read as a longer number.
+	withThree := append([]topicRef{{ID: uuid.New(), Kind: "TOP", Numbers: []int{3}, Label: "TOP 3", Title: "Haushalt", Status: "planned"}}, topics...)
+	if got := detectTopicAnnouncement("Ich rufe jetzt auf den Tagesordnungspunkt 3.", withThree); got != 0 {
+		t.Errorf("real TOP 3: got %d, want 0", got)
 	}
 }

@@ -1,5 +1,6 @@
 "use client"
 
+import { ScrollArea } from "@/components/panelui/scroll-area"
 import { useTranslations } from "@/components/locale-provider"
 import { LogOut, Mic, MicOff, Radio, Users, Wifi } from "lucide-react"
 import { useEffect, useMemo, useRef, type CSSProperties } from "react"
@@ -265,75 +266,79 @@ export function TranscriptionParticipantRoom({
               </div>
             </CardHeader>
             <CardContent className="p-0">
-              <div
-                aria-label={t("Live transcription messages")}
-                className="max-h-[min(66svh,720px)] min-h-72 overflow-y-auto overscroll-contain"
-                onScroll={(event) => {
-                  const viewport = event.currentTarget
-                  followLatestRef.current =
-                    viewport.scrollHeight -
-                      viewport.scrollTop -
-                      viewport.clientHeight <=
-                    40
-                }}
-                ref={transcriptViewportRef}
-                role="log"
-              >
-                {transcript.length === 0 ? (
-                  <div className="flex min-h-72 items-center justify-center p-6 text-center text-sm text-muted-foreground">
-                    {t("Waiting for the first spoken message…")}
-                  </div>
-                ) : (
-                  <div className="divide-y divide-border/70">
-                    {transcript.map((line) => (
-                      <article
-                        className="flex min-w-0 gap-3 px-4 py-3 sm:px-5"
-                        key={line.id}
-                      >
-                        <time
-                          className="w-12 shrink-0 pt-0.5 text-right font-mono text-[11px] text-muted-foreground"
-                          dateTime={`PT${Math.max(0, Math.floor(line.startOffsetMs / 1000))}S`}
-                        >
-                          {line.timestamp}
-                        </time>
-                        <Avatar className="mt-0.5 shrink-0" size="sm">
-                          <AvatarFallback
-                            style={
-                              {
-                                background: line.accent || "var(--primary)",
-                                color: "var(--background)",
-                              } as CSSProperties
-                            }
+              <ScrollArea.Root className="max-h-[min(66svh,720px)] min-h-72">
+                <ScrollArea.Viewport
+                  aria-label={t("Live transcription messages")}
+                  onScroll={(event) => {
+                    const viewport = event.currentTarget
+                    followLatestRef.current =
+                      viewport.scrollHeight -
+                        viewport.scrollTop -
+                        viewport.clientHeight <=
+                      40
+                  }}
+                  ref={transcriptViewportRef}
+                  role="log"
+                >
+                  <ScrollArea.Content style={{ minWidth: 0 }}>
+                    {transcript.length === 0 ? (
+                      <div className="flex min-h-72 items-center justify-center p-6 text-center text-sm text-muted-foreground">
+                        {t("Waiting for the first spoken message…")}
+                      </div>
+                    ) : (
+                      <div className="divide-y divide-border/70">
+                        {transcript.map((line) => (
+                          <article
+                            className="flex min-w-0 gap-3 px-4 py-3 sm:px-5"
+                            key={line.id}
                           >
-                            {line.initials}
-                          </AvatarFallback>
-                        </Avatar>
-                        <div className="min-w-0 flex-1">
-                          <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-                            <span className="max-w-full truncate text-xs font-semibold">
-                              {line.name}
-                            </span>
-                            <Badge
-                              className="max-w-full truncate"
-                              variant="outline"
+                            <time
+                              className="w-12 shrink-0 pt-0.5 text-right font-mono text-[11px] text-muted-foreground"
+                              dateTime={`PT${Math.max(0, Math.floor(line.startOffsetMs / 1000))}S`}
                             >
-                              {line.sourceName}
-                            </Badge>
-                            {line.provisional ? (
-                              <Badge variant="secondary">
-                                {t("Listening")}
-                              </Badge>
-                            ) : null}
-                          </div>
-                          <p className="mt-1 text-sm leading-relaxed break-words">
-                            {line.text}
-                          </p>
-                        </div>
-                      </article>
-                    ))}
-                  </div>
-                )}
-              </div>
+                              {line.timestamp}
+                            </time>
+                            <Avatar className="mt-0.5 shrink-0" size="sm">
+                              <AvatarFallback
+                                style={
+                                  {
+                                    background: line.accent || "var(--primary)",
+                                    color: "var(--background)",
+                                  } as CSSProperties
+                                }
+                              >
+                                {line.initials}
+                              </AvatarFallback>
+                            </Avatar>
+                            <div className="min-w-0 flex-1">
+                              <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+                                <span className="max-w-full truncate text-xs font-semibold">
+                                  {line.name}
+                                </span>
+                                <Badge
+                                  className="max-w-full truncate"
+                                  variant="outline"
+                                >
+                                  {line.sourceName}
+                                </Badge>
+                                {line.provisional ? (
+                                  <Badge variant="secondary">
+                                    {t("Listening")}
+                                  </Badge>
+                                ) : null}
+                              </div>
+                              <p className="mt-1 text-sm leading-relaxed break-words">
+                                {line.text}
+                              </p>
+                            </div>
+                          </article>
+                        ))}
+                      </div>
+                    )}
+                  </ScrollArea.Content>
+                </ScrollArea.Viewport>
+                <ScrollArea.Scrollbar orientation="vertical" />
+              </ScrollArea.Root>
             </CardContent>
           </Card>
 
@@ -347,51 +352,56 @@ export function TranscriptionParticipantRoom({
                   {t("Everyone connected to the live feed.")}
                 </CardDescription>
               </CardHeader>
-              <CardContent className="max-h-[min(50svh,520px)] overflow-y-auto px-3 pb-3">
-                <div className="flex flex-col gap-1">
-                  {snapshot.sources.map((source) => {
-                    const speaking =
-                      source.id === speakingSource?.id &&
-                      source.status === "connected" &&
-                      (source.signalLevel > 0.04 ||
-                        source.id === partialSourceId)
-                    const local = source.id === currentSourceId
-                    return (
-                      <div
-                        className="flex min-w-0 items-center gap-2 rounded-xl px-2 py-2"
-                        key={source.id}
-                      >
-                        <Avatar size="sm">
-                          <AvatarFallback>
-                            {initials(source.name)}
-                          </AvatarFallback>
-                        </Avatar>
-                        <div className="min-w-0 flex-1">
-                          <div className="flex min-w-0 items-center gap-1.5">
-                            <span className="truncate text-xs font-medium">
-                              {source.name}
+              <CardContent className="p-0">
+                <ScrollArea
+                  className="max-h-[min(50svh,520px)]"
+                  contentClassName="px-3 pb-3"
+                >
+                  <div className="flex flex-col gap-1">
+                    {snapshot.sources.map((source) => {
+                      const speaking =
+                        source.id === speakingSource?.id &&
+                        source.status === "connected" &&
+                        (source.signalLevel > 0.04 ||
+                          source.id === partialSourceId)
+                      const local = source.id === currentSourceId
+                      return (
+                        <div
+                          className="flex min-w-0 items-center gap-2 rounded-xl px-2 py-2"
+                          key={source.id}
+                        >
+                          <Avatar size="sm">
+                            <AvatarFallback>
+                              {initials(source.name)}
+                            </AvatarFallback>
+                          </Avatar>
+                          <div className="min-w-0 flex-1">
+                            <div className="flex min-w-0 items-center gap-1.5">
+                              <span className="truncate text-xs font-medium">
+                                {source.name}
+                              </span>
+                              {local ? (
+                                <Badge variant="secondary">{t("You")}</Badge>
+                              ) : null}
+                            </div>
+                            <span className="block truncate text-[10px] text-muted-foreground">
+                              {speaking ? t("Speaking now") : source.status}
+                              {source.deviceLabel
+                                ? ` · ${source.deviceLabel}`
+                                : ""}
                             </span>
-                            {local ? (
-                              <Badge variant="secondary">{t("You")}</Badge>
-                            ) : null}
                           </div>
-                          <span className="block truncate text-[10px] text-muted-foreground">
-                            {speaking ? t("Speaking now") : source.status}
-                            {source.deviceLabel
-                              ? ` · ${source.deviceLabel}`
-                              : ""}
-                          </span>
+                          <SignalBars
+                            accent={speaking ? "var(--primary)" : undefined}
+                            value={Math.round(
+                              (local ? level : source.signalLevel) * 100
+                            )}
+                          />
                         </div>
-                        <SignalBars
-                          accent={speaking ? "var(--primary)" : undefined}
-                          value={Math.round(
-                            (local ? level : source.signalLevel) * 100
-                          )}
-                        />
-                      </div>
-                    )
-                  })}
-                </div>
+                      )
+                    })}
+                  </div>
+                </ScrollArea>
               </CardContent>
             </Card>
 

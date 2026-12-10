@@ -5073,6 +5073,9 @@ export const de = {
     "Die Tagesordnungspunkte der Sitzung konnten nicht geladen werden. Du kannst sie in der Themenliste erneut laden.",
   "Whole sitting": "Ganze Sitzung",
   "Only selected topics": "Nur ausgewählte Themen",
+  over: "vorbei",
+  "planned time passed, may still be running late":
+    "Planzeit vorbei, kann bei Verzug noch kommen",
   "The whole sitting is transcribed. Each topic is ready as soon as it is finished.":
     "Die ganze Sitzung wird transkribiert. Jedes Thema liegt vor, sobald es abgeschlossen ist.",
   "Only your topics are transcribed: JustAI starts {value0} minutes before the first one, pauses between them and ends after the last. This saves transcription time.":
@@ -5199,11 +5202,26 @@ export const de = {
   "Next selected topic": "Nächstes ausgewähltes Thema",
   "Current topic": "Aktuelles Thema",
   "Go to current topic": "Zum laufenden TOP",
-  "Topic in progress · No recording": "Thema läuft · ohne Aufnahme",
+  "Now in the plenary · Not being recorded":
+    "Läuft gerade im Plenum · wird nicht aufgenommen",
   "Recording in progress": "Aufnahme läuft",
   "Schedule changed": "Verschoben",
   "Topic in progress": "Thema läuft",
   "Selected for recording": "Zur Aufnahme vorgemerkt",
+  "Whole sitting is recorded": "Ganze Sitzung wird aufgenommen",
+  "{value0} topics are recorded": "{value0} Themen werden aufgenommen",
+  "Matches your topic subscriptions": "Passt zu deinen Themen-Abos",
+  "Matches your subscription {value0}": "Passt zu deinem Abo {value0}",
+  "Open recording": "Aufnahme öffnen",
+  "Plenary protocol": "Plenarprotokoll",
+  "Live recording": "Live-Aufnahme",
+  "{value0} versions": "{value0} Fassungen",
+  "Show versions": "Fassungen anzeigen",
+  "Hide versions": "Fassungen ausblenden",
+  "1 topic": "1 Thema",
+  "{value0} topics": "{value0} Themen",
+  Now: "Jetzt",
+  "Record the whole sitting": "Ganze Sitzung aufnehmen",
   "Do not record this topic": "Thema nicht aufnehmen",
   "Record this topic": "Thema aufnehmen",
   "moved, previously {value0}": "verschoben, vorher {value0}",
@@ -6547,4 +6565,189 @@ export const de = {
     "Verbinde dein Mattermost-Konto und lass den Chat eine Zusammenfassung, ein Update oder eine Antwort in einen Kanal, an eine Person oder in einen Thread posten. Du liest jede Nachricht und gibst sie frei, bevor sie gesendet wird.",
   "Connect Mattermost":
     "Mattermost verbinden",
+  "AI suggestion accepted":
+    "KI-Vorschlag angenommen",
+  "AI suggestion applied automatically":
+    "KI-Vorschlag automatisch übernommen",
+  "AI suggestion rejected":
+    "KI-Vorschlag abgelehnt",
+  "All selected topics are finished":
+    "Alle ausgewählten Themen sind abgeschlossen",
+  "Before: {value0}":
+    "Vorher: {value0}",
+  "Capture ended":
+    "Aufnahme beendet",
+  "Capture resumed":
+    "Aufnahme fortgesetzt",
+  "Capture scheduled for {value0}":
+    "Aufnahme geplant für {value0}",
+  "Capture set up to start right away":
+    "Aufnahme zum sofortigen Start eingerichtet",
+  "Capture started":
+    "Aufnahme gestartet",
+  "Connection restored":
+    "Verbindung wiederhergestellt",
+  "Connection to the stream lost":
+    "Verbindung zum Stream verloren",
+  "Corrected afterwards: {value0} began {value1}":
+    "Nachträglich korrigiert: {value0} begann {value1}",
+  "Created by the topic subscription {value0}":
+    "Angelegt durch das Themen-Abo {value0}",
+  "Imported from the plenary protocol":
+    "Aus dem Plenarprotokoll importiert",
+  "It was called up before the capture began.":
+    "Es wurde aufgerufen, bevor die Aufnahme begann.",
+  "Linked with the plenary protocol":
+    "Mit dem Plenarprotokoll verknüpft",
+  "Loading the log…":
+    "Protokoll wird geladen …",
+  "Log":
+    "Protokoll",
+  "Next selected topic: {value0}":
+    "Nächstes ausgewähltes Thema: {value0}",
+  "Nothing has been logged yet. Transcriptions created before the log was introduced have no entries.":
+    "Noch nichts protokolliert. Transkriptionen, die vor Einführung des Protokolls angelegt wurden, haben keine Einträge.",
+  "Only selected topics: {value0}":
+    "Nur ausgewählte Themen: {value0}",
+  "Paused until {value0}":
+    "Pausiert bis {value0}",
+  "Selection changed: capture now starts at {value0}":
+    "Auswahl geändert: Aufnahme startet jetzt um {value0}",
+  "The AI suspects {value0} began {value1}":
+    "Die KI vermutet, dass {value0} {value1} begann",
+  "The call was found in {value0}.":
+    "Der Aufruf wurde in {value0} gefunden.",
+  "The log could not be loaded.":
+    "Das Protokoll konnte nicht geladen werden.",
+  "The plan changed: capture now starts at {value0}":
+    "Der Ablauf hat sich geändert: Aufnahme startet jetzt um {value0}",
+  "Transcription created":
+    "Transkription angelegt",
+  "Waiting for the broadcast to begin":
+    "Warte auf den Beginn der Übertragung",
+  "What happened in this transcription: when it was set up and started, which topics were recognised, and what changed.":
+    "Was in dieser Transkription passiert ist: wann sie angelegt und gestartet wurde, welche Themen erkannt wurden und was sich geändert hat.",
+  "all selected topics are finished":
+    "alle ausgewählten Themen sind abgeschlossen",
+  "at {value0} in the transcript":
+    "bei {value0} im Transkript",
+  "by {value0}":
+    "von {value0}",
+  "ended by hand":
+    "manuell beendet",
+  "in the chat":
+    "im Chat",
+  "it was selected":
+    "es war ausgewählt",
+  "no more speech was heard":
+    "keine Sprache mehr zu hören war",
+  "recognised by the AI":
+    "von der KI erkannt",
+  "recognised from the chair's announcement":
+    "aus der Ansage des Präsidiums erkannt",
+  "started by hand":
+    "manuell gestartet",
+  "taken over from the renumbered item":
+    "vom umnummerierten Punkt übernommen",
+  "the capture ended":
+    "die Aufnahme endete",
+  "the next item was called up":
+    "der nächste Punkt wurde aufgerufen",
+  "the planned end was reached":
+    "das geplante Ende erreicht wurde",
+  "the sitting was closed":
+    "die Sitzung geschlossen wurde",
+  "the stream did not come back":
+    "der Stream nicht zurückkam",
+  "the stream ended":
+    "der Stream endete",
+  "{value0} called up":
+    "{value0} aufgerufen",
+  "{value0} finished":
+    "{value0} abgeschlossen",
+  "{value0} is no longer on the plan":
+    "{value0} steht nicht mehr im Ablauf",
+  "{value0} missed":
+    "{value0} verpasst",
+  "{value0} moved in the plan":
+    "{value0} im Ablauf verschoben",
+  "{value0} no longer selected":
+    "{value0} nicht mehr ausgewählt",
+  "{value0} selected for recording":
+    "{value0} zur Aufnahme ausgewählt",
+  "{value0} speakers named from the protocol":
+    "{value0} Redner aus dem Protokoll benannt",
+  "It was called up while the capture was running, but the call was not recognised.":
+    "Es wurde während der Aufnahme aufgerufen, aber der Aufruf wurde nicht erkannt.",
+  "A selected topic was called up while the capture was running, but the call was not recognised, so it was not recorded. The capture continues with the remaining topics.":
+    "Ein ausgewähltes Thema wurde während der Aufnahme aufgerufen, aber der Aufruf wurde nicht erkannt. Es wurde deshalb nicht aufgenommen. Die Aufnahme läuft mit den übrigen Themen weiter.",
+  "recognised from the chair's announcement over several lines":
+    "aus der Ansage des Präsidiums über mehrere Zeilen erkannt",
+  "{value0} recovered afterwards":
+    "{value0} nachträglich gerettet",
+  "Its call was found later in the speech heard outside the selected topics; {value0} lines were added to the transcript.":
+    "Der Aufruf wurde später im Text außerhalb der ausgewählten Themen gefunden; {value0} Zeilen wurden ins Transkript übernommen.",
+  "Call heard, but the number is not an open item of the plan":
+    "Aufruf gehört, aber die Nummer ist kein offener Punkt im Ablauf",
+  "Call of {value0} heard, but the sitting is already past it; checking the title read out next":
+    "Aufruf von {value0} gehört, aber die Sitzung ist schon darüber hinaus – der danach verlesene Titel wird geprüft",
+  "an earlier item": "einem früheren Punkt",
+  "Call heard, but no item could be matched":
+    "Aufruf gehört, aber keinem Punkt zuzuordnen",
+  "Capture resumed because a topic was started by hand":
+    "Aufnahme fortgesetzt, weil ein Thema von Hand gestartet wurde",
+  "Plenary":
+    "Plenum",
+  "since {value0}":
+    "seit {value0}",
+  "In the plenary":
+    "Im Plenum",
+  "No call recognised yet":
+    "Noch kein Aufruf erkannt",
+  "On schedule":
+    "Im Zeitplan",
+  "{value0} min behind the plan":
+    "{value0} Min. hinter dem Plan",
+  "{value0} min ahead of the plan":
+    "{value0} Min. vor dem Plan",
+  "Next selected":
+    "Nächstes ausgewählt",
+  "expected around {value0}":
+    "voraussichtlich gegen {value0}",
+  "planned for {value0}":
+    "geplant für {value0}",
+  "The sitting runs {value0} min late, so expected around {value1}":
+    "Die Sitzung liegt {value0} Min. zurück, daher voraussichtlich gegen {value1}",
+  "Sitting schedule":
+    "Sitzungsverlauf",
+  "Not known until an item is called":
+    "Erst bekannt, wenn ein Punkt aufgerufen wird",
+  "Agenda":
+    "Tagesordnung",
+  "running now":
+    "läuft gerade",
+  "finished":
+    "abgeschlossen",
+  "passed":
+    "vorbei",
+  "Passed":
+    "Vorbei",
+  "Back to now":
+    "Zurück zur aktuellen Stelle",
+  "Click a topic for details and actions":
+    "Thema anklicken für Details und Aktionen",
+  "Running since {value0}":
+    "Läuft seit {value0}",
+  "Finished · not recorded":
+    "Beendet · nicht aufgenommen",
+  "planned {value0}–{value1}":
+    "geplant {value0}–{value1}",
+  "Do not record":
+    "Nicht aufnehmen",
+  "Missed":
+    "Verpasst",
+  "Expected start":
+    "Voraussichtlicher Beginn",
+  "Transcript ready":
+    "Transkript bereit",
 } as const

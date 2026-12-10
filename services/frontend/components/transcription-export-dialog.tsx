@@ -9,6 +9,7 @@ import { Alert } from "@/components/panelui/alert"
 import { Checkbox } from "@/components/panelui/checkbox"
 import { Chip } from "@/components/panelui/chip"
 import { Dialog } from "@/components/panelui/dialog"
+import { ScrollArea } from "@/components/panelui/scroll-area"
 import { Frame } from "@/components/panelui/frame"
 import { Switch } from "@/components/panelui/switch"
 import { SummaryOmissionReview } from "@/components/transcription-summary-omissions"
@@ -134,7 +135,10 @@ export function TranscriptionExportDialog({
             </Alert>
           ) : null}
           <div className="grid gap-4 md:h-[min(40rem,64dvh)] md:grid-cols-[17rem_minmax(0,1fr)]">
-            <div className="flex min-h-0 flex-col gap-4 md:overflow-y-auto md:pr-1 [&>*]:shrink-0">
+            <ScrollArea
+              className="min-h-0"
+              contentClassName="flex flex-col gap-4 md:pr-1 [&>*]:shrink-0"
+            >
               <section className="flex flex-col gap-2">
                 <h3 className="text-xs font-medium text-muted-foreground">
                   {t("File format")}
@@ -287,9 +291,12 @@ export function TranscriptionExportDialog({
                   {t("Use my saved choices")}
                 </Button>
               ) : null}
-            </div>
+            </ScrollArea>
 
-            <div className="flex min-h-0 min-w-0 flex-col gap-3 rounded-2xl bg-muted/40 p-3 md:overflow-y-auto">
+            <ScrollArea
+              className="min-h-0 min-w-0 rounded-2xl bg-muted/40"
+              contentClassName="flex flex-col gap-3 p-3"
+            >
               {summaryReady ? (
                 <div hidden={!showSummary} className="flex flex-col gap-3">
                   <SummaryOmissionReview
@@ -325,7 +332,7 @@ export function TranscriptionExportDialog({
                   </p>
                 </div>
               ) : null}
-            </div>
+            </ScrollArea>
           </div>
         </Dialog.Body>
         <Dialog.Footer>

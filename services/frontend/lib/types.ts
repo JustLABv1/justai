@@ -994,6 +994,8 @@ export type TranscriptionTopic = {
   /** The first planned start, set when the published plan moved the item. */
   originalStartAt?: string
   planChangedAt?: string
+  /** When the chair called the item up (wall clock); unset when found afterwards. */
+  calledAt?: string
   status: "planned" | "active" | "done"
   startedOffsetMs?: number
   endedOffsetMs?: number
