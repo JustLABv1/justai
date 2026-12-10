@@ -2515,10 +2515,12 @@ export function LiveTranscriptionView({
                 />
               ) : undefined
             }
+            processingActive={
+              snapshot.liveProcessing?.status !== undefined &&
+              snapshot.liveProcessing.status !== "completed"
+            }
             processingStatus={
-              snapshot.liveProcessing &&
-              snapshot.session.startedAt &&
-              snapshot.liveProcessing.status !== "completed" ? (
+              snapshot.liveProcessing && snapshot.session.startedAt ? (
                 <LiveTranscriptProcessingPanel
                   snapshot={snapshot}
                   onChange={(next) => setSnapshot(next)}

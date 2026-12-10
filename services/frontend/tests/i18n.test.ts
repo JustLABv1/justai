@@ -81,6 +81,15 @@ test("static UI definitions translate without mutating machine identifiers", () 
   assert.equal(definitions[0].label, "Sources")
 })
 
+test("option keys stay identifiers even when they match a translated word", () => {
+  // "stream" is also a German message ("Stream"); a translated key broke the livestream source.
+  const [option] = translateMessages("de", [
+    { key: "stream", label: "Livestream link" },
+  ])
+  assert.equal(option.key, "stream")
+  assert.equal(option.label, "Livestream-Link")
+})
+
 test("server-written stream alerts are translated, including ones with values", async () => {
   const { translateStreamAlert } = await import("../lib/transcription.ts")
   const tDe = (message: string, values?: Record<string, string | number>) =>

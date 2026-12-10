@@ -6475,6 +6475,10 @@ export const de = {
   "Transcribed text": "Transkribierter Text",
   "Transcript preview": "Transkript-Vorschau",
   "Speaker ?": "Sprecher ?",
+  "Playback position": "Wiedergabeposition",
+  "Playback speed": "Wiedergabegeschwindigkeit",
+  "Every step has run. Skipped steps are marked; the transcript holds the results.":
+    "Alle Schritte sind durchgelaufen. Übersprungene Schritte sind markiert, die Ergebnisse stehen im Transkript.",
   "Printed names in the video are matched to the voices.":
     "Eingeblendete Namen im Video werden den Stimmen zugeordnet.",
 } as const

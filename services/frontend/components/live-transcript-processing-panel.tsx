@@ -2,7 +2,7 @@
 
 import { Spinner } from "@/components/panelui/spinner"
 import { useTranslations } from "@/components/locale-provider"
-import { useEffect, useMemo, useRef, useState } from "react"
+import { useMemo, useState } from "react"
 import { Check, CircleAlert, RefreshCw, SkipForward } from "lucide-react"
 import { Alert } from "@/components/panelui/alert"
 import { Badge } from "@/components/panelui/badge"
@@ -34,32 +34,11 @@ export function LiveTranscriptProcessingPanel({
 
   const [busy, setBusy] = useState(false)
   const p = snapshot.liveProcessing
-  // Stay a moment after the last step so the merge of raw and polished text is seen.
-  const [finishing, setFinishing] = useState(false)
-  const wasRunning = useRef(false)
-  const status = p?.status
-  useEffect(() => {
-    if (status && status !== "completed") {
-      wasRunning.current = true
-      return
-    }
-    if (status !== "completed" || !wasRunning.current) return
-    wasRunning.current = false
-    setFinishing(true)
-    const timer = window.setTimeout(() => setFinishing(false), 2600)
-    return () => window.clearTimeout(timer)
-  }, [status])
   const timeline = useMemo(
     () => (p ? liveTimeline(p, snapshot.segments) : null),
     [p, snapshot.segments]
   )
-  if (
-    !p ||
-    !timeline ||
-    !snapshot.session.startedAt ||
-    (p.status === "completed" && !finishing)
-  )
-    return null
+  if (!p || !timeline || !snapshot.session.startedAt) return null
   const act = async (action: "retry" | "skip") => {
     setBusy(true)
     try {
@@ -157,9 +136,13 @@ export function LiveTranscriptProcessingPanel({
         <p className="text-xs text-muted-foreground">
           {failed
             ? t("The transcript is saved. Retry the step or skip it to finish.")
-            : t(
-                "The transcript is ready to read and edit while this runs in the background."
-              )}
+            : p.status === "completed"
+              ? t(
+                  "Every step has run. Skipped steps are marked; the transcript holds the results."
+                )
+              : t(
+                  "The transcript is ready to read and edit while this runs in the background."
+                )}
         </p>
       </div>
 

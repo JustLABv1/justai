@@ -2,6 +2,10 @@
 
 import { Spinner } from "@/components/panelui/spinner"
 import {
+  MediaPlayerBar,
+  type PlayerSegment,
+} from "@/components/media-player-bar"
+import {
   useTranslations,
   useTranslatedConfig,
 } from "@/components/locale-provider"
@@ -173,6 +177,8 @@ export type TranscriptWorkspaceProps = {
    * side panel tab, which then opens first.
    */
   processingStatus?: ReactNode
+  /** Processing is still running, so its tab opens first. Once done it stays available but is not chosen. */
+  processingActive?: boolean
   /** Why the speakers look the way they do, shown above them (an agenda item's copy). */
   speakerNotice?: ReactNode
   /** Live sessions can separate their speakers again from the recording. */
@@ -384,7 +390,7 @@ function speakerInitials(value: string) {
   return initials || "S"
 }
 
-function speakerDisplayName(
+export function speakerDisplayName(
   speaker: TranscriptionSpeaker | undefined,
   translate?: ReturnType<typeof useTranslations>["t"]
 ) {
@@ -539,6 +545,7 @@ export function TranscriptWorkspace({
   onStartChat,
   hideAskAction = false,
   processingStatus,
+  processingActive = false,
   speakerNotice,
   speakerSeparation,
   topicsPanel,
@@ -561,7 +568,11 @@ export function TranscriptWorkspace({
         : "verbatim"
   )
   const [workspaceView, setWorkspaceView] = useState<WorkspaceView>(
-    processingStatus ? "processing" : topicsPanel ? "topics" : "insights"
+    processingStatus && processingActive
+      ? "processing"
+      : topicsPanel
+        ? "topics"
+        : "insights"
   )
   // When processing finishes its tab goes away; the speakers show what it found.
   if (workspaceView === "processing" && !processingStatus) {
@@ -1318,6 +1329,28 @@ export function TranscriptWorkspace({
   const activeSegmentId = useMemo(
     () => activeTranscriptionSegmentId(displaySegments, currentTimeMs),
     [currentTimeMs, displaySegments]
+  )
+  const playerSegments = useMemo<PlayerSegment[]>(
+    () =>
+      displaySegments
+        .filter(
+          (segment) =>
+            segment.text && segment.endOffsetMs > segment.startOffsetMs
+        )
+        .map((segment) => {
+          const speaker = segment.speakerId
+            ? speakerById.get(segment.speakerId)
+            : undefined
+          return {
+            id: segment.id,
+            startOffsetMs: segment.startOffsetMs,
+            endOffsetMs: segment.endOffsetMs,
+            color: speaker?.color,
+            speaker: speaker ? speakerDisplayName(speaker, t) : undefined,
+            text: segment.text,
+          }
+        }),
+    [displaySegments, speakerById, t]
   )
   const displayDurationMs =
     mediaKind === "audio"
@@ -3454,65 +3487,73 @@ export function TranscriptWorkspace({
                             ) : null}
                             <div className="rounded-xl bg-muted/40 p-3">
                               {audioSourceURL ? (
-                                <audio
-                                  className="w-full"
-                                  controls
-                                  onEnded={() => {
-                                    setMediaPlaying(false)
-                                    setSpeakerSample(null)
-                                  }}
-                                  onError={() => {
-                                    setMediaPlaying(false)
-                                    setSpeakerSample(null)
-                                    setAudioSource((current) =>
-                                      current?.recordingId ===
-                                      effectiveRecordingId
-                                        ? {
-                                            ...current,
-                                            url: "",
-                                            error:
-                                              "The source recording could not be decoded.",
-                                          }
-                                        : current
-                                    )
-                                  }}
-                                  onLoadedMetadata={(event) => {
-                                    if (
-                                      Number.isFinite(
-                                        event.currentTarget.duration
+                                <>
+                                  <audio
+                                    className="hidden"
+                                    onEnded={() => {
+                                      setMediaPlaying(false)
+                                      setSpeakerSample(null)
+                                    }}
+                                    onError={() => {
+                                      setMediaPlaying(false)
+                                      setSpeakerSample(null)
+                                      setAudioSource((current) =>
+                                        current?.recordingId ===
+                                        effectiveRecordingId
+                                          ? {
+                                              ...current,
+                                              url: "",
+                                              error:
+                                                "The source recording could not be decoded.",
+                                            }
+                                          : current
                                       )
-                                    )
-                                      setAudioDurationMs(
-                                        Math.round(
-                                          event.currentTarget.duration * 1000
+                                    }}
+                                    onLoadedMetadata={(event) => {
+                                      if (
+                                        Number.isFinite(
+                                          event.currentTarget.duration
                                         )
                                       )
-                                  }}
-                                  onPause={() => setMediaPlaying(false)}
-                                  onPlay={() => setMediaPlaying(true)}
-                                  onTimeUpdate={(event) => {
-                                    const current = Math.round(
-                                      event.currentTarget.currentTime * 1000
-                                    )
-                                    onCurrentTimeChange(current)
-                                    // Ignore updates from before the sample
-                                    // seek landed: the old position may lie
-                                    // past the sample end.
-                                    if (
-                                      speakerSample &&
-                                      !event.currentTarget.seeking &&
-                                      current >= speakerSample.endOffsetMs &&
-                                      current <=
-                                        speakerSample.endOffsetMs + 3000
-                                    ) {
-                                      event.currentTarget.pause()
-                                      setSpeakerSample(null)
-                                    }
-                                  }}
-                                  preload="metadata"
-                                  ref={audioRef}
-                                  src={audioSourceURL}
-                                />
+                                        setAudioDurationMs(
+                                          Math.round(
+                                            event.currentTarget.duration * 1000
+                                          )
+                                        )
+                                    }}
+                                    onPause={() => setMediaPlaying(false)}
+                                    onPlay={() => setMediaPlaying(true)}
+                                    onTimeUpdate={(event) => {
+                                      const current = Math.round(
+                                        event.currentTarget.currentTime * 1000
+                                      )
+                                      onCurrentTimeChange(current)
+                                      // Ignore updates from before the sample
+                                      // seek landed: the old position may lie
+                                      // past the sample end.
+                                      if (
+                                        speakerSample &&
+                                        !event.currentTarget.seeking &&
+                                        current >= speakerSample.endOffsetMs &&
+                                        current <=
+                                          speakerSample.endOffsetMs + 3000
+                                      ) {
+                                        event.currentTarget.pause()
+                                        setSpeakerSample(null)
+                                      }
+                                    }}
+                                    preload="metadata"
+                                    ref={audioRef}
+                                    src={audioSourceURL}
+                                  />
+                                  <MediaPlayerBar
+                                    durationMs={audioDurationMs}
+                                    mediaRef={audioRef}
+                                    onSeek={jumpTo}
+                                    playing={mediaPlaying}
+                                    segments={playerSegments}
+                                  />
+                                </>
                               ) : (
                                 <div className="flex min-h-20 items-center justify-center text-center text-xs text-muted-foreground">
                                   {audioPlaybackError ||

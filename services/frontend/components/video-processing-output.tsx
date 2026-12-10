@@ -4,6 +4,7 @@ import { useTranslations } from "@/components/locale-provider"
 import { useEffect, useRef, useState } from "react"
 import { Alert } from "@/components/panelui/alert"
 import { Frame } from "@/components/panelui/frame"
+import { speakerDisplayName } from "@/components/video-transcript-workspace"
 import type {
   TranscriptionSegment,
   TranscriptionSpeaker,
@@ -64,7 +65,7 @@ export function VideoProcessingOutput({
             polished: segment.polishedText?.trim() || undefined,
             speaker: speaker
               ? {
-                  name: speaker.displayName || speaker.label,
+                  name: speakerDisplayName(speaker, t),
                   color: speaker.color,
                 }
               : undefined,
