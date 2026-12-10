@@ -180,7 +180,7 @@ func (m *TranscriptionManager) broadcastTopic(sessionID, topicID uuid.UUID) {
 }
 
 func (m *TranscriptionManager) loadOpenTopics(ctx context.Context, sessionID, sourceID uuid.UUID) ([]topicRef, error) {
-	rows, err := m.DB.QueryContext(ctx, `SELECT id, kind, numbers, label, title, status FROM transcription_topics WHERE session_id = $1 AND (source_id IS NULL OR source_id = $2) AND status <> 'done' ORDER BY sort_order`, sessionID, sourceID)
+	rows, err := m.DB.QueryContext(ctx, `SELECT id, kind, numbers, label, title, status, sort_order FROM transcription_topics WHERE session_id = $1 AND (source_id IS NULL OR source_id = $2) AND status <> 'done' ORDER BY sort_order`, sessionID, sourceID)
 	if err != nil {
 		return nil, err
 	}
@@ -189,7 +189,7 @@ func (m *TranscriptionManager) loadOpenTopics(ctx context.Context, sessionID, so
 	for rows.Next() {
 		var t topicRef
 		var raw pq.Int64Array
-		if err := rows.Scan(&t.ID, &t.Kind, &raw, &t.Label, &t.Title, &t.Status); err != nil {
+		if err := rows.Scan(&t.ID, &t.Kind, &raw, &t.Label, &t.Title, &t.Status, &t.Order); err != nil {
 			return nil, err
 		}
 		for _, n := range raw {
@@ -224,6 +224,14 @@ func (m *TranscriptionManager) observeTopics(ctx context.Context, sessionID, sou
 		if reason := unmatchedCall(text, topics); reason != "" && !m.heard.seen(sourceID, text) {
 			m.logEvent(sessionID, eventCallUnmatched, ginData{"call": clipCall(text), "reason": reason, "offsetMs": startOffsetMs})
 			m.checkAfterUnmatchedCall(sessionID, startOffsetMs)
+		}
+		return false
+	}
+	// An item the sitting has gone past may be a misheard number: wait for its title.
+	if m.isBehindPlan(ctx, sessionID, topics[idx].ID) {
+		if !m.heard.seen(sourceID, text) {
+			m.logEvent(sessionID, eventCallUnmatched, ginData{"call": clipCall(text), "reason": "out_of_order", "label": topics[idx].Label, "offsetMs": startOffsetMs})
+			m.checkOutOfOrderCall(sessionID, sourceID, topics[idx].ID, startOffsetMs, text)
 		}
 		return false
 	}
@@ -538,6 +546,7 @@ func (a *App) startTranscriptionTopic(c *gin.Context) {
 	}
 	if a.Live.switchTopic(c, topic.SessionID, sourceID, topic.ID, offset, "manual", extra) {
 		if heard {
+			a.Live.backdateCall(c, topic.SessionID, topic.ID, a.currentTranscriptOffset(c, topic.SessionID)-callAt)
 			a.Live.promoteForTopic(c, topic.SessionID, sourceID, topic.ID, callAt, 0)
 		}
 		// A capture paused until the next selected item resumes right away.

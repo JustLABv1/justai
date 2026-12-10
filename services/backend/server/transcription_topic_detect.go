@@ -17,6 +17,7 @@ type topicRef struct {
 	Label   string // "TOP 7, ZP 3": an item may hold numbers of several kinds
 	Title   string
 	Status  string // planned, active, done
+	Order   int    // place in the plan
 }
 
 // numbersOf returns the item's numbers of one kind, from its kind and its label.
@@ -234,19 +235,8 @@ func detectTopicAnnouncement(text string, topics []topicRef) int {
 		if t.Status == "done" {
 			continue
 		}
-		tokens := titleTokens(t.Title)
-		if len(tokens) == 0 {
-			continue
-		}
-		hits := 0
-		for _, w := range tokens {
-			if strings.Contains(lower, w) {
-				hits++
-			}
-		}
-		score := float64(hits) / float64(len(tokens))
-		enough := hits >= 2 && score >= 0.6
-		if len(tokens) == 1 && hits == 1 && (strings.Contains(lower, "geschäftsbereich") || strings.Contains(lower, "einzelplan")) {
+		score, enough := titleScore(lower, t.Title)
+		if len(titleTokens(t.Title)) == 1 && score == 1 && (strings.Contains(lower, "geschäftsbereich") || strings.Contains(lower, "einzelplan")) {
 			enough = true
 		}
 		if enough && score > bestScore {
@@ -254,6 +244,23 @@ func detectTopicAnnouncement(text string, topics []topicRef) int {
 		}
 	}
 	return best
+}
+
+// titleScore is the share of an item's title words found in the text; enough means at
+// least two words and most of the title.
+func titleScore(lower, title string) (float64, bool) {
+	tokens := titleTokens(title)
+	if len(tokens) == 0 {
+		return 0, false
+	}
+	hits := 0
+	for _, w := range tokens {
+		if strings.Contains(lower, w) {
+			hits++
+		}
+	}
+	score := float64(hits) / float64(len(tokens))
+	return score, hits >= 2 && score >= 0.6
 }
 
 // clippedNumberMatch catches a number the recognizer cut short: German says the units

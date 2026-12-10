@@ -6689,6 +6689,9 @@ export const de = {
     "Der Aufruf wurde später im Text außerhalb der ausgewählten Themen gefunden; {value0} Zeilen wurden ins Transkript übernommen.",
   "Call heard, but the number is not an open item of the plan":
     "Aufruf gehört, aber die Nummer ist kein offener Punkt im Ablauf",
+  "Call of {value0} heard, but the sitting is already past it; checking the title read out next":
+    "Aufruf von {value0} gehört, aber die Sitzung ist schon darüber hinaus – der danach verlesene Titel wird geprüft",
+  "an earlier item": "einem früheren Punkt",
   "Call heard, but no item could be matched":
     "Aufruf gehört, aber keinem Punkt zuzuordnen",
   "Capture resumed because a topic was started by hand":

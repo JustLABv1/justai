@@ -266,9 +266,14 @@ export function describeEvent(
       return {
         icon: CircleAlert,
         text:
-          d.reason === "unknown_number"
-            ? t("Call heard, but the number is not an open item of the plan")
-            : t("Call heard, but no item could be matched"),
+          d.reason === "out_of_order"
+            ? t(
+                "Call of {value0} heard, but the sitting is already past it; checking the title read out next",
+                { value0: label || t("an earlier item") }
+              )
+            : d.reason === "unknown_number"
+              ? t("Call heard, but the number is not an open item of the plan")
+              : t("Call heard, but no item could be matched"),
         detail: [atText, text(d.call) ? `„${text(d.call)}“` : ""]
           .filter(Boolean)
           .join(" · "),
