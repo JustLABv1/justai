@@ -15,6 +15,7 @@ import { type ReactNode, useEffect, useRef, useState } from "react"
 
 import { useTranslations } from "@/components/locale-provider"
 import { Button } from "@/components/panelui/button"
+import { ScrollArea } from "@/components/panelui/scroll-area"
 import {
   Popover,
   PopoverContent,
@@ -99,6 +100,16 @@ export function SittingScheduleStrip({
         : "smooth",
     })
   }, [focusMs, following, valid, span?.start, widthPx])
+  // A scroll we did not start is the user's: stop following.
+  useEffect(() => {
+    const box = scrollRef.current
+    if (!box) return
+    const onScroll = () => {
+      if (Date.now() > ownScrollUntil.current) setFollowing(false)
+    }
+    box.addEventListener("scroll", onScroll, { passive: true })
+    return () => box.removeEventListener("scroll", onScroll)
+  }, [valid])
 
   if (!valid) return null
   const length = span.end - span.start
@@ -211,12 +222,11 @@ export function SittingScheduleStrip({
       </div>
 
       <div className="relative">
-        <div
-          className="-mx-1 overflow-x-auto overflow-y-hidden px-1 pb-1"
-          onScroll={() => {
-            if (Date.now() > ownScrollUntil.current) setFollowing(false)
-          }}
-          ref={scrollRef}
+        <ScrollArea
+          className="-mx-1"
+          orientation="horizontal"
+          viewportClassName="px-1 pb-2"
+          viewportRef={scrollRef}
         >
           <div className="relative" style={{ width: widthPx }}>
             {/* Hours of the planned day. */}
@@ -303,7 +313,7 @@ export function SittingScheduleStrip({
             ) : null}
             <div aria-hidden="true" className="h-5" />
           </div>
-        </div>
+        </ScrollArea>
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-2">
