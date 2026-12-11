@@ -4,6 +4,8 @@ import { type RefObject, useEffect, useState } from "react"
 import {
   Ellipsis,
   FlagTriangleLeft,
+  History,
+  Type,
   FlagTriangleRight,
   LifeBuoy,
   ListX,
@@ -815,16 +817,235 @@ export function RepeatsDialog({
   )
 }
 
+type TranscriptionChange = {
+  id: string
+  kind: "text" | "speaker"
+  lines: number
+  by: string
+  at: string
+  undoneAt?: string
+  undoneBy?: string
+  segmentId: string
+  startOffsetMs: number
+  beforeText?: string
+  afterText?: string
+  beforeSpeakerId?: string
+  afterSpeakerId?: string
+}
+
+/** Who changed which line, and when; each change can be taken back. */
+export function ChangeHistoryDialog({
+  sessionId,
+  speakers,
+  open,
+  onOpenChange,
+  onChanged,
+}: {
+  sessionId: string
+  speakers: TranscriptionSpeaker[]
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  onChanged: () => void
+}) {
+  const { t, locale } = useTranslations()
+  const [changes, setChanges] = useState<TranscriptionChange[] | null>(null)
+  const [busyId, setBusyId] = useState<string | null>(null)
+  const [note, setNote] = useState("")
+  const [error, setError] = useState("")
+  const [round, setRound] = useState(0)
+  useEffect(() => {
+    if (!open) return
+    let cancelled = false
+    api
+      .get<{ changes: TranscriptionChange[] }>(
+        `/api/v1/transcription/sessions/${sessionId}/changes`
+      )
+      .then((result) => {
+        if (cancelled) return
+        setChanges(result.changes)
+        setError("")
+      })
+      .catch((caught) => {
+        if (cancelled) return
+        setChanges([])
+        setError(errorText(caught, t("The changes could not be loaded.")))
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [open, sessionId, round, t])
+  const when = new Intl.DateTimeFormat(locale, {
+    dateStyle: "short",
+    timeStyle: "short",
+  })
+  const speakerName = (id: string | undefined) => {
+    if (!id) return t("No speaker")
+    const speaker = speakers.find((item) => item.id === id)
+    return speaker?.displayName || speaker?.label || t("Unknown speaker")
+  }
+  const undo = async (change: TranscriptionChange) => {
+    setBusyId(change.id)
+    setNote("")
+    try {
+      const result = await api.post<{ restored: number; kept: number }>(
+        `/api/v1/transcription/sessions/${sessionId}/changes/${change.id}/undo`,
+        {}
+      )
+      setNote(
+        result.kept > 0
+          ? t(
+              "{value0} lines put back. {value1} were changed again since and keep their later change.",
+              { value0: result.restored, value1: result.kept }
+            )
+          : t("{value0} lines put back.", { value0: result.restored })
+      )
+      onChanged()
+      setRound((value) => value + 1)
+      setError("")
+    } catch (caught) {
+      setError(errorText(caught, t("The change could not be undone.")))
+    } finally {
+      setBusyId(null)
+    }
+  }
+  return (
+    <Dialog onOpenChange={(next) => !busyId && onOpenChange(next)} open={open}>
+      <DialogContent className="max-w-2xl">
+        <DialogHeader
+          description={t(
+            "Corrections to lines of this transcript, newest first. Undoing one leaves lines changed again since as they are."
+          )}
+          title={t("Change history")}
+        />
+        <DialogBody className="flex max-h-[60vh] flex-col gap-1 overflow-y-auto text-sm">
+          {changes === null ? (
+            <p className="flex items-center gap-2 text-muted-foreground">
+              <Spinner /> {t("Loading…")}
+            </p>
+          ) : changes.length === 0 ? (
+            <p className="text-muted-foreground">
+              {t("No line has been corrected yet.")}
+            </p>
+          ) : (
+            changes.map((change) => {
+              const undone = Boolean(change.undoneAt)
+              return (
+                <div
+                  className="flex items-start gap-3 rounded-lg px-2 py-2 hover:bg-muted/40"
+                  key={change.id}
+                >
+                  <span
+                    aria-hidden="true"
+                    className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground"
+                  >
+                    {change.kind === "text" ? (
+                      <Type className="size-3.5" />
+                    ) : (
+                      <UserRoundPen className="size-3.5" />
+                    )}
+                  </span>
+                  <div
+                    className={
+                      undone
+                        ? "flex min-w-0 flex-1 flex-col gap-0.5 text-muted-foreground"
+                        : "flex min-w-0 flex-1 flex-col gap-0.5"
+                    }
+                  >
+                    {change.kind === "text" ? (
+                      <p className="line-clamp-3 break-words">
+                        <span className="text-muted-foreground line-through">
+                          {change.beforeText}
+                        </span>{" "}
+                        <span>{change.afterText}</span>
+                      </p>
+                    ) : (
+                      <p className="break-words">
+                        {t("{value0} → {value1}", {
+                          value0: speakerName(change.beforeSpeakerId),
+                          value1: speakerName(change.afterSpeakerId),
+                        })}
+                        {change.lines > 1 ? (
+                          <span className="text-muted-foreground">
+                            {" · "}
+                            {t("{value0} lines", { value0: change.lines })}
+                          </span>
+                        ) : null}
+                      </p>
+                    )}
+                    <p className="text-xs text-muted-foreground">
+                      {[
+                        change.by || t("Unknown"),
+                        when.format(new Date(change.at)),
+                        t("at {value0}", {
+                          value0: clock(change.startOffsetMs),
+                        }),
+                        undone
+                          ? t("undone by {value0}", {
+                              value0: change.undoneBy || t("Unknown"),
+                            })
+                          : null,
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </p>
+                  </div>
+                  {undone ? null : (
+                    <Button
+                      disabled={busyId !== null}
+                      onClick={() => void undo(change)}
+                      size="sm"
+                      variant="ghost"
+                    >
+                      {busyId === change.id ? (
+                        <Spinner data-icon="inline-start" />
+                      ) : (
+                        <RotateCcw data-icon="inline-start" />
+                      )}
+                      {t("Undo")}
+                    </Button>
+                  )}
+                </div>
+              )
+            })
+          )}
+          {note ? (
+            <p className="mt-1 text-muted-foreground" role="status">
+              {note}
+            </p>
+          ) : null}
+          {error ? (
+            <p className="text-destructive" role="alert">
+              {error}
+            </p>
+          ) : null}
+        </DialogBody>
+        <DialogFooter>
+          <Button
+            disabled={busyId !== null}
+            onClick={() => onOpenChange(false)}
+            variant="secondary"
+          >
+            {t("Close")}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
 /** Puts right what got stuck: open items, hanging speaker separations, doubled lines. */
 export function TranscriptRepairMenu({
   sessionId,
   live,
+  speakers,
   onChanged,
   onError,
   onDelete,
 }: {
   sessionId: string
   live: boolean
+  /** Names the speakers in the change history. */
+  speakers: TranscriptionSpeaker[]
   /** Adds “Delete” below the repairs; the menu then holds the header's secondary actions. */
   onDelete?: () => void
   onChanged: () => void
@@ -833,6 +1054,7 @@ export function TranscriptRepairMenu({
   const { t } = useTranslations()
   const [busy, setBusy] = useState(false)
   const [repeatsOpen, setRepeatsOpen] = useState(false)
+  const [historyOpen, setHistoryOpen] = useState(false)
   const [note, setNote] = useState("")
   const repair = async (action: string) => {
     setBusy(true)
@@ -890,6 +1112,10 @@ export function TranscriptRepairMenu({
               <ListX /> {t("Find repeated lines…")}
             </DropdownMenuItem>
           </DropdownMenuGroup>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem onClick={() => setHistoryOpen(true)}>
+            <History /> {t("Change history…")}
+          </DropdownMenuItem>
           {onDelete ? (
             <>
               <DropdownMenuSeparator />
@@ -911,6 +1137,15 @@ export function TranscriptRepairMenu({
           ) : null}
         </DropdownMenuContent>
       </DropdownMenu>
+      {historyOpen ? (
+        <ChangeHistoryDialog
+          onChanged={onChanged}
+          onOpenChange={setHistoryOpen}
+          open
+          sessionId={sessionId}
+          speakers={speakers}
+        />
+      ) : null}
       {repeatsOpen ? (
         <RepeatsDialog
           onChanged={onChanged}

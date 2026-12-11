@@ -179,7 +179,17 @@ func (a *App) updateTranscriptionSegmentsBatch(c *gin.Context) {
 		writeError(c, http.StatusNotFound, fmt.Errorf("one or more transcription segments were not found"))
 		return
 	}
-	if _, err := transaction.ExecContext(c, `UPDATE transcription_segments AS segment SET edited_text = edits.edited_text, updated_at = now() FROM UNNEST($1::uuid[], $2::text[]) AS edits(id, edited_text) WHERE segment.session_id = $3 AND segment.id = edits.id`, pq.Array(ids), pq.Array(texts), sessionID); err != nil {
+	if _, err := transaction.ExecContext(c, `WITH old AS (
+			SELECT segment.id, segment.edited_text FROM transcription_segments segment WHERE segment.session_id = $3 AND segment.id = ANY($1::uuid[]) FOR UPDATE
+		), changed AS (
+			UPDATE transcription_segments AS segment SET edited_text = edits.edited_text, updated_at = now()
+			FROM UNNEST($1::uuid[], $2::text[]) AS edits(id, edited_text), old
+			WHERE segment.session_id = $3 AND segment.id = edits.id AND old.id = edits.id
+			RETURNING segment.id, old.edited_text AS before, segment.edited_text AS after
+		)
+		INSERT INTO transcription_segment_revisions (change_id, session_id, segment_id, user_id, kind, before_text, after_text)
+		SELECT $4, $3, id, $5, 'text', before, after FROM changed WHERE before IS DISTINCT FROM after`,
+		pq.Array(ids), pq.Array(texts), sessionID, uuid.New(), principal.UserID); err != nil {
 		writeError(c, http.StatusInternalServerError, err)
 		return
 	}
@@ -244,7 +254,7 @@ func (a *App) updateTranscriptionSegment(c *gin.Context) {
 	}
 	if request.EditedText != nil {
 		editedText := strings.TrimSpace(*request.EditedText)
-		if _, err := transaction.ExecContext(c, `UPDATE transcription_segments SET edited_text = $3, updated_at = now() WHERE id = $1 AND session_id = $2`, segmentID, sessionID, editedText); err != nil {
+		if _, err := transaction.ExecContext(c, recordedTextUpdate, segmentID, sessionID, editedText, uuid.New(), principal.UserID); err != nil {
 			writeError(c, http.StatusInternalServerError, err)
 			return
 		}
@@ -268,7 +278,7 @@ func (a *App) updateTranscriptionSegment(c *gin.Context) {
 			}
 			speakerValue = speakerID
 		}
-		if _, err := transaction.ExecContext(c, `UPDATE transcription_segments SET speaker_id = $3, updated_at = now() WHERE id = $1 AND session_id = $2`, segmentID, sessionID, speakerValue); err != nil {
+		if _, err := transaction.ExecContext(c, recordedSpeakerUpdate, pq.Array([]uuid.UUID{segmentID}), sessionID, speakerValue, uuid.New(), principal.UserID); err != nil {
 			writeError(c, http.StatusInternalServerError, err)
 			return
 		}
@@ -346,7 +356,7 @@ func (a *App) assignTranscriptionSegments(c *gin.Context) {
 		writeError(c, http.StatusNotFound, fmt.Errorf("speaker not found"))
 		return
 	}
-	if _, err := a.DB.ExecContext(c, `UPDATE transcription_segments SET speaker_id = $3, updated_at = now() WHERE session_id = $1 AND id = ANY($2::uuid[])`, sessionID, pq.Array(segmentIDs), speakerID); err != nil {
+	if _, err := a.DB.ExecContext(c, recordedSpeakerUpdate, pq.Array(segmentIDs), sessionID, speakerID, uuid.New(), principal.UserID); err != nil {
 		writeError(c, http.StatusInternalServerError, err)
 		return
 	}

@@ -6936,4 +6936,25 @@ export const de = {
   "e.g. Item 27 did not end; asked by the owner":
     "z. B. TOP 27 wurde nicht beendet; auf Bitte des Inhabers",
   "Grant and open": "Gewähren und öffnen",
+  "The changes could not be loaded.":
+    "Die Änderungen konnten nicht geladen werden.",
+  "No speaker": "Kein Sprecher",
+  "{value0} lines put back. {value1} were changed again since and keep their later change.":
+    "{value0} Zeilen zurückgesetzt. {value1} wurden seitdem erneut geändert und behalten diese spätere Änderung.",
+  "{value0} lines put back.": "{value0} Zeilen zurückgesetzt.",
+  "The change could not be undone.":
+    "Die Änderung konnte nicht rückgängig gemacht werden.",
+  "Corrections to lines of this transcript, newest first. Undoing one leaves lines changed again since as they are.":
+    "Korrekturen an Zeilen dieses Transkripts, die neuesten zuerst. Beim Rückgängigmachen bleiben Zeilen, die seitdem erneut geändert wurden, unverändert.",
+  "Change history": "Änderungsverlauf",
+  "Change history…": "Änderungsverlauf…",
+  "No line has been corrected yet.": "Es wurde noch keine Zeile korrigiert.",
+  "{value0} → {value1}": "{value0} → {value1}",
+  "{value0} lines": "{value0} Zeilen",
+  "at {value0}": "bei {value0}",
+  "undone by {value0}": "rückgängig gemacht von {value0}",
+  "Undo": "Rückgängig",
+  "Show in topics": "In den Themen zeigen",
+  "Enter or ↓ for the next match, ↑ for the previous one":
+    "Enter oder ↓ für den nächsten Treffer, ↑ für den vorherigen",
 } as const
