@@ -45,6 +45,7 @@ import {
   Trash2,
   UserRoundPen,
   Users,
+  Ellipsis,
 } from "lucide-react"
 import {
   createContext,
@@ -128,6 +129,7 @@ import {
 import { TopicIcon } from "@/components/topic-icons"
 import {
   LineCorrectionMenu,
+  type LineMenuTarget,
   SpeakerChoice,
   SpeakerRangeDialog,
   speakerTarget,
@@ -643,6 +645,9 @@ export function TranscriptWorkspace({
     startOffsetMs: number
     speakerKey: string
   } | null>(null)
+  const openLineMenuRef = useRef<((target: LineMenuTarget) => void) | null>(
+    null
+  )
   const reloadSnapshot = async () => {
     const next = await api.get<TranscriptWorkspaceSnapshot>(
       `/api/v1/transcription/sessions/${snapshot.session.id}`
@@ -3241,21 +3246,23 @@ export function TranscriptWorkspace({
                                       <MessageSquarePlus />
                                     </Button>
                                     {lineTopics && !readOnly ? (
-                                      <LineCorrectionMenu
-                                        endOffsetMs={message.endOffsetMs}
-                                        onError={onError}
-                                        onSpeakerFromHere={() =>
-                                          setSpeakerRangeFrom({
+                                      <Button
+                                        aria-label={t("Correct this line")}
+                                        onClick={(event) =>
+                                          openLineMenuRef.current?.({
+                                            anchor: event.currentTarget,
                                             startOffsetMs:
                                               message.startOffsetMs,
+                                            endOffsetMs: message.endOffsetMs,
                                             speakerKey: message.speakerKey,
                                           })
                                         }
-                                        onTopics={lineTopics.onTopics}
-                                        sessionId={lineTopics.sessionId}
-                                        startOffsetMs={message.startOffsetMs}
-                                        topics={lineTopics.topics}
-                                      />
+                                        size="icon-sm"
+                                        title={t("Correct this line")}
+                                        variant="ghost"
+                                      >
+                                        <Ellipsis />
+                                      </Button>
                                     ) : !readOnly ? (
                                       <Button
                                         aria-label={t("Speaker from here…")}
@@ -4461,6 +4468,21 @@ export function TranscriptWorkspace({
         </DialogContent>
       </Dialog>
 
+      {lineTopics && !readOnly ? (
+        <LineCorrectionMenu
+          onError={onError}
+          onSpeakerFromHere={(line) =>
+            setSpeakerRangeFrom({
+              startOffsetMs: line.startOffsetMs,
+              speakerKey: line.speakerKey,
+            })
+          }
+          onTopics={lineTopics.onTopics}
+          sessionId={lineTopics.sessionId}
+          openerRef={openLineMenuRef}
+          topics={lineTopics.topics}
+        />
+      ) : null}
       {speakerRangeFrom ? (
         <SpeakerRangeDialog
           currentSpeaker={

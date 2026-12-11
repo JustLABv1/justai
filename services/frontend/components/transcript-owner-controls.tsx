@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { type RefObject, useEffect, useState } from "react"
 import {
   Ellipsis,
   FlagTriangleLeft,
@@ -95,91 +95,111 @@ export function topicAt(topics: TranscriptionTopic[], offsetMs: number) {
 }
 
 /** "…" beside a transcript line: move an agenda item to it, or give it a speaker. */
+export type LineMenuTarget = {
+  anchor: HTMLElement
+  startOffsetMs: number
+  endOffsetMs: number
+  speakerKey: string
+}
+
+/**
+ * The correction menu of a transcript line. One menu serves every line: a line's
+ * button only says where it opens, so long transcripts don't carry a menu per line.
+ */
 export function LineCorrectionMenu({
   sessionId,
   topics,
-  startOffsetMs,
-  endOffsetMs,
+  openerRef,
   onTopics,
   onSpeakerFromHere,
   onError,
 }: {
   sessionId: string
   topics: TranscriptionTopic[]
-  startOffsetMs: number
-  endOffsetMs: number
+  /** Filled with the function a line's button calls to open the menu there. */
+  openerRef: RefObject<((target: LineMenuTarget) => void) | null>
   onTopics: (topics: TranscriptionTopic[]) => void
-  onSpeakerFromHere: () => void
+  onSpeakerFromHere: (target: LineMenuTarget) => void
   onError: (message: string) => void
 }) {
   const { t } = useTranslations()
-  const [busy, setBusy] = useState(false)
-  const running = topicAt(topics, startOffsetMs)
+  // The open line lives here, not in the transcript, so opening the menu does not
+  // render every line again.
+  const [target, setTarget] = useState<LineMenuTarget | null>(null)
+  useEffect(() => {
+    openerRef.current = setTarget
+    return () => {
+      openerRef.current = null
+    }
+  }, [openerRef])
+  const onClose = () => setTarget(null)
+  const running = target ? topicAt(topics, target.startOffsetMs) : null
   const move = async (topicId: string, body: Record<string, number>) => {
-    setBusy(true)
+    onClose()
     try {
       await api.post(`/api/v1/transcription/topics/${topicId}/range`, body)
       onTopics(await reloadTopics(sessionId))
       onError("")
     } catch (caught) {
       onError(errorText(caught, t("The topic could not be moved.")))
-    } finally {
-      setBusy(false)
     }
   }
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger
-        render={
-          <Button
-            aria-label={t("Correct this line")}
-            disabled={busy}
-            size="icon-sm"
-            title={t("Correct this line")}
-            variant="ghost"
-          />
-        }
-      >
-        {busy ? <Spinner /> : <Ellipsis />}
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-max min-w-56">
-        {topics.length > 0 ? (
-          <DropdownMenuGroup>
-            <DropdownMenuLabel>{t("Agenda")}</DropdownMenuLabel>
-            <DropdownMenuSub>
-              <DropdownMenuSubTrigger>
-                <FlagTriangleRight /> {t("Topic begins here")}
-              </DropdownMenuSubTrigger>
-              <DropdownMenuSubContent className="max-h-80 max-w-96 overflow-y-auto">
-                {topics.map((topic) => (
-                  <DropdownMenuItem
-                    key={topic.id}
-                    onClick={() =>
-                      void move(topic.id, { startMs: startOffsetMs })
-                    }
-                  >
-                    <span className="truncate">{topicName(topic)}</span>
-                  </DropdownMenuItem>
-                ))}
-              </DropdownMenuSubContent>
-            </DropdownMenuSub>
-            {running ? (
-              <DropdownMenuItem
-                onClick={() => void move(running.id, { endMs: endOffsetMs })}
-              >
-                <FlagTriangleLeft />
-                {t("“{value0}” ends here", {
-                  value0: running.label || running.title,
-                })}
-              </DropdownMenuItem>
-            ) : null}
-          </DropdownMenuGroup>
-        ) : null}
-        {topics.length > 0 ? <DropdownMenuSeparator /> : null}
-        <DropdownMenuItem onClick={onSpeakerFromHere}>
-          <UserRoundPen /> {t("Speaker from here…")}
-        </DropdownMenuItem>
-      </DropdownMenuContent>
+    <DropdownMenu
+      onOpenChange={(next) => !next && onClose()}
+      open={target !== null}
+    >
+      {target ? (
+        <DropdownMenuContent
+          align="end"
+          anchor={target.anchor}
+          className="w-max min-w-56"
+        >
+          {topics.length > 0 ? (
+            <DropdownMenuGroup>
+              <DropdownMenuLabel>{t("Agenda")}</DropdownMenuLabel>
+              <DropdownMenuSub>
+                <DropdownMenuSubTrigger>
+                  <FlagTriangleRight /> {t("Topic begins here")}
+                </DropdownMenuSubTrigger>
+                <DropdownMenuSubContent className="max-h-80 max-w-96 overflow-y-auto">
+                  {topics.map((topic) => (
+                    <DropdownMenuItem
+                      key={topic.id}
+                      onClick={() =>
+                        void move(topic.id, { startMs: target.startOffsetMs })
+                      }
+                    >
+                      <span className="truncate">{topicName(topic)}</span>
+                    </DropdownMenuItem>
+                  ))}
+                </DropdownMenuSubContent>
+              </DropdownMenuSub>
+              {running ? (
+                <DropdownMenuItem
+                  onClick={() =>
+                    void move(running.id, { endMs: target.endOffsetMs })
+                  }
+                >
+                  <FlagTriangleLeft />
+                  {t("“{value0}” ends here", {
+                    value0: running.label || running.title,
+                  })}
+                </DropdownMenuItem>
+              ) : null}
+            </DropdownMenuGroup>
+          ) : null}
+          {topics.length > 0 ? <DropdownMenuSeparator /> : null}
+          <DropdownMenuItem
+            onClick={() => {
+              onClose()
+              onSpeakerFromHere(target)
+            }}
+          >
+            <UserRoundPen /> {t("Speaker from here…")}
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      ) : null}
     </DropdownMenu>
   )
 }
