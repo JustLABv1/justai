@@ -82,7 +82,7 @@ func (m *TranscriptionManager) topicBoundaryLoop(ctx context.Context) {
 
 // applyDueBoundaryProposals lets the AI decide where the user did not.
 func (m *TranscriptionManager) applyDueBoundaryProposals(ctx context.Context) {
-	rows, err := m.DB.QueryContext(ctx, `SELECT id FROM transcription_topics WHERE boundary_status = 'pending' AND boundary_deadline <= now()`)
+	rows, err := m.DB.QueryContext(ctx, `SELECT t.id FROM transcription_topics t JOIN transcription_sessions s ON s.id = t.session_id WHERE t.boundary_status = 'pending' AND t.boundary_deadline <= now() AND s.topic_detection = 'auto'`)
 	if err != nil {
 		return
 	}
@@ -110,7 +110,7 @@ func (m *TranscriptionManager) checkTopicBoundaries(ctx context.Context) {
 	// The latest recorded item per session, while a later planned item is overdue.
 	rows, err := m.DB.QueryContext(ctx, `SELECT p.id FROM transcription_topics p
 		JOIN transcription_sessions s ON s.id = p.session_id
-		WHERE s.archived_at IS NULL AND (s.ended_at IS NULL OR s.ended_at > now() - interval '1 day')
+		WHERE s.archived_at IS NULL AND (s.ended_at IS NULL OR s.ended_at > now() - interval '1 day') AND s.topic_detection <> 'off'
 		AND p.status IN ('active', 'done') AND p.detected_by <> 'missed' AND p.started_offset_ms IS NOT NULL
 		AND p.boundary_status IN ('none', 'rejected', 'accepted')
 		AND (p.boundary_checked_at IS NULL OR p.boundary_checked_at < now() - $1 * interval '1 second')
@@ -191,7 +191,7 @@ func (m *TranscriptionManager) proposeTopicBoundary(ctx context.Context, topicID
 	if at <= from || at <= *topic.StartedOffsetMs {
 		return nil
 	}
-	result, err := m.DB.ExecContext(ctx, `UPDATE transcription_topics SET boundary_status = 'pending', boundary_topic_id = $2, boundary_offset_ms = $3, boundary_quote = $4, boundary_reason = $5, boundary_deadline = now() + $6 * interval '1 second', updated_at = now()
+	result, err := m.DB.ExecContext(ctx, `UPDATE transcription_topics SET boundary_status = 'pending', boundary_topic_id = $2, boundary_offset_ms = $3, boundary_quote = $4, boundary_reason = $5, boundary_deadline = CASE WHEN (SELECT topic_detection FROM transcription_sessions WHERE id = transcription_topics.session_id) = 'auto' THEN now() + $6 * interval '1 second' END, updated_at = now()
 		WHERE id = $1 AND boundary_status <> 'pending'`, topicID, following[answer.Item-1].ID, at, quote, truncateRunes(strings.TrimSpace(answer.Reason), 300), topicAIDecisionWindow.Seconds())
 	if err != nil {
 		return err

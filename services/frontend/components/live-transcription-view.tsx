@@ -61,6 +61,12 @@ import { LiveTranscriptProcessingPanel } from "@/components/live-transcript-proc
 import { ConfirmActionDialog } from "@/components/confirm-action-dialog"
 import type { LiveTranscriptionSnapshot } from "@/components/live-transcription-orbit"
 import { LiveTranscriptionConversationView } from "@/components/live-transcription-conversation-view"
+import {
+  reloadTopics,
+  SupportAccessBanner,
+  TopicDetectionSelect,
+  TranscriptRepairMenu,
+} from "@/components/transcript-owner-controls"
 import type { LiveTranscriptionCaptureViewMode } from "@/components/live-transcription-source-view"
 import { TranscriptionCreationFlow } from "@/components/transcription-creation-flow"
 import {
@@ -362,6 +368,7 @@ export function LiveTranscriptionView({
 
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState("")
+  const [deleteOpen, setDeleteOpen] = useState(false)
   const [transportStatus, setTransportStatus] =
     useState<SSEConnectionState>(initialRealtimeState)
   const [interruptionAt, setInterruptionAt] = useState<Date | null>(null)
@@ -2398,6 +2405,20 @@ export function LiveTranscriptionView({
   const sessionTopics = topics.filter(
     (topic) => topic.sessionId === snapshot?.session.id
   )
+  // After a repair: the transcript and its agenda as they are now.
+  const reloadOpenSnapshot = async () => {
+    const id = snapshot?.session.id
+    if (!id) return
+    try {
+      const next = await api.get<Snapshot>(
+        `/api/v1/transcription/sessions/${id}`
+      )
+      setSnapshot((current) => (current?.session.id === id ? next : current))
+      setTopics(await reloadTopics(id))
+    } catch {
+      /* The next update brings the changes. */
+    }
+  }
   const sessionSittingNumber =
     snapshot?.sources
       .map((source) => sittingNumber(source.planKey ?? ""))
@@ -2566,15 +2587,31 @@ export function LiveTranscriptionView({
                   sessionId={snapshot.session.id}
                 />
               ) : null}
+              {snapshot.access !== "view" ? (
+                <TranscriptRepairMenu
+                  live={false}
+                  onChanged={() => void reloadOpenSnapshot()}
+                  onDelete={
+                    (snapshot.access ?? "owner") === "owner"
+                      ? () => setDeleteOpen(true)
+                      : undefined
+                  }
+                  onError={setError}
+                  sessionId={snapshot.session.id}
+                />
+              ) : null}
               {(snapshot.access ?? "owner") === "owner" ? (
                 <>
                   <TranscriptionDeleteButton
+                    hideTrigger
                     ids={[snapshot.session.id]}
                     onDeleted={() => {
                       setSnapshot(null)
                       onSessionsChanged()
                       router.push(backHref)
                     }}
+                    onOpenChange={setDeleteOpen}
+                    open={deleteOpen}
                   />
                   <TranscriptionDoneButton
                     onChange={(doneAt) =>
@@ -2593,8 +2630,24 @@ export function LiveTranscriptionView({
               ) : null}
             </div>
           </div>
+          {snapshot.supportUntil ? (
+            <SupportAccessBanner
+              onEnded={() => router.push(backHref)}
+              sessionId={snapshot.session.id}
+              until={snapshot.supportUntil}
+            />
+          ) : null}
           <TranscriptWorkspace
             key={snapshot.session.id}
+            lineTopics={
+              sessionTopics.length > 0 && snapshot.access !== "view"
+                ? {
+                    sessionId: snapshot.session.id,
+                    topics: sessionTopics,
+                    onTopics: setTopics,
+                  }
+                : undefined
+            }
             // "Ask AI" beside the transcript offers the same chat.
             hideAskAction
             readOnly={snapshot.access === "view"}
@@ -2789,6 +2842,32 @@ export function LiveTranscriptionView({
                   onTopics={setTopics}
                   sessionId={snapshot.session.id}
                   topics={sessionTopics}
+                  extraActions={
+                    snapshot.access !== "view" ? (
+                      <>
+                        {sessionTopics.length > 0 ? (
+                          <TopicDetectionSelect
+                            mode={snapshot.topicDetection ?? "auto"}
+                            onChange={(mode) =>
+                              setSnapshot((current) =>
+                                current
+                                  ? { ...current, topicDetection: mode }
+                                  : current
+                              )
+                            }
+                            onError={setError}
+                            sessionId={snapshot.session.id}
+                          />
+                        ) : null}
+                        <TranscriptRepairMenu
+                          live
+                          onChanged={() => void reloadOpenSnapshot()}
+                          onError={setError}
+                          sessionId={snapshot.session.id}
+                        />
+                      </>
+                    ) : undefined
+                  }
                 />
               ) : null
             }

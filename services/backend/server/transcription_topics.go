@@ -45,8 +45,12 @@ func scanTopic(scan func(...any) error) (models.TranscriptionTopic, error) {
 	if transcript.Valid {
 		t.TranscriptSessionID = &transcript.UUID
 	}
-	if boundaryStatus == "pending" && boundaryTopic.Valid && boundaryOffset.Valid && boundaryDeadline.Valid {
-		t.BoundaryProposal = &models.TopicBoundaryProposal{TopicID: boundaryTopic.UUID, OffsetMs: boundaryOffset.Int64, Quote: boundaryQuote, Reason: boundaryReason, Deadline: boundaryDeadline.Time}
+	if boundaryStatus == "pending" && boundaryTopic.Valid && boundaryOffset.Valid {
+		t.BoundaryProposal = &models.TopicBoundaryProposal{TopicID: boundaryTopic.UUID, OffsetMs: boundaryOffset.Int64, Quote: boundaryQuote, Reason: boundaryReason}
+		if boundaryDeadline.Valid {
+			deadline := boundaryDeadline.Time
+			t.BoundaryProposal.Deadline = &deadline
+		}
 	}
 	if plannedStart.Valid {
 		t.PlannedStartAt = &plannedStart.Time
@@ -216,6 +220,9 @@ func (m *TranscriptionManager) observeTopics(ctx context.Context, sessionID, sou
 		m.endTopicCaptureAtSittingClose(ctx, sessionID, sourceID)
 		return false
 	}
+	if m.topicDetectionMode(ctx, sessionID) == "off" {
+		return false // the owner switches items by hand
+	}
 	idx := detectTopicAnnouncement(text, topics)
 	if idx >= 0 && topics[idx].Status == "active" {
 		return false
@@ -259,6 +266,19 @@ func (m *TranscriptionManager) endTopicCaptureAtSittingClose(ctx context.Context
 
 // switchTopic finishes the active topic and opens another at the given offset.
 func (m *TranscriptionManager) switchTopic(ctx context.Context, sessionID, sourceID, topicID uuid.UUID, offsetMs int64, by string, extra ...ginData) bool {
+	if by == "announcement" {
+		switch m.topicDetectionMode(ctx, sessionID) {
+		case "off":
+			return false
+		case "confirm":
+			call := ""
+			if len(extra) > 0 {
+				call, _ = extra[0]["call"].(string)
+			}
+			m.proposeRecognisedCall(ctx, sessionID, sourceID, topicID, offsetMs, call)
+			return false
+		}
+	}
 	tx, err := m.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return false

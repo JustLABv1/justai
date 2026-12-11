@@ -42,6 +42,7 @@ import {
   CardTitle,
 } from "@/components/ui/card"
 import type {
+  TopicDetectionMode,
   TranscriptionJoinRequest,
   TranscriptionAnnotation,
   TranscriptionInsights,
@@ -81,9 +82,16 @@ export type TopicSpeakerState = {
   error?: string
   /** When the item's transcript was made; its own run starts shortly after. */
   since?: string
+  /** How many speakers the owner said there were. */
+  minSpeakers?: number
+  maxSpeakers?: number
 }
 
 export type LiveTranscriptionSnapshot = {
+  /** How the sitting follows its agenda; absent before the server knew the setting. */
+  topicDetection?: TopicDetectionMode
+  /** Until when a workspace admin works on it under support access. */
+  supportUntil?: string
   liveProcessing?: LiveTranscriptProcessing | null
   topicSpeakers?: TopicSpeakerState | null
   /** An agenda item's copy of an item not selected in a "selected topics only" capture. */

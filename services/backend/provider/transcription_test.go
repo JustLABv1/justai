@@ -746,3 +746,35 @@ func TestChunkedStreamOffsetsCountSkippedSilence(t *testing.T) {
 		t.Fatalf("after a dropped remainder: start %d ms, %d bytes", job.startOffsetMs, len(job.pcm))
 	}
 }
+
+func TestDiarizeMediaURLPassesTheSpeakerCount(t *testing.T) {
+	cases := []struct {
+		minimum, maximum int
+		want             map[string]float64
+	}{
+		{0, 0, map[string]float64{}},
+		{6, 6, map[string]float64{"num_speakers": 6}},
+		{4, 0, map[string]float64{"min_speakers": 4}},
+		{3, 12, map[string]float64{"min_speakers": 3, "max_speakers": 12}},
+	}
+	for _, c := range cases {
+		var got map[string]any
+		server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+			_ = json.NewDecoder(request.Body).Decode(&got)
+			_, _ = writer.Write([]byte(`{"segments":[]}`))
+		}))
+		_, err := DiarizeMediaURL(context.Background(), Endpoint{ProviderType: "pyannote", BaseURL: server.URL, AllowPrivate: true,
+			DiarizationMinSpeakers: c.minimum, DiarizationMaxSpeakers: c.maximum}, "https://media.example.test/a.wav", "")
+		server.Close()
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, key := range []string{"num_speakers", "min_speakers", "max_speakers"} {
+			value, sent := got[key]
+			want, expected := c.want[key]
+			if sent != expected || (sent && value.(float64) != want) {
+				t.Errorf("%d..%d: %s = %v, want %v", c.minimum, c.maximum, key, value, c.want[key])
+			}
+		}
+	}
+}

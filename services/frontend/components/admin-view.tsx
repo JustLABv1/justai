@@ -10,6 +10,7 @@ import { api } from "@/lib/api"
 import { notifyError } from "@/lib/feedback"
 import type { AdminAnalyticsResponse, Endpoint, MCPServer } from "@/lib/types"
 import { AdminUsageCharts } from "@/components/admin-usage-charts"
+import { AdminTranscriptionSupport } from "@/components/admin-transcription-support"
 
 import { Button } from "@/components/ui/button"
 import {
@@ -374,6 +375,10 @@ export function AdminView({
         </Card>
       )}
 
+      {organizationId &&
+      (organizationRole === "owner" || organizationRole === "admin") ? (
+        <AdminTranscriptionSupport organizationId={organizationId} />
+      ) : null}
       <Card>
         <CardHeader>
           <div className="flex flex-wrap items-center justify-between gap-3">

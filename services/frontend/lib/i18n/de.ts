@@ -6825,4 +6825,115 @@ export const de = {
     "Dieses Thema war nicht für die Aufnahme ausgewählt. Das Transkript enthält nur, was aufgenommen wurde, solange noch ein ausgewähltes Thema als laufend galt.",
   "because it was started or confirmed by hand":
     "weil es von Hand gestartet oder bestätigt wurde",
+  "The topic could not be moved.": "Das Thema konnte nicht verschoben werden.",
+  "Correct this line": "Diese Zeile korrigieren",
+  "Topic begins here": "Thema beginnt hier",
+  "“{value0}” ends here": "„{value0}“ endet hier",
+  "Speaker from here…": "Sprecher ab hier …",
+  "New speaker…": "Neuer Sprecher …",
+  "Name of the new speaker": "Name des neuen Sprechers",
+  "Gives every line from {value0} on to one speaker, for a name that stuck to the following lines.":
+    "Ordnet jede Zeile ab {value0} einem Sprecher zu, etwa wenn ein Name an den folgenden Zeilen hängen geblieben ist.",
+  "Speaker from here": "Sprecher ab hier",
+  "Who spoke": "Wer gesprochen hat",
+  "Only up to the end of this topic ({value0})":
+    "Nur bis zum Ende dieses Themas ({value0})",
+  "Only lines now given to {value0}":
+    "Nur Zeilen, die jetzt {value0} zugeordnet sind",
+  "{value0} lines changed.": "{value0} Zeilen geändert.",
+  "The speaker separation could not be started.":
+    "Die Sprechertrennung konnte nicht gestartet werden.",
+  "Separates the speakers of “{value0}” again. Say how many people spoke when the last run found too few or too many. Names you gave by hand are kept.":
+    "Trennt die Sprecher von „{value0}“ erneut. Gib an, wie viele Personen gesprochen haben, wenn der letzte Lauf zu wenige oder zu viele gefunden hat. Von Hand vergebene Namen bleiben erhalten.",
+  "At least": "Mindestens",
+  "At most": "Höchstens",
+  speakers: "Sprecher",
+  "The recording could not be searched.":
+    "Die Aufnahme konnte nicht durchsucht werden.",
+  "Calls of “{value0}” in the transcript and in the speech kept outside the selected topics. Pick the one where it began.":
+    "Aufrufe von „{value0}“ im Transkript und in der Rede, die außerhalb der ausgewählten Themen aufbewahrt wurde. Wähle den Aufruf, mit dem es begann.",
+  "Search the recording": "Aufnahme durchsuchen",
+  "No call of this item was found. If you know where it began, use “Topic begins here” on that line.":
+    "Kein Aufruf dieses Punkts gefunden. Wenn du weißt, wo er begann, nutze „Thema beginnt hier“ an dieser Zeile.",
+  "Not in the transcript yet; its lines are added back.":
+    "Noch nicht im Transkript; die Zeilen werden wieder aufgenommen.",
+  "Begins here": "Beginnt hier",
+  "Repeated lines could not be found.":
+    "Wiederholte Zeilen konnten nicht gesucht werden.",
+  "The lines could not be changed.":
+    "Die Zeilen konnten nicht geändert werden.",
+  "Lines that say again, within a few seconds, what was just said: the audio was decoded twice. Hidden lines can be brought back.":
+    "Zeilen, die wenige Sekunden später wiederholen, was gerade gesagt wurde: Der Ton wurde doppelt verarbeitet. Ausgeblendete Zeilen lassen sich zurückholen.",
+  "Repeated lines": "Wiederholte Zeilen",
+  "No repeated lines found.": "Keine wiederholten Zeilen gefunden.",
+  "Said just before: „{value0}“": "Kurz davor gesagt: „{value0}“",
+  "{value0} lines are hidden as repeats.":
+    "{value0} Zeilen sind als Wiederholung ausgeblendet.",
+  "Bring all back": "Alle zurückholen",
+  "Hide {value0} lines": "{value0} Zeilen ausblenden",
+  "{value0} items put right.": "{value0} Punkte korrigiert.",
+  "Nothing needed putting right.": "Es musste nichts korrigiert werden.",
+  "The repair failed.": "Die Reparatur ist fehlgeschlagen.",
+  Repair: "Reparieren",
+  "Close topics still running": "Noch laufende Themen schließen",
+  "Reset hanging speaker separations":
+    "Hängende Sprechertrennungen zurücksetzen",
+  "Find repeated lines…": "Wiederholte Zeilen finden …",
+  "Switch topics automatically": "Themen automatisch wechseln",
+  "Propose, I confirm": "Vorschlagen, ich bestätige",
+  "Switch topics by hand": "Themen von Hand wechseln",
+  "The setting could not be saved.":
+    "Die Einstellung konnte nicht gespeichert werden.",
+  "Topic detection": "Themenerkennung",
+  "You work on this transcription with support access until {value0}. Its owner sees your changes in the log.":
+    "Du bearbeitest diese Transkription mit Support-Zugriff bis {value0}. Der Inhaber sieht deine Änderungen im Protokoll.",
+  "End support access": "Support-Zugriff beenden",
+  "{value0} was called up {value1}; waiting for confirmation":
+    "{value0} wurde {value1} aufgerufen; wartet auf Bestätigung",
+  "{value0} corrected by hand": "{value0} von Hand korrigiert",
+  "now {value0}–{value1}": "jetzt {value0}–{value1}",
+  "now from {value0}": "jetzt ab {value0}",
+  "found in the recording": "in der Aufnahme gefunden",
+  "from the chat": "aus dem Chat",
+  "Topics still running were closed": "Noch laufende Themen wurden geschlossen",
+  "Hanging speaker separations were reset":
+    "Hängende Sprechertrennungen wurden zurückgesetzt",
+  Repaired: "Repariert",
+  "{value0} changed": "{value0} geändert",
+  "Support access ended": "Support-Zugriff beendet",
+  "A workspace admin works on this transcription":
+    "Ein Workspace-Admin bearbeitet diese Transkription",
+  "until {value0}": "bis {value0}",
+  "{value0} hidden repeated lines brought back":
+    "{value0} ausgeblendete wiederholte Zeilen zurückgeholt",
+  "{value0} repeated lines hidden": "{value0} wiederholte Zeilen ausgeblendet",
+  "Topic detection: {value0}": "Themenerkennung: {value0}",
+  "Search the recording…": "Aufnahme durchsuchen …",
+  "Separate speakers again…": "Sprecher erneut trennen …",
+  "Nothing changes until you decide.":
+    "Bis du entscheidest, ändert sich nichts.",
+  "Items still open": "Punkte noch offen",
+  "Speaker separation failed": "Sprechertrennung fehlgeschlagen",
+  "Speaker separation stuck": "Sprechertrennung hängt",
+  "Capture aborted": "Aufnahme abgebrochen",
+  "Transcriptions could not be loaded.":
+    "Transkriptionen konnten nicht geladen werden.",
+  "Transcription support": "Transkriptions-Support",
+  "Members' transcriptions that need a hand. With support access you can put one right for two hours; its owner sees that in the log.":
+    "Transkriptionen von Mitgliedern, die Hilfe brauchen. Mit Support-Zugriff kannst du eine davon zwei Stunden lang korrigieren; der Inhaber sieht das im Protokoll.",
+  "Only with problems": "Nur mit Problemen",
+  "No transcription needs a hand right now.":
+    "Gerade braucht keine Transkription Hilfe.",
+  Problems: "Probleme",
+  "Untitled transcription": "Unbenannte Transkription",
+  "Support access": "Support-Zugriff",
+  "Support access could not be granted.":
+    "Support-Zugriff konnte nicht gewährt werden.",
+  "You can edit “{value0}” for two hours. The reason is written to its log, where {value1} sees it, and to the audit trail.":
+    "Du kannst „{value0}“ zwei Stunden lang bearbeiten. Der Grund wird in ihr Protokoll geschrieben, wo {value1} ihn sieht, und ins Audit-Log.",
+  "its owner": "der Inhaber",
+  "Why do you need to work on it?": "Warum musst du daran arbeiten?",
+  "e.g. Item 27 did not end; asked by the owner":
+    "z. B. TOP 27 wurde nicht beendet; auf Bitte des Inhabers",
+  "Grant and open": "Gewähren und öffnen",
 } as const

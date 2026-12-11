@@ -30,7 +30,7 @@ func (m *TranscriptionManager) checkFirstTopics(ctx context.Context) {
 		return
 	}
 	rows, err := m.DB.QueryContext(ctx, `SELECT s.id FROM transcription_sessions s
-		WHERE s.archived_at IS NULL AND s.ended_at IS NULL AND s.started_at IS NOT NULL
+		WHERE s.archived_at IS NULL AND s.ended_at IS NULL AND s.started_at IS NOT NULL AND s.topic_detection <> 'off'
 		AND NOT EXISTS (SELECT 1 FROM transcription_topics t WHERE t.session_id = s.id AND t.status IN ('active', 'done') AND t.detected_by <> 'missed')
 		AND NOT EXISTS (SELECT 1 FROM transcription_topics t WHERE t.session_id = s.id AND t.boundary_status = 'pending')
 		AND EXISTS (SELECT 1 FROM transcription_topics n WHERE n.session_id = s.id AND n.status = 'planned'
@@ -152,7 +152,7 @@ func (m *TranscriptionManager) proposeFirstTopic(ctx context.Context, sessionID 
 		return err
 	}
 	next := following[answer.Item-1]
-	result, err := m.DB.ExecContext(ctx, `UPDATE transcription_topics SET boundary_status = 'pending', boundary_topic_id = id, boundary_offset_ms = $2, boundary_quote = $3, boundary_reason = $4, boundary_deadline = now() + $5 * interval '1 second', updated_at = now()
+	result, err := m.DB.ExecContext(ctx, `UPDATE transcription_topics SET boundary_status = 'pending', boundary_topic_id = id, boundary_offset_ms = $2, boundary_quote = $3, boundary_reason = $4, boundary_deadline = CASE WHEN (SELECT topic_detection FROM transcription_sessions WHERE id = transcription_topics.session_id) = 'auto' THEN now() + $5 * interval '1 second' END, updated_at = now()
 		WHERE id = $1 AND status = 'planned' AND boundary_status <> 'pending'`, next.ID, at, quote, truncateRunes(answer.Reason, 300), topicAIDecisionWindow.Seconds())
 	if err != nil {
 		return err
