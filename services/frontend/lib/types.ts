@@ -1014,14 +1014,20 @@ export type TranscriptionTopic = {
   updatedAt: string
 }
 
-/** The item `topicId` began at `offsetMs`; applied at `deadline` unless decided first. */
+/**
+ * The item `topicId` began at `offsetMs`; applied at `deadline` unless decided first.
+ * Without a deadline (the sitting asks for confirmation) it waits for the owner.
+ */
 export type TopicBoundaryProposal = {
   topicId: string
   offsetMs: number
   quote: string
   reason: string
-  deadline: string
+  deadline?: string
 }
+
+/** How a live sitting follows its agenda: switch on calls, only propose, or not at all. */
+export type TopicDetectionMode = "auto" | "confirm" | "off"
 
 /** A session announced by the broadcaster, with the watch window derived from it. */
 export type StreamPlanSession = {

@@ -141,3 +141,64 @@ func TestStoppingAPausedCaptureFinishesItsTopicIntegration(t *testing.T) {
 		t.Fatalf("topic after stop = %+v (%v)", topic, err)
 	}
 }
+
+func TestSelectedTopicsNotCalledAreMissedWhenTheCaptureEndsIntegration(t *testing.T) {
+	ctx := context.Background()
+	db := backupTestDatabase(t, ctx)
+	m := &TranscriptionManager{DB: db}
+	userID, orgID, sessionID, sourceID, otherID := uuid.New(), uuid.New(), uuid.New(), uuid.New(), uuid.New()
+	selected, unselected, shared := uuid.New(), uuid.New(), uuid.New()
+	for _, statement := range []struct {
+		query string
+		args  []any
+	}{
+		{`INSERT INTO users (id, email, display_name) VALUES ($1, 'ada@example.com', 'Ada')`, []any{userID}},
+		{`INSERT INTO organizations (id, name, slug) VALUES ($1, 'Lab', 'lab')`, []any{orgID}},
+		{`INSERT INTO transcription_sessions (id, user_id, organization_id, title, status) VALUES ($1, $2, $3, '116. Sitzung', 'live')`, []any{sessionID, userID, orgID}},
+		{`INSERT INTO transcription_sources (id, session_id, name, kind, status) VALUES ($1, $2, 'Plenum', 'stream', 'connected'), ($3, $2, 'Ausschuss', 'stream', 'connected')`, []any{sourceID, sessionID, otherID}},
+		{`INSERT INTO transcription_stream_sources (source_id, url_ciphertext, protocol, status, capture_scope) VALUES ($1, '\x00'::bytea, 'https', 'connected', 'topics'), ($2, '\x00'::bytea, 'https', 'connected', 'topics')`, []any{sourceID, otherID}},
+		{`INSERT INTO transcription_topics (id, session_id, source_id, topic_key, sort_order, kind, label, title, status, starred) VALUES
+			($1, $4, $5, 's116-top-30', 0, 'TOP', 'TOP 30', 'Wohngeld', 'planned', true),
+			($2, $4, $5, 's116-top-31', 1, 'TOP', 'TOP 31', 'Mietpreisbremse', 'planned', false),
+			($3, $4, NULL, 's116-top-32', 2, 'TOP', 'TOP 32', 'Heizkosten', 'planned', true)`, []any{selected, unselected, shared, sessionID, sourceID}},
+	} {
+		if _, err := db.ExecContext(ctx, statement.query, statement.args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	status := func(id uuid.UUID) string {
+		topic, err := loadTopic(ctx, db, id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return topic.Status + "/" + topic.DetectedBy
+	}
+
+	m.finishTopicsAtStreamEnd(sessionID, sourceID)
+	if got := status(selected); got != "done/missed" {
+		t.Fatalf("selected item of the ended stream = %s", got)
+	}
+	if got := status(unselected); got != "planned/" {
+		t.Fatalf("unselected item = %s", got)
+	}
+	if got := status(shared); got != "planned/" {
+		t.Fatalf("item shared with a stream still running = %s", got)
+	}
+	var uncalled bool
+	if err := db.QueryRowContext(ctx, `SELECT (data->>'uncalled')::boolean FROM transcription_events WHERE session_id = $1 AND kind = 'topic_missed' AND data->>'topicId' = $2`, sessionID, selected.String()).Scan(&uncalled); err != nil || !uncalled {
+		t.Fatalf("missed event uncalled=%v (%v)", uncalled, err)
+	}
+	var alert string
+	_ = db.QueryRowContext(ctx, `SELECT alert FROM transcription_stream_sources WHERE source_id = $1`, sourceID).Scan(&alert)
+	if !strings.Contains(alert, "ended before a selected topic was called") {
+		t.Fatalf("alert = %q", alert)
+	}
+
+	if _, err := db.ExecContext(ctx, `UPDATE transcription_stream_sources SET status = 'stopped' WHERE source_id = $1`, sourceID); err != nil {
+		t.Fatal(err)
+	}
+	m.finishTopicsAtStreamEnd(sessionID, otherID)
+	if got := status(shared); got != "done/missed" {
+		t.Fatalf("shared item after the last stream ended = %s", got)
+	}
+}

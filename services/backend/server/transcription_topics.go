@@ -45,8 +45,12 @@ func scanTopic(scan func(...any) error) (models.TranscriptionTopic, error) {
 	if transcript.Valid {
 		t.TranscriptSessionID = &transcript.UUID
 	}
-	if boundaryStatus == "pending" && boundaryTopic.Valid && boundaryOffset.Valid && boundaryDeadline.Valid {
-		t.BoundaryProposal = &models.TopicBoundaryProposal{TopicID: boundaryTopic.UUID, OffsetMs: boundaryOffset.Int64, Quote: boundaryQuote, Reason: boundaryReason, Deadline: boundaryDeadline.Time}
+	if boundaryStatus == "pending" && boundaryTopic.Valid && boundaryOffset.Valid {
+		t.BoundaryProposal = &models.TopicBoundaryProposal{TopicID: boundaryTopic.UUID, OffsetMs: boundaryOffset.Int64, Quote: boundaryQuote, Reason: boundaryReason}
+		if boundaryDeadline.Valid {
+			deadline := boundaryDeadline.Time
+			t.BoundaryProposal.Deadline = &deadline
+		}
 	}
 	if plannedStart.Valid {
 		t.PlannedStartAt = &plannedStart.Time
@@ -216,6 +220,9 @@ func (m *TranscriptionManager) observeTopics(ctx context.Context, sessionID, sou
 		m.endTopicCaptureAtSittingClose(ctx, sessionID, sourceID)
 		return false
 	}
+	if m.topicDetectionMode(ctx, sessionID) == "off" {
+		return false // the owner switches items by hand
+	}
 	idx := detectTopicAnnouncement(text, topics)
 	if idx >= 0 && topics[idx].Status == "active" {
 		return false
@@ -259,6 +266,19 @@ func (m *TranscriptionManager) endTopicCaptureAtSittingClose(ctx context.Context
 
 // switchTopic finishes the active topic and opens another at the given offset.
 func (m *TranscriptionManager) switchTopic(ctx context.Context, sessionID, sourceID, topicID uuid.UUID, offsetMs int64, by string, extra ...ginData) bool {
+	if by == "announcement" {
+		switch m.topicDetectionMode(ctx, sessionID) {
+		case "off":
+			return false
+		case "confirm":
+			call := ""
+			if len(extra) > 0 {
+				call, _ = extra[0]["call"].(string)
+			}
+			m.proposeRecognisedCall(ctx, sessionID, sourceID, topicID, offsetMs, call)
+			return false
+		}
+	}
 	tx, err := m.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return false
@@ -341,6 +361,37 @@ func (m *TranscriptionManager) finishTopicsAtStreamEnd(sessionID, sourceID uuid.
 	var last sql.NullInt64
 	_ = m.DB.QueryRow(`SELECT MAX(end_offset_ms) FROM transcription_segments WHERE session_id = $1 AND (source_id = $2 OR source_id IS NULL)`, sessionID, sourceID).Scan(&last)
 	m.finishActiveTopics(context.Background(), sessionID, sourceID, last.Int64, "stream_ended")
+	m.markUncalledTopics(context.Background(), sessionID, sourceID)
+}
+
+// markUncalledTopics closes the selected items a finished capture never reached, so
+// they do not stay "planned" for good and their owner learns they were not
+// recorded. Topics shared by several streams wait until the last of them ends.
+func (m *TranscriptionManager) markUncalledTopics(ctx context.Context, sessionID, sourceID uuid.UUID) {
+	rows, err := m.DB.QueryContext(ctx, `UPDATE transcription_topics t SET status = 'done', detected_by = 'missed', updated_at = now()
+		WHERE t.session_id = $1 AND t.status = 'planned' AND t.starred AND (t.source_id IS NULL OR t.source_id = $2)
+		AND NOT EXISTS (SELECT 1 FROM transcription_sources other JOIN transcription_stream_sources st ON st.source_id = other.id
+			WHERE other.session_id = $1 AND other.id <> $2 AND st.status <> 'stopped' AND t.source_id IS NULL)
+		RETURNING t.id`, sessionID, sourceID)
+	if err != nil {
+		return
+	}
+	var ids []uuid.UUID
+	for rows.Next() {
+		var id uuid.UUID
+		if rows.Scan(&id) == nil {
+			ids = append(ids, id)
+		}
+	}
+	_ = rows.Close()
+	for _, id := range ids {
+		liveStreamEvents.inc("topic_missed")
+		m.logTopicEvent(id, uuid.Nil, eventTopicMissed, ginData{"uncalled": true})
+		m.broadcastTopic(sessionID, id)
+	}
+	if len(ids) > 0 {
+		m.setStreamAlert(sessionID, sourceID, "topic_uncalled", "The capture ended before a selected topic was called up, so it was not recorded.")
+	}
 }
 
 // finishTopicsOfStoppedSession closes the open topics of every stream of a session

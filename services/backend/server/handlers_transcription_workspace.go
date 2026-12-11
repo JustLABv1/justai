@@ -50,6 +50,13 @@ type transcriptionSegmentBatchRequest struct {
 type transcriptionSegmentAssignmentRequest struct {
 	SegmentIDs []string `json:"segmentIds"`
 	SpeakerID  string   `json:"speakerId"`
+	// A range instead of single lines: every line starting from fromMs up to toMs
+	// (to the end when left out), optionally only those of one speaker.
+	FromMs      *int64 `json:"fromMs"`
+	ToMs        *int64 `json:"toMs"`
+	OnlySpeaker string `json:"onlySpeakerId"`
+	// NewSpeakerName instead of speakerId splits the lines off to a new speaker.
+	NewSpeakerName string `json:"newSpeakerName"`
 }
 
 type transcriptionAnnotationRequest struct {
@@ -300,9 +307,25 @@ func (a *App) assignTranscriptionSegments(c *gin.Context) {
 	if !decodeJSON(c, &request) {
 		return
 	}
+	if name := strings.TrimSpace(request.NewSpeakerName); name != "" && request.SpeakerID == "" {
+		if len([]rune(name)) > 120 {
+			writeError(c, http.StatusBadRequest, fmt.Errorf("the speaker name is too long"))
+			return
+		}
+		created, err := a.createManualSpeaker(c, sessionID, name)
+		if err != nil {
+			writeError(c, http.StatusInternalServerError, err)
+			return
+		}
+		request.SpeakerID = created.String()
+	}
 	speakerID, err := uuid.Parse(request.SpeakerID)
-	if err != nil || speakerID == uuid.Nil || len(request.SegmentIDs) == 0 {
-		writeError(c, http.StatusBadRequest, fmt.Errorf("speakerId and at least one segmentId are required"))
+	if err != nil || speakerID == uuid.Nil || (len(request.SegmentIDs) == 0) == (request.FromMs == nil) {
+		writeError(c, http.StatusBadRequest, fmt.Errorf("speakerId and either segmentIds or fromMs are required"))
+		return
+	}
+	if request.FromMs != nil {
+		a.assignTranscriptionRange(c, sessionID, speakerID, request)
 		return
 	}
 	segmentIDs := make([]uuid.UUID, 0, len(request.SegmentIDs))
@@ -328,7 +351,7 @@ func (a *App) assignTranscriptionSegments(c *gin.Context) {
 		return
 	}
 	a.Live.broadcast(sessionID, "transcription.segments.assigned", ginData{"segmentIds": segmentIDs, "speakerId": speakerID})
-	c.Status(http.StatusNoContent)
+	c.JSON(http.StatusOK, gin.H{"speakerId": speakerID, "assigned": len(segmentIDs)})
 }
 
 func (a *App) listTranscriptionAnnotations(c *gin.Context) {

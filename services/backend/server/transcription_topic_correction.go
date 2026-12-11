@@ -69,6 +69,8 @@ type topicCorrection struct {
 	Changes     []topicSpanChange
 	Topics      map[uuid.UUID]models.TranscriptionTopic
 	SessionLive bool
+	// Exact: Start is the line the owner pointed at, not a time read from the chat.
+	Exact bool
 }
 
 // prepareTopicCorrection checks a request against the transcript and plans it. It
@@ -140,10 +142,19 @@ func (a *App) prepareTopicCorrection(ctx context.Context, userID, organizationID
 			topicName(*named), topicName(plan.Target), named.Label, plan.Target.Label)
 	}
 
+	if err := a.planTopicRange(ctx, &plan, topics); err != nil {
+		return plan, err
+	}
+	return plan, nil
+}
+
+// planTopicRange plans moving plan.Target to run from plan.Start (to plan.End). It
+// changes nothing.
+func (a *App) planTopicRange(ctx context.Context, plan *topicCorrection, topics []models.TranscriptionTopic) error {
 	var status string
 	var last sql.NullInt64
-	if err := a.DB.QueryRowContext(ctx, `SELECT s.status, (SELECT MAX(end_offset_ms) FROM transcription_segments WHERE session_id = s.id AND canonical) FROM transcription_sessions s WHERE s.id = $1`, sessionID).Scan(&status, &last); err != nil {
-		return plan, err
+	if err := a.DB.QueryRowContext(ctx, `SELECT s.status, (SELECT MAX(end_offset_ms) FROM transcription_segments WHERE session_id = s.id AND canonical) FROM transcription_sessions s WHERE s.id = $1`, plan.SessionID).Scan(&status, &last); err != nil {
+		return err
 	}
 	plan.SessionLive = status == "live" || status == "paused" || status == "waiting"
 	spans := make([]topicSpan, 0, len(topics))
@@ -155,14 +166,19 @@ func (a *App) prepareTopicCorrection(ctx context.Context, userID, organizationID
 		}
 		spans = append(spans, topicSpan{ID: topic.ID, Status: topic.Status, Start: topic.StartedOffsetMs, End: topic.EndedOffsetMs})
 	}
-	plan.Changes, err = planTopicCorrection(spans, plan.Target.ID, plan.Start, plan.End, plan.SessionLive, last.Int64)
+	var err error
+	slack := int64(topicCorrectionSlack)
+	if plan.Exact {
+		slack = 0
+	}
+	plan.Changes, err = planTopicCorrectionWithin(spans, plan.Target.ID, plan.Start, plan.End, plan.SessionLive, last.Int64, slack)
 	if err != nil {
-		return plan, err
+		return err
 	}
-	if !topicCorrectionChangesAnything(plan) {
-		return plan, fmt.Errorf("%s already runs from %s; nothing to change", topicName(plan.Target), offsetClock(plan.Start))
+	if !topicCorrectionChangesAnything(*plan) {
+		return fmt.Errorf("%s already runs from %s; nothing to change", topicName(plan.Target), offsetClock(plan.Start))
 	}
-	return plan, nil
+	return nil
 }
 
 func topicName(topic models.TranscriptionTopic) string {
@@ -299,6 +315,17 @@ func (a *App) applyTopicCorrection(ctx context.Context, userID, organizationID, 
 	if err != nil {
 		return nil, err
 	}
+	result, err := a.applyTopicPlan(ctx, userID, plan, "chat")
+	if err != nil {
+		return nil, err
+	}
+	a.auditTopicCorrection(userID, organizationID, plan, args)
+	return json.Marshal(result)
+}
+
+// applyTopicPlan writes a checked correction and rebuilds what depends on it. by
+// names where it came from (chat, transcript) for the log.
+func (a *App) applyTopicPlan(ctx context.Context, userID uuid.UUID, plan topicCorrection, by string) (map[string]any, error) {
 	tx, err := a.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return nil, err
@@ -370,16 +397,16 @@ func (a *App) applyTopicCorrection(ctx context.Context, userID, organizationID, 
 	if err := tx.Commit(); err != nil {
 		return nil, err
 	}
-	a.auditTopicCorrection(userID, organizationID, plan, args)
-	slog.Info("agenda item corrected from the chat", "sessionId", plan.SessionID, "topicId", plan.Target.ID, "startMs", plan.Start)
+	slog.Info("agenda item corrected", "by", by, "sessionId", plan.SessionID, "topicId", plan.Target.ID, "startMs", plan.Start)
 
 	result := map[string]any{"changed": outcomes, "callLine": offsetClock(plan.Start)}
 	if len(keptTranscripts) > 0 {
 		result["keptTranscripts"] = "These items' own transcripts were edited by hand, so they were kept as separate transcripts: " + strings.Join(keptTranscripts, "; ")
 	}
 	if a.Live == nil {
-		return json.Marshal(result)
+		return result, nil
 	}
+	a.Live.logTopicEvent(plan.Target.ID, userID, eventTopicCorrected, ginData{"by": by, "startMs": plan.Start, "endMs": plan.End})
 	// Each finished item gets its transcript, speakers and summary again; untouched
 	// copies are rebuilt from the new range.
 	for _, id := range finished {
@@ -396,7 +423,7 @@ func (a *App) applyTopicCorrection(ctx context.Context, userID, organizationID, 
 	for _, sourceID := range sources {
 		a.Live.applyTopicScope(ctx, plan.SessionID, sourceID)
 	}
-	return json.Marshal(result)
+	return result, nil
 }
 
 // releaseTopicTranscript detaches the own transcript of an item that did not run. An

@@ -7,9 +7,11 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"net"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -24,6 +26,8 @@ const (
 	maxSegmentBytes  = 16 << 20
 	// hlsLiveEdgeSegments is how far behind the live edge capture starts.
 	hlsLiveEdgeSegments = 3
+	// hlsRecentSegments is how many segment URIs are remembered to skip repeats.
+	hlsRecentSegments = 64
 )
 
 var (
@@ -336,15 +340,37 @@ func captureHLS(ctx context.Context, client *http.Client, base *url.URL, playlis
 		defer video.close()
 	}
 	return decodePCM(ctx, format, func(feedCtx context.Context, w io.Writer) error {
-		write := func(data []byte) error {
+		// Segments are fed by sequence number; the URI and, for transport
+		// streams, the audio timestamps also keep a segment that comes round
+		// again under another number from being decoded twice.
+		var timeline audioTimeline
+		recent := make([]string, 0, hlsRecentSegments)
+		write := func(seg hlsSegment, data []byte) error {
 			if f, err := segmentFormat(data); err != nil || f != format {
 				return errHLSUnsupported
+			}
+			if slices.Contains(recent, seg.uri) {
+				slog.Warn("HLS segment repeated under a new sequence number; skipped", "sequence", seg.sequence)
+				return nil
+			}
+			if len(recent) == hlsRecentSegments {
+				recent = recent[1:]
+			}
+			recent = append(recent, seg.uri)
+			if format == "mpegts" {
+				if from, to, ok := tsAudioSpan(data); ok {
+					if timeline.repeats(from, to) {
+						slog.Warn("HLS segment repeats audio already decoded; skipped", "sequence", seg.sequence)
+						return nil
+					}
+					timeline.fed(to)
+				}
 			}
 			video.write(data)
 			_, err := w.Write(data)
 			return err
 		}
-		if err := write(first); err != nil {
+		if err := write(segments[0], first); err != nil {
 			return err
 		}
 		last := segments[0].sequence
@@ -353,7 +379,7 @@ func captureHLS(ctx context.Context, client *http.Client, base *url.URL, playlis
 			if err != nil {
 				return err
 			}
-			if err := write(data); err != nil {
+			if err := write(seg, data); err != nil {
 				return err
 			}
 			last = seg.sequence
@@ -389,7 +415,7 @@ func captureHLS(ctx context.Context, client *http.Client, base *url.URL, playlis
 				if err != nil {
 					return err
 				}
-				if err := write(data); err != nil {
+				if err := write(seg, data); err != nil {
 					return err
 				}
 				last = seg.sequence

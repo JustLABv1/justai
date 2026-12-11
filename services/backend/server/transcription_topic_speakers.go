@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"justai-backend/middleware"
 	"net/http"
 	"time"
 
@@ -27,6 +28,9 @@ type topicSpeakerState struct {
 	Error string `json:"error,omitempty"`
 	// Since: when the item's transcript was made; its own run starts shortly after.
 	Since *time.Time `json:"since,omitempty"`
+	// MinSpeakers and MaxSpeakers: how many speakers the owner said there were.
+	MinSpeakers *int `json:"minSpeakers,omitempty"`
+	MaxSpeakers *int `json:"maxSpeakers,omitempty"`
 }
 
 // topicSpeakerWaitStale: an item whose own run has not started this long after its
@@ -45,20 +49,38 @@ func loadTopicSpeakerState(ctx context.Context, db *sql.DB, copyID uuid.UUID) (*
 		wanted                 bool
 		sittingStatus          string
 		syncedAt, statusUpdate sql.NullTime
+		minimum, maximum       sql.NullInt64
 	)
 	err := db.QueryRowContext(ctx, `SELECT t.id, t.speaker_status, t.speaker_stage, t.speaker_error, t.transcript_synced_at, t.updated_at,
-		s.diarization_endpoint_id IS NOT NULL, COALESCE(p.diarization_status, '')
+		s.diarization_endpoint_id IS NOT NULL, COALESCE(p.diarization_status, ''), t.speaker_min, t.speaker_max
 		FROM transcription_topics t
 		JOIN transcription_sessions s ON s.id = t.session_id
 		LEFT JOIN transcription_live_processing p ON p.session_id = t.session_id
 		WHERE t.transcript_session_id = $1
 		LIMIT 1`, copyID).
-		Scan(&state.TopicID, &state.Status, &state.Stage, &state.Error, &syncedAt, &statusUpdate, &wanted, &sittingStatus)
+		Scan(&state.TopicID, &state.Status, &state.Stage, &state.Error, &syncedAt, &statusUpdate, &wanted, &sittingStatus, &minimum, &maximum)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}
 	if err != nil {
 		return nil, err
+	}
+	if minimum.Valid {
+		value := int(minimum.Int64)
+		state.MinSpeakers = &value
+	}
+	if maximum.Valid {
+		value := int(maximum.Int64)
+		state.MaxSpeakers = &value
+	}
+	// A run the owner asked for with a speaker count shows even after the sitting
+	// was processed.
+	asked := minimum.Valid || maximum.Valid
+	if asked && (state.Status == "processing" || state.Status == "failed" || state.Status == "skipped") {
+		if state.Status == "processing" && statusUpdate.Valid && time.Since(statusUpdate.Time) > topicSpeakerStale {
+			state.Status, state.Error = "failed", "The speaker separation was interrupted."
+		}
+		return &state, nil
 	}
 	if !wanted || sittingStatus == "" || sittingStatus == "completed" || sittingStatus == "skipped" {
 		return nil, nil // nothing asked for, or the copy now carries the sitting's speakers
@@ -105,20 +127,69 @@ func loadTopicSpeakerState(ctx context.Context, db *sql.DB, copyID uuid.UUID) (*
 }
 
 // retryTopicSpeakers: POST /transcription/topics/:id/speakers separates the speakers of
-// a finished item's transcript again, or starts a run that never began.
+// a finished item's transcript again, or starts a run that never began. With
+// {"minSpeakers": n, "maxSpeakers": m} the owner says how many people spoke; that
+// run happens even after the sitting was processed or the transcript was edited.
 func (a *App) retryTopicSpeakers(c *gin.Context) {
 	topic, ok := a.authorizeTopic(c, accessEdit)
 	if !ok {
+		return
+	}
+	var request struct {
+		MinSpeakers *int `json:"minSpeakers"`
+		MaxSpeakers *int `json:"maxSpeakers"`
+	}
+	if c.Request.ContentLength != 0 && !decodeJSON(c, &request) {
 		return
 	}
 	if topic.Status != "done" || topic.TranscriptSessionID == nil {
 		writeError(c, http.StatusConflict, fmt.Errorf("the topic has no finished transcript yet"))
 		return
 	}
-	if _, err := a.DB.ExecContext(c, `UPDATE transcription_topics SET speaker_status = 'none', speaker_stage = '', speaker_error = '', updated_at = now() WHERE id = $1 AND speaker_status IN ('failed', 'none')`, topic.ID); err != nil {
+	force := request.MinSpeakers != nil || request.MaxSpeakers != nil
+	if force {
+		minimum, maximum, err := speakerCountHint(request.MinSpeakers, request.MaxSpeakers)
+		if err != nil {
+			writeError(c, http.StatusBadRequest, err)
+			return
+		}
+		if _, err := a.DB.ExecContext(c, `UPDATE transcription_topics SET speaker_min = $2, speaker_max = $3, speaker_status = 'none', speaker_stage = '', speaker_error = '', updated_at = now() WHERE id = $1 AND speaker_status <> 'processing'`, topic.ID, minimum, maximum); err != nil {
+			writeError(c, http.StatusInternalServerError, err)
+			return
+		}
+	} else if _, err := a.DB.ExecContext(c, `UPDATE transcription_topics SET speaker_status = 'none', speaker_stage = '', speaker_error = '', updated_at = now() WHERE id = $1 AND speaker_status IN ('failed', 'none')`, topic.ID); err != nil {
 		writeError(c, http.StatusInternalServerError, err)
 		return
 	}
-	a.Live.diarizeTopicTranscriptLater(topic.SessionID, topic.ID)
+	if !a.Live.startTopicDiarization(topic.SessionID, topic.ID, force) && force {
+		writeError(c, http.StatusConflict, fmt.Errorf("the speakers of this topic are being separated right now; try again when it is done"))
+		return
+	}
+	if force {
+		principal, _ := middleware.GetPrincipal(c)
+		organizationID, _ := middleware.GetOrganizationID(c)
+		a.auditTranscriptionControl(principal.UserID, organizationID, topic.SessionID, "transcription.topic_speakers_rerun", map[string]any{"topicId": topic.ID, "minSpeakers": request.MinSpeakers, "maxSpeakers": request.MaxSpeakers})
+	}
 	c.JSON(http.StatusAccepted, gin.H{"topicId": topic.ID})
+}
+
+// speakerCountHint checks how many speakers an owner expects; nil leaves a side open.
+func speakerCountHint(minimum, maximum *int) (any, any, error) {
+	var low, high any
+	if minimum != nil {
+		if *minimum < 1 || *minimum > 64 {
+			return nil, nil, fmt.Errorf("minSpeakers must be between 1 and 64")
+		}
+		low = *minimum
+	}
+	if maximum != nil {
+		if *maximum < 1 || *maximum > 64 {
+			return nil, nil, fmt.Errorf("maxSpeakers must be between 1 and 64")
+		}
+		if minimum != nil && *maximum < *minimum {
+			return nil, nil, fmt.Errorf("maxSpeakers must not be below minSpeakers")
+		}
+		high = *maximum
+	}
+	return low, high, nil
 }

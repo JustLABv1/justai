@@ -37,6 +37,13 @@ const topicCorrectionSlack = 60_000
 // end the target runs up to the next recorded item, stays open when it replaces the
 // running item, or ends where the items it replaced ended.
 func planTopicCorrection(spans []topicSpan, target uuid.UUID, start int64, end *int64, sessionLive bool, lastOffset int64) ([]topicSpanChange, error) {
+	return planTopicCorrectionWithin(spans, target, start, end, sessionLive, lastOffset, topicCorrectionSlack)
+}
+
+// planTopicCorrectionWithin is planTopicCorrection with the slack an item may have
+// begun before or after start and still count as the one wrongly placed there: wide
+// for times the chat model read, none for a line the owner pointed at.
+func planTopicCorrectionWithin(spans []topicSpan, target uuid.UUID, start int64, end *int64, sessionLive bool, lastOffset, slack int64) ([]topicSpanChange, error) {
 	if end != nil && *end <= start {
 		return nil, fmt.Errorf("the end must come after the start")
 	}
@@ -58,7 +65,7 @@ func planTopicCorrection(spans []topicSpan, target uuid.UUID, start int64, end *
 		spanStart := *span.Start
 		spanEnd := span.End
 		switch {
-		case spanStart < start-topicCorrectionSlack:
+		case spanStart < start-slack:
 			// It began before the target. If it reaches into the target, it ends where
 			// the target begins; should it have run on after the target, that tail is
 			// lost, since an item has one range.
@@ -70,7 +77,7 @@ func planTopicCorrection(spans []topicSpan, target uuid.UUID, start int64, end *
 			changes = append(changes, topicSpanChange{ID: span.ID, Status: "done", Start: span.Start, End: &at})
 			replaced = replaced || span.Status == "active"
 			kept[span.ID] = topicSpan{ID: span.ID, Status: "done", Start: span.Start, End: &at}
-		case end == nil && spanStart > start+topicCorrectionSlack,
+		case end == nil && spanStart > start+slack,
 			end != nil && spanStart >= *end:
 			kept[span.ID] = span // after the target: it bounds it
 		case end != nil && (spanEnd == nil || *spanEnd > *end):
