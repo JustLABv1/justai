@@ -42,9 +42,9 @@ spec:
       {{- end }}
       containers:
         - name: code-runner
-          image: "{{ .Values.codeRunner.image.repository }}:{{ $imageTag }}"
-          imagePullPolicy: {{ .Values.codeRunner.image.pullPolicy }}
-          {{- with .Values.codeRunner.securityContext }}
+          image: "{{ .Values.codeRunner.image.repository | default .Values.image.repository }}:{{ $imageTag }}"
+          imagePullPolicy: {{ .Values.codeRunner.image.pullPolicy | default .Values.image.pullPolicy }}
+          {{- with mergeOverwrite (include "justai.codeRunnerSecurityContext" . | fromYaml) (deepCopy (.Values.codeRunner.securityContext | default dict)) }}
           securityContext:
             {{- toYaml . | nindent 12 }}
           {{- end }}

@@ -1,36 +1,37 @@
 ## JustAI Helm chart defaults.
-## Workload `env` and `envFrom` values use the native Kubernetes EnvVar and
-## EnvFromSource shapes. Keep credentials in an external Secret or Vault; the
-## inline values below are intended only for private, non-production values
-## files.
+##
+## Sections, in order:
+##   1. Release and application settings (deploymentMode, config)
+##   2. Exposure and credentials (ingress, secrets, trustedCA)
+##   3. Core workloads (backend, frontend, monolith)
+##   4. Storage and metrics (uploads, postgresql, metrics)
+##   5. Pod settings shared by the core workloads
+##   6. Optional components, all disabled by default (pyannote, codeRunner,
+##      meetingBot)
+##
+## A basic installation only needs sections 1-4. Workload `env` and `envFrom`
+## values use the native Kubernetes EnvVar and EnvFromSource shapes. Keep
+## credentials in an external Secret or Vault; inline secret values are
+## intended only for private, non-production values files.
+
+# =============================================================================
+# 1. Release and application settings
+# =============================================================================
 
 # microservices uses the backend and frontend images separately. monolith uses
 # the combined root Dockerfile image.
 deploymentMode: microservices
-replicaCount: 1
 
-imagePullSecrets: []
 nameOverride: ""
 fullnameOverride: ""
+imagePullSecrets: []
 
-serviceAccount:
-  create: false
-  annotations: {}
-  name: ""
-
-podAnnotations: {}
-# Defaults comply with Kubernetes Pod Security Standards "restricted". These
-# can be extended or overridden for a platform with additional requirements.
-podSecurityContext:
-  runAsNonRoot: true
-  seccompProfile:
-    type: RuntimeDefault
-securityContext:
-  allowPrivilegeEscalation: false
-  capabilities:
-    drop:
-      - ALL
-  runAsNonRoot: true
+# Every JustAI workload uses this repository; they differ by tag (backend-<version>,
+# frontend-<version>, ...). A component's image.repository or image.pullPolicy
+# overrides it, e.g. for a mirror that publishes each image separately.
+image:
+  repository: ghcr.io/justlabv1/justai
+  pullPolicy: IfNotPresent
 
 config:
   environment: production
@@ -50,15 +51,26 @@ config:
   cookieSameSite: lax
   cookieDomain: ""
   transcription:
+    # local or s3. Several backend replicas need s3 (or a ReadWriteMany
+    # uploads volume).
     storageDriver: local
     localStoragePath: /app/data/transcription
     # The S3 endpoint must be reachable by the backend, which streams browser
     # multipart uploads to it. Use s3ProcessingEndpoint when media workers
-    # require a different in-cluster address.
+    # require a different in-cluster address. Credentials: secrets.data or
+    # secrets.refs s3AccessKey / s3SecretKey.
     s3Endpoint: ""
     s3ProcessingEndpoint: ""
     s3Region: us-east-1
     s3Bucket: ""
+    # Limits and retention.
+    audioRetentionDays: 30
+    maxSessionHours: 8
+    videoUploadMaxBytes: 5368709120
+    videoUploadPartBytes: 16777216
+    videoMaxDurationHours: 4
+    liveStreamReconnectSeconds: 5
+    # Tuning. The defaults suit most installations.
     streamingChunkMs: 2500
     streamingOverlapMs: 500
     streamingPromptChars: 160
@@ -66,58 +78,105 @@ config:
     videoTranscriptionOverlapMs: 5000
     videoTranscriptionWorkers: 3
     videoTranscriptionWorkerCapacity: 2
-    audioRetentionDays: 30
     diarizationWindowSeconds: 30
     diarizationOverlapSeconds: 5
-    maxSessionHours: 8
-    videoUploadMaxBytes: 5368709120
-    videoUploadPartBytes: 16777216
-    videoMaxDurationHours: 4
-    liveStreamReconnectSeconds: 5
 
-monolith:
-  image:
-    repository: ghcr.io/justlabv1/justai
-    pullPolicy: IfNotPresent
-    # Empty follows Chart.appVersion (latest for local chart, release version
-    # when the chart is packaged by the release workflow).
-    tag: ""
-  service:
-    type: ClusterIP
-    port: 80
-    backendPort: 8080
-    frontendPort: 3000
-  env: []
-  envFrom: []
-  resources:
-    limits:
-      cpu: 1000m
-      memory: 1Gi
-    requests:
-      cpu: 250m
-      memory: 512Mi
+# =============================================================================
+# 2. Exposure and credentials
+# =============================================================================
 
+ingress:
+  enabled: true
+  className: ""
+  # A browser's realtime capture (SSE plus its HTTP audio/control uploads),
+  # SSE resume tokens and backup uploads keep per-connection state on one
+  # backend replica. These ingress-nginx annotations pin a browser to one
+  # replica when the backend is scaled horizontally. With another ingress
+  # controller, configure equivalent cookie-based session affinity.
+  annotations:
+    nginx.ingress.kubernetes.io/affinity: cookie
+    nginx.ingress.kubernetes.io/proxy-body-size: "20m"
+    nginx.ingress.kubernetes.io/session-cookie-name: justai-stream-affinity
+    nginx.ingress.kubernetes.io/session-cookie-samesite: Lax
+  hosts:
+    - host: justai.example.com
+      paths:
+        - path: /api/v1
+          pathType: Prefix
+          backend: true
+        - path: /health
+          pathType: Prefix
+          backend: true
+        - path: /
+          pathType: Prefix
+  tls: []
+
+# Credentials. Each one is read from a Secret under a fixed key. By default
+# that Secret is secrets.existingSecret, the Vault destination, or the
+# generated <release>-secrets (secrets.create=true with secrets.data).
+#
+#   Name                  Default key           Used by
+#   databaseURL           database-url          backend (required)
+#   jwtSecret             jwt-secret            backend (required)
+#   encryptionKey         encryption-key        backend (required)
+#   postgresqlPassword    postgresql-password   postgresql.enabled
+#   s3AccessKey           s3-access-key         S3 storage, pyannote.modelStore
+#   s3SecretKey           s3-secret-key         S3 storage, pyannote.modelStore
+#   metricsToken          metrics-token         metrics.usage.enabled
+#   streamRelayToken      stream-relay-token    backend.streamRelay
+#   backendHttpProxy      backend-http-proxy    backend egress (optional)
+#   backendHttpsProxy     backend-https-proxy   backend egress (optional)
+#   backendNoProxy        backend-no-proxy      backend egress (optional)
+#   pyannoteHfToken       hf-token              pyannote
+#   pyannoteServiceToken  service-token         pyannote
+#   pyannoteHttpProxy     http-proxy            pyannote egress (optional)
+#   pyannoteHttpsProxy    https-proxy           pyannote egress (optional)
+#   pyannoteNoProxy       no-proxy              pyannote egress (optional)
+#   codeRunnerToken       code-runner-token     codeRunner
+#   meetingBotToken       meeting-bot-token     meetingBot
+secrets:
+  create: false
+  existingSecret: ""
+  # Inline values by name from the table above, used only when create=true (or
+  # by a private values file). Prefer an external Secret or Vault in production.
+  #   data:
+  #     jwtSecret: "..."
+  #     encryptionKey: "..."
+  data: {}
+  # Read one credential from another Secret and/or key. Unset fields fall back
+  # to the defaults above.
+  #   refs:
+  #     s3AccessKey: {name: minio-credentials, key: access-key}
+  #     codeRunnerToken: {name: justai-code-runner}
+  refs: {}
+  vault:
+    enabled: false
+    authRef: ""
+    type: kv-v2
+    mount: secrets
+    namespace: ""
+    path: ""
+    refreshAfter: 30s
+    destination:
+      create: true
+
+# Shared PEM CA certificate for backend S3/proxy access and optional Pyannote
+# egress. Set exactly one source. The selected object's key must be a PEM file.
+trustedCA:
+  existingConfigMap: ""
+  existingSecret: ""
+  key: ca.crt
+
+# =============================================================================
+# 3. Core workloads
+# =============================================================================
+
+# Used in deploymentMode=microservices. Its settings also apply to the backend
+# process in monolith mode where noted.
 backend:
   replicaCount: 1
-  # Also applied to the backend process in monolith mode.
-  # Connect to a separately deployed stream relay (also in monolith mode).
-  streamRelay:
-    # Public HTTPS origin, including when the relay uses HTTP behind an ingress.
-    # Empty disables relay configuration and the token mount.
-    url: ""
-  # Additional relays (each with its own token Secret); up to 8 together with
-  # streamRelay. Each token is mounted read-only as a file. Example:
-  #   - name: Berlin
-  #     url: https://relay-berlin.example.org
-  #     tokenSecret: {name: justai-relay-berlin, key: stream-relay-token}
-  streamRelays: []
-  proxy:
-    http: ""
-    https: ""
-    noProxy: []
   image:
-    repository: ghcr.io/justlabv1/justai
-    pullPolicy: IfNotPresent
+    # Empty follows backend-<chart appVersion>.
     tag: ""
   service:
     type: ClusterIP
@@ -131,6 +190,23 @@ backend:
     requests:
       cpu: 100m
       memory: 256Mi
+  # Outbound proxy for the backend (also in monolith mode). Proxy URLs with
+  # credentials belong in secrets (backendHttpProxy etc.) instead.
+  proxy:
+    http: ""
+    https: ""
+    noProxy: []
+  # Connect to a separately deployed stream relay (also in monolith mode).
+  streamRelay:
+    # Public HTTPS origin, including when the relay uses HTTP behind an ingress.
+    # Empty disables relay configuration and the token mount.
+    url: ""
+  # Additional relays (each with its own token Secret); up to 8 together with
+  # streamRelay. Each token is mounted read-only as a file. Example:
+  #   - name: Berlin
+  #     url: https://relay-berlin.example.org
+  #     tokenSecret: {name: justai-relay-berlin, key: stream-relay-token}
+  streamRelays: []
   # Horizontal scaling. Several backend replicas need shared transcription
   # media storage: config.transcription.storageDriver=s3, or an uploads volume
   # with ReadWriteMany access. The chart refuses other multi-replica setups.
@@ -153,11 +229,12 @@ backend:
   # Additional native topologySpreadConstraints for this workload.
   topologySpreadConstraints: []
 
+# Used in deploymentMode=microservices. The frontend is stateless and scales
+# without further requirements.
 frontend:
   replicaCount: 1
   image:
-    repository: ghcr.io/justlabv1/justai
-    pullPolicy: IfNotPresent
+    # Empty follows frontend-<chart appVersion>.
     tag: ""
   # Published frontend images default to same-origin /api/v1 requests. If you
   # build a frontend for a separately exposed backend, pass
@@ -174,7 +251,6 @@ frontend:
     requests:
       cpu: 100m
       memory: 256Mi
-  # The frontend is stateless and scales without further requirements.
   autoscaling:
     enabled: false
     minReplicas: 2
@@ -192,15 +268,141 @@ frontend:
   # Additional native topologySpreadConstraints for this workload.
   topologySpreadConstraints: []
 
+# Used in deploymentMode=monolith.
+monolith:
+  # Defaults to 1. The top-level replicaCount of earlier chart versions is
+  # still honored when this is unset.
+  # replicaCount: 1
+  image:
+    # Empty follows Chart.appVersion (latest for local chart, release version
+    # when the chart is packaged by the release workflow).
+    tag: ""
+  service:
+    type: ClusterIP
+    port: 80
+    backendPort: 8080
+    frontendPort: 3000
+  env: []
+  envFrom: []
+  resources:
+    limits:
+      cpu: 1000m
+      memory: 1Gi
+    requests:
+      cpu: 250m
+      memory: 512Mi
+
+# =============================================================================
+# 4. Storage and metrics
+# =============================================================================
+
+uploads:
+  persistence:
+    enabled: false
+    storageClassName: ""
+    # Use ReadWriteMany for local transcription storage with several backend
+    # replicas (or switch to S3 storage).
+    accessModes:
+      - ReadWriteOnce
+    size: 10Gi
+
+# Bundled pgvector database for evaluation and small installations. Needs
+# secrets.data.postgresqlPassword (or the postgresqlPassword ref).
+postgresql:
+  enabled: false
+  image: pgvector/pgvector:pg17
+  pullPolicy: IfNotPresent
+  persistence:
+    enabled: true
+    storageClassName: ""
+    size: 20Gi
+  auth:
+    database: justai
+    username: justai
+  service:
+    type: ClusterIP
+    port: 5432
+  env: []
+  envFrom: []
+  # PostgreSQL runs as UID 999 in the pgvector image. fsGroup lets the
+  # container initialize a fresh PVC without a privileged init container.
+  podSecurityContext:
+    fsGroup: 999
+    fsGroupChangePolicy: OnRootMismatch
+    runAsNonRoot: true
+    seccompProfile:
+      type: RuntimeDefault
+  securityContext:
+    allowPrivilegeEscalation: false
+    capabilities:
+      drop:
+        - ALL
+    runAsNonRoot: true
+  resources:
+    limits:
+      cpu: 500m
+      memory: 1Gi
+    requests:
+      cpu: 100m
+      memory: 256Mi
+
+# Prometheus metrics. /metrics (worker health) is always available inside the
+# cluster. /metrics/usage exposes usage analytics (events, MCP tools, per-workspace
+# stats) and is disabled until usage.enabled is true; it requires the
+# metricsToken credential (min. 16 characters).
+# The default Ingress does not route /metrics to the backend.
+metrics:
+  usage:
+    enabled: false
+  serviceMonitor:
+    # Requires the Prometheus Operator CRDs and metrics.usage.enabled=true.
+    enabled: false
+    interval: 60s
+    scrapeTimeout: 30s
+    labels: {}
+
+# =============================================================================
+# 5. Pod settings shared by backend, frontend and monolith
+# =============================================================================
+# Optional components have their own settings for these below. The service
+# account is shared by every workload except codeRunner and meetingBot.
+
+serviceAccount:
+  create: false
+  annotations: {}
+  name: ""
+
+podAnnotations: {}
+# Defaults comply with Kubernetes Pod Security Standards "restricted". These
+# can be extended or overridden for a platform with additional requirements.
+podSecurityContext:
+  runAsNonRoot: true
+  seccompProfile:
+    type: RuntimeDefault
+securityContext:
+  allowPrivilegeEscalation: false
+  capabilities:
+    drop:
+      - ALL
+  runAsNonRoot: true
+
+nodeSelector: {}
+tolerations: []
+affinity: {}
+
+# =============================================================================
+# 6. Optional components
+# =============================================================================
+
 # Speaker diarization is an optional, heavyweight service. It downloads a
 # gated Hugging Face model on first start and should only be enabled for
-# installations that have accepted the pyannote model terms.
+# installations that have accepted the pyannote model terms. Needs the
+# pyannoteHfToken (unless modelStore is used) and pyannoteServiceToken
+# credentials.
 pyannote:
   enabled: false
   image:
-    repository: ghcr.io/justlabv1/justai
-    pullPolicy: IfNotPresent
-    # Release workflows publish pyannote images with this tag convention.
+    # Empty follows pyannote-<chart appVersion>.
     tag: ""
   service:
     type: ClusterIP
@@ -215,19 +417,6 @@ pyannote:
     count: 1
     # Defaults to pyannote-gpu-<chart appVersion> when empty.
     imageTag: ""
-  minAudioSeconds: 1
-  torchThreads: 2
-  # Conservative inference batches bound per-batch RAM/VRAM. Increase only
-  # after measuring peak usage on your CPU/GPU.
-  segmentationBatchSize: 1
-  embeddingBatchSize: 1
-  # Log RSS, cgroup memory/limit and CUDA allocator usage during a job.
-  # 0 disables periodic sampling; phase-boundary logs remain enabled.
-  memoryLogIntervalSeconds: 30
-  downloadTimeoutSeconds: 1800
-  # Bounded by the service at 20 GiB for compatibility with chart releases
-  # that used 20 GiB as their default. New installations default to 5 GiB.
-  maxSourceBytes: "5368709120"
   # Exact scheme/host/port origins from which the service may fetch signed
   # media URLs. Leave empty only when pyannote is disabled; enabling the
   # workload validates this list at Helm render time.
@@ -237,14 +426,11 @@ pyannote:
   allowPrivateMediaOrigins: []
   # Hugging Face and Pyannote use the standard HTTP(S)_PROXY environment
   # variables. Set these when model downloads must go through an egress proxy.
-  # Keep credentials out of the URL when possible; use secrets.refs below for
-  # proxy URLs that contain credentials.
+  # Proxy URLs with credentials belong in secrets (pyannoteHttpProxy etc.).
   proxy:
     http: ""
     https: ""
     noProxy: []
-  env: []
-  envFrom: []
   cache:
     persistence:
       enabled: false
@@ -253,7 +439,8 @@ pyannote:
   # Load an internally mirrored model bundle from S3 before the service starts.
   # The expected layout contains the three directories produced by
   # snapshot_download: speaker-diarization-3.1, segmentation-3.0, and
-  # wespeaker-voxceleb-resnet34-LM.
+  # wespeaker-voxceleb-resnet34-LM. Uses the s3AccessKey/s3SecretKey
+  # credentials; empty endpoint, region and bucket follow config.transcription.
   modelStore:
     enabled: false
     endpoint: ""
@@ -261,6 +448,21 @@ pyannote:
     bucket: ""
     prefix: pyannote
     forcePathStyle: false
+  # Bounded by the service at 20 GiB for compatibility with chart releases
+  # that used 20 GiB as their default. New installations default to 5 GiB.
+  maxSourceBytes: "5368709120"
+  downloadTimeoutSeconds: 1800
+  # Tuning. Conservative inference batches bound per-batch RAM/VRAM; increase
+  # only after measuring peak usage on your CPU/GPU.
+  minAudioSeconds: 1
+  torchThreads: 2
+  segmentationBatchSize: 1
+  embeddingBatchSize: 1
+  # Log RSS, cgroup memory/limit and CUDA allocator usage during a job.
+  # 0 disables periodic sampling; phase-boundary logs remain enabled.
+  memoryLogIntervalSeconds: 30
+  env: []
+  envFrom: []
   podAnnotations: {}
   # The Python runtime runs as UID/GID 1000. fsGroup makes an optional persistent
   # Hugging Face cache writable without weakening the non-root runtime.
@@ -270,6 +472,7 @@ pyannote:
     fsGroupChangePolicy: OnRootMismatch
     seccompProfile:
       type: RuntimeDefault
+  # Empty falls back to the shared securityContext.
   securityContext: {}
   nodeSelector: {}
   tolerations: []
@@ -302,16 +505,14 @@ pyannote:
 # size-limited scratch volume and fixed resource limits. Each run additionally
 # gets its own unprivileged user inside the container.
 #
-# The runner has to start as root to switch users per run, with every capability
-# dropped except those below. That is allowed by the Pod Security "baseline"
-# standard but not by "restricted": run it in a namespace that enforces
-# baseline or lower. Read services/code-runner/README.md before enabling it.
+# The runner has to start as root to switch users per run, with every
+# capability dropped except the few it needs (set by the chart). That is
+# allowed by the Pod Security "baseline" standard but not by "restricted": run
+# it in a namespace that enforces baseline or lower. Needs the codeRunnerToken
+# credential. Read services/code-runner/README.md before enabling it.
 codeRunner:
   enabled: false
   image:
-    repository: ghcr.io/justlabv1/justai
-    pullPolicy: IfNotPresent
-    # Release workflows publish code-runner images with this tag convention.
     # Empty follows code-runner-<chart appVersion>.
     tag: ""
   service:
@@ -339,21 +540,9 @@ codeRunner:
   podSecurityContext:
     seccompProfile:
       type: RuntimeDefault
-  securityContext:
-    runAsNonRoot: false
-    runAsUser: 0
-    allowPrivilegeEscalation: false
-    readOnlyRootFilesystem: true
-    capabilities:
-      drop:
-        - ALL
-      add:
-        - CHOWN
-        - DAC_OVERRIDE
-        - FOWNER
-        - SETUID
-        - SETGID
-        - KILL
+  # The container securityContext is set by the chart (see
+  # justai.codeRunnerSecurityContext). Fields set in codeRunner.securityContext
+  # are merged over it; only do so if you know the sandbox requirements.
   nodeSelector: {}
   tolerations: []
   affinity: {}
@@ -383,12 +572,10 @@ codeRunner:
 # servers (HTTPS and WebRTC media over UDP) and to the backend; nothing else may
 # connect to it. Bots live in the service's memory, so it always runs exactly one
 # replica and is replaced (not rolled) on upgrades, which ends running bots.
+# Needs the meetingBotToken credential.
 meetingBot:
   enabled: false
   image:
-    repository: ghcr.io/justlabv1/justai
-    pullPolicy: IfNotPresent
-    # Release workflows publish meeting-bot images with this tag convention.
     # Empty follows meeting-bot-<chart appVersion>.
     tag: ""
   service:
@@ -462,196 +649,3 @@ meetingBot:
     periodSeconds: 30
     timeoutSeconds: 5
     failureThreshold: 3
-
-ingress:
-  enabled: true
-  className: ""
-  # A browser's realtime capture (SSE plus its HTTP audio/control uploads),
-  # SSE resume tokens and backup uploads keep per-connection state on one
-  # backend replica. These ingress-nginx annotations pin a browser to one
-  # replica when the backend is scaled horizontally. With another ingress
-  # controller, configure equivalent cookie-based session affinity.
-  annotations:
-    nginx.ingress.kubernetes.io/affinity: cookie
-    nginx.ingress.kubernetes.io/proxy-body-size: "20m"
-    nginx.ingress.kubernetes.io/session-cookie-name: justai-stream-affinity
-    nginx.ingress.kubernetes.io/session-cookie-samesite: Lax
-  hosts:
-    - host: justai.example.com
-      paths:
-        - path: /api/v1
-          pathType: Prefix
-          backend: true
-        - path: /health
-          pathType: Prefix
-          backend: true
-        - path: /
-          pathType: Prefix
-  tls: []
-
-uploads:
-  persistence:
-    enabled: false
-    storageClassName: ""
-    # Use ReadWriteMany for local transcription storage with several backend
-    # replicas (or switch to S3 storage).
-    accessModes:
-      - ReadWriteOnce
-    size: 10Gi
-
-postgresql:
-  enabled: false
-  image: pgvector/pgvector:pg17
-  pullPolicy: IfNotPresent
-  mountPath: /var/lib/postgresql/data
-  persistence:
-    enabled: true
-    storageClassName: ""
-    size: 20Gi
-  auth:
-    database: justai
-    username: justai
-  service:
-    type: ClusterIP
-    port: 5432
-  env: []
-  envFrom: []
-  # PostgreSQL runs as UID 999 in the pgvector image. fsGroup lets the
-  # container initialize a fresh PVC without a privileged init container.
-  podSecurityContext:
-    fsGroup: 999
-    fsGroupChangePolicy: OnRootMismatch
-    runAsNonRoot: true
-    seccompProfile:
-      type: RuntimeDefault
-  securityContext:
-    allowPrivilegeEscalation: false
-    capabilities:
-      drop:
-        - ALL
-    runAsNonRoot: true
-  resources:
-    limits:
-      cpu: 500m
-      memory: 1Gi
-    requests:
-      cpu: 100m
-      memory: 256Mi
-
-# Prometheus metrics. /metrics (worker health) is always available inside the
-# cluster. /metrics/usage exposes usage analytics (events, MCP tools, per-workspace
-# stats) and is disabled until usage.enabled is true; it requires a bearer token
-# stored in the Secret key secrets.refs.metricsToken (min. 16 characters).
-# The default Ingress does not route /metrics to the backend.
-metrics:
-  usage:
-    enabled: false
-  serviceMonitor:
-    # Requires the Prometheus Operator CRDs and metrics.usage.enabled=true.
-    enabled: false
-    interval: 60s
-    scrapeTimeout: 30s
-    labels: {}
-
-secrets:
-  create: false
-  existingSecret: ""
-  # These values are used only when create=true (or by a private values file).
-  # Prefer an external Secret or Vault in production.
-  data:
-    databaseURL: ""
-    postgresqlPassword: ""
-    jwtSecret: ""
-    encryptionKey: ""
-    pyannoteHfToken: ""
-    pyannoteServiceToken: ""
-    streamRelayToken: ""
-    codeRunnerToken: ""
-    meetingBotToken: ""
-    metricsToken: ""
-    backendHttpProxy: ""
-    backendHttpsProxy: ""
-    backendNoProxy: ""
-    pyannoteHttpProxy: ""
-    pyannoteHttpsProxy: ""
-    pyannoteNoProxy: ""
-    s3AccessKey: ""
-    s3SecretKey: ""
-  vault:
-    enabled: false
-    authRef: ""
-    type: kv-v2
-    mount: secrets
-    namespace: ""
-    path: ""
-    refreshAfter: 30s
-    destination:
-      create: true
-  # Every secret-backed environment variable uses this name/key shape. Leave
-  # name empty to inherit existingSecret (or the generated/Vault Secret).
-  refs:
-    databaseURL:
-      name: ""
-      key: database-url
-    postgresqlPassword:
-      name: ""
-      key: postgresql-password
-    jwtSecret:
-      name: ""
-      key: jwt-secret
-    encryptionKey:
-      name: ""
-      key: encryption-key
-    pyannoteHfToken:
-      name: ""
-      key: hf-token
-    pyannoteServiceToken:
-      name: ""
-      key: service-token
-    metricsToken:
-      name: ""
-      key: metrics-token
-    streamRelayToken:
-      name: ""
-      key: stream-relay-token
-    codeRunnerToken:
-      name: ""
-      key: code-runner-token
-    meetingBotToken:
-      name: ""
-      key: meeting-bot-token
-    backendHttpProxy:
-      name: ""
-      key: backend-http-proxy
-    backendHttpsProxy:
-      name: ""
-      key: backend-https-proxy
-    backendNoProxy:
-      name: ""
-      key: backend-no-proxy
-    pyannoteHttpProxy:
-      name: ""
-      key: http-proxy
-    pyannoteHttpsProxy:
-      name: ""
-      key: https-proxy
-    pyannoteNoProxy:
-      name: ""
-      key: no-proxy
-    s3AccessKey:
-      name: ""
-      key: s3-access-key
-    s3SecretKey:
-      name: ""
-      key: s3-secret-key
-
-# Shared PEM CA certificate for backend S3/proxy access and optional Pyannote
-# egress. Set exactly one source. The selected object's key must be a PEM file.
-trustedCA:
-  existingConfigMap: ""
-  existingSecret: ""
-  key: ca.crt
-
-nodeSelector: {}
-tolerations: []
-affinity: {}

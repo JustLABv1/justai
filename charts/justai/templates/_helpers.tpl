@@ -56,17 +56,59 @@ app.kubernetes.io/instance: {{ .Release.Name }}
 {{- printf "%s://%s" $scheme $host -}}
 {{- end }}
 
+{{/*
+Every credential the chart can read, with the key it uses in the Secret unless
+secrets.refs.<name>.key overrides it.
+*/}}
+{{- define "justai.secretRefDefaults" -}}
+databaseURL: database-url
+postgresqlPassword: postgresql-password
+jwtSecret: jwt-secret
+encryptionKey: encryption-key
+pyannoteHfToken: hf-token
+pyannoteServiceToken: service-token
+streamRelayToken: stream-relay-token
+codeRunnerToken: code-runner-token
+meetingBotToken: meeting-bot-token
+metricsToken: metrics-token
+backendHttpProxy: backend-http-proxy
+backendHttpsProxy: backend-https-proxy
+backendNoProxy: backend-no-proxy
+pyannoteHttpProxy: http-proxy
+pyannoteHttpsProxy: https-proxy
+pyannoteNoProxy: no-proxy
+s3AccessKey: s3-access-key
+s3SecretKey: s3-secret-key
+{{- end }}
+
+{{/* The user's secrets.refs.<name> entry, or an empty dict when it is not set. */}}
+{{- define "justai.secretRefEntry" -}}
+{{- $refs := .root.Values.secrets.refs | default dict -}}
+{{- toYaml (get $refs .ref | default dict) -}}
+{{- end }}
+
+{{/* The Secret name explicitly set in secrets.refs.<name>.name, or "". */}}
+{{- define "justai.secretRefOverride" -}}
+{{- $ref := include "justai.secretRefEntry" . | fromYaml -}}
+{{- $ref.name | default "" -}}
+{{- end }}
+
 {{/* Resolve a credential Secret name. */}}
 {{- define "justai.secretRefName" -}}
-{{- $ref := index .root.Values.secrets.refs .ref -}}
 {{- $generatedName := printf "%s-secrets" (include "justai.fullname" .root) -}}
-{{- $ref.name | default .root.Values.secrets.existingSecret | default $generatedName -}}
+{{- include "justai.secretRefOverride" . | default .root.Values.secrets.existingSecret | default $generatedName -}}
 {{- end }}
 
 {{/* Resolve and validate a credential Secret key. */}}
 {{- define "justai.secretRefKey" -}}
-{{- $ref := index .root.Values.secrets.refs .ref -}}
-{{- $key := $ref.key | default "" -}}
+{{- $ref := include "justai.secretRefEntry" . | fromYaml -}}
+{{- $defaults := include "justai.secretRefDefaults" . | fromYaml -}}
+{{- $key := "" -}}
+{{- if hasKey $ref "key" -}}
+{{- $key = $ref.key | default "" -}}
+{{- else -}}
+{{- $key = get $defaults .ref -}}
+{{- end -}}
 {{- if empty $key }}
 {{- fail (printf "secrets.refs.%s.key must not be empty" .ref) }}
 {{- end }}
@@ -90,15 +132,15 @@ app.kubernetes.io/instance: {{ .Release.Name }}
 {{- $value := $entry.value -}}
 {{- if kindIs "slice" $value }}{{- $value = join "," $value -}}{{- end -}}
 {{- $data := index $root.Values.secrets.data $entry.ref -}}
-{{- $ref := index $root.Values.secrets.refs $entry.ref -}}
+{{- $refName := include "justai.secretRefOverride" (dict "root" $root "ref" $entry.ref) -}}
 {{- $managed := or $root.Values.secrets.create $root.Values.secrets.vault.enabled $root.Values.secrets.existingSecret -}}
-{{- if and $data (not $managed) (not $ref.name) -}}
+{{- if and $data (not $managed) (not $refName) -}}
 {{- fail (printf "secrets.data.%s requires secrets.create=true, secrets.vault.enabled=true, or secrets.refs.%s.name" $entry.ref $entry.ref) -}}
 {{- end -}}
 {{- if $value }}
 - name: {{ $entry.env }}
   value: {{ $value | quote }}
-{{- else if or $data $ref.name }}
+{{- else if or $data $refName }}
 - name: {{ $entry.env }}
   valueFrom:
     secretKeyRef:
@@ -140,9 +182,9 @@ app.kubernetes.io/instance: {{ .Release.Name }}
 {{- if not (regexMatch "^https://[^/?#@[:space:]]+/?$" .Values.backend.streamRelay.url) -}}
 {{- fail "backend.streamRelay.url must be an HTTPS origin without path, credentials, query or fragment" -}}
 {{- end -}}
-{{- $ref := .Values.secrets.refs.streamRelayToken -}}
+{{- $refName := include "justai.secretRefOverride" (dict "root" . "ref" "streamRelayToken") -}}
 {{- $data := .Values.secrets.data.streamRelayToken | default "" -}}
-{{- $external := or $ref.name .Values.secrets.existingSecret .Values.secrets.vault.enabled -}}
+{{- $external := or $refName .Values.secrets.existingSecret .Values.secrets.vault.enabled -}}
 {{- if and (not $external) (not .Values.secrets.create) -}}
 {{- fail "backend.streamRelay.url requires secrets.refs.streamRelayToken.name, secrets.existingSecret, Vault, or secrets.create=true with secrets.data.streamRelayToken" -}}
 {{- end -}}
@@ -240,9 +282,9 @@ app.kubernetes.io/instance: {{ .Release.Name }}
 {{/* The runner and the backend share one token; both read it from the Secret. */}}
 {{- define "justai.validateCodeRunner" -}}
 {{- if .Values.codeRunner.enabled -}}
-{{- $ref := .Values.secrets.refs.codeRunnerToken -}}
+{{- $refName := include "justai.secretRefOverride" (dict "root" . "ref" "codeRunnerToken") -}}
 {{- $data := .Values.secrets.data.codeRunnerToken | default "" -}}
-{{- $external := or $ref.name .Values.secrets.existingSecret .Values.secrets.vault.enabled -}}
+{{- $external := or $refName .Values.secrets.existingSecret .Values.secrets.vault.enabled -}}
 {{- if and (not $external) (not .Values.secrets.create) -}}
 {{- fail "codeRunner.enabled requires secrets.refs.codeRunnerToken.name, secrets.existingSecret, Vault, or secrets.create=true with secrets.data.codeRunnerToken" -}}
 {{- end -}}
@@ -271,9 +313,9 @@ app.kubernetes.io/instance: {{ .Release.Name }}
 {{/* The meeting-bot service and the backend share one token; both read it from the Secret. */}}
 {{- define "justai.validateMeetingBot" -}}
 {{- if .Values.meetingBot.enabled -}}
-{{- $ref := .Values.secrets.refs.meetingBotToken -}}
+{{- $refName := include "justai.secretRefOverride" (dict "root" . "ref" "meetingBotToken") -}}
 {{- $data := .Values.secrets.data.meetingBotToken | default "" -}}
-{{- $external := or $ref.name .Values.secrets.existingSecret .Values.secrets.vault.enabled -}}
+{{- $external := or $refName .Values.secrets.existingSecret .Values.secrets.vault.enabled -}}
 {{- if and (not $external) (not .Values.secrets.create) -}}
 {{- fail "meetingBot.enabled requires secrets.refs.meetingBotToken.name, secrets.existingSecret, Vault, or secrets.create=true with secrets.data.meetingBotToken" -}}
 {{- end -}}
@@ -325,7 +367,7 @@ app.kubernetes.io/instance: {{ .Release.Name }}
 {{/* The largest number of backend processes the release can run at once. */}}
 {{- define "justai.backendMaxReplicas" -}}
 {{- if eq .Values.deploymentMode "monolith" -}}
-{{- .Values.replicaCount | int -}}
+{{- include "justai.monolithReplicas" . | int -}}
 {{- else if .Values.backend.autoscaling.enabled -}}
 {{- .Values.backend.autoscaling.maxReplicas | int -}}
 {{- else -}}
@@ -384,4 +426,40 @@ emptyDir or a ReadWriteOnce volume would split recordings across pods.
 topologySpreadConstraints:
   {{- toYaml $constraints | nindent 2 }}
 {{- end }}
+{{- end }}
+
+{{/*
+Monolith replicas. monolith.replicaCount is the documented setting; the
+top-level replicaCount from earlier chart versions is still honored.
+*/}}
+{{- define "justai.monolithReplicas" -}}
+{{- if hasKey .Values.monolith "replicaCount" -}}
+{{- .Values.monolith.replicaCount -}}
+{{- else if hasKey .Values "replicaCount" -}}
+{{- .Values.replicaCount -}}
+{{- else -}}
+1
+{{- end -}}
+{{- end }}
+
+{{/*
+The code runner starts as root to switch to a separate unprivileged user per
+run and keeps only the capabilities needed for that. Changing this can break
+the sandbox. Fields set in codeRunner.securityContext are merged over it.
+*/}}
+{{- define "justai.codeRunnerSecurityContext" -}}
+runAsNonRoot: false
+runAsUser: 0
+allowPrivilegeEscalation: false
+readOnlyRootFilesystem: true
+capabilities:
+  drop:
+    - ALL
+  add:
+    - CHOWN
+    - DAC_OVERRIDE
+    - FOWNER
+    - SETUID
+    - SETGID
+    - KILL
 {{- end }}
