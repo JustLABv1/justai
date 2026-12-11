@@ -900,6 +900,7 @@ func (a *App) assistantUIChat(c *gin.Context) {
 			&toolParts,
 		)
 		if streamErr != nil {
+			streamErr = chatProviderError(streamErr)
 			persistError(streamErr)
 			_ = writeChunk(map[string]any{"type": "error", "errorText": streamErr.Error()})
 			return
@@ -967,6 +968,7 @@ func (a *App) assistantUIChat(c *gin.Context) {
 		}
 		requiresAction, streamErr := a.streamAssistantUIWithTools(c, principal.UserID, organizationID, conversationID, runID, &outputParent, endpoint, toolHistory, definitions, bindings, latestUser, writeChunk, &response, assistantMessageID, textID, &toolParts, toolRoundOffset)
 		if streamErr != nil {
+			streamErr = chatProviderError(streamErr)
 			persistError(streamErr)
 			_ = writeChunk(map[string]any{"type": "error", "errorText": streamErr.Error()})
 			return
@@ -1031,6 +1033,7 @@ func (a *App) assistantUIChat(c *gin.Context) {
 		}
 		streamErr := a.streamAssistantUIWithoutTools(c, principal.UserID, organizationID, conversationID, runID, &outputParent, endpoint, history, latestUser, writeChunk, &response, textID, &toolParts)
 		if streamErr != nil {
+			streamErr = chatProviderError(streamErr)
 			persistError(streamErr)
 			_ = writeChunk(map[string]any{"type": "error", "errorText": streamErr.Error()})
 			return

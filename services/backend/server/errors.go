@@ -75,3 +75,28 @@ func safeFailureMessage(err error) string {
 	// restricted logs, not in user-visible job rows or SSE payloads.
 	return fmt.Sprintf("operation failed (%T)", err)
 }
+
+// modelCapacityMessage is the sentence chat users see when the model provider
+// answers 429 (LiteLLM: "Model is at capacity or rate-limited"). The frontend
+// translates it, so keep it in step with lib/i18n/de.ts.
+const modelCapacityMessage = "The model is at capacity right now. Please wait a moment and try again."
+
+// chatProviderError replaces a provider rate-limit or capacity failure with a
+// public, translatable message. Other errors pass through unchanged.
+func chatProviderError(err error) error {
+	if err == nil || !isProviderRateLimit(err) {
+		return err
+	}
+	slog.Warn("model provider is at capacity or rate limiting", "error", err)
+	return publicError("model_capacity_reached", modelCapacityMessage)
+}
+
+func isProviderRateLimit(err error) bool {
+	text := err.Error()
+	if match := providerFailurePattern.FindStringSubmatch(text); match != nil && match[1] == "429" {
+		return true
+	}
+	// Errors sent inside an already open stream carry no status code.
+	lower := strings.ToLower(text)
+	return strings.Contains(lower, "rate_limit_error") || strings.Contains(lower, "at capacity or rate-limited")
+}
