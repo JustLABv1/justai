@@ -2,12 +2,16 @@
 
 import { useMemo, useState } from "react"
 import {
+  BookmarkPlus,
   Check,
+  ChevronDown,
   Clock3,
   FileText,
   ListChecks,
+  ListFilter,
   Pencil,
   Plus,
+  RotateCcw,
   Sparkles,
   Users,
 } from "lucide-react"
@@ -260,14 +264,18 @@ export function SummarySetupDialog({
           className={cn(
             "flex h-full w-full flex-col gap-1 rounded-xl border p-3 pe-9 text-left transition-[border-color,background-color,box-shadow] outline-none focus-visible:ring-2 focus-visible:ring-ring",
             chosen
-              ? "border-primary/60 bg-primary/8 shadow-[0_0_0_1px_var(--primary)]"
-              : "border-border/60 hover:border-border hover:bg-muted/40"
+              ? "border-primary bg-primary/15 ring-1 ring-primary"
+              : "border-transparent bg-muted/60 hover:bg-muted"
           )}
           disabled={loading}
           onClick={() => onTemplate(id)}
           type="button"
         >
-          <span className="text-sm font-medium">{name}</span>
+          <span
+            className={cn("text-sm font-medium", chosen && "text-primary")}
+          >
+            {name}
+          </span>
           <span className="line-clamp-2 text-xs text-muted-foreground">
             {description}
           </span>
@@ -275,7 +283,7 @@ export function SummarySetupDialog({
         {chosen ? (
           <Check
             aria-hidden="true"
-            className="pointer-events-none absolute top-3 right-3 size-4 text-primary"
+            className="pointer-events-none absolute top-3 right-3 size-4 rounded-full bg-primary p-0.5 text-primary-foreground"
           />
         ) : null}
         {template && chosen ? (
@@ -340,7 +348,7 @@ export function SummarySetupDialog({
                 <DropdownMenuTrigger
                   render={
                     <button
-                      className="flex min-h-16 items-center justify-center gap-2 rounded-xl border border-dashed border-border/70 p-3 text-sm text-muted-foreground transition-colors outline-none hover:border-border hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                      className="flex min-h-16 items-center justify-center gap-2 rounded-xl border border-dashed border-border p-3 text-sm text-muted-foreground transition-colors outline-none hover:border-primary/60 hover:bg-primary/5 hover:text-primary focus-visible:ring-2 focus-visible:ring-ring"
                       disabled={loading}
                       type="button"
                     />
@@ -382,7 +390,7 @@ export function SummarySetupDialog({
             </div>
             <div
               aria-label={t("What should it cover?")}
-              className="grid grid-cols-2 gap-1 rounded-xl bg-muted/60 p-1 sm:grid-cols-4"
+              className="grid grid-cols-2 gap-1 rounded-xl bg-muted p-1 sm:grid-cols-4"
               role="radiogroup"
             >
               {scopes.map((item) => (
@@ -391,8 +399,8 @@ export function SummarySetupDialog({
                   className={cn(
                     "flex items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring",
                     scope === item.value
-                      ? "bg-background text-foreground shadow-sm"
-                      : "text-muted-foreground hover:text-foreground"
+                      ? "bg-primary text-primary-foreground shadow-sm"
+                      : "text-muted-foreground hover:bg-background/60 hover:text-foreground"
                   )}
                   key={item.value}
                   onClick={() => chooseScope(item.value)}
@@ -627,7 +635,7 @@ export function SummarySetupDialog({
             <div className="flex flex-wrap gap-1.5">
               {hintIdeas.map((hint) => (
                 <button
-                  className="rounded-full border border-border/60 px-2.5 py-1 text-xs text-muted-foreground transition-colors outline-none hover:border-border hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                  className="rounded-full bg-muted px-2.5 py-1 text-xs text-muted-foreground transition-colors outline-none hover:bg-primary/15 hover:text-primary focus-visible:ring-2 focus-visible:ring-ring"
                   key={hint}
                   onClick={() => addHint(hint)}
                   type="button"
@@ -636,36 +644,56 @@ export function SummarySetupDialog({
                 </button>
               ))}
             </div>
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
-              <button
-                className="text-muted-foreground underline-offset-4 hover:text-foreground hover:underline disabled:opacity-50"
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
                 disabled={styleSaving || !instructions.trim()}
                 onClick={onRememberStyle}
+                size="sm"
                 type="button"
+                variant="secondary"
               >
+                {styleSaved ? (
+                  <Check aria-hidden="true" className="size-3.5" />
+                ) : (
+                  <BookmarkPlus aria-hidden="true" className="size-3.5" />
+                )}
                 {styleSaved
                   ? t("Saved for your next summaries.")
                   : t(styleSaving ? "Saving…" : "Remember writing style")}
-              </button>
+              </Button>
               {savedInstructions && savedInstructions !== instructions ? (
-                <button
-                  className="text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+                <Button
                   onClick={() => onInstructions(savedInstructions)}
+                  size="sm"
                   type="button"
+                  variant="secondary"
                 >
+                  <RotateCcw aria-hidden="true" className="size-3.5" />
                   {t("Use saved style")}
-                </button>
+                </Button>
               ) : null}
-              <button
+              <Button
                 aria-expanded={moreOpen}
-                className="text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+                className={cn(
+                  exclusionRules.trim() && "bg-primary/15 text-primary"
+                )}
                 onClick={() => setMoreOpen((value) => !value)}
+                size="sm"
                 type="button"
+                variant="secondary"
               >
+                <ListFilter aria-hidden="true" className="size-3.5" />
                 {exclusionRules.trim()
                   ? t("Rules on what to leave out (on)")
                   : t("Rules on what to leave out")}
-              </button>
+                <ChevronDown
+                  aria-hidden="true"
+                  className={cn(
+                    "size-3.5 transition-transform",
+                    moreOpen && "rotate-180"
+                  )}
+                />
+              </Button>
             </div>
             {moreOpen ? (
               <Textarea
