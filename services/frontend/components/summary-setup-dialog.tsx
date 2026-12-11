@@ -265,7 +265,7 @@ export function SummarySetupDialog({
             "flex h-full w-full flex-col gap-1 rounded-xl border p-3 pe-9 text-left transition-[border-color,background-color,box-shadow] outline-none focus-visible:ring-2 focus-visible:ring-ring",
             chosen
               ? "border-primary bg-primary/15 ring-1 ring-primary"
-              : "border-transparent bg-muted/60 hover:bg-muted"
+              : "border-border bg-muted/50 hover:border-foreground/25 hover:bg-muted"
           )}
           disabled={loading}
           onClick={() => onTemplate(id)}
