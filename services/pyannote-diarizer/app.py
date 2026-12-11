@@ -7,6 +7,9 @@ speaker turns, so it does not need to embed Python or a GPU runtime.
 
 from __future__ import annotations
 
+import ctypes
+import ctypes.util
+import gc
 import hmac
 import inspect
 import ipaddress
@@ -610,6 +613,31 @@ def load_extracted_audio(audio_path: Path) -> dict[str, Any]:
     return {"waveform": waveform, "sample_rate": sample_rate}
 
 
+def _load_malloc_trim() -> Any:
+    try:
+        libc = ctypes.CDLL(ctypes.util.find_library("c") or "libc.so.6")
+        return libc.malloc_trim
+    except (OSError, AttributeError):
+        return None  # not glibc (macOS, musl): nothing to hand back
+
+
+MALLOC_TRIM = _load_malloc_trim()
+
+
+def release_memory() -> None:
+    """Hand the memory of a finished job back, so the next job starts from the base.
+
+    Each job frees a multi-hundred-MiB waveform and the segmentation and embedding
+    arrays, but glibc keeps freed heap pages, so resident memory grew from job to
+    job until a long sitting no longer fit and the pod was OOM-killed.
+    """
+    gc.collect()
+    if DEVICE.type == "cuda" and torch.cuda.is_initialized():
+        torch.cuda.empty_cache()
+    if MALLOC_TRIM is not None:
+        MALLOC_TRIM(0)
+
+
 def run_diarization(
     audio_path: Path, request: DiarizeRequest, monitor: MemoryMonitor | None = None
 ) -> list[DiarizationTurn]:
@@ -632,18 +660,21 @@ def run_diarization(
     # autograd state while the pipeline processes the complete WAV.
     # The caller holds PIPELINE_LOCK across extraction, inference and result
     # conversion. Keeping one global invocation preserves speaker identities.
-    with torch.inference_mode():
-        if monitor is not None:
-            monitor.set_phase("audio_loading")
-            parameters["hook"] = monitor.hook
-        audio = load_extracted_audio(audio_path)
-        if monitor is not None:
-            monitor.set_phase("inference")
-        try:
-            result = PIPELINE(audio, **parameters)
-        finally:
-            # Release the waveform even when inference raises an exception.
-            del audio
+    try:
+        with torch.inference_mode():
+            if monitor is not None:
+                monitor.set_phase("audio_loading")
+                parameters["hook"] = monitor.hook
+            audio = load_extracted_audio(audio_path)
+            if monitor is not None:
+                monitor.set_phase("inference")
+            try:
+                result = PIPELINE(audio, **parameters)
+            finally:
+                # Release the waveform even when inference raises an exception.
+                del audio
+    finally:
+        release_memory()
 
     # pyannote.audio 4 returns a DiarizeOutput wrapper. Earlier releases (and
     # pipelines configured with legacy mode) return Annotation directly. Keep
