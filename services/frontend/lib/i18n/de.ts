@@ -6867,8 +6867,9 @@ export const de = {
   "Repeated lines": "Wiederholte Zeilen",
   "No repeated lines found.": "Keine wiederholten Zeilen gefunden.",
   "Said just before: „{value0}“": "Kurz davor gesagt: „{value0}“",
-  "Bring back {value0} hidden lines":
-    "{value0} ausgeblendete Zeilen zurückholen",
+  "{value0} lines are hidden as repeats.":
+    "{value0} Zeilen sind als Wiederholung ausgeblendet.",
+  "Bring all back": "Alle zurückholen",
   "Hide {value0} lines": "{value0} Zeilen ausblenden",
   "{value0} items put right.": "{value0} Punkte korrigiert.",
   "Nothing needed putting right.": "Es musste nichts korrigiert werden.",

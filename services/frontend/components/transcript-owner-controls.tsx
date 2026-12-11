@@ -745,24 +745,29 @@ export function RepeatsDialog({
               </label>
             ))
           )}
+          {hidden > 0 ? (
+            <div className="mt-1 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-muted/50 px-3 py-2">
+              <span className="text-muted-foreground">
+                {t("{value0} lines are hidden as repeats.", { value0: hidden })}
+              </span>
+              <Button
+                disabled={busy}
+                onClick={() => void send({ restore: true })}
+                size="sm"
+                variant="ghost"
+              >
+                <RotateCcw data-icon="inline-start" />
+                {t("Bring all back")}
+              </Button>
+            </div>
+          ) : null}
           {error ? (
             <p className="text-destructive" role="alert">
               {error}
             </p>
           ) : null}
         </DialogBody>
-        <DialogFooter className="flex-wrap">
-          {hidden > 0 ? (
-            <Button
-              className="me-auto"
-              disabled={busy}
-              onClick={() => void send({ restore: true })}
-              variant="ghost"
-            >
-              <RotateCcw data-icon="inline-start" />
-              {t("Bring back {value0} hidden lines", { value0: hidden })}
-            </Button>
-          ) : null}
+        <DialogFooter>
           <Button
             disabled={busy}
             onClick={() => onOpenChange(false)}
@@ -770,17 +775,19 @@ export function RepeatsDialog({
           >
             {t("Close")}
           </Button>
-          <Button
-            disabled={busy || chosen.size === 0}
-            onClick={() => void send({ segmentIds: [...chosen] })}
-          >
-            {busy ? (
-              <Spinner data-icon="inline-start" />
-            ) : (
-              <ListX data-icon="inline-start" />
-            )}
-            {t("Hide {value0} lines", { value0: chosen.size })}
-          </Button>
+          {candidates && candidates.length > 0 ? (
+            <Button
+              disabled={busy || chosen.size === 0}
+              onClick={() => void send({ segmentIds: [...chosen] })}
+            >
+              {busy ? (
+                <Spinner data-icon="inline-start" />
+              ) : (
+                <ListX data-icon="inline-start" />
+              )}
+              {t("Hide {value0} lines", { value0: chosen.size })}
+            </Button>
+          ) : null}
         </DialogFooter>
       </DialogContent>
     </Dialog>
