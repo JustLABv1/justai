@@ -10,6 +10,7 @@ import {
   RotateCcw,
   ShieldCheck,
   SquareStop,
+  Trash2,
   UserRoundPen,
   Users,
   Wrench,
@@ -800,9 +801,12 @@ export function TranscriptRepairMenu({
   live,
   onChanged,
   onError,
+  onDelete,
 }: {
   sessionId: string
   live: boolean
+  /** Adds “Delete” below the repairs; the menu then holds the header's secondary actions. */
+  onDelete?: () => void
   onChanged: () => void
   onError: (message: string) => void
 }) {
@@ -837,15 +841,15 @@ export function TranscriptRepairMenu({
         <DropdownMenuTrigger
           render={
             <Button
-              aria-label={t("Repair")}
+              aria-label={onDelete ? t("More actions") : t("Repair")}
               disabled={busy}
               size="icon-sm"
-              title={note || t("Repair")}
-              variant="ghost"
+              title={note || (onDelete ? t("More actions") : t("Repair"))}
+              variant={onDelete ? "secondary" : "ghost"}
             />
           }
         >
-          {busy ? <Spinner /> : <Wrench />}
+          {busy ? <Spinner /> : onDelete ? <Ellipsis /> : <Wrench />}
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-max min-w-64">
           <DropdownMenuGroup>
@@ -866,6 +870,14 @@ export function TranscriptRepairMenu({
               <ListX /> {t("Find repeated lines…")}
             </DropdownMenuItem>
           </DropdownMenuGroup>
+          {onDelete ? (
+            <>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onClick={onDelete} variant="destructive">
+                <Trash2 /> {t("Delete")}
+              </DropdownMenuItem>
+            </>
+          ) : null}
           {note ? (
             <>
               <DropdownMenuSeparator />

@@ -368,6 +368,7 @@ export function LiveTranscriptionView({
 
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState("")
+  const [deleteOpen, setDeleteOpen] = useState(false)
   const [transportStatus, setTransportStatus] =
     useState<SSEConnectionState>(initialRealtimeState)
   const [interruptionAt, setInterruptionAt] = useState<Date | null>(null)
@@ -2580,16 +2581,21 @@ export function LiveTranscriptionView({
             <div className="flex flex-wrap items-center gap-2">
               <TranscriptionLogButton sessionId={snapshot.session.id} />
               {snapshot.access !== "view" ? (
-                <TranscriptRepairMenu
-                  live={false}
-                  onChanged={() => void reloadOpenSnapshot()}
+                <TopicProtocolImportAction
+                  key={snapshot.session.id}
                   onError={setError}
                   sessionId={snapshot.session.id}
                 />
               ) : null}
               {snapshot.access !== "view" ? (
-                <TopicProtocolImportAction
-                  key={snapshot.session.id}
+                <TranscriptRepairMenu
+                  live={false}
+                  onChanged={() => void reloadOpenSnapshot()}
+                  onDelete={
+                    (snapshot.access ?? "owner") === "owner"
+                      ? () => setDeleteOpen(true)
+                      : undefined
+                  }
                   onError={setError}
                   sessionId={snapshot.session.id}
                 />
@@ -2597,12 +2603,15 @@ export function LiveTranscriptionView({
               {(snapshot.access ?? "owner") === "owner" ? (
                 <>
                   <TranscriptionDeleteButton
+                    hideTrigger
                     ids={[snapshot.session.id]}
                     onDeleted={() => {
                       setSnapshot(null)
                       onSessionsChanged()
                       router.push(backHref)
                     }}
+                    onOpenChange={setDeleteOpen}
+                    open={deleteOpen}
                   />
                   <TranscriptionDoneButton
                     onChange={(doneAt) =>

@@ -694,7 +694,7 @@ export function TranscriptionLogButton({
         onClick={() => setOpen(true)}
         size={iconOnly ? "icon-sm" : "sm"}
         title={iconOnly ? t("Log") : undefined}
-        variant="outline"
+        variant="secondary"
       >
         <History data-icon={iconOnly ? undefined : "inline-start"} />
         {iconOnly ? null : t("Log")}
