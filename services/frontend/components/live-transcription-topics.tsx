@@ -503,7 +503,16 @@ export function LiveTranscriptionTopics({
               : ""
           }`
         : null
-    const canNotify = !topicsOnly && !canStart && canEdit
+    // Only a topic that can still finish has anything to notify about.
+    const canNotify =
+      !topicsOnly &&
+      !canStart &&
+      canEdit &&
+      !ended &&
+      !missed &&
+      !skipped &&
+      !over &&
+      (topic.status === "planned" || topic.status === "active")
     const canOpen =
       topic.status !== "planned" &&
       !missed &&
