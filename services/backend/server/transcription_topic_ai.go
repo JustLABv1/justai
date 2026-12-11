@@ -16,6 +16,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/lib/pq"
 
+	"justai-backend/middleware"
 	"justai-backend/models"
 	"justai-backend/provider"
 )
@@ -93,7 +94,7 @@ func (m *TranscriptionManager) applyDueBoundaryProposals(ctx context.Context) {
 	}
 	rows.Close()
 	for _, id := range ids {
-		if _, err := m.decideBoundaryProposal(ctx, id, true, "ai"); err != nil {
+		if _, err := m.decideBoundaryProposal(ctx, id, true, "ai", uuid.Nil); err != nil {
 			slog.Warn("applying a topic boundary proposal failed", "topicId", id, "error", err)
 		}
 	}
@@ -430,7 +431,7 @@ var errNoBoundaryProposal = errors.New("there is no open proposal for this topic
 // decideBoundaryProposal accepts or rejects a pending proposal. An accepted one ends the
 // topic at the proposed point and starts the proposed item there. It returns the topic
 // the proposal started, if any.
-func (m *TranscriptionManager) decideBoundaryProposal(ctx context.Context, topicID uuid.UUID, accept bool, by string) (uuid.UUID, error) {
+func (m *TranscriptionManager) decideBoundaryProposal(ctx context.Context, topicID uuid.UUID, accept bool, by string, actorID uuid.UUID) (uuid.UUID, error) {
 	status := "rejected"
 	if accept {
 		status = "accepted"
@@ -468,12 +469,18 @@ func (m *TranscriptionManager) decideBoundaryProposal(ctx context.Context, topic
 	switch topic.Status {
 	case "active":
 		if m.switchTopic(ctx, topic.SessionID, sourceID, next.UUID, at.Int64, by) {
+			if by == "manual" {
+				m.selectTopicTakenUp(ctx, topic.SessionID, sourceID, next.UUID, actorID)
+			}
 			m.promoteForTopic(ctx, topic.SessionID, sourceID, next.UUID, at.Int64, 0)
 		}
 	case "done":
 		if !m.splitTopicAt(ctx, topic, next.UUID, at.Int64, by) {
 			m.broadcastTopic(topic.SessionID, topicID)
 			return uuid.Nil, nil // the proposed item has started some other way meanwhile
+		}
+		if by == "manual" {
+			m.selectTopicTakenUp(ctx, topic.SessionID, sourceID, next.UUID, actorID)
 		}
 		if topic.EndedOffsetMs != nil {
 			m.promoteForTopic(ctx, topic.SessionID, sourceID, next.UUID, at.Int64, *topic.EndedOffsetMs)
@@ -502,7 +509,8 @@ func (a *App) decideTopicBoundary(c *gin.Context) {
 		writeError(c, http.StatusBadRequest, fmt.Errorf("decision must be accept or reject"))
 		return
 	}
-	if _, err := a.Live.decideBoundaryProposal(c, topic.ID, request.Decision == "accept", "manual"); err != nil {
+	principal, _ := middleware.GetPrincipal(c)
+	if _, err := a.Live.decideBoundaryProposal(c, topic.ID, request.Decision == "accept", "manual", principal.UserID); err != nil {
 		status := http.StatusInternalServerError
 		if errors.Is(err, errNoBoundaryProposal) {
 			status = http.StatusConflict

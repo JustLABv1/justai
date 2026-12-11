@@ -86,6 +86,8 @@ export type TopicSpeakerState = {
 export type LiveTranscriptionSnapshot = {
   liveProcessing?: LiveTranscriptProcessing | null
   topicSpeakers?: TopicSpeakerState | null
+  /** An agenda item's copy of an item not selected in a "selected topics only" capture. */
+  topicNotSelected?: boolean
   session: TranscriptionSession
   sources: TranscriptionSource[]
   speakers: TranscriptionSpeaker[]

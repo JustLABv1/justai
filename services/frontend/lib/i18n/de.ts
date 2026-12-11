@@ -6818,4 +6818,9 @@ export const de = {
     "Das Thema wurde aus mehreren Quellen aufgenommen. Seine Sprecher werden mit der ganzen Sitzung getrennt, sobald die Aufnahme endet.",
   "There is no audio recording of this topic to separate speakers from.":
     "Für dieses Thema gibt es keine Audioaufnahme, aus der die Sprecher getrennt werden können.",
+  "Only partly recorded": "Nur teilweise aufgenommen",
+  "This topic was not selected for recording. The transcript only holds what was recorded while a selected topic still counted as running.":
+    "Dieses Thema war nicht für die Aufnahme ausgewählt. Das Transkript enthält nur, was aufgenommen wurde, solange noch ein ausgewähltes Thema als laufend galt.",
+  "because it was started or confirmed by hand":
+    "weil es von Hand gestartet oder bestätigt wurde",
 } as const

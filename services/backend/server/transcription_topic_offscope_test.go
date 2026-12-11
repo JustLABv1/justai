@@ -241,3 +241,83 @@ func TestKeptSpeechForTheAICheckIntegration(t *testing.T) {
 		t.Fatalf("selected: segments %d, kept %d", segments, kept)
 	}
 }
+
+// Accepting by hand that an unselected item began selects it: its speech kept so far
+// comes into the transcript and the rest of it is recorded. The AI accepting the same
+// does not change the selection. A copy of an unselected item says it is partial.
+func TestAcceptedItemIsSelectedIntegration(t *testing.T) {
+	ctx := context.Background()
+	db := backupTestDatabase(t, ctx)
+	app := &App{DB: db}
+	m := &TranscriptionManager{DB: db, app: app}
+	app.Live = m
+
+	userID, orgID, sessionID, sourceID := uuid.New(), uuid.New(), uuid.New(), uuid.New()
+	running, byHand, byAI := uuid.New(), uuid.New(), uuid.New()
+	runningCopy, byHandCopy := uuid.New(), uuid.New()
+	for _, statement := range []struct {
+		query string
+		args  []any
+	}{
+		{`INSERT INTO users (id, email, display_name) VALUES ($1, 'ada@example.com', 'Ada')`, []any{userID}},
+		{`INSERT INTO organizations (id, name, slug) VALUES ($1, 'Lab', 'lab')`, []any{orgID}},
+		{`INSERT INTO transcription_sessions (id, user_id, organization_id, title, status) VALUES ($1, $2, $3, '116. Sitzung', 'live'), ($4, $2, $3, 'TOP 23', 'completed'), ($5, $2, $3, 'ZP 33', 'completed')`, []any{sessionID, userID, orgID, runningCopy, byHandCopy}},
+		{`INSERT INTO transcription_sources (id, session_id, name, kind) VALUES ($1, $2, 'Bundestag', 'stream')`, []any{sourceID, sessionID}},
+		{`INSERT INTO transcription_stream_sources (source_id, url_ciphertext, protocol, status, capture_scope) VALUES ($1, '\x00', 'https', 'connected', 'topics')`, []any{sourceID}},
+		{`INSERT INTO transcription_topics (id, session_id, source_id, topic_key, sort_order, kind, label, numbers, title, status, starred, started_offset_ms) VALUES
+			($1, $4, $5, 's116-top-23', 0, 'TOP', 'TOP 23', '{23}', 'Wehrdienst', 'active', true, 6000000),
+			($2, $4, $5, 's116-zp-33', 1, 'ZP', 'ZP 33', '{33}', 'Zusatzpunkte', 'planned', false, NULL),
+			($3, $4, $5, 's116-top-25', 2, 'TOP', 'TOP 25', '{25}', 'Haushalt', 'planned', false, NULL)`,
+			[]any{running, byHand, byAI, sessionID, sourceID}},
+		{`UPDATE transcription_topics SET boundary_status = 'pending', boundary_topic_id = $2, boundary_offset_ms = 6230000 WHERE id = $1`, []any{running, byHand}},
+	} {
+		if _, err := db.ExecContext(ctx, statement.query, statement.args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, l := range []offscopeLine{
+		{"Ich rufe auf die Zusatzpunkte 33 bis 37.", 6230000, 6233000},
+		{"Das Wort hat der Kollege.", 6240000, 6243000},
+	} {
+		m.keepOffscope(ctx, sessionID, sourceID, l.Text, "", l.Start, l.End)
+	}
+	if _, err := m.decideBoundaryProposal(ctx, running, true, "manual", userID); err != nil {
+		t.Fatal(err)
+	}
+	var starred bool
+	var segments, kept, selectedEvents int
+	_ = db.QueryRowContext(ctx, `SELECT starred FROM transcription_topics WHERE id = $1`, byHand).Scan(&starred)
+	_ = db.QueryRowContext(ctx, `SELECT COUNT(*) FROM transcription_segments WHERE session_id = $1`, sessionID).Scan(&segments)
+	_ = db.QueryRowContext(ctx, `SELECT COUNT(*) FROM transcription_offscope_segments WHERE session_id = $1`, sessionID).Scan(&kept)
+	_ = db.QueryRowContext(ctx, `SELECT COUNT(*) FROM transcription_events WHERE session_id = $1 AND kind = $2 AND data->>'by' = 'started' AND data->>'topicId' = $3`, sessionID, eventTopicSelected, byHand.String()).Scan(&selectedEvents)
+	if !starred || segments != 2 || kept != 0 || selectedEvents != 1 {
+		t.Fatalf("accepted by hand: starred %v, segments %d, kept %d, events %d", starred, segments, kept, selectedEvents)
+	}
+
+	if _, err := db.ExecContext(ctx, `UPDATE transcription_topics SET boundary_status = 'pending', boundary_topic_id = $2, boundary_offset_ms = 6500000 WHERE id = $1`, byHand, byAI); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := m.decideBoundaryProposal(ctx, byHand, true, "ai", uuid.Nil); err != nil {
+		t.Fatal(err)
+	}
+	_ = db.QueryRowContext(ctx, `SELECT starred FROM transcription_topics WHERE id = $1`, byAI).Scan(&starred)
+	if starred {
+		t.Fatal("the AI accepting a start selected the item")
+	}
+
+	if _, err := db.ExecContext(ctx, `UPDATE transcription_topics SET starred = false, transcript_session_id = $2 WHERE id = $1`, running, runningCopy); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.ExecContext(ctx, `UPDATE transcription_topics SET transcript_session_id = $2 WHERE id = $1`, byHand, byHandCopy); err != nil {
+		t.Fatal(err)
+	}
+	for copyID, want := range map[uuid.UUID]bool{runningCopy: true, byHandCopy: false, sessionID: false} {
+		got, err := topicCopyNotSelected(ctx, db, copyID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got != want {
+			t.Fatalf("copy %s not selected = %v, want %v", copyID, got, want)
+		}
+	}
+}

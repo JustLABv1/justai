@@ -542,6 +542,7 @@ func (a *App) startTranscriptionTopic(c *gin.Context) {
 		extra["fromUnmatchedCall"] = true
 	}
 	if a.Live.switchTopic(c, topic.SessionID, sourceID, topic.ID, offset, "manual", extra) {
+		a.Live.selectTopicTakenUp(c, topic.SessionID, sourceID, topic.ID, principal.UserID)
 		if heard {
 			a.Live.backdateCall(c, topic.SessionID, topic.ID, a.currentTranscriptOffset(c, topic.SessionID)-callAt)
 			a.Live.promoteForTopic(c, topic.SessionID, sourceID, topic.ID, callAt, 0)

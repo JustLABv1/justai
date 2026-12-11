@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useMemo, useState } from "react"
-import { Info, Play, RefreshCw } from "lucide-react"
+import { Info, Play, RefreshCw, TriangleAlert } from "lucide-react"
 import { useTranslations } from "@/components/locale-provider"
 import { Alert } from "@/components/panelui/alert"
 import { Badge } from "@/components/panelui/badge"
@@ -267,6 +267,28 @@ export function TopicSpeakerNotice({ state }: { state: TopicSpeakerState }) {
       </Alert.Icon>
       <Alert.Title>{title}</Alert.Title>
       <Alert.Description>{description}</Alert.Description>
+    </Alert>
+  )
+}
+
+/**
+ * Above the transcript of an item that was not selected in a "selected topics only"
+ * capture. It holds only what was recorded while a selected item still counted as
+ * running, which otherwise looks like the whole item.
+ */
+export function TopicNotSelectedNotice() {
+  const { t } = useTranslations()
+  return (
+    <Alert role="status" tone="warning" variant="plain">
+      <Alert.Icon>
+        <TriangleAlert />
+      </Alert.Icon>
+      <Alert.Title>{t("Only partly recorded")}</Alert.Title>
+      <Alert.Description>
+        {t(
+          "This topic was not selected for recording. The transcript only holds what was recorded while a selected topic still counted as running."
+        )}
+      </Alert.Description>
     </Alert>
   )
 }
