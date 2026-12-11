@@ -201,7 +201,7 @@ func (m *TranscriptionManager) proposeTopicBoundary(ctx context.Context, topicID
 		next := following[answer.Item-1]
 		m.logEvent(topic.SessionID, eventBoundaryProposed, ginData{
 			"topicId": topic.ID, "label": topic.Label, "title": topic.Title,
-			"nextLabel": next.Label, "nextTitle": next.Title, "offsetMs": at, "quote": quote,
+			"nextTopicId": next.ID, "nextLabel": next.Label, "nextTitle": next.Title, "offsetMs": at, "quote": quote,
 		})
 		m.broadcastTopic(topic.SessionID, topicID)
 	}
