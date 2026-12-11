@@ -43,6 +43,7 @@ import {
   Search,
   Sparkles,
   Trash2,
+  UserRoundPen,
   Users,
 } from "lucide-react"
 import {
@@ -125,6 +126,13 @@ import {
   joinTranscriptText,
 } from "@/lib/transcription"
 import { TopicIcon } from "@/components/topic-icons"
+import {
+  LineCorrectionMenu,
+  SpeakerChoice,
+  SpeakerRangeDialog,
+  speakerTarget,
+  topicAt,
+} from "@/components/transcript-owner-controls"
 import { cn } from "@/lib/utils"
 import type { ReactNode } from "react"
 import type {
@@ -136,6 +144,7 @@ import type {
   TranscriptionSegment,
   TranscriptionSession,
   TranscriptionSpeaker,
+  TranscriptionTopic,
   TranscriptionVideoPreviewSegment,
   TranscriptionVideoUpload,
 } from "@/lib/types"
@@ -196,6 +205,15 @@ export type TranscriptWorkspaceProps = {
    * Inside it, useTranscriptTopicTools jumps the transcript to a moment.
    */
   topicsPanel?: ReactNode
+  /**
+   * The sitting's agenda, for correcting from a line where an item began or ended.
+   * Only for a sitting itself, not for an item's own transcript.
+   */
+  lineTopics?: {
+    sessionId: string
+    topics: TranscriptionTopic[]
+    onTopics: (topics: TranscriptionTopic[]) => void
+  }
   /**
    * Shared with the viewer to read only: the transcript, speakers and summaries can be
    * read and exported, but nothing in it can be changed.
@@ -561,6 +579,7 @@ export function TranscriptWorkspace({
   speakerSeparation,
   readOnly = false,
   topicsPanel,
+  lineTopics,
   onError,
   mediaKind = "video",
 }: VideoTranscriptWorkspaceProps) {
@@ -618,6 +637,18 @@ export function TranscriptWorkspace({
   >({})
   const [selectedSegmentIds, setSelectedSegmentIds] = useState<string[]>([])
   const [assignmentSpeakerId, setAssignmentSpeakerId] = useState("")
+  const [assignmentNewName, setAssignmentNewName] = useState("")
+  // "Speaker from here": the line it starts at.
+  const [speakerRangeFrom, setSpeakerRangeFrom] = useState<{
+    startOffsetMs: number
+    speakerKey: string
+  } | null>(null)
+  const reloadSnapshot = async () => {
+    const next = await api.get<TranscriptWorkspaceSnapshot>(
+      `/api/v1/transcription/sessions/${snapshot.session.id}`
+    )
+    onSnapshotChange((current) => ({ ...current, ...next }))
+  }
   const [annotationTarget, setAnnotationTarget] =
     useState<AnnotationTarget | null>(null)
   const [annotationKind, setAnnotationKind] = useState<"bookmark" | "comment">(
@@ -1656,20 +1687,28 @@ export function TranscriptWorkspace({
   }
 
   const assignSelectedSpeaker = async () => {
-    if (!assignmentSpeakerId || selectedSegmentIds.length === 0) return
+    const target = speakerTarget(assignmentSpeakerId, assignmentNewName)
+    if (!target || selectedSegmentIds.length === 0) return
     try {
-      await api.post(
+      const result = await api.post<{ speakerId: string }>(
         `/api/v1/transcription/sessions/${snapshot.session.id}/segments/assign-speaker`,
-        { segmentIds: selectedSegmentIds, speakerId: assignmentSpeakerId }
+        { segmentIds: selectedSegmentIds, ...target }
       )
-      updateSnapshot((current) => ({
-        ...current,
-        segments: current.segments.map((segment) =>
-          selectedSegmentIds.includes(segment.id)
-            ? { ...segment, speakerId: assignmentSpeakerId }
-            : segment
-        ),
-      }))
+      if ("newSpeakerName" in target) {
+        // A speaker split off: the new speaker comes with the reloaded transcript.
+        await reloadSnapshot()
+        setAssignmentNewName("")
+        setAssignmentSpeakerId(result.speakerId)
+      } else {
+        updateSnapshot((current) => ({
+          ...current,
+          segments: current.segments.map((segment) =>
+            selectedSegmentIds.includes(segment.id)
+              ? { ...segment, speakerId: assignmentSpeakerId }
+              : segment
+          ),
+        }))
+      }
       setSelectedSegmentIds([])
       onError("")
     } catch (caught) {
@@ -2887,29 +2926,18 @@ export function TranscriptWorkspace({
                       <span className="text-muted-foreground">
                         {selectedSegmentIds.length} {t("lines selected")}
                       </span>
-                      <Select
-                        items={snapshot.speakers.map((speaker) => ({
-                          value: speaker.id,
-                          label: speakerName(speaker),
-                        }))}
-                        onValueChange={(value) =>
-                          setAssignmentSpeakerId(value ?? "")
-                        }
+                      <SpeakerChoice
+                        label={t("Assign speaker")}
+                        newName={assignmentNewName}
+                        onNewName={setAssignmentNewName}
+                        onValueChange={setAssignmentSpeakerId}
+                        speakers={snapshot.speakers}
                         value={assignmentSpeakerId}
-                      >
-                        <SelectTrigger className="h-8 w-40 text-xs">
-                          <SelectValue placeholder={t("Assign speaker")} />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {snapshot.speakers.map((speaker) => (
-                            <SelectItem key={speaker.id} value={speaker.id}>
-                              {speakerName(speaker)}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
+                      />
                       <Button
-                        disabled={!assignmentSpeakerId}
+                        disabled={
+                          !speakerTarget(assignmentSpeakerId, assignmentNewName)
+                        }
                         onClick={() => void assignSelectedSpeaker()}
                         size="sm"
                       >
@@ -3212,6 +3240,39 @@ export function TranscriptWorkspace({
                                     >
                                       <MessageSquarePlus />
                                     </Button>
+                                    {lineTopics && !readOnly ? (
+                                      <LineCorrectionMenu
+                                        endOffsetMs={message.endOffsetMs}
+                                        onError={onError}
+                                        onSpeakerFromHere={() =>
+                                          setSpeakerRangeFrom({
+                                            startOffsetMs:
+                                              message.startOffsetMs,
+                                            speakerKey: message.speakerKey,
+                                          })
+                                        }
+                                        onTopics={lineTopics.onTopics}
+                                        sessionId={lineTopics.sessionId}
+                                        startOffsetMs={message.startOffsetMs}
+                                        topics={lineTopics.topics}
+                                      />
+                                    ) : !readOnly ? (
+                                      <Button
+                                        aria-label={t("Speaker from here…")}
+                                        onClick={() =>
+                                          setSpeakerRangeFrom({
+                                            startOffsetMs:
+                                              message.startOffsetMs,
+                                            speakerKey: message.speakerKey,
+                                          })
+                                        }
+                                        size="icon-sm"
+                                        title={t("Speaker from here…")}
+                                        variant="ghost"
+                                      >
+                                        <UserRoundPen />
+                                      </Button>
+                                    ) : null}
                                   </div>
                                 </div>
                                 <button
@@ -4399,6 +4460,30 @@ export function TranscriptWorkspace({
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {speakerRangeFrom ? (
+        <SpeakerRangeDialog
+          currentSpeaker={
+            speakerRangeFrom
+              ? speakerById.get(speakerRangeFrom.speakerKey)
+              : undefined
+          }
+          fromMs={speakerRangeFrom?.startOffsetMs ?? 0}
+          onDone={() => void reloadSnapshot().catch(() => undefined)}
+          onOpenChange={(open) => {
+            if (!open) setSpeakerRangeFrom(null)
+          }}
+          open={speakerRangeFrom !== null}
+          sessionId={snapshot.session.id}
+          speakers={snapshot.speakers}
+          untilMs={
+            speakerRangeFrom && lineTopics
+              ? topicAt(lineTopics.topics, speakerRangeFrom.startOffsetMs)
+                  ?.endedOffsetMs
+              : undefined
+          }
+        />
+      ) : null}
 
       <Dialog
         open={Boolean(annotationTarget)}

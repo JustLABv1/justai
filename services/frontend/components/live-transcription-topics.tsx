@@ -12,15 +12,17 @@ import {
   FileText,
   Ellipsis,
   Play,
+  Search,
   Settings2,
   Sparkles,
+  Users,
   X,
   Square,
 } from "lucide-react"
 import { Mascot } from "@/components/mascot"
 import { TopicNotifyIcon, TopicQuietIcon } from "@/components/topic-icons"
 import { useRouter } from "next/navigation"
-import { useCallback, useEffect, useId, useState } from "react"
+import { useCallback, useEffect, useId, useState, type ReactNode } from "react"
 
 import { HelpLink } from "@/components/help-link"
 import {
@@ -83,6 +85,10 @@ import {
 } from "@/components/topic-subscriptions"
 import { ProtocolLinkCard } from "@/components/bundestag-protocol-import"
 import { useBundestagEnabled } from "@/components/platform-config"
+import {
+  TopicCallSearchDialog,
+  TopicSpeakersDialog,
+} from "@/components/transcript-owner-controls"
 
 function focusAgendaTopic(id: string) {
   const row = document.getElementById(`agenda-topic-${id}`)
@@ -158,6 +164,7 @@ export function LiveTranscriptionTopics({
   inline = false,
   canEdit = true,
   ended = false,
+  extraActions,
 }: {
   sessionId: string
   topics: TranscriptionTopic[]
@@ -189,8 +196,18 @@ export function LiveTranscriptionTopics({
    * of the agenda is folded away.
    */
   ended?: boolean
+  /** More controls beside the agenda's own (topic detection, repair). */
+  extraActions?: ReactNode
 }) {
   const { t, locale } = useTranslations()
+  // An item whose call is looked for in the recording, or whose speakers are
+  // separated again.
+  const [searchTopic, setSearchTopic] = useState<TranscriptionTopic | null>(
+    null
+  )
+  const [speakersTopic, setSpeakersTopic] = useState<TranscriptionTopic | null>(
+    null
+  )
   const router = useRouter()
   const bundestagEnabled = useBundestagEnabled()
   const agendaId = useId()
@@ -356,6 +373,7 @@ export function LiveTranscriptionTopics({
 
   const agendaActions = (
     <>
+      {extraActions}
       <SessionNotifyToggle sessionId={sessionId} />
       {topics.some((topic) => topic.startedOffsetMs !== undefined) ? (
         <TopicExportMenu
@@ -441,6 +459,14 @@ export function LiveTranscriptionTopics({
       canEdit && topicsOnly && topic.status === "planned" && !skipped && !over
     const canStart =
       canEdit && topic.status === "planned" && (capturing || paused) && !skipped
+    // A missed item, or one never reached, may have been called up after all.
+    const canSearch =
+      canEdit && (missed || (ended && topic.status === "planned"))
+    const canSeparate =
+      canEdit &&
+      topic.status === "done" &&
+      !missed &&
+      Boolean(topic.transcriptSessionId)
     const notifyLabel = topic.starred
       ? t("Do not notify me when this topic is finished")
       : t("Notify me when this topic is finished")
@@ -469,7 +495,7 @@ export function LiveTranscriptionTopics({
     return (
       <ProcessingStepRow
         action={
-          canStart ? (
+          canStart || canSearch || canSeparate ? (
             <DropdownMenu>
               <DropdownMenuTrigger
                 render={
@@ -487,20 +513,32 @@ export function LiveTranscriptionTopics({
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
                 <DropdownMenuGroup>
-                  <DropdownMenuItem
-                    onClick={() =>
-                      void run(topic.id, async () => {
-                        const result = await api.post<{
-                          topic: TranscriptionTopic
-                        }>(`/api/v1/transcription/topics/${topic.id}/start`)
-                        upsert(result.topic)
-                      })
-                    }
-                    title={t("Use if the announcement was not recognised.")}
-                  >
-                    <Play /> {t("Start now")}
-                  </DropdownMenuItem>
-                  {!topicsOnly ? (
+                  {canStart ? (
+                    <DropdownMenuItem
+                      onClick={() =>
+                        void run(topic.id, async () => {
+                          const result = await api.post<{
+                            topic: TranscriptionTopic
+                          }>(`/api/v1/transcription/topics/${topic.id}/start`)
+                          upsert(result.topic)
+                        })
+                      }
+                      title={t("Use if the announcement was not recognised.")}
+                    >
+                      <Play /> {t("Start now")}
+                    </DropdownMenuItem>
+                  ) : null}
+                  {canSearch ? (
+                    <DropdownMenuItem onClick={() => setSearchTopic(topic)}>
+                      <Search /> {t("Search the recording…")}
+                    </DropdownMenuItem>
+                  ) : null}
+                  {canSeparate ? (
+                    <DropdownMenuItem onClick={() => setSpeakersTopic(topic)}>
+                      <Users /> {t("Separate speakers again…")}
+                    </DropdownMenuItem>
+                  ) : null}
+                  {canStart && !topicsOnly ? (
                     <DropdownMenuItem
                       onClick={() => toggleStarred(topic, !topic.starred)}
                     >
@@ -924,6 +962,27 @@ export function LiveTranscriptionTopics({
           topic={openTopic}
         />
       ) : null}
+      {searchTopic ? (
+        <TopicCallSearchDialog
+          onOpenChange={(open) => {
+            if (!open) setSearchTopic(null)
+          }}
+          onTopics={onTopics}
+          open
+          sessionId={sessionId}
+          topic={searchTopic}
+        />
+      ) : null}
+      {speakersTopic ? (
+        <TopicSpeakersDialog
+          onOpenChange={(open) => {
+            if (!open) setSpeakersTopic(null)
+          }}
+          onStarted={() => undefined}
+          open
+          topic={speakersTopic}
+        />
+      ) : null}
     </section>
   )
 }
@@ -1046,9 +1105,9 @@ function BoundaryProposalCard({
     const timer = window.setInterval(() => setNow(Date.now()), 15_000)
     return () => window.clearInterval(timer)
   }, [])
-  const minutes = Math.ceil(
-    (new Date(proposal.deadline).getTime() - now) / 60_000
-  )
+  const minutes = proposal.deadline
+    ? Math.ceil((new Date(proposal.deadline).getTime() - now) / 60_000)
+    : null
 
   return (
     <div
@@ -1075,11 +1134,13 @@ function BoundaryProposalCard({
       ) : null}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-xs text-muted-foreground">
-          {minutes > 0
-            ? t("JustAI applies this in {value0} min unless you decide.", {
-                value0: minutes,
-              })
-            : t("JustAI applies this now.")}
+          {minutes === null
+            ? t("Nothing changes until you decide.")
+            : minutes > 0
+              ? t("JustAI applies this in {value0} min unless you decide.", {
+                  value0: minutes,
+                })
+              : t("JustAI applies this now.")}
         </p>
         <div className="ml-auto flex shrink-0 gap-1.5">
           <Button

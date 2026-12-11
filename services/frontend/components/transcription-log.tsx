@@ -10,14 +10,18 @@ import {
   CircleStop,
   FileText,
   History,
+  LifeBuoy,
+  ListX,
   Pause,
   Plus,
   Radio,
+  Settings2,
   Sparkles,
   SquareCheck,
   SquareX,
   Tag,
   Unplug,
+  Wrench,
   type LucideIcon,
 } from "lucide-react"
 import { useCallback, useEffect, useState } from "react"
@@ -364,10 +368,16 @@ export function describeEvent(
     case "boundary_proposed":
       return {
         icon: Sparkles,
-        text: t("The AI suspects {value0} began {value1}", {
-          value0: text(d.nextLabel) || text(d.nextTitle),
-          value1: atText,
-        }),
+        text:
+          by === "announcement"
+            ? t("{value0} was called up {value1}; waiting for confirmation", {
+                value0: text(d.nextLabel) || text(d.nextTitle),
+                value1: atText,
+              })
+            : t("The AI suspects {value0} began {value1}", {
+                value0: text(d.nextLabel) || text(d.nextTitle),
+                value1: atText,
+              }),
         detail: text(d.quote) ? `„${text(d.quote)}“` : undefined,
         tone: "primary",
         group: "topics",
@@ -406,6 +416,89 @@ export function describeEvent(
         tone: "success",
         group: "capture",
       }
+    case "topic_corrected": {
+      const end = offset(d.endMs)
+      return {
+        icon: Tag,
+        text: t("{value0} corrected by hand", { value0: label || title }),
+        detail: [
+          label ? title : "",
+          end
+            ? t("now {value0}–{value1}", {
+                value0: offset(d.startMs),
+                value1: end,
+              })
+            : t("now from {value0}", { value0: offset(d.startMs) }),
+          by === "search"
+            ? t("found in the recording")
+            : by === "chat"
+              ? t("from the chat")
+              : "",
+        ]
+          .filter(Boolean)
+          .join(" · "),
+        tone: "primary",
+        group: "topics",
+      }
+    }
+    case "repaired": {
+      const count = typeof d.count === "number" ? d.count : 0
+      const action = text(d.action)
+      return {
+        icon: Wrench,
+        text:
+          action === "finish_open_topics"
+            ? t("Topics still running were closed")
+            : action === "reset_stuck_speakers"
+              ? t("Hanging speaker separations were reset")
+              : t("Repaired"),
+        detail: t("{value0} changed", { value0: count }),
+        group: "capture",
+      }
+    }
+    case "support_access":
+      return d.ended
+        ? {
+            icon: LifeBuoy,
+            text: t("Support access ended"),
+            group: "capture",
+          }
+        : {
+            icon: LifeBuoy,
+            text: t("A workspace admin works on this transcription"),
+            detail: [
+              text(d.reason) ? `„${text(d.reason)}“` : "",
+              d.until ? t("until {value0}", { value0: when(d.until) }) : "",
+            ]
+              .filter(Boolean)
+              .join(" · "),
+            tone: "warning",
+            group: "capture",
+          }
+    case "repeats_hidden": {
+      const count = typeof d.count === "number" ? d.count : 0
+      return {
+        icon: ListX,
+        text: d.restored
+          ? t("{value0} hidden repeated lines brought back", { value0: count })
+          : t("{value0} repeated lines hidden", { value0: count }),
+        group: "capture",
+      }
+    }
+    case "topic_detection_changed": {
+      const modes: Record<string, string> = {
+        auto: t("Switch topics automatically"),
+        confirm: t("Propose, I confirm"),
+        off: t("Switch topics by hand"),
+      }
+      return {
+        icon: Settings2,
+        text: t("Topic detection: {value0}", {
+          value0: modes[text(d.mode)] ?? text(d.mode),
+        }),
+        group: "topics",
+      }
+    }
     default:
       return { icon: History, text: event.kind, group: "capture" }
   }
