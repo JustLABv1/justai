@@ -4659,6 +4659,8 @@ export const de = {
   "Monthly usage limit reached. Answers resume on {value0}.":
     "Monatliches Nutzungslimit erreicht. Antworten sind ab dem {value0} wieder möglich.",
   "Something went wrong.": "Etwas ist schiefgelaufen.",
+  "The model is at capacity right now. Please wait a moment and try again.":
+    "Das Modell ist gerade ausgelastet. Bitte warte einen Moment und versuche es erneut.",
   Usage: "Nutzung",
   "Tokens your conversations used, counted per month.":
     "Tokens, die deine Unterhaltungen verbraucht haben, pro Monat gezählt.",
