@@ -251,6 +251,25 @@ func TestTopicBoundaryProposalDecisionsIntegration(t *testing.T) {
 		}
 	})
 
+	t.Run("accepted on the first item while none was recognized", func(t *testing.T) {
+		db := backupTestDatabase(t, ctx)
+		m := &TranscriptionManager{DB: db}
+		_, sourceID, agri, education := seedBoundarySession(t, ctx, db, "done")
+		if _, err := db.ExecContext(ctx, `UPDATE transcription_topics SET status = 'planned', source_id = NULL, started_offset_ms = NULL, ended_offset_ms = NULL, detected_by = '' WHERE id = $1`, agri); err != nil {
+			t.Fatal(err)
+		}
+		proposeBoundary(t, ctx, db, education, education, "-1 minute")
+		if topic, _ := loadTopic(ctx, db, education); topic.BoundaryProposal == nil || topic.BoundaryProposal.TopicID != education {
+			t.Fatalf("proposal on the item itself is not listed: %+v", topic.BoundaryProposal)
+		}
+		m.applyDueBoundaryProposals(ctx)
+		first, _ := loadTopic(ctx, db, agri)
+		second, _ := loadTopic(ctx, db, education)
+		if first.Status != "planned" || second.Status != "active" || *second.StartedOffsetMs != 10000 || second.DetectedBy != "ai" || second.SourceID == nil || *second.SourceID != sourceID {
+			t.Fatalf("first item: %+v / %+v", first, second)
+		}
+	})
+
 	t.Run("accepted on a running topic", func(t *testing.T) {
 		db := backupTestDatabase(t, ctx)
 		m := &TranscriptionManager{DB: db}

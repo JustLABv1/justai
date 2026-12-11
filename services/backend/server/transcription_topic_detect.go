@@ -71,7 +71,9 @@ var (
 	// The chair calls an item up with "Ich rufe ... auf" or "Wir kommen zu ...". Word
 	// boundaries keep "Zwischenrufe" and "rufen" from counting.
 	// "Wir kommen jetzt zum Einzelplan 17" and "Kommen wir damit zur ..." count too.
-	topicTrigger = regexp.MustCompile(`(?i)\b((?:ich\s+)?rufe|rufen\s+wir|(?:kommen\s+wir|wir\s+kommen|ich\s+komme)\s+` + topicCallFillers + `(?:zu|zum|zur)|treten\s+wir\s+ein)\b`)
+	// Go's \b knows only ASCII letters, so "zur" would end inside "zurück" ("Ich komme
+	// zurück auf ..." is no call); the end of "zu/zum/zur" is checked against all letters.
+	topicTrigger = regexp.MustCompile(`(?i)\b(?:((?:ich\s+)?rufe|rufen\s+wir|treten\s+wir\s+ein)\b|(?:kommen\s+wir|wir\s+kommen|ich\s+komme)\s+` + topicCallFillers + `(?:zu|zum|zur)(?:$|[^\p{L}\p{N}_]))`)
 	// A vote on an item ("Wir kommen zur Abstimmung über den Einzelplan 10") ends it.
 	topicVote = regexp.MustCompile(`^[[:punct:]\s]*abstimmung\b`)
 	topicEPL  = regexp.MustCompile(`\beinzelpl(?:an|ans|äne|änen)` + topicKeywordGap + `((?:\d{1,2}(?:\s*(?:,|und|bis)\s*)?)+)`)

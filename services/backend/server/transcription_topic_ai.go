@@ -76,6 +76,7 @@ func (m *TranscriptionManager) topicBoundaryLoop(ctx context.Context) {
 		}
 		m.applyDueBoundaryProposals(ctx)
 		m.checkTopicBoundaries(ctx)
+		m.checkFirstTopics(ctx)
 	}
 }
 
@@ -183,32 +184,12 @@ func (m *TranscriptionManager) proposeTopicBoundary(ctx context.Context, topicID
 	if err != nil {
 		return err
 	}
-	// Long ranges are read in windows, earliest first, since the first call matters.
-	var answer topicAIAnswer
-	var window []topicAILine
-	for begin, asked := 0, 0; begin < len(lines) && asked < topicAIMaxWindows; asked++ {
-		window = lines[begin:min(len(lines), begin+topicAIMaxLines)]
-		if answer, err = askTopicBoundary(ctx, endpoint, topic, following, window); err != nil {
-			return err
-		}
-		if answer.Found {
-			break
-		}
-		begin += topicAIMaxLines - 5 // overlap, so a call split at the edge is seen whole
+	answer, at, quote, found, err := findTopicCallWithAI(ctx, endpoint, topic, following, lines)
+	if err != nil || !found {
+		return err
 	}
-	if !answer.Found || answer.Item < 1 || answer.Item > len(following) || answer.Line < 1 || answer.Line > len(window) {
-		return nil
-	}
-	lines = window
-	first := callStartLine(lines, answer.Line-1)
-	answer.Item = checkedBoundaryItem(lines, first, answer.Line-1, following, answer.Item)
-	at := lines[first].StartMs
 	if at <= from || at <= *topic.StartedOffsetMs {
 		return nil
-	}
-	quote := truncateRunes(strings.TrimSpace(answer.Quote), 300)
-	if quote == "" {
-		quote = truncateRunes(lines[answer.Line-1].Text, 300)
 	}
 	result, err := m.DB.ExecContext(ctx, `UPDATE transcription_topics SET boundary_status = 'pending', boundary_topic_id = $2, boundary_offset_ms = $3, boundary_quote = $4, boundary_reason = $5, boundary_deadline = now() + $6 * interval '1 second', updated_at = now()
 		WHERE id = $1 AND boundary_status <> 'pending'`, topicID, following[answer.Item-1].ID, at, quote, truncateRunes(strings.TrimSpace(answer.Reason), 300), topicAIDecisionWindow.Seconds())
@@ -225,6 +206,36 @@ func (m *TranscriptionManager) proposeTopicBoundary(ctx context.Context, topicID
 		m.broadcastTopic(topic.SessionID, topicID)
 	}
 	return nil
+}
+
+// findTopicCallWithAI asks the model where one of the following items was called up in
+// lines. Long ranges are read in windows, earliest first, since the first call matters.
+// It returns the answer with its item checked against the call, where the call began
+// and the quote to show.
+func findTopicCallWithAI(ctx context.Context, endpoint provider.Endpoint, running models.TranscriptionTopic, following []topicAIItem, lines []topicAILine) (topicAIAnswer, int64, string, bool, error) {
+	var answer topicAIAnswer
+	var window []topicAILine
+	var err error
+	for begin, asked := 0, 0; begin < len(lines) && asked < topicAIMaxWindows; asked++ {
+		window = lines[begin:min(len(lines), begin+topicAIMaxLines)]
+		if answer, err = askTopicBoundary(ctx, endpoint, running, following, window); err != nil {
+			return answer, 0, "", false, err
+		}
+		if answer.Found {
+			break
+		}
+		begin += topicAIMaxLines - 5 // overlap, so a call split at the edge is seen whole
+	}
+	if !answer.Found || answer.Item < 1 || answer.Item > len(following) || answer.Line < 1 || answer.Line > len(window) {
+		return answer, 0, "", false, nil
+	}
+	first := callStartLine(window, answer.Line-1)
+	answer.Item = checkedBoundaryItem(window, first, answer.Line-1, following, answer.Item)
+	quote := truncateRunes(strings.TrimSpace(answer.Quote), 300)
+	if quote == "" {
+		quote = truncateRunes(window[answer.Line-1].Text, 300)
+	}
+	return answer, window[first].StartMs, quote, true, nil
 }
 
 // topicCallReach is how far before the chosen line a call may have begun.
@@ -453,6 +464,10 @@ func (m *TranscriptionManager) decideBoundaryProposal(ctx context.Context, topic
 	decided := topicEventData(topic)
 	decided["accepted"], decided["by"] = accept, by
 	m.logEvent(topic.SessionID, eventBoundaryDecided, decided)
+	if accept && next.Valid && next.UUID == topic.ID {
+		// The first item found while none had been recognized: it starts on its own.
+		return m.acceptFirstTopicProposal(ctx, topic, at, by, actorID)
+	}
 	if !accept {
 		liveStreamEvents.inc("topic_boundary_rejected")
 		m.broadcastTopic(topic.SessionID, topicID)

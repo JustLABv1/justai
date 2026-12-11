@@ -1,7 +1,9 @@
 package server
 
 import (
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 )
@@ -276,12 +278,56 @@ func TestCallWithoutRufe(t *testing.T) {
 	// "auf den" inside a sentence, or without an item keyword, is no call.
 	for _, text := range []string{
 		"Wir warten noch auf den Tagesordnungspunkt 27.",
-		"Ich warte zurück auf den Tagesordnungspunkt 27 von gestern.",
+		"Ich komme zurück auf den Tagesordnungspunkt 27 von gestern.",
 		"Auf den Kollegen Brandner komme ich gleich zurück.",
 		"Auf die Tagesordnung.",
 	} {
 		if got := detectTopicAnnouncement(text, topics); got != -1 {
 			t.Errorf("%q: got %d, want -1", text, got)
 		}
+	}
+}
+
+// Go's \b takes "ü" for a word boundary, so "zur" used to match inside "zurück".
+func TestComingBackIsNoCall(t *testing.T) {
+	topics := []topicRef{{Kind: "TOP", Numbers: []int{8}, Title: "Wehrdienst", Status: "planned"}}
+	for text, want := range map[string]int{
+		"Ich komme zurück auf ein Gesottungsprojekt. Tagesordnungspunkt 8 von gestern.": -1,
+		"Ich komme zurück zum Tagesordnungspunkt 8.":                                    0,
+		"Wir kommen jetzt zum Tagesordnungspunkt 8.":                                    0,
+		"Wir kommen zur Abstimmung über Tagesordnungspunkt 8.":                          -1,
+	} {
+		if got := detectTopicAnnouncement(text, topics); got != want {
+			t.Errorf("%q: got %d, want %d", text, got, want)
+		}
+	}
+	if reason := unmatchedCall("Ich komme zurück auf ein Tagesordnungspunkt 8 von gestern.", topics); reason != "" {
+		t.Errorf("a reference back was logged as a call: %q", reason)
+	}
+	// "Wir kommen" at the end of a line still waits for the rest.
+	if !opensTopicCall("ist damit angenommen. Wir kommen zum") {
+		t.Error("an unfinished call is not kept")
+	}
+}
+
+func TestDueTopics(t *testing.T) {
+	now := time.Date(2026, 12, 11, 12, 31, 0, 0, time.UTC)
+	at := func(h, m int) *time.Time { v := time.Date(2026, 12, 11, h, m, 0, 0, time.UTC); return &v }
+	// Sitting 116: the capture began during TOP 26; TOP 27 was due at 12:10.
+	items := []topicAIItem{
+		{Label: "TOP 22", Starts: at(8, 0)}, {Label: "TOP 23", Starts: at(9, 10)}, {Label: "ZP 33", Starts: at(10, 20)},
+		{Label: "ZP 40", Starts: at(10, 55)}, {Label: "TOP 25", Starts: at(11, 0)}, {Label: "TOP 26", Starts: at(11, 35)},
+		{Label: "TOP 27", Starts: at(12, 10)}, {Label: "TOP 28", Starts: at(13, 30)},
+	}
+	var got []string
+	for _, item := range dueTopics(items, now) {
+		got = append(got, item.Label)
+	}
+	if strings.Join(got, ",") != "TOP 25,TOP 26,TOP 27" {
+		t.Fatalf("due items = %v", got)
+	}
+	// Before anything is due, the plan's first items.
+	if due := dueTopics(items, at(6, 0).Add(0)); len(due) != 3 || due[0].Label != "TOP 22" {
+		t.Fatalf("early due items = %+v", due)
 	}
 }
