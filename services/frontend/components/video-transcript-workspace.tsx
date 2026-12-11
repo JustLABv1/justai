@@ -53,6 +53,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useImperativeHandle,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -555,6 +556,87 @@ const TranscriptLine = memo(function TranscriptLine({
           )}
         </button>
       </div>
+    </div>
+  )
+})
+
+type TranscriptListHandle = {
+  scrollToIndex: (index: number, align: "center" | "nearest") => void
+}
+
+/**
+ * The transcript's lines, of which only those in view are rendered. Its scroll
+ * position and measured line heights stay in here, so scrolling or resizing
+ * does not render the whole workspace again.
+ */
+const VirtualTranscriptList = memo(function VirtualTranscriptList({
+  messages,
+  scrollRef,
+  handleRef,
+  activeMessageId,
+  activeSegmentId,
+  speakerById,
+  segmentById,
+  canSeek,
+  readOnly,
+  lineMenu,
+  showIssues,
+  query,
+  actions,
+}: {
+  messages: TranscriptionMessage[]
+  scrollRef: RefObject<HTMLDivElement | null>
+  handleRef: RefObject<TranscriptListHandle | null>
+  activeMessageId: string | null | undefined
+  activeSegmentId: string | null | undefined
+  speakerById: Map<string, TranscriptionSpeaker>
+  segmentById: Map<string, TranscriptionSegment>
+  canSeek: boolean
+  readOnly: boolean
+  lineMenu: boolean
+  showIssues: boolean
+  query: string
+  actions: TranscriptLineActions
+}) {
+  const listRef = useRef<HTMLDivElement>(null)
+  const keyAt = useCallback((index: number) => messages[index].id, [messages])
+  const { rows, total, measure, scrollToIndex } = useVirtualRows({
+    count: messages.length,
+    keyAt,
+    estimate: 110,
+    scrollRef,
+    listRef,
+  })
+  useImperativeHandle(handleRef, () => ({ scrollToIndex }), [scrollToIndex])
+  return (
+    <div className="relative" ref={listRef} style={{ height: total }}>
+      {rows.map(({ index, key, top }) => {
+        const message = messages[index]
+        const active = message.id === activeMessageId
+        return (
+          <div
+            className="absolute inset-x-0 top-0 pb-1"
+            data-virtual-key={key}
+            key={key}
+            ref={measure}
+            style={{ transform: `translateY(${top}px)` }}
+          >
+            <TranscriptLine
+              actions={actions}
+              active={active}
+              activeSegmentId={active ? (activeSegmentId ?? null) : null}
+              canSeek={canSeek}
+              lineMenu={lineMenu}
+              message={message}
+              query={query}
+              readOnly={readOnly}
+              segmentById={segmentById}
+              showIssues={showIssues}
+              speaker={speakerById.get(message.speakerKey)}
+            />
+          </div>
+        )
+      })}
     </div>
   )
 })
@@ -1698,19 +1780,12 @@ export function TranscriptWorkspace({
 
   // Only the lines in view are rendered; a long sitting has thousands.
   const transcriptScrollRef = useRef<HTMLDivElement>(null)
-  const transcriptListRef = useRef<HTMLDivElement>(null)
-  const transcriptKeyAt = useCallback(
-    (index: number) => filteredTranscript[index].id,
-    [filteredTranscript]
+  const transcriptListHandle = useRef<TranscriptListHandle>(null)
+  const scrollToTranscriptLine = useCallback(
+    (index: number, align: "center" | "nearest") =>
+      transcriptListHandle.current?.scrollToIndex(index, align),
+    []
   )
-  const transcriptRows = useVirtualRows({
-    count: editorOpen ? 0 : filteredTranscript.length,
-    keyAt: transcriptKeyAt,
-    estimate: 110,
-    scrollRef: transcriptScrollRef,
-    listRef: transcriptListRef,
-  })
-  const scrollToTranscriptLine = transcriptRows.scrollToIndex
   const transcriptIndexById = useMemo(
     () =>
       new Map(filteredTranscript.map((message, index) => [message.id, index])),
@@ -3370,42 +3445,21 @@ export function TranscriptWorkspace({
                         </Empty>
                       )
                     ) : filteredTranscript.length > 0 ? (
-                      <div
-                        className="relative"
-                        ref={transcriptListRef}
-                        style={{ height: transcriptRows.total }}
-                      >
-                        {transcriptRows.rows.map(({ index, key, top }) => {
-                          const message = filteredTranscript[index]
-                          return (
-                            <div
-                              className="absolute inset-x-0 top-0 pb-1"
-                              data-virtual-key={key}
-                              key={key}
-                              ref={transcriptRows.measure}
-                              style={{ transform: `translateY(${top}px)` }}
-                            >
-                              <TranscriptLine
-                                actions={lineActions}
-                                active={message.id === activeMessageId}
-                                activeSegmentId={
-                                  message.id === activeMessageId
-                                    ? activeSegmentId
-                                    : null
-                                }
-                                canSeek={canSeek}
-                                lineMenu={Boolean(lineTopics) && !readOnly}
-                                message={message}
-                                query={transcriptQuery}
-                                readOnly={readOnly}
-                                segmentById={displaySegmentById}
-                                showIssues={filtersOpen || qualityOnly}
-                                speaker={speakerById.get(message.speakerKey)}
-                              />
-                            </div>
-                          )
-                        })}
-                      </div>
+                      <VirtualTranscriptList
+                        actions={lineActions}
+                        activeMessageId={activeMessageId}
+                        activeSegmentId={activeSegmentId}
+                        canSeek={canSeek}
+                        handleRef={transcriptListHandle}
+                        lineMenu={Boolean(lineTopics) && !readOnly}
+                        messages={filteredTranscript}
+                        query={transcriptQuery}
+                        readOnly={readOnly}
+                        scrollRef={transcriptScrollRef}
+                        segmentById={displaySegmentById}
+                        showIssues={filtersOpen || qualityOnly}
+                        speakerById={speakerById}
+                      />
                     ) : transcript.length > 0 && transcriptQuery ? (
                       <Empty className="min-h-48 border-0 p-4">
                         <EmptyHeader>
@@ -3807,105 +3861,110 @@ export function TranscriptWorkspace({
                   </div>
                 ) : null}
                 <Inspector.Page value="insights">
-                  <Card
-                    className={cn(
-                      "min-w-0 gap-0 border-0 bg-transparent py-0 shadow-none ring-0",
-                      false
-                    )}
-                  >
-                    <TranscriptionSummaryReadingView
-                      actions={
-                        <Toolbar aria-label={t("Summary actions")}>
-                          <Toolbar.Button
-                            disabled={
-                              standardLoading ||
-                              insightsProcessing ||
-                              !snapshot.segments.length
-                            }
-                            label={t(
-                              insightsReady
-                                ? "Adjust summary"
-                                : "Generate summary"
-                            )}
-                            onClick={() => setSummarySetupOpen(true)}
-                          >
-                            <Pencil />
-                          </Toolbar.Button>
-                          <Toolbar.Button
-                            disabled={
-                              !snapshot.segments.length ||
-                              !insightsReady ||
-                              standardLoading
-                            }
-                            label={t("Download")}
-                            onClick={() => openExport(true)}
-                          >
-                            <Download />
-                          </Toolbar.Button>
-                          {insightsReady ? (
-                            <Toolbar.Button
-                              label={t("Use in workflow")}
-                              onClick={() => void openWorkflowDialog()}
-                            >
-                              <GitBranch />
-                            </Toolbar.Button>
-                          ) : null}
-                        </Toolbar>
-                      }
-                      insights={insights}
-                      processing={insightsProcessing}
-                      chapters={validInsightChapters}
-                      hiddenChapterCount={hiddenInsightChapterCount}
-                      canSeek={canSeek}
-                      onSeek={(offsetMs) => {
-                        seekTo(offsetMs)
-                      }}
-                      onCreate={() => setSummarySetupOpen(true)}
-                      createDisabled={
-                        standardLoading ||
-                        insightsProcessing ||
-                        !snapshot.segments.length
-                      }
-                      onCopyActions={() => void copyActionItems()}
-                      actionsCopied={actionItemsCopied}
-                      speakerNames={snapshot.speakers
-                        .flatMap((speaker) => [
-                          speaker.displayName,
-                          speaker.label,
-                        ])
-                        .filter((name): name is string => Boolean(name))}
-                      languageLabel={
-                        summaryLanguage === "auto"
-                          ? ""
-                          : (insightLanguageOptions.find(
-                              (option) => option.value === summaryLanguage
-                            )?.label ?? summaryLanguage)
-                      }
-                      review={
-                        <>
-                          {(insights.customization?.excludedSegmentIds
-                            ?.length ?? 0) > 0 ? (
-                            <p className="text-xs text-muted-foreground">
-                              {t("{value0} passages left out by you", {
-                                value0:
-                                  insights.customization?.excludedSegmentIds
-                                    ?.length ?? 0,
-                              })}
-                            </p>
-                          ) : null}
-                          <SummaryOmissionReview
-                            compact
-                            omissions={
-                              insights.customization?.automaticOmissions ?? []
-                            }
-                            restoredIds={restoredSummaryIds}
-                            disabled={insightsProcessing}
-                            onRestore={restoreSummaryPassages}
-                          />
-                        </>
-                      }
-                    />
-                  </Card>
+                  {inspectorPage === "insights" ? (
+                    <>
+                      <Card
+                        className={cn(
+                          "min-w-0 gap-0 border-0 bg-transparent py-0 shadow-none ring-0",
+                          false
+                        )}
+                      >
+                        <TranscriptionSummaryReadingView
+                          actions={
+                            <Toolbar aria-label={t("Summary actions")}>
+                              <Toolbar.Button
+                                disabled={
+                                  standardLoading ||
+                                  insightsProcessing ||
+                                  !snapshot.segments.length
+                                }
+                                label={t(
+                                  insightsReady
+                                    ? "Adjust summary"
+                                    : "Generate summary"
+                                )}
+                                onClick={() => setSummarySetupOpen(true)}
+                              >
+                                <Pencil />
+                              </Toolbar.Button>
+                              <Toolbar.Button
+                                disabled={
+                                  !snapshot.segments.length ||
+                                  !insightsReady ||
+                                  standardLoading
+                                }
+                                label={t("Download")}
+                                onClick={() => openExport(true)}
+                              >
+                                <Download />
+                              </Toolbar.Button>
+                              {insightsReady ? (
+                                <Toolbar.Button
+                                  label={t("Use in workflow")}
+                                  onClick={() => void openWorkflowDialog()}
+                                >
+                                  <GitBranch />
+                                </Toolbar.Button>
+                              ) : null}
+                            </Toolbar>
+                          }
+                          insights={insights}
+                          processing={insightsProcessing}
+                          chapters={validInsightChapters}
+                          hiddenChapterCount={hiddenInsightChapterCount}
+                          canSeek={canSeek}
+                          onSeek={(offsetMs) => {
+                            seekTo(offsetMs)
+                          }}
+                          onCreate={() => setSummarySetupOpen(true)}
+                          createDisabled={
+                            standardLoading ||
+                            insightsProcessing ||
+                            !snapshot.segments.length
+                          }
+                          onCopyActions={() => void copyActionItems()}
+                          actionsCopied={actionItemsCopied}
+                          speakerNames={snapshot.speakers
+                            .flatMap((speaker) => [
+                              speaker.displayName,
+                              speaker.label,
+                            ])
+                            .filter((name): name is string => Boolean(name))}
+                          languageLabel={
+                            summaryLanguage === "auto"
+                              ? ""
+                              : (insightLanguageOptions.find(
+                                  (option) => option.value === summaryLanguage
+                                )?.label ?? summaryLanguage)
+                          }
+                          review={
+                            <>
+                              {(insights.customization?.excludedSegmentIds
+                                ?.length ?? 0) > 0 ? (
+                                <p className="text-xs text-muted-foreground">
+                                  {t("{value0} passages left out by you", {
+                                    value0:
+                                      insights.customization?.excludedSegmentIds
+                                        ?.length ?? 0,
+                                  })}
+                                </p>
+                              ) : null}
+                              <SummaryOmissionReview
+                                compact
+                                omissions={
+                                  insights.customization?.automaticOmissions ??
+                                  []
+                                }
+                                restoredIds={restoredSummaryIds}
+                                disabled={insightsProcessing}
+                                onRestore={restoreSummaryPassages}
+                              />
+                            </>
+                          }
+                        />
+                      </Card>
+                    </>
+                  ) : null}
                 </Inspector.Page>
                 {processingStatus ? (
                   <Inspector.Page value="processing">
@@ -3924,492 +3983,524 @@ export function TranscriptWorkspace({
                   </Inspector.Page>
                 ) : null}
                 <Inspector.Page value="speakers">
-                  {speakerSummaries.length > 0 ? (
-                    <Card
-                      className={cn(
-                        "shrink-0 border-0 bg-transparent shadow-none ring-0",
-                        false
-                      )}
-                    >
-                      <CardHeader className="gap-1 px-4 py-4">
-                        <div className="flex items-center justify-between gap-2">
-                          <CardTitle className="flex items-center gap-2 text-sm">
-                            <Users className="size-4 text-primary" />{" "}
-                            {t("Speakers")}
-                          </CardTitle>
-                          <div className="flex items-center gap-1">
-                            <span
-                              className="contents"
-                              ref={setCaptionActionSlot}
-                            />
-                            <Button
-                              onClick={() => setIdentifyOpen(true)}
-                              size="icon-sm"
-                              title={t("Identify speaker names with AI")}
-                              variant="outline"
-                            >
-                              <Sparkles />
-                            </Button>
-                            <Button
-                              onClick={() => {
-                                setMergeSourceId("")
-                                setMergeTargetId("")
-                                setMergeOpen(true)
-                              }}
-                              size="icon-sm"
-                              title={t("Merge speakers")}
-                              variant="outline"
-                            >
-                              <GitMerge />
-                            </Button>
-                            {speakerSeparation ? (
-                              <Button
-                                aria-label={t("Separate speakers again")}
-                                disabled={speakerSeparation.running}
-                                onClick={speakerSeparation.onRunAgain}
-                                size="icon-sm"
-                                title={t("Separate speakers again")}
-                                variant="outline"
-                              >
-                                <RefreshCw />
-                              </Button>
+                  {inspectorPage === "speakers" ? (
+                    <>
+                      {speakerSummaries.length > 0 ? (
+                        <Card
+                          className={cn(
+                            "shrink-0 border-0 bg-transparent shadow-none ring-0",
+                            false
+                          )}
+                        >
+                          <CardHeader className="gap-1 px-4 py-4">
+                            <div className="flex items-center justify-between gap-2">
+                              <CardTitle className="flex items-center gap-2 text-sm">
+                                <Users className="size-4 text-primary" />{" "}
+                                {t("Speakers")}
+                              </CardTitle>
+                              <div className="flex items-center gap-1">
+                                <span
+                                  className="contents"
+                                  ref={setCaptionActionSlot}
+                                />
+                                <Button
+                                  onClick={() => setIdentifyOpen(true)}
+                                  size="icon-sm"
+                                  title={t("Identify speaker names with AI")}
+                                  variant="outline"
+                                >
+                                  <Sparkles />
+                                </Button>
+                                <Button
+                                  onClick={() => {
+                                    setMergeSourceId("")
+                                    setMergeTargetId("")
+                                    setMergeOpen(true)
+                                  }}
+                                  size="icon-sm"
+                                  title={t("Merge speakers")}
+                                  variant="outline"
+                                >
+                                  <GitMerge />
+                                </Button>
+                                {speakerSeparation ? (
+                                  <Button
+                                    aria-label={t("Separate speakers again")}
+                                    disabled={speakerSeparation.running}
+                                    onClick={speakerSeparation.onRunAgain}
+                                    size="icon-sm"
+                                    title={t("Separate speakers again")}
+                                    variant="outline"
+                                  >
+                                    <RefreshCw />
+                                  </Button>
+                                ) : null}
+                              </div>
+                            </div>
+                            <CardDescription>
+                              {t("{value0} voices in this recording", {
+                                value0: speakerSummaries.length,
+                              })}
+                            </CardDescription>
+                          </CardHeader>
+                          <CardContent className="flex flex-col gap-2 px-4 pb-4">
+                            {speakerNotice}
+                            {mediaKind === "video" || snapshot.liveFrames ? (
+                              <SpeakerVideoCaptions
+                                currentTimeMs={currentTimeMs}
+                                actionSlot={captionActionSlot}
+                                playerActionSlot={captionPlayerActionSlot}
+                                captureVideoPosition={() => {
+                                  // A live TV capture plays its audio recording; the
+                                  // still image of that moment is read.
+                                  const media =
+                                    mediaKind === "audio"
+                                      ? audioRef.current
+                                      : videoRef.current
+                                  media?.pause()
+                                  return media
+                                    ? Math.round(media.currentTime * 1000)
+                                    : currentTimeMs
+                                }}
+                                key={snapshot.session.id}
+                                sessionId={snapshot.session.id}
+                                available={
+                                  (snapshot.videoUpload?.status ===
+                                    "completed" &&
+                                    !!snapshot.videoUpload?.playbackUrl) ||
+                                  !!snapshot.liveFrames
+                                }
+                                speakers={snapshot.speakers}
+                                onSpeakersChange={(speakers) =>
+                                  updateSnapshot((current) => ({
+                                    ...current,
+                                    speakers,
+                                  }))
+                                }
+                                onSeek={(offsetMs) => seekTo(offsetMs, false)}
+                                onRunChange={setCaptionRun}
+                                selectedImage={selectedCaptionImage}
+                                onSelectImage={setSelectedCaptionImage}
+                                onResolveSuggestion={resolveSpeakerSuggestion}
+                              />
                             ) : null}
-                          </div>
-                        </div>
-                        <CardDescription>
-                          {t("{value0} voices in this recording", {
-                            value0: speakerSummaries.length,
-                          })}
-                        </CardDescription>
-                      </CardHeader>
-                      <CardContent className="flex flex-col gap-2 px-4 pb-4">
-                        {speakerNotice}
-                        {mediaKind === "video" || snapshot.liveFrames ? (
-                          <SpeakerVideoCaptions
-                            currentTimeMs={currentTimeMs}
-                            actionSlot={captionActionSlot}
-                            playerActionSlot={captionPlayerActionSlot}
-                            captureVideoPosition={() => {
-                              // A live TV capture plays its audio recording; the
-                              // still image of that moment is read.
-                              const media =
-                                mediaKind === "audio"
-                                  ? audioRef.current
-                                  : videoRef.current
-                              media?.pause()
-                              return media
-                                ? Math.round(media.currentTime * 1000)
-                                : currentTimeMs
-                            }}
-                            key={snapshot.session.id}
-                            sessionId={snapshot.session.id}
-                            available={
-                              (snapshot.videoUpload?.status === "completed" &&
-                                !!snapshot.videoUpload?.playbackUrl) ||
-                              !!snapshot.liveFrames
-                            }
-                            speakers={snapshot.speakers}
-                            onSpeakersChange={(speakers) =>
-                              updateSnapshot((current) => ({
-                                ...current,
-                                speakers,
-                              }))
-                            }
-                            onSeek={(offsetMs) => seekTo(offsetMs, false)}
-                            onRunChange={setCaptionRun}
-                            selectedImage={selectedCaptionImage}
-                            onSelectImage={setSelectedCaptionImage}
-                            onResolveSuggestion={resolveSpeakerSuggestion}
-                          />
-                        ) : null}
-                        <div className="space-y-2">
-                          {speakerSummaries.map((summary) => {
-                            const name = speakerName(summary.speaker)
-                            const playing =
-                              speakerSample?.speakerId === summary.speaker.id
-                            const canPlay =
-                              canSeek &&
-                              summary.sampleStartMs !== null &&
-                              summary.sampleEndMs !== null
-                            return (
-                              <div
-                                className="rounded-xl bg-muted/30 p-3"
-                                key={summary.speaker.id}
-                              >
-                                <div className="flex min-w-0 items-start gap-2.5">
-                                  <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary/15 text-xs font-semibold text-primary">
-                                    {speakerInitials(name)}
-                                  </span>
-                                  <div className="min-w-0 flex-1">
-                                    <div className="flex min-w-0 items-center gap-2">
-                                      <span className="min-w-0 truncate text-xs font-medium text-foreground">
-                                        {name}
+                            <div className="space-y-2">
+                              {speakerSummaries.map((summary) => {
+                                const name = speakerName(summary.speaker)
+                                const playing =
+                                  speakerSample?.speakerId ===
+                                  summary.speaker.id
+                                const canPlay =
+                                  canSeek &&
+                                  summary.sampleStartMs !== null &&
+                                  summary.sampleEndMs !== null
+                                return (
+                                  <div
+                                    className="rounded-xl bg-muted/30 p-3"
+                                    key={summary.speaker.id}
+                                  >
+                                    <div className="flex min-w-0 items-start gap-2.5">
+                                      <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary/15 text-xs font-semibold text-primary">
+                                        {speakerInitials(name)}
                                       </span>
+                                      <div className="min-w-0 flex-1">
+                                        <div className="flex min-w-0 items-center gap-2">
+                                          <span className="min-w-0 truncate text-xs font-medium text-foreground">
+                                            {name}
+                                          </span>
 
-                                      {summary.speaker.nameSource === "ai" ? (
-                                        <Badge
-                                          className="shrink-0 text-[9px]"
-                                          title={
-                                            summary.speaker
-                                              .suggestionEvidence ||
-                                            "Named by AI"
+                                          {summary.speaker.nameSource ===
+                                          "ai" ? (
+                                            <Badge
+                                              className="shrink-0 text-[9px]"
+                                              title={
+                                                summary.speaker
+                                                  .suggestionEvidence ||
+                                                "Named by AI"
+                                              }
+                                              variant="secondary"
+                                            >
+                                              <Sparkles className="size-2.5" />{" "}
+                                              {t("Suggested")}
+                                            </Badge>
+                                          ) : null}
+                                        </div>
+
+                                        <p className="mt-1 text-[11px] text-muted-foreground">
+                                          {t("{value0} speaking time", {
+                                            value0: formatVideoDuration(
+                                              summary.speakingMs
+                                            ),
+                                          })}
+                                        </p>
+                                        {summary.sampleText ? (
+                                          <p className="mt-2 line-clamp-2 text-[11px] leading-4 text-muted-foreground">
+                                            “{summary.sampleText}”
+                                          </p>
+                                        ) : null}
+                                      </div>
+                                      <div className="flex shrink-0 items-center gap-1">
+                                        <Button
+                                          aria-label={
+                                            playing
+                                              ? t("Stop sample for {value0}", {
+                                                  value0: name,
+                                                })
+                                              : t("Play sample for {value0}", {
+                                                  value0: name,
+                                                })
                                           }
-                                          variant="secondary"
+                                          disabled={!canPlay}
+                                          onClick={() =>
+                                            playSpeakerSample(summary)
+                                          }
+                                          size="icon-sm"
+                                          variant={
+                                            playing ? "default" : "outline"
+                                          }
                                         >
-                                          <Sparkles className="size-2.5" />{" "}
-                                          {t("Suggested")}
-                                        </Badge>
-                                      ) : null}
+                                          {playing ? <Pause /> : <Play />}
+                                        </Button>
+                                        <Button
+                                          aria-label={t("Rename {value0}", {
+                                            value0: name,
+                                          })}
+                                          disabled={readOnly}
+                                          onClick={() =>
+                                            onRenameSpeaker(summary.speaker)
+                                          }
+                                          size="icon-sm"
+                                          variant="ghost"
+                                        >
+                                          <Pencil />
+                                        </Button>
+                                      </div>
                                     </div>
-
-                                    <p className="mt-1 text-[11px] text-muted-foreground">
-                                      {t("{value0} speaking time", {
-                                        value0: formatVideoDuration(
-                                          summary.speakingMs
-                                        ),
-                                      })}
-                                    </p>
-                                    {summary.sampleText ? (
-                                      <p className="mt-2 line-clamp-2 text-[11px] leading-4 text-muted-foreground">
-                                        “{summary.sampleText}”
-                                      </p>
+                                    {summary.speaker.suggestedName ? (
+                                      <div className="mt-2 flex flex-col gap-3 rounded-xl border border-primary/30 bg-primary/5 p-3">
+                                        <div className="min-w-0 text-xs">
+                                          <div className="flex min-w-0 flex-wrap items-center gap-2">
+                                            <p className="min-w-0 text-sm font-medium break-words">
+                                              {t("Maybe")}{" "}
+                                              {summary.speaker.suggestedName}
+                                            </p>
+                                            <Badge size="sm" variant="info">
+                                              {typeof summary.speaker
+                                                .suggestionConfidence ===
+                                                "number" &&
+                                              Number.isFinite(
+                                                summary.speaker
+                                                  .suggestionConfidence
+                                              )
+                                                ? `${t("Confidence")} · ${Math.round(Math.min(1, Math.max(0, summary.speaker.suggestionConfidence)) * 100)}%`
+                                                : t("Confidence unavailable")}
+                                            </Badge>
+                                          </div>
+                                          {summary.speaker
+                                            .suggestionEvidence ? (
+                                            <p className="mt-1 line-clamp-3 text-muted-foreground">
+                                              {
+                                                summary.speaker
+                                                  .suggestionEvidence
+                                              }
+                                            </p>
+                                          ) : null}
+                                          {mediaKind === "video" &&
+                                          captionRun ? (
+                                            <div className="mt-2 flex flex-wrap gap-1">
+                                              {captionRun.results
+                                                .filter(
+                                                  (result) =>
+                                                    result.speakerId ===
+                                                      summary.speaker.id &&
+                                                    result.name ===
+                                                      summary.speaker
+                                                        .suggestedName
+                                                )
+                                                .flatMap(
+                                                  (result) =>
+                                                    result.frameIndices
+                                                )
+                                                .filter(
+                                                  (index, position, indices) =>
+                                                    indices.indexOf(index) ===
+                                                    position
+                                                )
+                                                .map((index) => {
+                                                  const frame =
+                                                    captionRun.frames[index]
+                                                  if (!frame) return null
+                                                  return (
+                                                    <Button
+                                                      key={index}
+                                                      size="sm"
+                                                      variant="secondary"
+                                                      aria-label={t(
+                                                        "Video caption at {value0}: {value1}",
+                                                        {
+                                                          value0:
+                                                            formatVideoDuration(
+                                                              frame.offsetMs
+                                                            ),
+                                                          value1:
+                                                            summary.speaker
+                                                              .suggestedName ??
+                                                            "",
+                                                        }
+                                                      )}
+                                                      onClick={() =>
+                                                        setSelectedCaptionImage(
+                                                          {
+                                                            runId:
+                                                              captionRun.id,
+                                                            index,
+                                                          }
+                                                        )
+                                                      }
+                                                    >
+                                                      <ImageIcon data-icon="inline-start" />
+                                                      {formatVideoDuration(
+                                                        frame.offsetMs
+                                                      )}
+                                                    </Button>
+                                                  )
+                                                })}
+                                            </div>
+                                          ) : null}
+                                        </div>
+                                        <div className="flex flex-wrap items-center gap-2">
+                                          <Button
+                                            disabled={readOnly}
+                                            onClick={() =>
+                                              void resolveSpeakerSuggestion(
+                                                summary.speaker,
+                                                true
+                                              )
+                                            }
+                                            size="sm"
+                                          >
+                                            <Check data-icon="inline-start" />
+                                            {t("Accept")}
+                                          </Button>
+                                          <Button
+                                            disabled={readOnly}
+                                            onClick={() =>
+                                              void resolveSpeakerSuggestion(
+                                                summary.speaker,
+                                                false
+                                              )
+                                            }
+                                            size="sm"
+                                            variant="ghost"
+                                          >
+                                            {t("Discard")}
+                                          </Button>
+                                        </div>
+                                      </div>
                                     ) : null}
                                   </div>
-                                  <div className="flex shrink-0 items-center gap-1">
-                                    <Button
-                                      aria-label={
-                                        playing
-                                          ? t("Stop sample for {value0}", {
-                                              value0: name,
-                                            })
-                                          : t("Play sample for {value0}", {
-                                              value0: name,
-                                            })
-                                      }
-                                      disabled={!canPlay}
-                                      onClick={() => playSpeakerSample(summary)}
-                                      size="icon-sm"
-                                      variant={playing ? "default" : "outline"}
-                                    >
-                                      {playing ? <Pause /> : <Play />}
-                                    </Button>
-                                    <Button
-                                      aria-label={t("Rename {value0}", {
-                                        value0: name,
-                                      })}
-                                      disabled={readOnly}
+                                )
+                              })}
+                            </div>
+                          </CardContent>
+                        </Card>
+                      ) : workspaceView === "speakers" ? (
+                        <Card className="shrink-0 border-0 bg-transparent shadow-none ring-0">
+                          <CardHeader className="gap-1 px-4 py-4">
+                            <CardTitle className="flex items-center gap-2 text-sm">
+                              <Users className="size-4 text-primary" />{" "}
+                              {t("Speakers")}
+                            </CardTitle>
+                            <CardDescription>
+                              {speakerSeparation?.running
+                                ? t("Speakers are being recognized…")
+                                : t("There are no speaker names yet.")}
+                            </CardDescription>
+                          </CardHeader>
+                          <CardContent className="flex flex-col items-start gap-3 px-4 pb-4 text-xs text-muted-foreground">
+                            {speakerSeparation?.running ? (
+                              <Spinner />
+                            ) : (
+                              t(
+                                "You can still read, edit, and download the conversation."
+                              )
+                            )}
+                            {speakerSeparation && !speakerSeparation.running ? (
+                              <Button
+                                onClick={speakerSeparation.onRunAgain}
+                                size="sm"
+                                variant="outline"
+                              >
+                                <RefreshCw data-icon="inline-start" />
+                                {t("Separate speakers again")}
+                              </Button>
+                            ) : null}
+                          </CardContent>
+                        </Card>
+                      ) : null}
+                    </>
+                  ) : null}
+                </Inspector.Page>
+                <Inspector.Page value="notes">
+                  {inspectorPage === "notes" ? (
+                    <>
+                      <Card className="border-0 bg-transparent shadow-none ring-0">
+                        <CardHeader className="gap-1 px-4 py-4">
+                          <CardTitle className="flex items-center gap-2 text-sm">
+                            <Bookmark className="size-4 text-primary" />{" "}
+                            {t("Notes")}
+                          </CardTitle>
+                        </CardHeader>
+                        <CardContent className="flex min-h-0 flex-1 flex-col px-4 pb-4">
+                          {annotations.length > 0 ? (
+                            <ScrollArea
+                              className="min-h-0 flex-1"
+                              contentClassName="space-y-2 pr-1"
+                            >
+                              {annotations.map((annotation) => (
+                                <div
+                                  className="rounded-lg bg-muted/40 p-2.5"
+                                  key={annotation.id}
+                                >
+                                  <div className="flex items-start gap-2">
+                                    <button
+                                      className="font-mono text-[11px] text-primary hover:underline"
+                                      disabled={!canSeek}
                                       onClick={() =>
-                                        onRenameSpeaker(summary.speaker)
+                                        seekTo(annotation.startOffsetMs)
+                                      }
+                                      type="button"
+                                    >
+                                      {formatVideoTimestamp(
+                                        annotation.startOffsetMs
+                                      )}
+                                    </button>
+                                    <Badge variant="outline">
+                                      {annotation.kind === "bookmark"
+                                        ? t("Bookmark")
+                                        : t("Comment")}
+                                    </Badge>
+                                    <Button
+                                      className="ml-auto"
+                                      aria-label={t("Delete note")}
+                                      onClick={() =>
+                                        void deleteAnnotation(annotation)
                                       }
                                       size="icon-sm"
                                       variant="ghost"
                                     >
-                                      <Pencil />
+                                      <Trash2 />
                                     </Button>
                                   </div>
+                                  {annotation.note ? (
+                                    <p className="mt-1 text-xs leading-5 text-muted-foreground">
+                                      {annotation.note}
+                                    </p>
+                                  ) : null}
+                                  <Button
+                                    className="mt-2"
+                                    onClick={() =>
+                                      void copyTimestampLink(
+                                        annotation.startOffsetMs
+                                      )
+                                    }
+                                    size="sm"
+                                    variant="ghost"
+                                  >
+                                    <Copy data-icon="inline-start" />{" "}
+                                    {t("Copy link to this moment")}
+                                  </Button>
                                 </div>
-                                {summary.speaker.suggestedName ? (
-                                  <div className="mt-2 flex flex-col gap-3 rounded-xl border border-primary/30 bg-primary/5 p-3">
-                                    <div className="min-w-0 text-xs">
-                                      <div className="flex min-w-0 flex-wrap items-center gap-2">
-                                        <p className="min-w-0 text-sm font-medium break-words">
-                                          {t("Maybe")}{" "}
-                                          {summary.speaker.suggestedName}
-                                        </p>
-                                        <Badge size="sm" variant="info">
-                                          {typeof summary.speaker
-                                            .suggestionConfidence ===
-                                            "number" &&
-                                          Number.isFinite(
-                                            summary.speaker.suggestionConfidence
-                                          )
-                                            ? `${t("Confidence")} · ${Math.round(Math.min(1, Math.max(0, summary.speaker.suggestionConfidence)) * 100)}%`
-                                            : t("Confidence unavailable")}
-                                        </Badge>
-                                      </div>
-                                      {summary.speaker.suggestionEvidence ? (
-                                        <p className="mt-1 line-clamp-3 text-muted-foreground">
-                                          {summary.speaker.suggestionEvidence}
-                                        </p>
-                                      ) : null}
-                                      {mediaKind === "video" && captionRun ? (
-                                        <div className="mt-2 flex flex-wrap gap-1">
-                                          {captionRun.results
-                                            .filter(
-                                              (result) =>
-                                                result.speakerId ===
-                                                  summary.speaker.id &&
-                                                result.name ===
-                                                  summary.speaker.suggestedName
-                                            )
-                                            .flatMap(
-                                              (result) => result.frameIndices
-                                            )
-                                            .filter(
-                                              (index, position, indices) =>
-                                                indices.indexOf(index) ===
-                                                position
-                                            )
-                                            .map((index) => {
-                                              const frame =
-                                                captionRun.frames[index]
-                                              if (!frame) return null
-                                              return (
-                                                <Button
-                                                  key={index}
-                                                  size="sm"
-                                                  variant="secondary"
-                                                  aria-label={t(
-                                                    "Video caption at {value0}: {value1}",
-                                                    {
-                                                      value0:
-                                                        formatVideoDuration(
-                                                          frame.offsetMs
-                                                        ),
-                                                      value1:
-                                                        summary.speaker
-                                                          .suggestedName ?? "",
-                                                    }
-                                                  )}
-                                                  onClick={() =>
-                                                    setSelectedCaptionImage({
-                                                      runId: captionRun.id,
-                                                      index,
-                                                    })
-                                                  }
-                                                >
-                                                  <ImageIcon data-icon="inline-start" />
-                                                  {formatVideoDuration(
-                                                    frame.offsetMs
-                                                  )}
-                                                </Button>
-                                              )
-                                            })}
-                                        </div>
-                                      ) : null}
-                                    </div>
-                                    <div className="flex flex-wrap items-center gap-2">
-                                      <Button
-                                        disabled={readOnly}
-                                        onClick={() =>
-                                          void resolveSpeakerSuggestion(
-                                            summary.speaker,
-                                            true
-                                          )
-                                        }
-                                        size="sm"
-                                      >
-                                        <Check data-icon="inline-start" />
-                                        {t("Accept")}
-                                      </Button>
-                                      <Button
-                                        disabled={readOnly}
-                                        onClick={() =>
-                                          void resolveSpeakerSuggestion(
-                                            summary.speaker,
-                                            false
-                                          )
-                                        }
-                                        size="sm"
-                                        variant="ghost"
-                                      >
-                                        {t("Discard")}
-                                      </Button>
-                                    </div>
-                                  </div>
-                                ) : null}
-                              </div>
-                            )
-                          })}
-                        </div>
-                      </CardContent>
-                    </Card>
-                  ) : workspaceView === "speakers" ? (
-                    <Card className="shrink-0 border-0 bg-transparent shadow-none ring-0">
-                      <CardHeader className="gap-1 px-4 py-4">
-                        <CardTitle className="flex items-center gap-2 text-sm">
-                          <Users className="size-4 text-primary" />{" "}
-                          {t("Speakers")}
-                        </CardTitle>
-                        <CardDescription>
-                          {speakerSeparation?.running
-                            ? t("Speakers are being recognized…")
-                            : t("There are no speaker names yet.")}
-                        </CardDescription>
-                      </CardHeader>
-                      <CardContent className="flex flex-col items-start gap-3 px-4 pb-4 text-xs text-muted-foreground">
-                        {speakerSeparation?.running ? (
-                          <Spinner />
-                        ) : (
-                          t(
-                            "You can still read, edit, and download the conversation."
-                          )
-                        )}
-                        {speakerSeparation && !speakerSeparation.running ? (
-                          <Button
-                            onClick={speakerSeparation.onRunAgain}
-                            size="sm"
-                            variant="outline"
-                          >
-                            <RefreshCw data-icon="inline-start" />
-                            {t("Separate speakers again")}
-                          </Button>
-                        ) : null}
-                      </CardContent>
-                    </Card>
+                              ))}
+                            </ScrollArea>
+                          ) : (
+                            <p className="text-xs text-muted-foreground">
+                              {t(
+                                "Bookmark a line or add a comment while reviewing."
+                              )}
+                            </p>
+                          )}
+                        </CardContent>
+                      </Card>
+                    </>
                   ) : null}
                 </Inspector.Page>
-                <Inspector.Page value="notes">
-                  <Card className="border-0 bg-transparent shadow-none ring-0">
-                    <CardHeader className="gap-1 px-4 py-4">
-                      <CardTitle className="flex items-center gap-2 text-sm">
-                        <Bookmark className="size-4 text-primary" />{" "}
-                        {t("Notes")}
-                      </CardTitle>
-                    </CardHeader>
-                    <CardContent className="flex min-h-0 flex-1 flex-col px-4 pb-4">
-                      {annotations.length > 0 ? (
-                        <ScrollArea
-                          className="min-h-0 flex-1"
-                          contentClassName="space-y-2 pr-1"
-                        >
-                          {annotations.map((annotation) => (
-                            <div
-                              className="rounded-lg bg-muted/40 p-2.5"
-                              key={annotation.id}
-                            >
-                              <div className="flex items-start gap-2">
-                                <button
-                                  className="font-mono text-[11px] text-primary hover:underline"
-                                  disabled={!canSeek}
-                                  onClick={() =>
-                                    seekTo(annotation.startOffsetMs)
-                                  }
-                                  type="button"
-                                >
-                                  {formatVideoTimestamp(
-                                    annotation.startOffsetMs
-                                  )}
-                                </button>
-                                <Badge variant="outline">
-                                  {annotation.kind === "bookmark"
-                                    ? t("Bookmark")
-                                    : t("Comment")}
-                                </Badge>
-                                <Button
-                                  className="ml-auto"
-                                  aria-label={t("Delete note")}
-                                  onClick={() =>
-                                    void deleteAnnotation(annotation)
-                                  }
-                                  size="icon-sm"
-                                  variant="ghost"
-                                >
-                                  <Trash2 />
-                                </Button>
-                              </div>
-                              {annotation.note ? (
-                                <p className="mt-1 text-xs leading-5 text-muted-foreground">
-                                  {annotation.note}
-                                </p>
-                              ) : null}
-                              <Button
-                                className="mt-2"
-                                onClick={() =>
-                                  void copyTimestampLink(
-                                    annotation.startOffsetMs
-                                  )
-                                }
-                                size="sm"
-                                variant="ghost"
-                              >
-                                <Copy data-icon="inline-start" />{" "}
-                                {t("Copy link to this moment")}
-                              </Button>
-                            </div>
-                          ))}
-                        </ScrollArea>
-                      ) : (
-                        <p className="text-xs text-muted-foreground">
-                          {t(
-                            "Bookmark a line or add a comment while reviewing."
-                          )}
-                        </p>
-                      )}
-                    </CardContent>
-                  </Card>
-                </Inspector.Page>
                 <Inspector.Page value="details">
-                  <Card
-                    className={cn(
-                      "shrink-0 border-0 bg-transparent shadow-none ring-0",
-                      false
-                    )}
-                  >
-                    <CardHeader className="gap-1 px-4 py-4">
-                      <CardTitle className="text-sm">
-                        {t("At a glance")}
-                      </CardTitle>
-                      <CardDescription>
-                        {t("Transcript settings and coverage")}
-                      </CardDescription>
-                    </CardHeader>
-                    <CardContent className="flex flex-col gap-2 px-4 pb-4 text-xs text-muted-foreground">
-                      {snapshot.videoUpload?.fileName ? (
-                        <div className="flex items-center justify-between gap-3">
-                          <span>{t("File")}</span>
-                          <span
-                            className="max-w-48 truncate font-medium text-foreground"
-                            title={snapshot.videoUpload.fileName}
-                          >
-                            {snapshot.videoUpload.fileName}
-                          </span>
-                        </div>
-                      ) : null}
-                      <div className="flex items-center justify-between gap-3">
-                        <span>{t("Language")}</span>
-                        <span className="font-medium text-foreground">
-                          {snapshot.session.language}
-                        </span>
-                      </div>
-                      <div className="flex items-center justify-between gap-3">
-                        <span>{t("Messages")}</span>
-                        <span className="font-medium text-foreground">
-                          {transcript.length}
-                        </span>
-                      </div>
-                      <div className="flex items-center justify-between gap-3">
-                        <span className="flex items-center gap-1.5">
-                          <Users className="size-3.5" /> {t("Speakers")}
-                        </span>
-                        <span className="font-medium text-foreground">
-                          {snapshot.speakers.length || "Not separated"}
-                        </span>
-                      </div>
-                      <div className="flex items-center justify-between gap-3">
-                        <span>{t("Grammar")}</span>
-                        <span className="font-medium text-foreground">
-                          {snapshot.session.polishStatus === "completed"
-                            ? t("Available")
-                            : snapshot.session.polishStatus === "failed"
-                              ? t("Failed")
-                              : snapshot.session.polishStatus === "processing"
-                                ? t("Processing")
-                                : t("Not requested")}
-                        </span>
-                      </div>
-                      <div className="flex items-center justify-between gap-3">
-                        <span className="flex items-center gap-1.5">
-                          <Clock3 className="size-3.5" /> {t("Duration")}
-                        </span>
-                        <span className="font-medium text-foreground tabular-nums">
-                          {displayDurationMs
-                            ? formatVideoDuration(displayDurationMs)
-                            : "—"}
-                        </span>
-                      </div>
-                    </CardContent>
-                  </Card>
+                  {inspectorPage === "details" ? (
+                    <>
+                      <Card
+                        className={cn(
+                          "shrink-0 border-0 bg-transparent shadow-none ring-0",
+                          false
+                        )}
+                      >
+                        <CardHeader className="gap-1 px-4 py-4">
+                          <CardTitle className="text-sm">
+                            {t("At a glance")}
+                          </CardTitle>
+                          <CardDescription>
+                            {t("Transcript settings and coverage")}
+                          </CardDescription>
+                        </CardHeader>
+                        <CardContent className="flex flex-col gap-2 px-4 pb-4 text-xs text-muted-foreground">
+                          {snapshot.videoUpload?.fileName ? (
+                            <div className="flex items-center justify-between gap-3">
+                              <span>{t("File")}</span>
+                              <span
+                                className="max-w-48 truncate font-medium text-foreground"
+                                title={snapshot.videoUpload.fileName}
+                              >
+                                {snapshot.videoUpload.fileName}
+                              </span>
+                            </div>
+                          ) : null}
+                          <div className="flex items-center justify-between gap-3">
+                            <span>{t("Language")}</span>
+                            <span className="font-medium text-foreground">
+                              {snapshot.session.language}
+                            </span>
+                          </div>
+                          <div className="flex items-center justify-between gap-3">
+                            <span>{t("Messages")}</span>
+                            <span className="font-medium text-foreground">
+                              {transcript.length}
+                            </span>
+                          </div>
+                          <div className="flex items-center justify-between gap-3">
+                            <span className="flex items-center gap-1.5">
+                              <Users className="size-3.5" /> {t("Speakers")}
+                            </span>
+                            <span className="font-medium text-foreground">
+                              {snapshot.speakers.length || "Not separated"}
+                            </span>
+                          </div>
+                          <div className="flex items-center justify-between gap-3">
+                            <span>{t("Grammar")}</span>
+                            <span className="font-medium text-foreground">
+                              {snapshot.session.polishStatus === "completed"
+                                ? t("Available")
+                                : snapshot.session.polishStatus === "failed"
+                                  ? t("Failed")
+                                  : snapshot.session.polishStatus ===
+                                      "processing"
+                                    ? t("Processing")
+                                    : t("Not requested")}
+                            </span>
+                          </div>
+                          <div className="flex items-center justify-between gap-3">
+                            <span className="flex items-center gap-1.5">
+                              <Clock3 className="size-3.5" /> {t("Duration")}
+                            </span>
+                            <span className="font-medium text-foreground tabular-nums">
+                              {displayDurationMs
+                                ? formatVideoDuration(displayDurationMs)
+                                : "—"}
+                            </span>
+                          </div>
+                        </CardContent>
+                      </Card>
+                    </>
+                  ) : null}
                 </Inspector.Page>
               </Inspector.Panel>
             </Inspector>
@@ -4755,98 +4846,106 @@ export function TranscriptWorkspace({
           if (!open && !mergeSaving) setMergeOpen(false)
         }}
       >
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>{t("Merge speakers")}</DialogTitle>
-            <DialogDescription>
-              {t(
-                "All lines assigned to the source speaker will be moved to the target. Their transcript text is unchanged."
-              )}
-            </DialogDescription>
-          </DialogHeader>
-          <DialogBody>
-            <div className="grid grid-cols-1 gap-x-3 gap-y-1 sm:grid-cols-2">
-              <div className="row-span-2 grid min-w-0 grid-rows-subgrid">
-                <p className="text-xs font-medium">{t("Merge this speaker")}</p>
-                <Select
-                  items={snapshot.speakers
-                    .filter((speaker) => speaker.id !== mergeTargetId)
-                    .map((speaker) => ({
-                      value: speaker.id,
-                      label: speakerName(speaker),
-                    }))}
-                  onValueChange={(value) => setMergeSourceId(value ?? "")}
-                  value={mergeSourceId}
-                >
-                  <SelectTrigger>
-                    <SelectValue placeholder={t("Source")} />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {snapshot.speakers
+        {mergeOpen ? (
+          <DialogContent className="sm:max-w-md">
+            <DialogHeader>
+              <DialogTitle>{t("Merge speakers")}</DialogTitle>
+              <DialogDescription>
+                {t(
+                  "All lines assigned to the source speaker will be moved to the target. Their transcript text is unchanged."
+                )}
+              </DialogDescription>
+            </DialogHeader>
+            <DialogBody>
+              <div className="grid grid-cols-1 gap-x-3 gap-y-1 sm:grid-cols-2">
+                <div className="row-span-2 grid min-w-0 grid-rows-subgrid">
+                  <p className="text-xs font-medium">
+                    {t("Merge this speaker")}
+                  </p>
+                  <Select
+                    items={snapshot.speakers
                       .filter((speaker) => speaker.id !== mergeTargetId)
-                      .map((speaker) => (
-                        <SelectItem key={speaker.id} value={speaker.id}>
-                          {speakerName(speaker)}
-                        </SelectItem>
-                      ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="row-span-2 grid min-w-0 grid-rows-subgrid">
-                <p className="text-xs font-medium">{t("Keep this speaker")}</p>
-                <Select
-                  items={snapshot.speakers
-                    .filter((speaker) => speaker.id !== mergeSourceId)
-                    .map((speaker) => ({
-                      value: speaker.id,
-                      label: speakerName(speaker),
-                    }))}
-                  onValueChange={(value) => setMergeTargetId(value ?? "")}
-                  value={mergeTargetId}
-                >
-                  <SelectTrigger>
-                    <SelectValue placeholder={t("Target")} />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {snapshot.speakers
+                      .map((speaker) => ({
+                        value: speaker.id,
+                        label: speakerName(speaker),
+                      }))}
+                    onValueChange={(value) => setMergeSourceId(value ?? "")}
+                    value={mergeSourceId}
+                  >
+                    <SelectTrigger>
+                      <SelectValue placeholder={t("Source")} />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {snapshot.speakers
+                        .filter((speaker) => speaker.id !== mergeTargetId)
+                        .map((speaker) => (
+                          <SelectItem key={speaker.id} value={speaker.id}>
+                            {speakerName(speaker)}
+                          </SelectItem>
+                        ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="row-span-2 grid min-w-0 grid-rows-subgrid">
+                  <p className="text-xs font-medium">
+                    {t("Keep this speaker")}
+                  </p>
+                  <Select
+                    items={snapshot.speakers
                       .filter((speaker) => speaker.id !== mergeSourceId)
-                      .map((speaker) => (
-                        <SelectItem key={speaker.id} value={speaker.id}>
-                          {speakerName(speaker)}
-                        </SelectItem>
-                      ))}
-                  </SelectContent>
-                </Select>
+                      .map((speaker) => ({
+                        value: speaker.id,
+                        label: speakerName(speaker),
+                      }))}
+                    onValueChange={(value) => setMergeTargetId(value ?? "")}
+                    value={mergeTargetId}
+                  >
+                    <SelectTrigger>
+                      <SelectValue placeholder={t("Target")} />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {snapshot.speakers
+                        .filter((speaker) => speaker.id !== mergeSourceId)
+                        .map((speaker) => (
+                          <SelectItem key={speaker.id} value={speaker.id}>
+                            {speakerName(speaker)}
+                          </SelectItem>
+                        ))}
+                    </SelectContent>
+                  </Select>
+                </div>
               </div>
-            </div>
-          </DialogBody>
-          <DialogFooter className="grid grid-cols-[auto_minmax(0,1fr)] items-stretch *:h-auto *:min-h-11 *:py-3 *:whitespace-normal">
-            <Button
-              disabled={mergeSaving}
-              onClick={() => setMergeOpen(false)}
-              variant="outline"
-            >
-              {t("Cancel")}
-            </Button>
-            <Button
-              disabled={
-                mergeSaving ||
-                !mergeSourceId ||
-                readOnly ||
-                !mergeTargetId ||
-                mergeSourceId === mergeTargetId
-              }
-              onClick={() => void mergeSpeakers()}
-            >
-              {mergeSaving ? (
-                <Spinner data-icon="inline-start" />
-              ) : (
-                <GitMerge data-icon="inline-start" />
-              )}{" "}
-              <span className="min-w-0 break-words">{t("Merge speakers")}</span>
-            </Button>
-          </DialogFooter>
-        </DialogContent>
+            </DialogBody>
+            <DialogFooter className="grid grid-cols-[auto_minmax(0,1fr)] items-stretch *:h-auto *:min-h-11 *:py-3 *:whitespace-normal">
+              <Button
+                disabled={mergeSaving}
+                onClick={() => setMergeOpen(false)}
+                variant="outline"
+              >
+                {t("Cancel")}
+              </Button>
+              <Button
+                disabled={
+                  mergeSaving ||
+                  !mergeSourceId ||
+                  readOnly ||
+                  !mergeTargetId ||
+                  mergeSourceId === mergeTargetId
+                }
+                onClick={() => void mergeSpeakers()}
+              >
+                {mergeSaving ? (
+                  <Spinner data-icon="inline-start" />
+                ) : (
+                  <GitMerge data-icon="inline-start" />
+                )}{" "}
+                <span className="min-w-0 break-words">
+                  {t("Merge speakers")}
+                </span>
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        ) : null}
       </Dialog>
     </div>
   )
