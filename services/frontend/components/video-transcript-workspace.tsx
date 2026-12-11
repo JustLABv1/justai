@@ -290,16 +290,13 @@ const MAX_INSPECTOR_WIDTH = 760
 function InspectorResizeHandle({
   width,
   onWidthChange,
-  onDraggingChange,
   label,
 }: {
   width: number
   onWidthChange: (width: number | null) => void
-  onDraggingChange: (dragging: boolean) => void
   label: string
 }) {
   const { compact, focus } = useWorkbench()
-  const [resizing, setResizing] = useState(false)
   if (compact || focus) return null
   const clamp = (value: number, container: number) =>
     Math.round(
@@ -316,7 +313,6 @@ function InspectorResizeHandle({
       aria-valuemin={MIN_INSPECTOR_WIDTH}
       aria-valuenow={width}
       className="absolute inset-y-3 z-20 flex w-3 cursor-col-resize touch-none items-center justify-center outline-none after:h-10 after:w-1 after:rounded-full after:bg-foreground/25 after:transition-[background-color,height] after:duration-150 after:content-[''] hover:after:h-16 hover:after:bg-foreground/50 focus-visible:after:h-16 focus-visible:after:bg-ring data-active:after:h-16 data-active:after:bg-primary"
-      data-active={resizing ? "" : undefined}
       onDoubleClick={() => onWidthChange(null)}
       onKeyDown={(event) => {
         const step = event.shiftKey ? 80 : 24
@@ -334,9 +330,8 @@ function InspectorResizeHandle({
       onPointerDown={(event) => {
         event.preventDefault()
         const handle = event.currentTarget
-        const container =
-          handle.closest<HTMLElement>('[data-slot="workbench"]')?.clientWidth ??
-          2000
+        const workbench = handle.closest<HTMLElement>('[data-slot="workbench"]')
+        const container = workbench?.clientWidth ?? 2000
         const startX = event.clientX
         const startWidth = width
         try {
@@ -344,18 +339,24 @@ function InspectorResizeHandle({
         } catch {
           // Capture is a nicety; dragging still works while the pointer stays on the handle.
         }
-        onDraggingChange(true)
-        setResizing(true)
-        const move = (moveEvent: PointerEvent) =>
-          onWidthChange(
-            clamp(startWidth + (startX - moveEvent.clientX), container)
-          )
+        // While dragging, the width goes straight to the page: rendering the
+        // transcript again on every move makes long transcripts stutter. It is
+        // stored once, when the handle is let go.
+        let next = startWidth
+        workbench?.setAttribute("data-resizing", "")
+        handle.setAttribute("data-active", "")
+        const move = (moveEvent: PointerEvent) => {
+          next = clamp(startWidth + (startX - moveEvent.clientX), container)
+          workbench?.style.setProperty("--wb-inspector", `${next}px`)
+          handle.style.right = `${12 + next - 13}px`
+        }
         const end = () => {
           handle.removeEventListener("pointermove", move)
           handle.removeEventListener("pointerup", end)
           handle.removeEventListener("pointercancel", end)
-          onDraggingChange(false)
-          setResizing(false)
+          workbench?.removeAttribute("data-resizing")
+          handle.removeAttribute("data-active")
+          if (next !== startWidth) onWidthChange(next)
         }
         handle.addEventListener("pointermove", move)
         handle.addEventListener("pointerup", end)
@@ -2236,7 +2237,6 @@ export function TranscriptWorkspace({
   const [customInspectorWidth, setCustomInspectorWidth] = useState<
     number | null
   >(null)
-  const [resizingInspector, setResizingInspector] = useState(false)
   const defaultInspectorWidth = workspaceView === "insights" ? 520 : 400
   const inspectorWidth = customInspectorWidth ?? defaultInspectorWidth
 
@@ -2647,13 +2647,11 @@ export function TranscriptWorkspace({
           inspectorWidth={inspectorWidth}
           className="h-[max(32rem,calc(100dvh-17.5rem))] p-3"
           compactBelow={680}
-          data-resizing={resizingInspector ? "" : undefined}
           focusShortcut={false}
           style={workbenchHeight ? { height: workbenchHeight } : undefined}
         >
           <InspectorResizeHandle
             label={t("Resize side panel")}
-            onDraggingChange={setResizingInspector}
             onWidthChange={setCustomInspectorWidth}
             width={inspectorWidth}
           />
@@ -3126,7 +3124,9 @@ export function TranscriptWorkspace({
                           return (
                             <div
                               className={cn(
-                                "group flex w-full flex-col gap-1.5 rounded-xl px-3 py-2.5 text-left transition-colors",
+                                // Lines out of view skip layout, so a long transcript
+                                // reflows quickly when its width changes.
+                                "group flex w-full flex-col gap-1.5 rounded-xl px-3 py-2.5 text-left transition-colors [contain-intrinsic-size:auto_7.5rem] [content-visibility:auto]",
                                 active
                                   ? "bg-primary/10 ring-1 ring-primary/30"
                                   : "hover:bg-muted/50"
