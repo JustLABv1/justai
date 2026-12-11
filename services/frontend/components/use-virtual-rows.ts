@@ -25,6 +25,23 @@ type Options = {
 
 export type VirtualRow = { index: number; key: string; top: number }
 
+/**
+ * The element that scrolls the list. The ref is preferred, but a list mounted
+ * inside it is laid out before the ref is set, so its nearest scrolling ancestor
+ * stands in.
+ */
+function scrollerOf(
+  scrollRef: RefObject<HTMLElement | null>,
+  list: HTMLElement | null
+) {
+  if (scrollRef.current) return scrollRef.current
+  for (let node = list?.parentElement; node; node = node.parentElement) {
+    const overflow = getComputedStyle(node).overflowY
+    if (overflow === "auto" || overflow === "scroll") return node
+  }
+  return null
+}
+
 function listTopIn(scroller: HTMLElement, list: HTMLElement | null) {
   if (!list) return 0
   return (
@@ -72,7 +89,7 @@ export function useVirtualRows({
   }, [keys, offsets, heights, guess])
 
   useLayoutEffect(() => {
-    const scroller = scrollRef.current
+    const scroller = scrollerOf(scrollRef, listRef.current)
     if (!scroller) return
     // The browser's own scroll anchoring would correct for measured rows a second time.
     scroller.style.overflowAnchor = "none"
@@ -184,7 +201,7 @@ export function useVirtualRows({
       behavior: ScrollBehavior = "smooth"
     ) => {
       const go = (how: ScrollBehavior) => {
-        const scroller = scrollRef.current
+        const scroller = scrollerOf(scrollRef, listRef.current)
         const { keys: order, offsets: starts, heights: known } = latest.current
         if (!scroller || index < 0 || index >= order.length) return
         const height = known.get(order[index]) ?? latest.current.guess
