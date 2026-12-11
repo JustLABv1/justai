@@ -32,7 +32,7 @@ const (
 	eventCaptureFinished    = "capture_finished"    // reason
 	eventTopicStarted       = "topic_started"       // by: announcement, ai, manual, …
 	eventTopicFinished      = "topic_finished"      // by
-	eventTopicMissed        = "topic_missed"        // a selected item passed unrecorded (data.unrecognised: during the capture)
+	eventTopicMissed        = "topic_missed"        // a selected item passed unrecorded (data.unrecognised: during the capture; data.uncalled: not called before the capture ended)
 	eventTopicMoved         = "topic_moved"         // fromStart, toStart, fromEnd, toEnd
 	eventTopicRemoved       = "topic_removed"       // no longer on the published plan
 	eventTopicSelected      = "topic_selected"      // by: user, chat, plan

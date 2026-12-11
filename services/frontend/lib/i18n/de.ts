@@ -6575,6 +6575,8 @@ export const de = {
   "Imported from the plenary protocol": "Aus dem Plenarprotokoll importiert",
   "It was called up before the capture began.":
     "Es wurde aufgerufen, bevor die Aufnahme begann.",
+  "It was not called up before the capture ended.":
+    "Es wurde nicht aufgerufen, bevor die Aufnahme endete.",
   "Linked with the plenary protocol": "Mit dem Plenarprotokoll verknüpft",
   "Loading the log…": "Protokoll wird geladen …",
   Log: "Protokoll",

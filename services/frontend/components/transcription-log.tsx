@@ -310,7 +310,9 @@ export function describeEvent(
           ? t(
               "It was called up while the capture was running, but the call was not recognised."
             )
-          : t("It was called up before the capture began."),
+          : d.uncalled
+            ? t("It was not called up before the capture ended.")
+            : t("It was called up before the capture began."),
         tone: "warning",
         group: "topics",
       }
