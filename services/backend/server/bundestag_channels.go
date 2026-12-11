@@ -20,6 +20,8 @@ import (
 //     which keeps the plenary radio stream the resolver already uses;
 //   - a relay source is swapped for the relay's source "bundestag-hk<N>" (for channel
 //     1 also "bundestag"), the naming documented in deploy/stream-relay/README.md.
+//     The plenary radio "bundestag" is used only without "bundestag-hk1": the TV
+//     channel carries the same sound and the picture with the speakers' names.
 const (
 	maxBundestagChannel        = 32
 	bundestagChannelHLSPattern = "https://bttv-live-z.r53.cdn.tv1.eu/13014bundestag-hk%d/live_or_128/playlist_dvr.m3u8"
@@ -135,7 +137,7 @@ func (m *TranscriptionManager) routeBundestagChannel(ctx context.Context, source
 	}
 	var planKey string
 	if err := m.DB.QueryRowContext(ctx, `SELECT COALESCE(plan_key, '') FROM transcription_stream_sources WHERE source_id = $1`, sourceID).Scan(&planKey); err != nil || planKey == "" {
-		return streamURL, nil
+		return plenaryRelaySource(ctx, streamURL), nil
 	}
 	fetchCtx, cancel := context.WithTimeout(ctx, 20*time.Second)
 	defer cancel()
@@ -159,7 +161,28 @@ func (m *TranscriptionManager) routeBundestagChannel(ctx context.Context, source
 		}
 		return routed, nil
 	}
-	return streamURL, nil
+	return plenaryRelaySource(ctx, streamURL), nil
+}
+
+// plenaryRelaySource: a capture without a plan session that was set up with the
+// relay's plenary radio ("bundestag") records the plenary TV channel instead when
+// the relay has it. Same sound, and its picture lets names be read from the screen.
+func plenaryRelaySource(ctx context.Context, streamURL string) string {
+	if id, ok := streamrelay.RelaySourceID(streamURL); !ok || !strings.EqualFold(id, "bundestag") {
+		return streamURL
+	}
+	sources, err := relaySourcesFor(ctx, streamURL)
+	if err != nil {
+		return streamURL
+	}
+	return plenaryRelaySourceFrom(streamURL, sources)
+}
+
+func plenaryRelaySourceFrom(streamURL string, sources []streamrelay.Source) string {
+	if routed, ok := bundestagChannelURL(streamURL, 1, sources); ok && routed != "" {
+		return routed
+	}
+	return streamURL
 }
 
 // runningBundestagSessionFor looks up the session on air now; best effort.

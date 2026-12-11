@@ -66,14 +66,14 @@ export function relayChoices(sources: RelaySource[]): RelayChoice[] {
   }
   for (const choice of choices) {
     if (choice.kind !== "bundestag") continue
+    // The plenary TV channel comes before the plenary radio ("bundestag"): the
+    // same sound, plus the picture that shows the speakers' names.
     const members = [...(groups.get(choice.source.relay) ?? [])].sort(
-      (a, b) => channelOf(a) - channelOf(b) || a.id.length - b.id.length
+      (a, b) => channelOf(a) - channelOf(b) || b.id.length - a.id.length
     )
     choice.members = members
     choice.channels = [...new Set(members.map(channelOf))]
-    choice.source =
-      members.find((item) => item.id.toLowerCase() === "bundestag") ??
-      members[0]
+    choice.source = members[0]
     choice.status = members.some((item) => item.status === "live")
       ? "live"
       : members.some((item) => item.status === "idle")
