@@ -2,6 +2,7 @@ import type { AdminTab, AgentTab, SettingsTab, ViewId } from "@/lib/types"
 
 const validViews: ViewId[] = [
   "templates",
+  "prompts",
   "chat",
   "transcription",
   "video-transcription",

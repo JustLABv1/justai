@@ -6513,48 +6513,36 @@ export const de = {
     "Liest nach der Sprechertrennung die im Bild gezeigten Namen. Funktioniert bei TV-Livestreams, die über ein Stream-Relay mit Bildern aufgenommen werden.",
   "MCP servers, Git repositories and Mattermost that give the chat and assistants their tools.":
     "MCP-Server, Git-Repositorys und Mattermost, die Chat und Assistenten ihre Tools geben.",
-  "Mattermost":
-    "Mattermost",
+  Mattermost: "Mattermost",
   "Let the chat post messages to Mattermost":
     "Den Chat Nachrichten an Mattermost senden lassen",
-  "List Mattermost channels":
-    "Mattermost-Kanäle auflisten",
-  "Send Mattermost message":
-    "Mattermost-Nachricht senden",
-  "reply in thread":
-    "Antwort im Thread",
-  "My Mattermost accounts":
-    "Meine Mattermost-Konten",
+  "List Mattermost channels": "Mattermost-Kanäle auflisten",
+  "Send Mattermost message": "Mattermost-Nachricht senden",
+  "reply in thread": "Antwort im Thread",
+  "My Mattermost accounts": "Meine Mattermost-Konten",
   "Connect Mattermost and ask the chat to post a message for you: to a channel, as a direct message or as a reply in a thread. You see every message and approve it in the chat before it is sent.":
     "Verbinde Mattermost und lass den Chat Nachrichten für dich posten: in einen Kanal, als Direktnachricht oder als Antwort in einem Thread. Du siehst jede Nachricht und gibst sie im Chat frei, bevor sie gesendet wird.",
   "No Mattermost account is connected yet.":
     "Noch kein Mattermost-Konto verbunden.",
-  "Connect a Mattermost account":
-    "Mattermost-Konto verbinden",
-  "Edit Mattermost connection":
-    "Mattermost-Verbindung bearbeiten",
+  "Connect a Mattermost account": "Mattermost-Konto verbinden",
+  "Edit Mattermost connection": "Mattermost-Verbindung bearbeiten",
   "The token is checked with the server and stored encrypted. The chat posts as this account, and only after you approve each message.":
     "Das Token wird beim Server geprüft und verschlüsselt gespeichert. Der Chat postet als dieses Konto – und erst, nachdem du jede Nachricht freigegeben hast.",
-  "Server address":
-    "Serveradresse",
+  "Server address": "Serveradresse",
   "Leave empty to keep the current token. A new token must belong to the same account.":
     "Leer lassen, um das bisherige Token zu behalten. Ein neues Token muss zum selben Konto gehören.",
   "Create a personal access token in Mattermost under Profile → Security → Personal access tokens, or use a bot account's token. If the option is missing, a system admin has to enable personal access tokens.":
     "Erstelle in Mattermost unter Profil → Sicherheit → Persönliche Zugriffstoken ein Token oder nutze das Token eines Bot-Kontos. Fehlt die Option, muss ein Systemadmin persönliche Zugriffstoken erst aktivieren.",
-  "For example Team chat":
-    "Zum Beispiel Team-Chat",
-  "Mattermost connection saved.":
-    "Mattermost-Verbindung gespeichert.",
-  "Mattermost connection removed.":
-    "Mattermost-Verbindung entfernt.",
+  "For example Team chat": "Zum Beispiel Team-Chat",
+  "Mattermost connection saved.": "Mattermost-Verbindung gespeichert.",
+  "Mattermost connection removed.": "Mattermost-Verbindung entfernt.",
   "Mattermost connections could not be loaded.":
     "Die Mattermost-Verbindungen konnten nicht geladen werden.",
   "The Mattermost connection could not be saved.":
     "Die Mattermost-Verbindung konnte nicht gespeichert werden.",
   "The Mattermost connection could not be removed.":
     "Die Mattermost-Verbindung konnte nicht entfernt werden.",
-  "Remove Mattermost connection?":
-    "Mattermost-Verbindung entfernen?",
+  "Remove Mattermost connection?": "Mattermost-Verbindung entfernen?",
   "The chat can no longer post as “{value0}”. The token is deleted from JustAI; revoke it in Mattermost too if you no longer need it.":
     "Der Chat kann dann nicht mehr als „{value0}“ posten. Das Token wird aus JustAI gelöscht; widerrufe es auch in Mattermost, wenn du es nicht mehr brauchst.",
   "Connect Mattermost and let the chat post to channels, direct messages and threads after your approval.":
@@ -6563,118 +6551,74 @@ export const de = {
     "Mattermost-Nachrichten aus dem Chat senden",
   "Connect your Mattermost account and ask the chat to post a summary, an update or an answer to a channel, a person or a thread. You read and approve every message before it is sent.":
     "Verbinde dein Mattermost-Konto und lass den Chat eine Zusammenfassung, ein Update oder eine Antwort in einen Kanal, an eine Person oder in einen Thread posten. Du liest jede Nachricht und gibst sie frei, bevor sie gesendet wird.",
-  "Connect Mattermost":
-    "Mattermost verbinden",
-  "AI suggestion accepted":
-    "KI-Vorschlag angenommen",
-  "AI suggestion applied automatically":
-    "KI-Vorschlag automatisch übernommen",
-  "AI suggestion rejected":
-    "KI-Vorschlag abgelehnt",
+  "Connect Mattermost": "Mattermost verbinden",
+  "AI suggestion accepted": "KI-Vorschlag angenommen",
+  "AI suggestion applied automatically": "KI-Vorschlag automatisch übernommen",
+  "AI suggestion rejected": "KI-Vorschlag abgelehnt",
   "All selected topics are finished":
     "Alle ausgewählten Themen sind abgeschlossen",
-  "Before: {value0}":
-    "Vorher: {value0}",
-  "Capture ended":
-    "Aufnahme beendet",
-  "Capture resumed":
-    "Aufnahme fortgesetzt",
-  "Capture scheduled for {value0}":
-    "Aufnahme geplant für {value0}",
+  "Before: {value0}": "Vorher: {value0}",
+  "Capture ended": "Aufnahme beendet",
+  "Capture resumed": "Aufnahme fortgesetzt",
+  "Capture scheduled for {value0}": "Aufnahme geplant für {value0}",
   "Capture set up to start right away":
     "Aufnahme zum sofortigen Start eingerichtet",
-  "Capture started":
-    "Aufnahme gestartet",
-  "Connection restored":
-    "Verbindung wiederhergestellt",
-  "Connection to the stream lost":
-    "Verbindung zum Stream verloren",
+  "Capture started": "Aufnahme gestartet",
+  "Connection restored": "Verbindung wiederhergestellt",
+  "Connection to the stream lost": "Verbindung zum Stream verloren",
   "Corrected afterwards: {value0} began {value1}":
     "Nachträglich korrigiert: {value0} begann {value1}",
   "Created by the topic subscription {value0}":
     "Angelegt durch das Themen-Abo {value0}",
-  "Imported from the plenary protocol":
-    "Aus dem Plenarprotokoll importiert",
+  "Imported from the plenary protocol": "Aus dem Plenarprotokoll importiert",
   "It was called up before the capture began.":
     "Es wurde aufgerufen, bevor die Aufnahme begann.",
-  "Linked with the plenary protocol":
-    "Mit dem Plenarprotokoll verknüpft",
-  "Loading the log…":
-    "Protokoll wird geladen …",
-  "Log":
-    "Protokoll",
-  "Next selected topic: {value0}":
-    "Nächstes ausgewähltes Thema: {value0}",
+  "Linked with the plenary protocol": "Mit dem Plenarprotokoll verknüpft",
+  "Loading the log…": "Protokoll wird geladen …",
+  Log: "Protokoll",
+  "Next selected topic: {value0}": "Nächstes ausgewähltes Thema: {value0}",
   "Nothing has been logged yet. Transcriptions created before the log was introduced have no entries.":
     "Noch nichts protokolliert. Transkriptionen, die vor Einführung des Protokolls angelegt wurden, haben keine Einträge.",
-  "Only selected topics: {value0}":
-    "Nur ausgewählte Themen: {value0}",
-  "Paused until {value0}":
-    "Pausiert bis {value0}",
+  "Only selected topics: {value0}": "Nur ausgewählte Themen: {value0}",
+  "Paused until {value0}": "Pausiert bis {value0}",
   "Selection changed: capture now starts at {value0}":
     "Auswahl geändert: Aufnahme startet jetzt um {value0}",
   "The AI suspects {value0} began {value1}":
     "Die KI vermutet, dass {value0} {value1} begann",
-  "The call was found in {value0}.":
-    "Der Aufruf wurde in {value0} gefunden.",
-  "The log could not be loaded.":
-    "Das Protokoll konnte nicht geladen werden.",
+  "The call was found in {value0}.": "Der Aufruf wurde in {value0} gefunden.",
+  "The log could not be loaded.": "Das Protokoll konnte nicht geladen werden.",
   "The plan changed: capture now starts at {value0}":
     "Der Ablauf hat sich geändert: Aufnahme startet jetzt um {value0}",
-  "Transcription created":
-    "Transkription angelegt",
-  "Waiting for the broadcast to begin":
-    "Warte auf den Beginn der Übertragung",
+  "Transcription created": "Transkription angelegt",
+  "Waiting for the broadcast to begin": "Warte auf den Beginn der Übertragung",
   "What happened in this transcription: when it was set up and started, which topics were recognised, and what changed.":
     "Was in dieser Transkription passiert ist: wann sie angelegt und gestartet wurde, welche Themen erkannt wurden und was sich geändert hat.",
   "all selected topics are finished":
     "alle ausgewählten Themen sind abgeschlossen",
-  "at {value0} in the transcript":
-    "bei {value0} im Transkript",
-  "by {value0}":
-    "von {value0}",
-  "ended by hand":
-    "manuell beendet",
-  "in the chat":
-    "im Chat",
-  "it was selected":
-    "es war ausgewählt",
-  "no more speech was heard":
-    "keine Sprache mehr zu hören war",
-  "recognised by the AI":
-    "von der KI erkannt",
+  "at {value0} in the transcript": "bei {value0} im Transkript",
+  "by {value0}": "von {value0}",
+  "ended by hand": "manuell beendet",
+  "in the chat": "im Chat",
+  "it was selected": "es war ausgewählt",
+  "no more speech was heard": "keine Sprache mehr zu hören war",
+  "recognised by the AI": "von der KI erkannt",
   "recognised from the chair's announcement":
     "aus der Ansage des Präsidiums erkannt",
-  "started by hand":
-    "manuell gestartet",
-  "taken over from the renumbered item":
-    "vom umnummerierten Punkt übernommen",
-  "the capture ended":
-    "die Aufnahme endete",
-  "the next item was called up":
-    "der nächste Punkt wurde aufgerufen",
-  "the planned end was reached":
-    "das geplante Ende erreicht wurde",
-  "the sitting was closed":
-    "die Sitzung geschlossen wurde",
-  "the stream did not come back":
-    "der Stream nicht zurückkam",
-  "the stream ended":
-    "der Stream endete",
-  "{value0} called up":
-    "{value0} aufgerufen",
-  "{value0} finished":
-    "{value0} abgeschlossen",
-  "{value0} is no longer on the plan":
-    "{value0} steht nicht mehr im Ablauf",
-  "{value0} missed":
-    "{value0} verpasst",
-  "{value0} moved in the plan":
-    "{value0} im Ablauf verschoben",
-  "{value0} no longer selected":
-    "{value0} nicht mehr ausgewählt",
-  "{value0} selected for recording":
-    "{value0} zur Aufnahme ausgewählt",
+  "started by hand": "manuell gestartet",
+  "taken over from the renumbered item": "vom umnummerierten Punkt übernommen",
+  "the capture ended": "die Aufnahme endete",
+  "the next item was called up": "der nächste Punkt wurde aufgerufen",
+  "the planned end was reached": "das geplante Ende erreicht wurde",
+  "the sitting was closed": "die Sitzung geschlossen wurde",
+  "the stream did not come back": "der Stream nicht zurückkam",
+  "the stream ended": "der Stream endete",
+  "{value0} called up": "{value0} aufgerufen",
+  "{value0} finished": "{value0} abgeschlossen",
+  "{value0} is no longer on the plan": "{value0} steht nicht mehr im Ablauf",
+  "{value0} missed": "{value0} verpasst",
+  "{value0} moved in the plan": "{value0} im Ablauf verschoben",
+  "{value0} no longer selected": "{value0} nicht mehr ausgewählt",
+  "{value0} selected for recording": "{value0} zur Aufnahme ausgewählt",
   "{value0} speakers named from the protocol":
     "{value0} Redner aus dem Protokoll benannt",
   "It was called up while the capture was running, but the call was not recognised.":
@@ -6683,8 +6627,7 @@ export const de = {
     "Ein ausgewähltes Thema wurde während der Aufnahme aufgerufen, aber der Aufruf wurde nicht erkannt. Es wurde deshalb nicht aufgenommen. Die Aufnahme läuft mit den übrigen Themen weiter.",
   "recognised from the chair's announcement over several lines":
     "aus der Ansage des Präsidiums über mehrere Zeilen erkannt",
-  "{value0} recovered afterwards":
-    "{value0} nachträglich gerettet",
+  "{value0} recovered afterwards": "{value0} nachträglich gerettet",
   "Its call was found later in the speech heard outside the selected topics; {value0} lines were added to the transcript.":
     "Der Aufruf wurde später im Text außerhalb der ausgewählten Themen gefunden; {value0} Zeilen wurden ins Transkript übernommen.",
   "Call heard, but the number is not an open item of the plan":
@@ -6696,106 +6639,68 @@ export const de = {
     "Aufruf gehört, aber keinem Punkt zuzuordnen",
   "Capture resumed because a topic was started by hand":
     "Aufnahme fortgesetzt, weil ein Thema von Hand gestartet wurde",
-  "Plenary":
-    "Plenum",
-  "since {value0}":
-    "seit {value0}",
-  "In the plenary":
-    "Im Plenum",
-  "No call recognised yet":
-    "Noch kein Aufruf erkannt",
-  "On schedule":
-    "Im Zeitplan",
-  "{value0} min behind the plan":
-    "{value0} Min. hinter dem Plan",
-  "{value0} min ahead of the plan":
-    "{value0} Min. vor dem Plan",
-  "Next selected":
-    "Nächstes ausgewählt",
-  "expected around {value0}":
-    "voraussichtlich gegen {value0}",
-  "planned for {value0}":
-    "geplant für {value0}",
+  Plenary: "Plenum",
+  "since {value0}": "seit {value0}",
+  "In the plenary": "Im Plenum",
+  "No call recognised yet": "Noch kein Aufruf erkannt",
+  "On schedule": "Im Zeitplan",
+  "{value0} min behind the plan": "{value0} Min. hinter dem Plan",
+  "{value0} min ahead of the plan": "{value0} Min. vor dem Plan",
+  "Next selected": "Nächstes ausgewählt",
+  "expected around {value0}": "voraussichtlich gegen {value0}",
+  "planned for {value0}": "geplant für {value0}",
   "The sitting runs {value0} min late, so expected around {value1}":
     "Die Sitzung liegt {value0} Min. zurück, daher voraussichtlich gegen {value1}",
-  "Sitting schedule":
-    "Sitzungsverlauf",
+  "Sitting schedule": "Sitzungsverlauf",
   "Not known until an item is called":
     "Erst bekannt, wenn ein Punkt aufgerufen wird",
-  "Agenda":
-    "Tagesordnung",
-  "running now":
-    "läuft gerade",
-  "finished":
-    "abgeschlossen",
-  "passed":
-    "vorbei",
-  "Passed":
-    "Vorbei",
-  "Back to now":
-    "Zurück zur aktuellen Stelle",
+  Agenda: "Tagesordnung",
+  "running now": "läuft gerade",
+  finished: "abgeschlossen",
+  passed: "vorbei",
+  Passed: "Vorbei",
+  "Back to now": "Zurück zur aktuellen Stelle",
   "Click a topic for details and actions":
     "Thema anklicken für Details und Aktionen",
-  "Running since {value0}":
-    "Läuft seit {value0}",
-  "Finished · not recorded":
-    "Beendet · nicht aufgenommen",
-  "planned {value0}–{value1}":
-    "geplant {value0}–{value1}",
-  "Do not record":
-    "Nicht aufnehmen",
-  "Missed":
-    "Verpasst",
-  "Expected start":
-    "Voraussichtlicher Beginn",
-  "Transcript ready":
-    "Transkript bereit",
-  "Can edit":
-    "Kann bearbeiten",
+  "Running since {value0}": "Läuft seit {value0}",
+  "Finished · not recorded": "Beendet · nicht aufgenommen",
+  "planned {value0}–{value1}": "geplant {value0}–{value1}",
+  "Do not record": "Nicht aufnehmen",
+  Missed: "Verpasst",
+  "Expected start": "Voraussichtlicher Beginn",
+  "Transcript ready": "Transkript bereit",
+  "Can edit": "Kann bearbeiten",
   "Read everything, including topic transcripts":
     "Alles lesen, auch die Themen-Transkripte",
   "Also correct lines, speakers and agenda items":
     "Zusätzlich Zeilen, Sprecher und Tagesordnungspunkte korrigieren",
-  "Remove access":
-    "Zugriff entfernen",
+  "Remove access": "Zugriff entfernen",
   "Could not invite. Check the addresses.":
     "Einladen fehlgeschlagen. Bitte die Adressen prüfen.",
   "Email address, also outside the workspace":
     "E-Mail-Adresse, auch außerhalb des Workspaces",
-  "Everyone in {value0}":
-    "Alle in {value0}",
+  "Everyone in {value0}": "Alle in {value0}",
   "Only you and the people listed below":
     "Nur du und die unten aufgeführten Personen",
   "Every member can read and correct it":
     "Alle Mitglieder können es lesen und korrigieren",
-  "Every member can read everything":
-    "Alle Mitglieder können alles lesen",
-  "Invited, no account yet":
-    "Eingeladen, noch kein Konto",
-  "Outside the workspace":
-    "Außerhalb des Workspaces",
-  "Could not change the role.":
-    "Die Rolle konnte nicht geändert werden.",
+  "Every member can read everything": "Alle Mitglieder können alles lesen",
+  "Invited, no account yet": "Eingeladen, noch kein Konto",
+  "Outside the workspace": "Außerhalb des Workspaces",
+  "Could not change the role.": "Die Rolle konnte nicht geändert werden.",
   "Could not change the workspace access.":
     "Der Workspace-Zugriff konnte nicht geändert werden.",
-  "Inviting…":
-    "Wird eingeladen…",
-  "Invited":
-    "Eingeladen",
-  "Invite":
-    "Einladen",
-  "Shared by {value0} · can edit":
-    "Geteilt von {value0} · kann bearbeiten",
-  "Shared by {value0} · read only":
-    "Geteilt von {value0} · nur lesen",
-  "Share with the workspace":
-    "Mit dem Workspace teilen",
+  "Inviting…": "Wird eingeladen…",
+  Invited: "Eingeladen",
+  Invite: "Einladen",
+  "Shared by {value0} · can edit": "Geteilt von {value0} · kann bearbeiten",
+  "Shared by {value0} · read only": "Geteilt von {value0} · nur lesen",
+  "Share with the workspace": "Mit dem Workspace teilen",
   "Everyone in the workspace can read it. You can change this and invite others under Share.":
     "Alle im Workspace können es lesen. Unter „Teilen“ kannst du das ändern und weitere Personen einladen.",
   "Only you, and the people you invite under Share.":
     "Nur du und die Personen, die du unter „Teilen“ einlädst.",
-  "Shared by {value0}":
-    "Geteilt von {value0}",
+  "Shared by {value0}": "Geteilt von {value0}",
   "Before the recording started": "Vor Aufnahmebeginn",
   "After the recording ended": "Nach Aufnahmeende",
   "1 topic recorded": "1 Thema aufgezeichnet",
@@ -6803,4 +6708,76 @@ export const de = {
   "No agenda item was recognised in this transcript.":
     "In diesem Transkript wurde kein Tagesordnungspunkt erkannt.",
   "Other agenda items ({value0})": "Weitere Tagesordnungspunkte ({value0})",
+  // Prompt library
+  "1 blank is still open. Send again to send the message as it is.":
+    "1 Lücke ist noch offen. Sende erneut, um die Nachricht so zu senden.",
+  "{value0} blanks are still open. Send again to send the message as it is.":
+    "{value0} Lücken sind noch offen. Sende erneut, um die Nachricht so zu senden.",
+  "1 blank to fill in · Tab selects it":
+    "1 Lücke auszufüllen · Tab wählt sie aus",
+  "{value0} blanks to fill in · Tab jumps to the next one":
+    "{value0} Lücken auszufüllen · Tab springt zur nächsten",
+  "Prompt library": "Prompt-Bibliothek",
+  "Save prompts, fill in blanks and share them with your workspace.":
+    "Prompts speichern, Lücken ausfüllen und mit dem Workspace teilen.",
+  "Save prompts you use often and type / in any chat to insert one. Add blanks like {{language}} to fill in each time, and share good prompts with your workspace.":
+    "Speichere Prompts, die du oft verwendest, und tippe in einem Chat /, um einen einzufügen. Füge Lücken wie {{language}} hinzu, die du jedes Mal ausfüllst, und teile gute Prompts mit deinem Workspace.",
+  "Open prompts": "Prompts öffnen",
+  "Could not save prompt": "Der Prompt konnte nicht gespeichert werden",
+  "Edit prompt": "Prompt bearbeiten",
+  "New prompt": "Neuer Prompt",
+  "Type / in any chat to use it. Write {value0} where something changes each time; you fill it in when you use the prompt.":
+    "Tippe in einem Chat / ein, um ihn zu verwenden. Schreibe {value0} an die Stellen, die sich jedes Mal ändern; du füllst sie beim Verwenden aus.",
+  blank: "Lücke",
+  "Summarize as action items": "Als Aufgabenliste zusammenfassen",
+  "Summarize the following text as a list of action items with owners and due dates. Write in {value0}.":
+    "Fasse den folgenden Text als Liste von Aufgaben mit Verantwortlichen und Fristen zusammen. Schreibe auf {value0}.",
+  language: "Sprache",
+  "Blanks to fill in: {value0}": "Auszufüllende Lücken: {value0}",
+  "No blanks. The prompt is inserted as it is.":
+    "Keine Lücken. Der Prompt wird unverändert eingefügt.",
+  "Description (optional)": "Beschreibung (optional)",
+  "When to use it, shown in the list":
+    "Wofür er gedacht ist, wird in der Liste angezeigt",
+  "Everyone in this workspace can use it. Workspace admins can also edit or remove it.":
+    "Alle in diesem Workspace können ihn verwenden. Workspace-Admins können ihn auch bearbeiten oder entfernen.",
+  "Only the owner can change who sees this prompt.":
+    "Nur der Eigentümer kann ändern, wer diesen Prompt sieht.",
+  "Save prompt": "Prompt speichern",
+  "Could not copy to the clipboard":
+    "Konnte nicht in die Zwischenablage kopiert werden",
+  "Could not delete prompt": "Der Prompt konnte nicht gelöscht werden",
+  Prompts: "Prompts",
+  "Saved prompts for any chat": "Gespeicherte Prompts für jeden Chat",
+  "Save prompts you use often and insert them in any chat by typing /. Share the good ones with your workspace.":
+    "Speichere Prompts, die du oft verwendest, und füge sie in jedem Chat mit / ein. Teile die guten mit deinem Workspace.",
+  Mine: "Meine",
+  Shared: "Geteilt",
+  "Search prompts": "Prompts durchsuchen",
+  "Search prompts…": "Prompts durchsuchen…",
+  "No matching prompts": "Keine passenden Prompts",
+  "Your prompt library": "Deine Prompt-Bibliothek",
+  "Try a different word or clear the search.":
+    "Versuche ein anderes Wort oder leere die Suche.",
+  "Save a prompt once instead of copying it from your notes every time. In a chat, type / and pick it from the list.":
+    "Speichere einen Prompt einmal, statt ihn jedes Mal aus deinen Notizen zu kopieren. Tippe im Chat / ein und wähle ihn aus der Liste.",
+  "Copy text": "Text kopieren",
+  copy: "Kopie",
+  Duplicate: "Duplizieren",
+  "1 blank": "1 Lücke",
+  "{value0} blanks": "{value0} Lücken",
+  "Use in new chat": "In neuem Chat verwenden",
+  "Delete prompt": "Prompt löschen",
+  "The prompt will be removed for everyone in this workspace. Chats that used it are not changed.":
+    "Der Prompt wird für alle in diesem Workspace entfernt. Chats, in denen er verwendet wurde, bleiben unverändert.",
+  "The prompt will be removed. Chats that used it are not changed.":
+    "Der Prompt wird entfernt. Chats, in denen er verwendet wurde, bleiben unverändert.",
+  "Shared prompt": "Geteilter Prompt",
+  "Saved prompt": "Gespeicherter Prompt",
+  "No matching prompts or Storage files.":
+    "Keine passenden Prompts oder gespeicherten Dateien.",
+  "Prompts and Storage files": "Prompts und gespeicherte Dateien",
+  "Save message as prompt": "Nachricht als Prompt speichern",
+  "Manage prompts": "Prompts verwalten",
+  "for prompts, Storage and context.": "für Prompts, Speicher und Kontext.",
 } as const

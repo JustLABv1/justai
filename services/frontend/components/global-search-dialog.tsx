@@ -6,6 +6,7 @@ import {
 } from "@/components/locale-provider"
 import { useCallback, useEffect, useMemo, useState } from "react"
 import {
+  BookMarked,
   BookOpenText,
   Bot,
   Cpu,
@@ -149,6 +150,14 @@ const navigationItemsMessages: NavigationItem[] = [
     icon: Cpu,
     view: "settings",
     settingsTab: "endpoints",
+  },
+  {
+    id: "prompts",
+    label: "Prompts",
+    hint: "Saved prompts for any chat",
+    keywords: ["prompts", "prompt library", "snippets", "slash", "vorlagen"],
+    icon: BookMarked,
+    view: "prompts",
   },
   {
     id: "templates",

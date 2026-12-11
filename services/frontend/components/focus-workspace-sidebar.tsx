@@ -19,6 +19,7 @@ import { HugeiconsIcon } from "@hugeicons/react"
 import {
   Robot01Icon,
   BankIcon,
+  BookBookmark02Icon,
   FileVideoIcon,
   Folder01Icon,
   File01Icon,
@@ -47,6 +48,7 @@ function sidebarIcon(
 }
 
 const Bot = sidebarIcon(Robot01Icon)
+const BookMarked = sidebarIcon(BookBookmark02Icon)
 const Landmark = sidebarIcon(BankIcon)
 const FileVideo = sidebarIcon(FileVideoIcon)
 const FolderKanban = sidebarIcon(Folder01Icon)
@@ -134,6 +136,13 @@ export const railNavigation: Array<{
     label: "Agents",
     hint: "Native and connected agents",
     icon: Bot,
+    group: "Create",
+  },
+  {
+    id: "prompts",
+    label: "Prompts",
+    hint: "Saved prompts for any chat",
+    icon: BookMarked,
     group: "Create",
   },
   {

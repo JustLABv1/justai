@@ -28,6 +28,16 @@ export type WhatsNewEntry = {
 
 export const whatsNewEntries: WhatsNewEntry[] = [
   {
+    id: "2026-12-prompt-library",
+    publishedAt: "2026-12-11",
+    title: "Your prompt library",
+    summary:
+      "Save prompts you use often and type / in any chat to insert one. Add blanks like {{language}} to fill in each time, and share good prompts with your workspace.",
+    audience: "everyone",
+    action: { label: "Open prompts", href: "/prompts" },
+    helpArticle: "user/prompts",
+  },
+  {
     id: "2026-12-mattermost-messages",
     publishedAt: "2026-12-10",
     title: "Send Mattermost messages from the chat",

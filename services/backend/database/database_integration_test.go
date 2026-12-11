@@ -77,6 +77,7 @@ func TestRunMigrationsIntegration(t *testing.T) {
 		"pyannote endpoint provider":           `SELECT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'public.endpoint_settings'::regclass AND conname = 'endpoint_settings_provider_type_check' AND pg_get_constraintdef(oid) LIKE '%pyannote%')`,
 		"endpoint kind":                        `SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'endpoint_settings' AND column_name = 'endpoint_kind')`,
 		"video pipeline steps":                 `SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'transcription_video_uploads' AND column_name = 'pipeline_steps')`,
+		"prompt library":                       `SELECT EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'prompts')`,
 		"repository contexts":                  `SELECT EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'repository_contexts')`,
 		"repository context files":             `SELECT EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'repository_context_files')`,
 		"conversation repository context":      `SELECT EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'conversation_repository_contexts')`,

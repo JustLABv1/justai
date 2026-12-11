@@ -98,6 +98,12 @@ export const helpArticles: HelpArticle[] = [
       "Connect Mattermost and let the chat post to channels, direct messages and threads after your approval.",
   },
   {
+    id: "user/prompts",
+    section: "user",
+    title: "Prompt library",
+    summary: "Save prompts, fill in blanks and share them with your workspace.",
+  },
+  {
     id: "user/storage-and-templates",
     section: "user",
     title: "Storage, knowledge and templates",

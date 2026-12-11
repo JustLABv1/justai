@@ -20,6 +20,7 @@ import {
 import { WorkspaceMaintenanceScreen } from "@/components/maintenance-gate"
 import { TranscriptChatDock } from "@/components/transcript-chat-dock"
 import { TemplatesView } from "@/components/templates-view"
+import { PromptsView } from "@/components/prompts-view"
 import { KnowledgeWorkspace } from "@/components/knowledge-workspace"
 import { useFolderTrail } from "@/lib/knowledge-folder-trail"
 import { ProfileView } from "@/components/profile-view"
@@ -1518,6 +1519,9 @@ export function Workspace({
               ))}
             {activeView === "templates" && (
               <TemplatesView key={activeOrganization?.id} />
+            )}
+            {activeView === "prompts" && (
+              <PromptsView key={activeOrganization?.id} />
             )}
             {activeView === "help" && (
               <HelpView

@@ -22,6 +22,7 @@ import { createPortal } from "react-dom"
 import { useRouter } from "next/navigation"
 import {
   ArrowUp,
+  BookMarked,
   Bot,
   BrainCircuit,
   Database,
@@ -141,6 +142,22 @@ import { ComposerWeather } from "@/components/composer-weather"
 import { cn } from "@/lib/utils"
 import { chatContextLabel } from "@/lib/chat-context"
 import { workspacePath } from "@/lib/workspace-routes"
+import {
+  adjacentBlank,
+  blankAt,
+  blankRanges,
+  insertPromptText,
+  promptVariables,
+  type BlankRange,
+  takeHandedOffPrompt,
+  type SavedPrompt,
+  type SavedPromptInput,
+} from "@/lib/prompt-library"
+import {
+  PromptEditorDialog,
+  loadPrompts,
+} from "@/components/prompt-library-dialogs"
+import { ComposerBlankHighlights } from "@/components/composer-blanks"
 
 type GitMentionRepository = {
   name: string
@@ -2649,6 +2666,104 @@ function Composer({
     }))
   }, [gitRepositories, t])
 
+  // Saved prompts lead the "/" list. They are loaded with the composer and
+  // again each time "/" is typed, so prompts saved elsewhere show up.
+  const [savedPrompts, setSavedPrompts] = useState<SavedPrompt[]>([])
+  const slashOpen = composerText.startsWith("/")
+  const promptsLoaded = useRef(false)
+  useEffect(() => {
+    if (embedded || (promptsLoaded.current && !slashOpen)) return
+    promptsLoaded.current = true
+    let active = true
+    loadPrompts()
+      .then((items) => {
+        if (active) setSavedPrompts(items)
+      })
+      .catch(() => {
+        // Without the library the "/" list keeps its Storage references.
+      })
+    return () => {
+      active = false
+    }
+  }, [embedded, slashOpen])
+  const promptItems = useMemo<Unstable_TriggerItem[]>(
+    () =>
+      savedPrompts.map((prompt) => ({
+        id: `prompt:${prompt.id}`,
+        type: "prompt",
+        label: prompt.title,
+        description:
+          prompt.description ||
+          (prompt.visibility === "workspace"
+            ? t("Shared prompt")
+            : t("Saved prompt")),
+        metadata: { resourceId: prompt.id },
+      })),
+    [savedPrompts, t]
+  )
+  const [promptDraft, setPromptDraft] =
+    useState<Partial<SavedPromptInput> | null>(null)
+  // The blanks of prompts inserted into this message. They show as chips in
+  // the field, and Tab moves between them until they are filled in.
+  const messageField = useRef<HTMLTextAreaElement | null>(null)
+  const [blankNames, setBlankNames] = useState<ReadonlySet<string>>(
+    () => new Set()
+  )
+  const openBlanks = useMemo(
+    () => blankRanges(composerText, blankNames),
+    [composerText, blankNames]
+  )
+  // Sending with open blanks asks once; the warning holds while their number
+  // stays the same.
+  const [blankWarningAt, setBlankWarningAt] = useState<number | null>(null)
+  const blankWarning =
+    openBlanks.length > 0 && blankWarningAt === openBlanks.length
+  const selectBlank = useCallback((range: BlankRange) => {
+    const field = messageField.current
+    if (!field) return
+    field.focus()
+    field.setSelectionRange(range.start, range.end)
+  }, [])
+  const insertPrompt = useCallback(
+    (prompt: string, current: string) => {
+      const text = insertPromptText(current, prompt)
+      composerAui.composer().setText(text)
+      const names = promptVariables(prompt)
+      if (!names.length) return
+      const merged = new Set([...blankNames, ...names])
+      setBlankNames(merged)
+      // The first blank of the new prompt is selected, ready to type over,
+      // once the field shows the new text.
+      const first = blankRanges(text, merged).find(
+        (range) => range.start >= text.length - prompt.length
+      )
+      let attempts = 0
+      const select = () => {
+        if (!first) return
+        if (messageField.current?.value === text) selectBlank(first)
+        else if (attempts++ < 10) window.requestAnimationFrame(select)
+      }
+      window.requestAnimationFrame(select)
+    },
+    [blankNames, composerAui, selectBlank]
+  )
+  // A prompt picked from "/" replaces the command; one picked from the menu
+  // goes after what is already written.
+  const applyPrompt = (prompt: SavedPrompt, fromCommand: boolean) => {
+    // The command list clears the field after choosing, so write afterwards.
+    if (fromCommand)
+      window.setTimeout(() => insertPrompt(prompt.content, ""), 0)
+    else insertPrompt(prompt.content, composerText)
+  }
+  // A prompt chosen on the Prompts page arrives with the new chat.
+  const handOff = useRef(insertPrompt)
+  useEffect(() => {
+    const text = takeHandedOffPrompt()
+    if (!text) return
+    const timer = window.setTimeout(() => handOff.current(text, ""), 0)
+    return () => window.clearTimeout(timer)
+  }, [])
+
   const mcpItems = useMemo<Unstable_TriggerItem[]>(() => {
     const attachedServerIds = new Set(
       conversationContext.mcpServers.map((server) => server.id)
@@ -2784,6 +2899,8 @@ function Composer({
     [onAttachMCP]
   )
   useAuiEvent("composer.send", () => {
+    setBlankNames(new Set())
+    setBlankWarningAt(null)
     draftMcpIds.current.clear()
     mentionedDraftMcpIds.current.clear()
   })
@@ -2868,28 +2985,31 @@ function Composer({
   const commandTrigger = composerText.startsWith("@") ? "@" : "/"
   const commandEntries = useMemo(
     () =>
-      (commandTrigger === "@" ? [...mcpItems, ...gitItems] : contextItems).map(
-        (item, index) => ({
-          item,
-          command: {
-            // Unique even when two titles match; only the label is searched.
-            value: `${item.label}\u200b${index}`,
-            label: item.label,
-            description: item.description,
-            icon:
-              item.type === "mcp" ? (
-                <Plug aria-hidden="true" />
-              ) : item.type === "git" || item.type === "git-connect" ? (
-                <GitBranch aria-hidden="true" />
-              ) : item.type === "transcription" ? (
-                <Mic aria-hidden="true" />
-              ) : (
-                <FileText aria-hidden="true" />
-              ),
-          } satisfies PromptCommandItem,
-        })
-      ),
-    [commandTrigger, mcpItems, gitItems, contextItems]
+      (commandTrigger === "@"
+        ? [...mcpItems, ...gitItems]
+        : [...promptItems, ...contextItems]
+      ).map((item, index) => ({
+        item,
+        command: {
+          // Unique even when two titles match; only the label is searched.
+          value: `${item.label}\u200b${index}`,
+          label: item.label,
+          description: item.description,
+          icon:
+            item.type === "prompt" ? (
+              <BookMarked aria-hidden="true" />
+            ) : item.type === "mcp" ? (
+              <Plug aria-hidden="true" />
+            ) : item.type === "git" || item.type === "git-connect" ? (
+              <GitBranch aria-hidden="true" />
+            ) : item.type === "transcription" ? (
+              <Mic aria-hidden="true" />
+            ) : (
+              <FileText aria-hidden="true" />
+            ),
+        } satisfies PromptCommandItem,
+      })),
+    [commandTrigger, mcpItems, gitItems, promptItems, contextItems]
   )
   const assistantLabel =
     assistants.find((assistant) => assistant.id === assistantId)?.name ??
@@ -2940,6 +3060,12 @@ function Composer({
       blockedSubmit.current = true
       return
     }
+    if (openBlanks.length && !blankWarning) {
+      blockedSubmit.current = true
+      setBlankWarningAt(openBlanks.length)
+      selectBlank(openBlanks[0]!)
+      return
+    }
     stopDictation()
     const composer = composerAui.composer()
     const directives = pendingRefs
@@ -2968,7 +3094,9 @@ function Composer({
         ? t("No MCP server or repository matches your search.")
         : t("No enabled MCP servers. Configure one to mention it here.")
       : commandEntries.length
-        ? t("No matching Storage files.")
+        ? promptItems.length
+          ? t("No matching prompts or Storage files.")
+          : t("No matching Storage files.")
         : t("No Storage files, notes or transcriptions to reference yet.")
     : null
   const composerBanner: {
@@ -3005,23 +3133,41 @@ function Composer({
               }
             : storageQuery !== null && storageError
               ? { text: t(storageError), error: true }
-              : emptyCommandsText
-                ? { text: emptyCommandsText }
-                : usageLimitReached(usage)
-                  ? {
-                      text: t(
-                        "Monthly usage limit reached. Answers resume on {value0}.",
-                        {
-                          value0: new Intl.DateTimeFormat(locale, {
-                            day: "numeric",
-                            month: "long",
-                            timeZone: "UTC",
-                          }).format(new Date(usage!.periodEnd)),
-                        }
-                      ),
-                      error: true,
-                    }
-                  : null
+              : openBlanks.length
+                ? {
+                    text: blankWarning
+                      ? openBlanks.length === 1
+                        ? t(
+                            "1 blank is still open. Send again to send the message as it is."
+                          )
+                        : t(
+                            "{value0} blanks are still open. Send again to send the message as it is.",
+                            { value0: openBlanks.length }
+                          )
+                      : openBlanks.length === 1
+                        ? t("1 blank to fill in · Tab selects it")
+                        : t(
+                            "{value0} blanks to fill in · Tab jumps to the next one",
+                            { value0: openBlanks.length }
+                          ),
+                  }
+                : emptyCommandsText
+                  ? { text: emptyCommandsText }
+                  : usageLimitReached(usage)
+                    ? {
+                        text: t(
+                          "Monthly usage limit reached. Answers resume on {value0}.",
+                          {
+                            value0: new Intl.DateTimeFormat(locale, {
+                              day: "numeric",
+                              month: "long",
+                              timeZone: "UTC",
+                            }).format(new Date(usage!.periodEnd)),
+                          }
+                        ),
+                        error: true,
+                      }
+                    : null
 
   return (
     <div
@@ -3061,7 +3207,9 @@ function Composer({
                 <span className="inline-flex items-center gap-2">
                   {commandTrigger === "@"
                     ? t("Tools and repositories")
-                    : t("Storage files")}
+                    : promptItems.length
+                      ? t("Prompts and Storage files")
+                      : t("Storage files")}
                   {commandTrigger === "/" && storageLoading && (
                     <Spinner size="sm" label={t("Loading")} />
                   )}
@@ -3077,6 +3225,14 @@ function Composer({
                   (candidate) => candidate.command.value === command.value
                 )
                 if (!entry) return
+                if (entry.item.type === "prompt") {
+                  const prompt = savedPrompts.find(
+                    (candidate) =>
+                      candidate.id === entry.item.metadata?.resourceId
+                  )
+                  if (prompt) applyPrompt(prompt, true)
+                  return
+                }
                 if (entry.item.type === "git-connect") {
                   composerAui.composer().setText("")
                   router.push(workspacePath("settings", null, null, "git"))
@@ -3237,7 +3393,39 @@ function Composer({
                       )}
                       minRows={1}
                       maxRows={6}
+                      ref={messageField}
+                      // A click into a chip selects the whole blank, so what
+                      // is typed replaces it.
+                      onClick={(event) => {
+                        const field = event.currentTarget
+                        const blank = blankAt(
+                          openBlanks,
+                          field.selectionStart,
+                          field.selectionEnd
+                        )
+                        if (blank) selectBlank(blank)
+                      }}
                       onKeyDown={(event) => {
+                        // Tab moves between the blanks of an inserted prompt.
+                        if (
+                          event.key === "Tab" &&
+                          !event.altKey &&
+                          !event.ctrlKey &&
+                          !event.metaKey &&
+                          openBlanks.length
+                        ) {
+                          const target = adjacentBlank(
+                            openBlanks,
+                            event.currentTarget.selectionStart,
+                            event.currentTarget.selectionEnd,
+                            event.shiftKey
+                          )
+                          if (target) {
+                            event.preventDefault()
+                            selectBlank(target)
+                          }
+                          return
+                        }
                         // Enter sends a message that has files or mentions
                         // but no text, which Prompt itself would not.
                         if (
@@ -3253,6 +3441,11 @@ function Composer({
                         }
                       }}
                       placeholder={t("Let's turn your ideas into a plan.")}
+                    />
+                    <ComposerBlankHighlights
+                      field={messageField}
+                      ranges={openBlanks}
+                      text={composerText}
                     />
                     <Prompt.Footer
                       className={cn(
@@ -3270,6 +3463,44 @@ function Composer({
                           <Prompt.AttachItem shortcut={null}>
                             {t("Add files")}
                           </Prompt.AttachItem>
+                          {!embedded && (
+                            <Menu.Sub>
+                              <Menu.SubTrigger>
+                                <BookMarked aria-hidden="true" />
+                                {t("Prompts")}
+                              </Menu.SubTrigger>
+                              <Menu.SubContent className="max-h-96 max-w-80 overflow-y-auto">
+                                {savedPrompts.map((prompt) => (
+                                  <Menu.Item
+                                    key={prompt.id}
+                                    onClick={() => applyPrompt(prompt, false)}
+                                  >
+                                    <span className="truncate">
+                                      {prompt.title}
+                                    </span>
+                                  </Menu.Item>
+                                ))}
+                                {savedPrompts.length > 0 && <Menu.Separator />}
+                                <Menu.Item
+                                  disabled={!composerText.trim()}
+                                  onClick={() =>
+                                    setPromptDraft({
+                                      content: composerText.trim(),
+                                    })
+                                  }
+                                >
+                                  {t("Save message as prompt")}
+                                </Menu.Item>
+                                <Menu.Item
+                                  onClick={() =>
+                                    router.push(workspacePath("prompts"))
+                                  }
+                                >
+                                  {t("Manage prompts")}
+                                </Menu.Item>
+                              </Menu.SubContent>
+                            </Menu.Sub>
+                          )}
                           <Menu.Separator />
                           <Menu.Sub>
                             <Menu.SubTrigger
@@ -3439,9 +3670,35 @@ function Composer({
               )}
             >
               {t("Start with")} <kbd>@</kbd> {t("to mention MCPs, or")}{" "}
-              <kbd>/</kbd> {t("for Storage and context.")}
+              <kbd>/</kbd>{" "}
+              {embedded
+                ? t("for Storage and context.")
+                : t("for prompts, Storage and context.")}
             </Prompt.Hint>
           </Prompt>
+          {!embedded && (
+            <>
+              <PromptEditorDialog
+                initial={promptDraft}
+                onOpenChange={(open) => {
+                  if (!open) setPromptDraft(null)
+                }}
+                onSaved={(prompt) =>
+                  setSavedPrompts((current) =>
+                    [
+                      ...current.filter((item) => item.id !== prompt.id),
+                      prompt,
+                    ].sort((left, right) =>
+                      left.title.localeCompare(right.title, undefined, {
+                        sensitivity: "base",
+                      })
+                    )
+                  )
+                }
+                open={promptDraft !== null}
+              />
+            </>
+          )}
         </div>
       </div>
     </div>

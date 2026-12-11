@@ -46,6 +46,7 @@ const pages: Record<ViewId, { label: string; href: string; group?: string }> = {
     group: "Capture",
   },
   bundestag: { label: "Bundestag", href: "/bundestag", group: "Capture" },
+  prompts: { label: "Prompts", href: "/prompts", group: "Create" },
   templates: { label: "Templates", href: "/templates", group: "Storage" },
   knowledge: { label: "Storage", href: "/knowledge" },
   notes: { label: "Notes", href: "/knowledge?type=note", group: "Storage" },
