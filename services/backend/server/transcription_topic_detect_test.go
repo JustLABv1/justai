@@ -331,3 +331,18 @@ func TestDueTopics(t *testing.T) {
 		t.Fatalf("early due items = %+v", due)
 	}
 }
+
+// Sitting 116: "Jetzt rufe ich auf die Zusatzpunkte 3 und 3." was the call of ZP 33 - ZP 37.
+func TestRepeatedClippedNumber(t *testing.T) {
+	topics := []topicRef{
+		{Kind: "TOP", Numbers: []int{23}, Title: "Klimapolitik", Status: "active"},
+		{Kind: "ZP", Numbers: []int{33, 34, 35, 36, 37}, Title: "Bekämpfung der Steuerhinterziehung", Status: "planned"},
+		{Kind: "ZP", Numbers: []int{40, 41, 42}, Title: "Einspruch gegen Ordnungsmaßnahmen", Status: "planned"},
+	}
+	if got := detectTopicAnnouncement("Jetzt rufe ich auf die Zusatzpunkte 3 und 3.", topics); got != 1 {
+		t.Fatalf("got %d, want 1", got)
+	}
+	if got := detectTopicAnnouncement("Jetzt rufe ich auf die Zusatzpunkte 3 und 4.", topics); got != -1 {
+		t.Fatalf("two different clipped numbers: got %d, want -1", got)
+	}
+}

@@ -275,6 +275,7 @@ func (a *App) stopTranscriptionStreamSource(c *gin.Context) {
 	a.Live.closeSource(sessionID, sourceID)
 	_, _ = a.DB.ExecContext(c, `UPDATE transcription_stream_sources SET status = 'stopped', last_error = '', updated_at = now() WHERE source_id = $1`, sourceID)
 	a.Live.markSource(sessionID, sourceID, "stopped")
+	a.Live.finishTopicsAtStreamEnd(sessionID, sourceID)
 	a.Live.broadcast(sessionID, "transcription.stream", ginData{"sourceId": sourceID, "status": "stopped"})
 	c.Status(http.StatusNoContent)
 }
