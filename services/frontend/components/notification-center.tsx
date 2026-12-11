@@ -240,6 +240,7 @@ const problemKinds = new Set([
   "watch_missed",
   "topic_missed",
   "topic_unrecognised",
+  "topic_uncalled",
   "plan_missing",
   "stream_outage",
   "transcription_failed",

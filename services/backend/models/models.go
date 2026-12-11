@@ -911,11 +911,11 @@ type TranscriptionTopic struct {
 }
 
 // TopicBoundaryProposal: TopicID began at OffsetMs. Applied at Deadline unless the user
-// decides first.
+// decides first; without a deadline (the sitting asks for confirmation) it waits.
 type TopicBoundaryProposal struct {
-	TopicID  uuid.UUID `json:"topicId"`
-	OffsetMs int64     `json:"offsetMs"`
-	Quote    string    `json:"quote"`
-	Reason   string    `json:"reason"`
-	Deadline time.Time `json:"deadline"`
+	TopicID  uuid.UUID  `json:"topicId"`
+	OffsetMs int64      `json:"offsetMs"`
+	Quote    string     `json:"quote"`
+	Reason   string     `json:"reason"`
+	Deadline *time.Time `json:"deadline,omitempty"`
 }

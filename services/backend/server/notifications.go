@@ -89,7 +89,7 @@ func notificationTexts(locale string, event notificationEvent) (title, body, lin
 		return "Reminder", event.Message, "Open chat"
 	case "agent_message", "agent_approval", "agent_failed", "agent_completed":
 		return agentTexts(german, event)
-	case "capture_aborted", "stream_unreachable", "watch_missed", "topic_missed", "topic_unrecognised", "plan_missing", "stream_outage", "stream_recovered", "transcription_failed", "processing_failed":
+	case "capture_aborted", "stream_unreachable", "watch_missed", "topic_missed", "topic_unrecognised", "topic_uncalled", "plan_missing", "stream_outage", "stream_recovered", "transcription_failed", "processing_failed":
 		return problemTexts(german, event)
 	default:
 		if german {
@@ -134,6 +134,9 @@ func problemTexts(german bool, event notificationEvent) (title, body, linkLabel 
 	case "topic_unrecognised":
 		de = text{"„" + name + "“: Aufruf eines Themas nicht erkannt", "Ein ausgewähltes Thema wurde während der Aufnahme aufgerufen, aber der Aufruf wurde nicht erkannt. Es wurde nicht aufgenommen; die übrigen Themen werden weiter aufgenommen."}
 		en = text{"“" + name + "”: topic call not recognised", "A selected topic was called up while the capture was running, but the call was not recognised, so it was not recorded. The remaining topics are still recorded."}
+	case "topic_uncalled":
+		de = text{"„" + name + "“: ausgewähltes Thema nicht aufgerufen", "Die Aufnahme endete, bevor ein ausgewähltes Thema aufgerufen wurde. Es wurde nicht aufgenommen; vielleicht wurde es vertagt oder abgesetzt."}
+		en = text{"“" + name + "”: selected topic not called up", "The capture ended before a selected topic was called up, so it was not recorded. It may have been postponed or dropped."}
 	case "plan_missing":
 		de = text{"„" + name + "“ steht nicht mehr im Plan", "Die Sitzung ist nicht mehr im Bundestagsplan. Sie wurde vielleicht abgesagt oder umbenannt; prüfe den Zeitplan."}
 		en = text{"“" + name + "” is no longer in the plan", "The sitting is no longer in the Bundestag plan. It may have been cancelled or renamed; check the schedule."}

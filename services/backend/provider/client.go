@@ -30,11 +30,15 @@ type Endpoint struct {
 	EmbeddingModel     string
 	TranscriptionModel string
 	DiarizationModel   string
-	SpeechModel        string
-	Capabilities       map[string]bool
-	TimeoutSeconds     int
-	MaxOutputTokens    int
-	Temperature        float64
+	// DiarizationMinSpeakers and DiarizationMaxSpeakers bound how many voices a
+	// whole-file diarization may find; 0 leaves it to the model.
+	DiarizationMinSpeakers int
+	DiarizationMaxSpeakers int
+	SpeechModel            string
+	Capabilities           map[string]bool
+	TimeoutSeconds         int
+	MaxOutputTokens        int
+	Temperature            float64
 	// AllowPrivate is populated only from the operator-controlled
 	// JUSTAI_ALLOW_PRIVATE_TARGETS configuration. It is intentionally not
 	// persisted with endpoint settings, so an endpoint administrator cannot use

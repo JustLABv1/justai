@@ -161,6 +161,24 @@ class PipelineTests(unittest.TestCase):
             self.assertEqual([(t.speaker, t.start, t.end) for t in turns], [("SPEAKER_02", 1.235, 2.346)])
             self.assertEqual(monitor.phase, "inference:embeddings")
 
+    def test_memory_is_released_after_every_job_even_a_failed_one(self):
+        annotation = types.SimpleNamespace(itertracks=lambda **kw: [])
+        request = app.DiarizeRequest(media_url="https://media.example.com/video")
+        for effect in [lambda audio, **kw: annotation, RuntimeError("inference failed")]:
+            with tempfile.TemporaryDirectory() as directory:
+                path = Path(directory) / "audio.wav"
+                write_wav(path, b"\0\0" * 16000)
+                trim = Mock()
+                with patch.object(app, "PIPELINE", Mock(side_effect=effect)), patch.object(app, "MALLOC_TRIM", trim):
+                    try:
+                        app.run_diarization(path, request)
+                    except RuntimeError:
+                        pass
+                trim.assert_called_once_with(0)
+        # Without glibc there is nothing to trim, but collecting must still work.
+        with patch.object(app, "MALLOC_TRIM", None):
+            app.release_memory()
+
     def test_monitor_stops_sampler_after_an_inference_failure(self):
         with patch.object(app, "MEMORY_LOG_INTERVAL_SECONDS", 0.01), patch.object(app.MemoryMonitor, "log") as log:
             monitor = app.MemoryMonitor()

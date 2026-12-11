@@ -436,6 +436,7 @@ func (a *App) stopTranscriptionSession(c *gin.Context) {
 	_, _ = a.DB.ExecContext(c, `UPDATE transcription_live_processing SET status='completed',stage='completed',diarization_status='skipped',polish_status='skipped',updated_at=now() WHERE session_id=$1 AND EXISTS (SELECT 1 FROM transcription_sessions WHERE id=$1 AND started_at IS NULL)`, id)
 	a.Live.broadcast(id, "transcription.session", ginData{"status": "completed", "endedAt": now})
 	a.Live.closeSession(id)
+	a.Live.finishTopicsOfStoppedSession(c, id)
 	c.JSON(http.StatusOK, gin.H{"session": mustTranscriptionSession(c, a, id)})
 }
 

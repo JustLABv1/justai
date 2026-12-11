@@ -2,6 +2,8 @@ package server
 
 import (
 	"context"
+	"database/sql"
+	"errors"
 	"log/slog"
 	"regexp"
 	"strings"
@@ -64,7 +66,7 @@ func findCalls(lines []offscopeLine, refs []topicRef) []callHit {
 // what follows the last call) sees the call of the line it starts at.
 func firstCall(text string) string {
 	lower := callText(text)
-	calls := topicTrigger.FindAllStringIndex(lower, -1)
+	calls := topicCallSpans(lower)
 	if len(calls) < 2 || len(lower) != len(text) {
 		return text
 	}
@@ -248,7 +250,7 @@ var chairCallTrigger = regexp.MustCompile(`(?i)\b((?:ich\s+)?rufe|rufen\s+wir|tr
 // logging: votes, an item already running, and speakers' "wir kommen zu ...".
 func unmatchedCall(text string, refs []topicRef) string {
 	lower := callText(text)
-	calls := topicTrigger.FindAllStringIndex(lower, -1)
+	calls := topicCallSpans(lower)
 	if len(calls) == 0 {
 		return ""
 	}
@@ -368,8 +370,16 @@ func (m *TranscriptionManager) checkAfterUnmatchedCall(sessionID uuid.UUID, call
 		err := m.DB.QueryRowContext(ctx, `SELECT id FROM transcription_topics
 			WHERE session_id = $1 AND status IN ('active', 'done') AND detected_by <> 'missed' AND started_offset_ms IS NOT NULL
 			ORDER BY started_offset_ms DESC LIMIT 1`, sessionID).Scan(&running)
+		if errors.Is(err, sql.ErrNoRows) {
+			// Nothing has run yet, for example when the capture began mid-sitting: the
+			// model looks for the call of the first item instead.
+			if err := m.proposeFirstTopic(ctx, sessionID, max(0, callAt-topicCallReach), true); err != nil {
+				slog.Warn("first topic check after an unmatched call failed", "sessionId", sessionID, "error", err)
+			}
+			return
+		}
 		if err != nil {
-			return // nothing has run yet: the plan's first item is the detector's to find
+			return
 		}
 		var startedAt int64
 		if m.DB.QueryRowContext(ctx, `SELECT started_offset_ms FROM transcription_topics WHERE id = $1`, running).Scan(&startedAt) != nil || startedAt >= callAt {

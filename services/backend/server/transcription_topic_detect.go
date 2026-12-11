@@ -71,7 +71,9 @@ var (
 	// The chair calls an item up with "Ich rufe ... auf" or "Wir kommen zu ...". Word
 	// boundaries keep "Zwischenrufe" and "rufen" from counting.
 	// "Wir kommen jetzt zum Einzelplan 17" and "Kommen wir damit zur ..." count too.
-	topicTrigger = regexp.MustCompile(`(?i)\b((?:ich\s+)?rufe|rufen\s+wir|(?:kommen\s+wir|wir\s+kommen|ich\s+komme)\s+` + topicCallFillers + `(?:zu|zum|zur)|treten\s+wir\s+ein)\b`)
+	// Go's \b knows only ASCII letters, so "zur" would end inside "zurück" ("Ich komme
+	// zurück auf ..." is no call); the end of "zu/zum/zur" is checked against all letters.
+	topicTrigger = regexp.MustCompile(`(?i)\b(?:((?:ich\s+)?rufe|rufen\s+wir|treten\s+wir\s+ein)\b|(?:kommen\s+wir|wir\s+kommen|ich\s+komme)\s+` + topicCallFillers + `(?:zu|zum|zur)(?:$|[^\p{L}\p{N}_]))`)
 	// A vote on an item ("Wir kommen zur Abstimmung über den Einzelplan 10") ends it.
 	topicVote = regexp.MustCompile(`^[[:punct:]\s]*abstimmung\b`)
 	topicEPL  = regexp.MustCompile(`\beinzelpl(?:an|ans|äne|änen)` + topicKeywordGap + `((?:\d{1,2}(?:\s*(?:,|und|bis)\s*)?)+)`)
@@ -86,7 +88,37 @@ var (
 	// "Tagesordnungspunkt" for "Tagesordnung" and "rufe" for "berufe".
 	topicClose = regexp.MustCompile(`\b(ich\s+schließe\s+die\s+sitzung|die\s+sitzung\s+ist\s+geschlossen|schließe\s+ich\s+die\s+sitzung|(?:wir\s+sind|sind\s+wir)\s+(?:(?:nun|jetzt|damit|somit)\s+)*am\s+(?:ende|schluss)\s+(?:unserer|der)\s+(?:heutigen\s+)?tagesordnung\w*|(?:die\s+)?tagesordnung\s+ist\s+(?:(?:damit|somit|nun)\s+)*(?:erschöpft|abgearbeitet|erledigt)|(?:be)?rufe\s+(?:ich\s+)?(?:die\s+)?nächste\s+sitzung|nächste\s+sitzung\s+(?:des\s+deutschen\s+bundestages\s+)?berufe\s+ich)`)
 	topicWords = regexp.MustCompile(`[a-zäöüß]{5,}`)
+	// The live recognizer finalizes about two seconds at a time and can drop the start
+	// of "Ich rufe auf den Tagesordnungspunkt 27a" (sitting 116: "es zu übermitteln. Auf
+	// den Tagesordnungspunkt 27a"). "Auf den" or "auf die" opening a sentence right before
+	// an item keyword is that call. The span is group 1, so the keyword stays after it.
+	orphanTopicCall = regexp.MustCompile(`(?i)(?:^|[.!?:;]\s*)(auf\s+(?:den|die)\s+)(?:zusatz(?:tagesordnungs)?punkt|tagesordnungspunkt|top\b|einzelpl)`)
 )
+
+// topicCallSpans returns where the chair calls an item up in text, in order: the
+// trigger phrases, and calls whose "Ich rufe" the recognizer dropped.
+func topicCallSpans(text string) [][]int {
+	spans := topicTrigger.FindAllStringIndex(text, -1)
+	orphans := orphanTopicCall.FindAllStringSubmatchIndex(text, -1)
+	if len(orphans) == 0 {
+		return spans
+	}
+	for _, m := range orphans {
+		spans = append(spans, []int{m[2], m[3]})
+	}
+	slices.SortFunc(spans, func(a, b []int) int { return a[0] - b[0] })
+	return spans
+}
+
+// hasTopicCall reports whether text holds a call of an item.
+func hasTopicCall(text string) bool {
+	return topicTrigger.MatchString(text) || orphanTopicCall.MatchString(text)
+}
+
+// isOrphanCall: the call is one whose "Ich rufe" was lost, so only a number counts.
+func isOrphanCall(span string) bool {
+	return strings.HasPrefix(strings.ToLower(span), "auf")
+}
 
 // Common words that carry no topic meaning in an agenda title.
 var topicStopwords = map[string]bool{
@@ -164,7 +196,7 @@ type topicCallBuffer struct {
 
 func (b *topicCallBuffer) candidate(text string, startMs, endMs int64) string {
 	candidate := text
-	if b.text != "" && startMs <= b.endMs+10000 && !topicTrigger.MatchString(text) {
+	if b.text != "" && startMs <= b.endMs+10000 && !hasTopicCall(text) {
 		candidate = b.text + " " + text
 	}
 	b.text = ""
@@ -190,7 +222,7 @@ func opensTopicCall(text string) bool {
 	if unfinishedTopicCall.MatchString(lower) {
 		return true // "... Wir kommen" with the rest on the next line
 	}
-	calls := topicTrigger.FindAllStringIndex(lower, -1)
+	calls := topicCallSpans(lower)
 	return len(calls) > 0 && !topicVote.MatchString(lower[calls[len(calls)-1][1]:])
 }
 
@@ -199,7 +231,7 @@ func opensTopicCall(text string) bool {
 // which keeps a repeated mention (for example after a recess) from reopening them.
 func detectTopicAnnouncement(text string, topics []topicRef) int {
 	lower := callText(text)
-	calls := topicTrigger.FindAllStringIndex(lower, -1)
+	calls := topicCallSpans(lower)
 	if len(calls) == 0 {
 		return -1
 	}
@@ -207,7 +239,8 @@ func detectTopicAnnouncement(text string, topics []topicRef) int {
 	// previous item (for example the vote that just closed it).
 	last := calls[len(calls)-1]
 	// Speakers say "Ich komme zum Schluss" too, so that phrase counts only with a number.
-	byNumberOnly := strings.HasPrefix(lower[last[0]:last[1]], "ich komme")
+	// A call that lost its "Ich rufe" is trusted only with a number, too.
+	byNumberOnly := strings.HasPrefix(lower[last[0]:last[1]], "ich komme") || isOrphanCall(lower[last[0]:last[1]])
 	lower = lower[last[1]:]
 	if topicVote.MatchString(lower) {
 		return -1
@@ -269,6 +302,9 @@ func titleScore(lower, title string) (float64, bool) {
 // for the next open item whose number ends in it. Only the next two open items count,
 // so a stray digit cannot jump ahead in the agenda.
 func clippedNumberMatch(top, zp []int, topics []topicRef) int {
+	// The recognizer may repeat a clipped number ("Zusatzpunkte 3 und 3" for "33 bis
+	// 37", sitting 116): one number said twice is still one number.
+	top, zp = slices.Compact(slices.Sorted(slices.Values(top))), slices.Compact(slices.Sorted(slices.Values(zp)))
 	if len(top)+len(zp) != 1 {
 		return -1
 	}
@@ -316,5 +352,5 @@ func isSittingClosed(text string) bool {
 // mightAnnounceTopic is a cheap pre-check so ordinary speech never touches the database.
 func mightAnnounceTopic(text string) bool {
 	lower := strings.ToLower(text)
-	return topicTrigger.MatchString(lower) || topicClose.MatchString(lower)
+	return hasTopicCall(lower) || topicClose.MatchString(lower)
 }

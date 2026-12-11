@@ -55,19 +55,27 @@ func (w *pcmRangeWriter) Write(data []byte) (int, error) {
 // diarizeTopicTranscriptLater separates the speakers of a finished topic's own
 // transcript in the background, once per topic at a time.
 func (m *TranscriptionManager) diarizeTopicTranscriptLater(sessionID, topicID uuid.UUID) {
+	m.startTopicDiarization(sessionID, topicID, false)
+}
+
+// startTopicDiarization runs a topic's separation in the background. force is an
+// owner's explicit request: it runs although the sitting is processed already or the
+// transcript was edited, and keeps the edits' names. It reports whether it started.
+func (m *TranscriptionManager) startTopicDiarization(sessionID, topicID uuid.UUID, force bool) bool {
 	if _, running := topicDiarizations.LoadOrStore(topicID, struct{}{}); running {
-		return
+		return false
 	}
 	go func() {
 		defer topicDiarizations.Delete(topicID)
 		ctx, cancel := context.WithTimeout(context.Background(), topicDiarizationTimeout)
 		defer cancel()
-		if err := m.diarizeTopicTranscript(ctx, topicID); err != nil {
+		if err := m.separateTopicSpeakers(ctx, topicID, force); err != nil {
 			slog.Warn("topic speaker separation failed", "sessionId", sessionID, "topicId", topicID, "error", err)
 			return
 		}
 		m.broadcastTopic(sessionID, topicID)
 	}()
+	return true
 }
 
 // diarizeTopicTranscript gives a finished topic's own transcript its speakers right
@@ -77,7 +85,11 @@ func (m *TranscriptionManager) diarizeTopicTranscriptLater(sessionID, topicID uu
 //
 // The copy stays "untouched" afterwards, so the final processing of the sitting can
 // still replace it with the sitting-wide result (consistent voices across items).
-func (m *TranscriptionManager) diarizeTopicTranscript(ctx context.Context, topicID uuid.UUID) (resultErr error) {
+func (m *TranscriptionManager) diarizeTopicTranscript(ctx context.Context, topicID uuid.UUID) error {
+	return m.separateTopicSpeakers(ctx, topicID, false)
+}
+
+func (m *TranscriptionManager) separateTopicSpeakers(ctx context.Context, topicID uuid.UUID, force bool) (resultErr error) {
 	var (
 		parentID         uuid.UUID
 		sourceID, copyID uuid.NullUUID
@@ -110,10 +122,19 @@ func (m *TranscriptionManager) diarizeTopicTranscript(ctx context.Context, topic
 		Scan(&diarizationID, &model, &language, &pending); err != nil {
 		return err
 	}
-	if !diarizationID.Valid || !pending {
+	if !diarizationID.Valid && force {
+		m.setTopicSpeakerStatus(topicID, "skipped", "", "Speaker separation is not set up for this transcription.")
 		return nil
 	}
-	if touched, err := m.topicTranscriptTouched(ctx, copyID.UUID, syncedAt.Time); err != nil || touched {
+	if !diarizationID.Valid || (!pending && !force) {
+		return nil
+	}
+	editedBefore, err := m.topicTranscriptTouched(ctx, copyID.UUID, syncedAt.Time)
+	if err != nil || (editedBefore && !force) {
+		return err
+	}
+	var minSpeakers, maxSpeakers sql.NullInt64
+	if err := m.DB.QueryRowContext(ctx, `SELECT speaker_min, speaker_max FROM transcription_topics WHERE id = $1`, topicID).Scan(&minSpeakers, &maxSpeakers); err != nil {
 		return err
 	}
 
@@ -167,6 +188,7 @@ func (m *TranscriptionManager) diarizeTopicTranscript(ctx context.Context, topic
 		return err
 	}
 	endpoint.DiarizationModel = firstNonEmptyString(model, endpoint.DiarizationModel)
+	endpoint.DiarizationMinSpeakers, endpoint.DiarizationMaxSpeakers = int(minSpeakers.Int64), int(maxSpeakers.Int64)
 
 	file, err := os.CreateTemp("", "justai-topic-diarization-*.wav")
 	if err != nil {
@@ -201,9 +223,22 @@ func (m *TranscriptionManager) diarizeTopicTranscript(ctx context.Context, topic
 		return err
 	}
 
-	// Somebody may have started working on the copy meanwhile.
-	if touched, err := m.topicTranscriptTouched(ctx, copyID.UUID, syncedAt.Time); err != nil || touched {
+	// The copy may have been rebuilt from the sitting meanwhile (the item's end rebuilds
+	// an untouched copy once its last lines arrived), or somebody started working on it.
+	// A rebuild is fine: the item's audio is the same, so its voices still fit.
+	var nowCopy uuid.NullUUID
+	if err := m.DB.QueryRowContext(ctx, `SELECT transcript_session_id, transcript_synced_at FROM transcription_topics WHERE id = $1`, topicID).Scan(&nowCopy, &syncedAt); err != nil {
 		return err
+	}
+	if nowCopy != copyID || !syncedAt.Valid {
+		return &topicSpeakersSkipped{"The topic's transcript was replaced while its speakers were separated."}
+	}
+	if !force {
+		if touched, err := m.topicTranscriptTouched(ctx, copyID.UUID, syncedAt.Time); err != nil {
+			return err
+		} else if touched {
+			return &topicSpeakersSkipped{"The topic's transcript was edited while its speakers were separated, so they were not applied."}
+		}
 	}
 	step(topicSpeakerStageNames)
 	segments, err := loadTranscriptionSegments(ctx, m.DB, copyID.UUID)
@@ -223,9 +258,21 @@ func (m *TranscriptionManager) diarizeTopicTranscript(ctx context.Context, topic
 		AND NOT EXISTS (SELECT 1 FROM transcription_segments seg WHERE seg.speaker_id = sp.id)`, copyID.UUID); err != nil {
 		return err
 	}
-	// Separation is not an edit: the copy may still be rebuilt from the sitting.
-	if _, err = m.DB.ExecContext(ctx, `UPDATE transcription_topics SET transcript_synced_at = clock_timestamp() WHERE id = $1 AND transcript_synced_at = $2`, topicID, syncedAt.Time); err != nil {
+	// Separation is not an edit: the copy may still be rebuilt from the sitting. A copy
+	// somebody edited stays edited, so it is never rebuilt over their work.
+	if editedBefore {
+		if err := m.queueTopicCaptionRun(ctx, parentID, copyID.UUID); err != nil {
+			slog.Warn("name caption analysis of a topic could not be queued", "topicId", topicID, "error", err)
+		}
+		return nil
+	}
+	result, err := m.DB.ExecContext(ctx, `UPDATE transcription_topics SET transcript_synced_at = clock_timestamp() WHERE id = $1 AND transcript_synced_at = $2`, topicID, syncedAt.Time)
+	if err != nil {
 		return err
+	}
+	if n, _ := result.RowsAffected(); n == 0 {
+		// Rebuilt while the voices were placed: they went to lines that no longer exist.
+		return fmt.Errorf("the topic's transcript was rebuilt while its speakers were applied")
 	}
 	// A TV capture can read the item's remaining names from the picture right away.
 	if err := m.queueTopicCaptionRun(ctx, parentID, copyID.UUID); err != nil {
