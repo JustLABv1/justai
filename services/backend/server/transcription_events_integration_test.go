@@ -111,3 +111,33 @@ func TestTopicTranscriptShowsItsSittingsLogIntegration(t *testing.T) {
 		t.Fatalf("the sitting's own log changed: %s", got)
 	}
 }
+
+// Sitting 115: the session was stopped while the capture paused between selected
+// items, and the item running before the pause stayed open for good.
+func TestStoppingAPausedCaptureFinishesItsTopicIntegration(t *testing.T) {
+	ctx := context.Background()
+	db := backupTestDatabase(t, ctx)
+	m := &TranscriptionManager{DB: db}
+	userID, orgID, sessionID, sourceID, topicID := uuid.New(), uuid.New(), uuid.New(), uuid.New(), uuid.New()
+	for _, statement := range []struct {
+		query string
+		args  []any
+	}{
+		{`INSERT INTO users (id, email, display_name) VALUES ($1, 'ada@example.com', 'Ada')`, []any{userID}},
+		{`INSERT INTO organizations (id, name, slug) VALUES ($1, 'Lab', 'lab')`, []any{orgID}},
+		{`INSERT INTO transcription_sessions (id, user_id, organization_id, title, status) VALUES ($1, $2, $3, '115. Sitzung', 'completed')`, []any{sessionID, userID, orgID}},
+		{`INSERT INTO transcription_sources (id, session_id, name, kind, status) VALUES ($1, $2, 'Bundestag', 'stream', 'stopped')`, []any{sourceID, sessionID}},
+		{`INSERT INTO transcription_stream_sources (source_id, url_ciphertext, protocol, status, capture_scope) VALUES ($1, '\x00'::bytea, 'https', 'scheduled', 'topics')`, []any{sourceID}},
+		{`INSERT INTO transcription_segments (session_id, source_id, text, start_offset_ms, end_offset_ms) VALUES ($1, $2, 'Letzte Zeile', 21000000, 21135000)`, []any{sessionID, sourceID}},
+		{`INSERT INTO transcription_topics (id, session_id, source_id, topic_key, sort_order, kind, label, title, status, started_offset_ms, detected_by) VALUES ($1, $2, $3, 's115-top-18', 0, 'TOP', 'TOP 18', 'Luftverkehrsgesetz', 'active', 21000000, 'announcement')`, []any{topicID, sessionID, sourceID}},
+	} {
+		if _, err := db.ExecContext(ctx, statement.query, statement.args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	m.finishTopicsOfStoppedSession(ctx, sessionID)
+	topic, err := loadTopic(ctx, db, topicID)
+	if err != nil || topic.Status != "done" || topic.EndedOffsetMs == nil || *topic.EndedOffsetMs != 21135000 {
+		t.Fatalf("topic after stop = %+v (%v)", topic, err)
+	}
+}

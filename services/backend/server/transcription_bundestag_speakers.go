@@ -49,13 +49,17 @@ const (
 var (
 	speakerAnnouncements = []*regexp.Regexp{
 		regexp.MustCompile(`(?i:das\s+wort\s+hat)\s+(?i:(?:jetzt|nun|zunächst|als\s+nächste[rs]?(?:\s+(?:rednerin|redner))?)\s+)?` + speakerLeadPattern + speakerNamePattern),
-		regexp.MustCompile(`(?i:nächste[rs]?\s+(?:rednerin|redner)(?:\s+in\s+der\s+debatte)?(?:\s+ist)?)\s*:?\s+` + speakerLeadPattern + speakerNamePattern),
+		// "Der nächste Redner in dieser Debatte ist für die SPD-Fraktion Pasa Mavi" (sitting 115).
+		regexp.MustCompile(`(?i:nächste[rs]?\s+(?:rednerin|redner)(?:\s+in\s+(?:der|dieser)\s+debatte)?(?:\s+ist)?(?:\s+für\s+die\s+\S+)?)\s*:?\s+` + speakerLeadPattern + speakerNamePattern),
 		regexp.MustCompile(`(?i:ich\s+erteile)\s+(?i:(?:jetzt|nun)\s+)?(?i:das\s+wort\s+)?` + speakerLeadPattern + speakerNamePattern),
 		regexp.MustCompile(`(?i:es\s+spricht|spricht\s+(?:jetzt|nun))\s+` + speakerLeadPattern + speakerNamePattern),
 	}
 	// Words that end up capitalised after an announcement phrase but are no names.
 	speakerNameStopwords = map[string]bool{"fraktion": true, "bundesregierung": true, "kollegin": true, "kollege": true, "kollegen": true, "damen": true, "herren": true,
-		"präsident": true, "präsidentin": true, "wort": true, "debatte": true, "aussprache": true, "tagesordnungspunkt": true, "zusatzpunkt": true, "antrag": true}
+		"präsident": true, "präsidentin": true, "wort": true, "debatte": true, "aussprache": true, "tagesordnungspunkt": true, "zusatzpunkt": true, "antrag": true,
+		// A role is never part of the name ("dem Abgeordneten Brandner" is Brandner).
+		"abgeordneten": true, "abgeordnete": true, "abgeordneter": true, "herrn": true, "herr": true, "frau": true,
+		"minister": true, "ministerin": true, "bundesminister": true, "bundesministerin": true, "staatssekretär": true, "staatssekretärin": true}
 	parliamentGroups = []struct {
 		pattern *regexp.Regexp
 		name    string
@@ -68,12 +72,29 @@ var (
 		{regexp.MustCompile(`(?i)\bfdp\b`), "FDP"},
 		{regexp.MustCompile(`(?i)\bbsw\b`), "BSW"},
 	}
-	chairClosing = regexp.MustCompile(`(?i)^\s*(?:(?:vielen|herzlichen)\s+dank|danke(?:\s+schön)?)\b[^.!?]{0,60}\b(?:kolleg|herr|frau|minister|staatssekretär)|ich\s+schließe\s+die\s+aussprache|weitere\s+wortmeldungen\s+liegen\s+nicht\s+vor`)
+	// "Ich erteile" names a speaker only with "das Wort"; "Ich erteile dem Abgeordneten
+	// Brandner hierfür einen Ordnungsruf" (sitting 116) is a reprimand, not a call.
+	speakerGrantWord = regexp.MustCompile(`(?i)\bdas\s+wort\b`)
+	speakerReprimand = regexp.MustCompile(`(?i)ordnungsruf|ordnungsgeld|\brüge\b`)
+	// The chair begins to call up the next speaker. The live recognizer finalizes about
+	// two seconds at a time, so the name often follows on the next line ("Der nächste
+	// Redner in dieser Debatte ist" / "für die SPD-Fraktion Pasa Mavi", sitting 115).
+	speakerCallOpener = regexp.MustCompile(`(?i)\b(?:das\s+wort\s+hat|nächste[rs]?\s+(?:rednerin|redner)|ich\s+erteile\s+(?:(?:jetzt|nun)\s+)?das\s+wort|es\s+spricht)\b`)
+	chairClosing      = regexp.MustCompile(`(?i)^\s*(?:(?:vielen|herzlichen)\s+dank|danke(?:\s+schön)?)\b[^.!?]{0,60}\b(?:kolleg|herr|frau|minister|staatssekretär)|ich\s+schließe\s+die\s+aussprache|weitere\s+wortmeldungen\s+liegen\s+nicht\s+vor`)
 )
+
+// speakerGrantPattern is the "Ich erteile ..." pattern among speakerAnnouncements.
+const speakerGrantPattern = 2
 
 // parseSpeakerAnnouncement finds the chair calling up the next speaker.
 func parseSpeakerAnnouncement(text string) (announcedSpeaker, bool) {
-	for _, pattern := range speakerAnnouncements {
+	if speakerReprimand.MatchString(text) {
+		return announcedSpeaker{}, false
+	}
+	for i, pattern := range speakerAnnouncements {
+		if i == speakerGrantPattern && !speakerGrantWord.MatchString(text) {
+			continue
+		}
 		match := pattern.FindStringSubmatchIndex(text)
 		if match == nil {
 			continue
@@ -112,6 +133,32 @@ func parseSpeakerAnnouncement(text string) (announcedSpeaker, bool) {
 	return announcedSpeaker{}, false
 }
 
+// speakerCallCarryMs is how far apart the two lines of a split speaker call may lie.
+const speakerCallCarryMs = 15_000
+
+// readSpeakerCall reads one line for the chair's call of a speaker, joining it with an
+// unfinished call carried from the previous line. It returns the announced speaker,
+// whether the line is the chair's (a call, named or not yet), and the text to carry
+// to the next line when the name has not come yet.
+func readSpeakerCall(carry, text string) (speaker announcedSpeaker, named, chair bool, nextCarry string) {
+	if speaker, ok := parseSpeakerAnnouncement(text); ok {
+		return speaker, true, true, ""
+	}
+	if carry != "" {
+		if speaker, ok := parseSpeakerAnnouncement(carry + " " + text); ok {
+			return speaker, true, true, ""
+		}
+	}
+	if speakerCallOpener.MatchString(text) && !speakerReprimand.MatchString(text) {
+		// The chair is calling someone up: the previous turn is over.
+		if len(text) > 300 {
+			text = text[len(text)-300:]
+		}
+		return announcedSpeaker{}, false, true, text
+	}
+	return announcedSpeaker{}, false, false, ""
+}
+
 // isChairClosing recognises the chair thanking the speaker or closing the debate: the
 // speaker's turn is over.
 func isChairClosing(text string) bool {
@@ -122,12 +169,21 @@ func isChairClosing(text string) bool {
 // chair's announcements say is speaking ("" when unknown).
 func speakerTurnLabels(segments []models.TranscriptionSegment) []string {
 	labels := make([]string, len(segments))
-	current := ""
+	current, carry := "", ""
+	var carryEnd int64
 	for i, segment := range segments {
 		text := segmentText(segment)
-		if speaker, ok := parseSpeakerAnnouncement(text); ok {
+		if carry != "" && segment.StartOffsetMs > carryEnd+speakerCallCarryMs {
+			carry = ""
+		}
+		speaker, named, chair, next := readSpeakerCall(carry, text)
+		carry, carryEnd = next, segment.EndOffsetMs
+		if chair {
 			labels[i] = parliamentChairName
-			current = speaker.displayName()
+			current = ""
+			if named {
+				current = speaker.displayName()
+			}
 			continue
 		}
 		if isChairClosing(text) {
@@ -157,7 +213,20 @@ type parliamentFlag struct {
 var (
 	parliamentSessions sync.Map // session id -> parliamentFlag
 	currentSpeakers    sync.Map // source id -> speaker id of the running turn
+	pendingSpeakerCall sync.Map // source id -> speakerCallCarry: a call whose name has not come yet
 )
+
+type speakerCallCarry struct {
+	text  string
+	until time.Time
+}
+
+// forgetCurrentSpeaker ends the live speaker turn of a source, for example when the
+// item changes or the capture pauses: whoever spoke last is not speaking any more.
+func forgetCurrentSpeaker(sourceID uuid.UUID) {
+	currentSpeakers.Delete(sourceID)
+	pendingSpeakerCall.Delete(sourceID)
+}
 
 // isParliamentSession reports whether a session follows a Bundestag sitting (it has
 // agenda items). A negative answer is re-checked after a few minutes, since the
@@ -183,16 +252,25 @@ func (m *TranscriptionManager) observeSpeakers(ctx context.Context, sessionID, s
 		return
 	}
 	var speakerID uuid.UUID
-	if announced, ok := parseSpeakerAnnouncement(text); ok {
+	carry := ""
+	if pending, ok := pendingSpeakerCall.LoadAndDelete(sourceID); ok && time.Now().Before(pending.(speakerCallCarry).until) {
+		carry = pending.(speakerCallCarry).text
+	}
+	if announced, named, isChair, next := readSpeakerCall(carry, text); isChair {
 		chair, err := m.ensureParliamentSpeaker(ctx, sessionID, parliamentChairName)
 		if err != nil {
 			return
 		}
-		next, err := m.ensureParliamentSpeaker(ctx, sessionID, announced.displayName())
-		if err != nil {
-			return
+		currentSpeakers.Delete(sourceID)
+		if named {
+			nextID, err := m.ensureParliamentSpeaker(ctx, sessionID, announced.displayName())
+			if err != nil {
+				return
+			}
+			currentSpeakers.Store(sourceID, nextID)
+		} else {
+			pendingSpeakerCall.Store(sourceID, speakerCallCarry{text: next, until: time.Now().Add(speakerCallCarryMs * time.Millisecond)})
 		}
-		currentSpeakers.Store(sourceID, next)
 		speakerID = chair
 	} else if isChairClosing(text) {
 		chair, err := m.ensureParliamentSpeaker(ctx, sessionID, parliamentChairName)

@@ -290,6 +290,7 @@ func (m *TranscriptionManager) switchTopic(ctx context.Context, sessionID, sourc
 		return false
 	}
 	liveStreamEvents.inc("topic_started")
+	forgetCurrentSpeaker(sourceID)
 	for _, id := range closed {
 		m.logTopicEvent(id, uuid.Nil, eventTopicFinished, ginData{"by": "next_topic", "offsetMs": offsetMs})
 	}
@@ -326,6 +327,9 @@ func (m *TranscriptionManager) finishActiveTopics(ctx context.Context, sessionID
 		}
 	}
 	_ = rows.Close()
+	if len(ids) > 0 {
+		forgetCurrentSpeaker(sourceID)
+	}
 	for _, id := range ids {
 		m.logTopicEvent(id, uuid.Nil, eventTopicFinished, ginData{"by": by, "offsetMs": offsetMs})
 		m.topicFinished(sessionID, id)
@@ -337,6 +341,27 @@ func (m *TranscriptionManager) finishTopicsAtStreamEnd(sessionID, sourceID uuid.
 	var last sql.NullInt64
 	_ = m.DB.QueryRow(`SELECT MAX(end_offset_ms) FROM transcription_segments WHERE session_id = $1 AND (source_id = $2 OR source_id IS NULL)`, sessionID, sourceID).Scan(&last)
 	m.finishActiveTopics(context.Background(), sessionID, sourceID, last.Int64, "stream_ended")
+}
+
+// finishTopicsOfStoppedSession closes the open topics of every stream of a session
+// stopped by hand. A capture paused between selected items has no worker that would
+// close them when it ends, so the item running before the pause stayed open for good.
+func (m *TranscriptionManager) finishTopicsOfStoppedSession(ctx context.Context, sessionID uuid.UUID) {
+	rows, err := m.DB.QueryContext(ctx, `SELECT src.id FROM transcription_sources src JOIN transcription_stream_sources st ON st.source_id = src.id WHERE src.session_id = $1`, sessionID)
+	if err != nil {
+		return
+	}
+	var sources []uuid.UUID
+	for rows.Next() {
+		var id uuid.UUID
+		if rows.Scan(&id) == nil {
+			sources = append(sources, id)
+		}
+	}
+	rows.Close()
+	for _, sourceID := range sources {
+		m.finishTopicsAtStreamEnd(sessionID, sourceID)
+	}
 }
 
 // currentTranscriptOffset is where the session's timeline is now: the running

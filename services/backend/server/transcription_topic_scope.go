@@ -236,6 +236,7 @@ func (m *TranscriptionManager) applyTopicScope(ctx context.Context, sessionID, s
 		berlin, _ := time.LoadLocation("Europe/Berlin")
 		m.setStreamAlert(sessionID, sourceID, "topic_pause", fmt.Sprintf("Paused until %s (Berlin time), shortly before the next selected topic: %s.", d.ResumeAt.In(berlin).Format("15:04"), d.Next.Title))
 		m.stopStreamSource(sourceID)
+		forgetCurrentSpeaker(sourceID)
 		m.setStreamStatus(sessionID, sourceID, "scheduled", "", false)
 	}
 }

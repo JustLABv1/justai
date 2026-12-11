@@ -302,6 +302,9 @@ func titleScore(lower, title string) (float64, bool) {
 // for the next open item whose number ends in it. Only the next two open items count,
 // so a stray digit cannot jump ahead in the agenda.
 func clippedNumberMatch(top, zp []int, topics []topicRef) int {
+	// The recognizer may repeat a clipped number ("Zusatzpunkte 3 und 3" for "33 bis
+	// 37", sitting 116): one number said twice is still one number.
+	top, zp = slices.Compact(slices.Sorted(slices.Values(top))), slices.Compact(slices.Sorted(slices.Values(zp)))
 	if len(top)+len(zp) != 1 {
 		return -1
 	}
