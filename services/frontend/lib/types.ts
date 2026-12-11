@@ -1,5 +1,6 @@
 export type ViewId =
   | "templates"
+  | "prompts"
   | "chat"
   | "transcription"
   | "video-transcription"
