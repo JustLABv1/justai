@@ -201,9 +201,20 @@ func (m *TranscriptionManager) diarizeTopicTranscript(ctx context.Context, topic
 		return err
 	}
 
-	// Somebody may have started working on the copy meanwhile.
-	if touched, err := m.topicTranscriptTouched(ctx, copyID.UUID, syncedAt.Time); err != nil || touched {
+	// The copy may have been rebuilt from the sitting meanwhile (the item's end rebuilds
+	// an untouched copy once its last lines arrived), or somebody started working on it.
+	// A rebuild is fine: the item's audio is the same, so its voices still fit.
+	var nowCopy uuid.NullUUID
+	if err := m.DB.QueryRowContext(ctx, `SELECT transcript_session_id, transcript_synced_at FROM transcription_topics WHERE id = $1`, topicID).Scan(&nowCopy, &syncedAt); err != nil {
 		return err
+	}
+	if nowCopy != copyID || !syncedAt.Valid {
+		return &topicSpeakersSkipped{"The topic's transcript was replaced while its speakers were separated."}
+	}
+	if touched, err := m.topicTranscriptTouched(ctx, copyID.UUID, syncedAt.Time); err != nil {
+		return err
+	} else if touched {
+		return &topicSpeakersSkipped{"The topic's transcript was edited while its speakers were separated, so they were not applied."}
 	}
 	step(topicSpeakerStageNames)
 	segments, err := loadTranscriptionSegments(ctx, m.DB, copyID.UUID)
@@ -224,8 +235,13 @@ func (m *TranscriptionManager) diarizeTopicTranscript(ctx context.Context, topic
 		return err
 	}
 	// Separation is not an edit: the copy may still be rebuilt from the sitting.
-	if _, err = m.DB.ExecContext(ctx, `UPDATE transcription_topics SET transcript_synced_at = clock_timestamp() WHERE id = $1 AND transcript_synced_at = $2`, topicID, syncedAt.Time); err != nil {
+	result, err := m.DB.ExecContext(ctx, `UPDATE transcription_topics SET transcript_synced_at = clock_timestamp() WHERE id = $1 AND transcript_synced_at = $2`, topicID, syncedAt.Time)
+	if err != nil {
 		return err
+	}
+	if n, _ := result.RowsAffected(); n == 0 {
+		// Rebuilt while the voices were placed: they went to lines that no longer exist.
+		return fmt.Errorf("the topic's transcript was rebuilt while its speakers were applied")
 	}
 	// A TV capture can read the item's remaining names from the picture right away.
 	if err := m.queueTopicCaptionRun(ctx, parentID, copyID.UUID); err != nil {

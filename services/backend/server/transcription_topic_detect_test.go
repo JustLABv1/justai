@@ -239,3 +239,49 @@ func TestClippedNumberMeansTheNextItem(t *testing.T) {
 		t.Errorf("real TOP 3: got %d, want 0", got)
 	}
 }
+
+// Sitting 116, as transcribed: the recognizer dropped "Ich rufe" of the call of TOP 27,
+// and the chair had just referred back to an item of the day before.
+func TestCallWithoutRufe(t *testing.T) {
+	topics := []topicRef{
+		{Kind: "TOP", Numbers: []int{22}, Title: "Wehrdienst", Status: "planned"},
+		{Kind: "TOP", Numbers: []int{23}, Title: "Rente", Status: "planned"},
+		{Kind: "TOP", Numbers: []int{27}, Title: "Heizkosten", Status: "planned"},
+	}
+	var pending topicCallBuffer
+	lines := []string{
+		"Ich komme zurück auf ein Gesottungsprojekt.",
+		"Tagesordnungspunkt gestern.",
+		"und zwar hat der Abgeordnete",
+		"es zu übermitteln. Auf den Tagesordnungspunkt 7",
+		"Drucksache 20/27a.",
+		"bis 27 d.",
+		"auf den Tagesordnungspunkt 27a.",
+		"Vorlagen zu fossilen",
+	}
+	for i, text := range lines {
+		candidate := pending.candidate(text, int64(i)*2000, int64(i)*2000+2000)
+		if !mightAnnounceTopic(candidate) && i == 6 {
+			t.Fatalf("line %q is not taken for a call", text)
+		}
+		got := detectTopicAnnouncement(candidate, topics)
+		if want := map[bool]int{true: 2, false: -1}[i == 6]; got != want {
+			t.Fatalf("line %q: got %d, want %d", text, got, want)
+		}
+	}
+	// The fragment naming a number outside the plan is logged as heard.
+	if reason := unmatchedCall("es zu übermitteln. Auf den Tagesordnungspunkt 7", topics); reason != "unknown_number" {
+		t.Fatalf("unmatched reason = %q", reason)
+	}
+	// "auf den" inside a sentence, or without an item keyword, is no call.
+	for _, text := range []string{
+		"Wir warten noch auf den Tagesordnungspunkt 27.",
+		"Ich warte zurück auf den Tagesordnungspunkt 27 von gestern.",
+		"Auf den Kollegen Brandner komme ich gleich zurück.",
+		"Auf die Tagesordnung.",
+	} {
+		if got := detectTopicAnnouncement(text, topics); got != -1 {
+			t.Errorf("%q: got %d, want -1", text, got)
+		}
+	}
+}

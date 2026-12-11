@@ -466,9 +466,9 @@ func (m *TranscriptionManager) runLiveStreamAttempt(ctx context.Context, stream 
 					// The call began on an earlier line, kept outside the selected topics.
 					m.promoteOffscope(persistCtx, sessionID, sourceID, lateCall, startOffset)
 				}
-				if boundary := topicTrigger.FindStringIndex(textValue); opened && boundary != nil && boundary[0] > 0 {
+				if boundary := topicCallSpans(textValue); opened && len(boundary) > 0 && boundary[0][0] > 0 {
 					// Keep the announcement but discard speech preceding it in the same result.
-					textValue = textValue[boundary[0]:]
+					textValue = textValue[boundary[0][0]:]
 					rawText = textValue
 				}
 			}

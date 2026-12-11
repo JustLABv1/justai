@@ -510,6 +510,12 @@ func (a *App) rediarizeLiveSession(c *gin.Context, id uuid.UUID) {
 		writeError(c, 500, err)
 		return
 	}
+	// A sitting captured for selected topics takes its speakers from each item's own
+	// separation; without this those items would only hand back their old voices.
+	if _, err = tx.ExecContext(c, `UPDATE transcription_topics SET speaker_status='none',speaker_stage='',speaker_error='',updated_at=now() WHERE session_id=$1 AND speaker_status<>'none'`, id); err != nil {
+		writeError(c, 500, err)
+		return
+	}
 	// Segments lose their speaker through ON DELETE SET NULL.
 	if _, err = tx.ExecContext(c, `DELETE FROM transcription_speakers WHERE session_id=$1`, id); err != nil {
 		writeError(c, 500, err)

@@ -64,7 +64,7 @@ func findCalls(lines []offscopeLine, refs []topicRef) []callHit {
 // what follows the last call) sees the call of the line it starts at.
 func firstCall(text string) string {
 	lower := callText(text)
-	calls := topicTrigger.FindAllStringIndex(lower, -1)
+	calls := topicCallSpans(lower)
 	if len(calls) < 2 || len(lower) != len(text) {
 		return text
 	}
@@ -248,7 +248,7 @@ var chairCallTrigger = regexp.MustCompile(`(?i)\b((?:ich\s+)?rufe|rufen\s+wir|tr
 // logging: votes, an item already running, and speakers' "wir kommen zu ...".
 func unmatchedCall(text string, refs []topicRef) string {
 	lower := callText(text)
-	calls := topicTrigger.FindAllStringIndex(lower, -1)
+	calls := topicCallSpans(lower)
 	if len(calls) == 0 {
 		return ""
 	}

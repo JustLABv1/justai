@@ -35,6 +35,7 @@ func TestSpeakersCanBeSeparatedAgainIntegration(t *testing.T) {
 		{`INSERT INTO transcription_segments (session_id, source_id, speaker_id, text, edited_text, start_offset_ms, end_offset_ms) VALUES ($1, $2, $3, 'Hallo', 'Hallo zusammen', 0, 1000), ($1, $2, $4, 'Test', '', 1000, 2000)`, []any{sessionID, sourceID, speakerA, speakerB}},
 		{`INSERT INTO transcription_recordings (session_id, source_id, mime_type, storage_driver, storage_key, wrapped_key, bytes, completed_at) VALUES ($1, $2, 'audio/wav', 'local', 'k', 'w', 64044, now())`, []any{sessionID, sourceID}},
 		{`INSERT INTO transcription_live_processing (session_id, status, stage, diarization_status, polish_status) VALUES ($1, 'completed', 'completed', 'completed', 'completed')`, []any{sessionID}},
+		{`INSERT INTO transcription_topics (session_id, topic_key, sort_order, kind, label, title, status, started_offset_ms, ended_offset_ms, detected_by, speaker_status) VALUES ($1, 'top-1', 1, 'TOP', 'TOP 1', 'Heizkosten', 'done', 0, 2000, 'manual', 'completed')`, []any{sessionID}},
 	} {
 		if _, err := db.ExecContext(ctx, statement.query, statement.args...); err != nil {
 			t.Fatal(err)
@@ -72,6 +73,12 @@ func TestSpeakersCanBeSeparatedAgainIntegration(t *testing.T) {
 	_ = db.QueryRowContext(ctx, `SELECT COUNT(*) FILTER (WHERE speaker_id IS NOT NULL), max(edited_text) FROM transcription_segments WHERE session_id = $1`, sessionID).Scan(&assigned, &edited)
 	if speakers != 0 || assigned != 0 || edited != "Hallo zusammen" {
 		t.Fatalf("speakers %d, assigned segments %d, edited text %q", speakers, assigned, edited)
+	}
+
+	// An item of a sitting captured by topic is separated again too, not handed back as it was.
+	var topicSpeakers string
+	if err := db.QueryRowContext(ctx, `SELECT speaker_status FROM transcription_topics WHERE session_id = $1`, sessionID).Scan(&topicSpeakers); err != nil || topicSpeakers != "none" {
+		t.Fatalf("topic speaker status = %q (%v)", topicSpeakers, err)
 	}
 
 	// While it waits or runs, it cannot be started again.

@@ -725,8 +725,10 @@ func (m *TranscriptionManager) topicFinished(sessionID, topicID uuid.UUID) {
 		ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 		defer cancel()
 		// Every recorded topic becomes a transcript of its own. One opened right at the
-		// end may miss the last lines, so an untouched copy is rebuilt here.
-		if _, err := m.app.syncTopicTranscript(ctx, topicID, true); err == nil {
+		// end may miss the last lines, so an untouched copy is rebuilt here, but not
+		// while its speakers are being separated: that run is placing voices on its lines.
+		_, separating := topicDiarizations.Load(topicID)
+		if _, err := m.app.syncTopicTranscript(ctx, topicID, !separating); err == nil {
 			m.broadcastTopic(sessionID, topicID)
 			// The sitting is separated by speaker only after capture ends; the item
 			// gets its speakers now.
