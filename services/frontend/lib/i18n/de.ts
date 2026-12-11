@@ -6782,4 +6782,40 @@ export const de = {
   "Save message as prompt": "Nachricht als Prompt speichern",
   "Manage prompts": "Prompts verwalten",
   "for prompts, Storage and context.": "für Prompts, Speicher und Kontext.",
+  "Topic finished": "Thema beendet",
+  "Cut audio": "Audio ausschneiden",
+  "Name speakers": "Sprecher benennen",
+  "Waiting for the last lines of the topic":
+    "Warten auf die letzten Zeilen des Themas",
+  "Cutting the topic from the recording of the sitting":
+    "Das Thema wird aus der Aufnahme der Sitzung ausgeschnitten",
+  "Telling the voices in the topic apart":
+    "Die Stimmen im Thema werden unterschieden",
+  "Placing voices on the lines and naming them from the announcements":
+    "Stimmen werden den Zeilen zugeordnet und anhand der Ansagen benannt",
+  "The whole sitting is being separated": "Die ganze Sitzung wird getrennt",
+  "Speaker separation of this topic": "Sprechertrennung dieses Themas",
+  "The transcript is saved. Try again to separate the speakers.":
+    "Das Transkript ist gespeichert. Versuche die Sprechertrennung erneut.",
+  "The speakers of this topic are not separated on their own.":
+    "Die Sprecher dieses Themas werden nicht einzeln getrennt.",
+  "The speakers of this topic are not separated on their own":
+    "Die Sprecher dieses Themas werden nicht einzeln getrennt",
+  "The whole sitting is being separated by speaker. This topic takes over its voices.":
+    "Die ganze Sitzung wird nach Sprechern getrennt. Dieses Thema übernimmt ihre Stimmen.",
+  "The speakers of this topic are separated with the sitting once capture ends. You can start it now instead.":
+    "Die Sprecher dieses Themas werden mit der Sitzung getrennt, sobald die Aufnahme endet. Du kannst die Trennung auch jetzt starten.",
+  "Until the speakers are separated, the whole topic is listed as one voice.":
+    "Bis die Sprecher getrennt sind, wird das ganze Thema als eine Stimme angezeigt.",
+  "Separate speakers now": "Sprecher jetzt trennen",
+  "The post-processing tab shows which step failed and lets you try again.":
+    "Im Reiter Nachbearbeitung siehst du, welcher Schritt fehlgeschlagen ist, und kannst es erneut versuchen.",
+  "Until then, the whole topic is listed as one voice. The post-processing tab shows each step.":
+    "Bis dahin wird das ganze Thema als eine Stimme angezeigt. Im Reiter Nachbearbeitung siehst du jeden Schritt.",
+  "The topic is too short to tell voices apart.":
+    "Das Thema ist zu kurz, um Stimmen zu unterscheiden.",
+  "The topic was recorded from several sources. Its speakers are separated with the whole sitting once capture ends.":
+    "Das Thema wurde aus mehreren Quellen aufgenommen. Seine Sprecher werden mit der ganzen Sitzung getrennt, sobald die Aufnahme endet.",
+  "There is no audio recording of this topic to separate speakers from.":
+    "Für dieses Thema gibt es keine Audioaufnahme, aus der die Sprecher getrennt werden können.",
 } as const

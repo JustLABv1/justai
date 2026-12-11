@@ -3,6 +3,8 @@ import test from "node:test"
 import {
   liveTimeline,
   parallelLanes,
+  topicSpeakerSteps,
+  topicSpeakerTimeline,
   videoTimeline,
 } from "../lib/processing-timeline.ts"
 import type {
@@ -227,4 +229,64 @@ test("a single transcription stream shows audio and transcribed text catching up
     []
   )
   assert.equal(preparing.lanes, null)
+})
+
+test("topic speaker steps follow the item's own run", () => {
+  const states = (progress: Parameters<typeof topicSpeakerSteps>[0]) =>
+    topicSpeakerSteps(progress).map((step) => step.state)
+  assert.deepEqual(states({ status: "waiting" }), [
+    "active",
+    "pending",
+    "pending",
+    "pending",
+  ])
+  assert.deepEqual(states({ status: "processing", stage: "separation" }), [
+    "completed",
+    "completed",
+    "active",
+    "pending",
+  ])
+  assert.deepEqual(states({ status: "failed", stage: "audio" }), [
+    "completed",
+    "failed",
+    "pending",
+    "pending",
+  ])
+  // A failure without a step is the sitting's separation.
+  assert.deepEqual(states({ status: "failed" }), [
+    "completed",
+    "completed",
+    "failed",
+    "pending",
+  ])
+  assert.deepEqual(states({ status: "skipped" }), [
+    "completed",
+    "skipped",
+    "skipped",
+    "skipped",
+  ])
+  assert.deepEqual(states({ status: "processing", stage: "sitting" }), [
+    "completed",
+    "skipped",
+    "active",
+    "pending",
+  ])
+  assert.deepEqual(states({ status: "waiting", stage: "sitting" }), [
+    "completed",
+    "pending",
+    "pending",
+    "pending",
+  ])
+})
+
+test("the wait for an item's last lines fills over thirty seconds", () => {
+  const wait = (ms: number) =>
+    topicSpeakerTimeline({ status: "waiting" }, ms).segments[0].progress
+  assert.equal(wait(15_000), 0.5)
+  assert.equal(wait(90_000), 1)
+  assert.equal(
+    topicSpeakerTimeline({ status: "processing", stage: "names" }, 5_000)
+      .segments[0].progress,
+    null
+  )
 })

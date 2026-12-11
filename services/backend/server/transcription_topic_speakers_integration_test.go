@@ -75,11 +75,27 @@ func TestTopicSpeakerStateIntegration(t *testing.T) {
 	expect("running", "processing", "")
 	exec(`UPDATE transcription_topics SET updated_at = now() - interval '2 hours' WHERE id = $1`, topicID)
 	expect("interrupted run", "failed", "The speaker separation was interrupted.")
-	exec(`UPDATE transcription_topics SET speaker_status = 'failed', speaker_error = 's3 request failed with status 403' WHERE id = $1`, topicID)
+	exec(`UPDATE transcription_topics SET speaker_status = 'failed', speaker_stage = 'separation', speaker_error = 's3 request failed with status 403' WHERE id = $1`, topicID)
 	expect("failed run", "failed", "s3 request failed with status 403")
+	if state, _ := loadTopicSpeakerState(ctx, db, copyID); state == nil || state.Stage != "separation" {
+		t.Fatalf("failed run: the failed step is lost: %+v", state)
+	}
+	exec(`UPDATE transcription_topics SET speaker_status = 'skipped', speaker_stage = '', speaker_error = 'The topic is too short to tell voices apart.' WHERE id = $1`, topicID)
+	expect("skipped item", "skipped", "The topic is too short to tell voices apart.")
 	exec(`UPDATE transcription_topics SET speaker_status = 'completed', speaker_error = '' WHERE id = $1`, topicID)
 	expect("separated item", "", "")
 	exec(`UPDATE transcription_topics SET speaker_status = 'none' WHERE id = $1`, topicID)
+	if state, _ := loadTopicSpeakerState(ctx, db, copyID); state == nil || state.Status != "waiting" || state.Stage != "" || state.Since == nil {
+		t.Fatalf("fresh item: %+v", state)
+	}
+	// The copy was made ten minutes ago and nobody worked on it since.
+	exec(`UPDATE transcription_topics SET transcript_synced_at = transcript_synced_at - interval '10 minutes' WHERE id = $1`, topicID)
+	exec(`UPDATE transcription_sessions SET updated_at = updated_at - interval '10 minutes' WHERE id = $1`, copyID)
+	exec(`UPDATE transcription_segments SET updated_at = updated_at - interval '10 minutes' WHERE session_id = $1`, copyID)
+	exec(`UPDATE transcription_speakers SET updated_at = updated_at - interval '10 minutes' WHERE session_id = $1`, copyID)
+	if state, _ := loadTopicSpeakerState(ctx, db, copyID); state == nil || state.Status != "waiting" || state.Stage != "sitting" {
+		t.Fatalf("item whose own run never started: %+v", state)
+	}
 	exec(`UPDATE transcription_live_processing SET diarization_status = 'failed' WHERE session_id = $1`, sessionID)
 	expect("sitting failed", "failed", "The speaker separation of the sitting failed.")
 	exec(`UPDATE transcription_segments SET edited_text = 'Ich rufe den Zusatzpunkt 1 auf.', updated_at = now() + interval '1 second' WHERE session_id = $1`, copyID)
