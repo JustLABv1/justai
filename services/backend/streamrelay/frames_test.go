@@ -205,3 +205,15 @@ func TestClientDeliversFramesBeforeTheirAudio(t *testing.T) {
 		t.Fatalf("frame positions %v, want [0]", positions)
 	}
 }
+
+func TestIdleStopForgetsImagesOfTheOldCapture(t *testing.T) {
+	r := testRelay(t)
+	s := r.sources["radio"]
+	s.putFrame(1, []byte{0xFF, 0xD8, 1, 0xFF, 0xD9})
+	s.idleStopped(r.log, time.Now(), 0)
+	s.RLock()
+	defer s.RUnlock()
+	if len(s.frames) != 0 || s.manifest.Frames {
+		t.Fatalf("the next capture would serve an old image: %d images, frames=%v", len(s.frames), s.manifest.Frames)
+	}
+}

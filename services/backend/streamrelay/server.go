@@ -492,6 +492,9 @@ func (s *source) idleStopped(log *slog.Logger, began time.Time, segs0 uint64) {
 	s.Lock()
 	s.manifest = Manifest{Epoch: randomEpoch(), SegmentSeconds: s.segSeconds}
 	s.segments = make(map[uint64][]byte)
+	// Sequence numbers start again: an image of the old capture must not stand in
+	// for a segment of the next one.
+	s.frames = make(map[uint64][]byte)
 	s.lastSegment = time.Time{}
 	s.Unlock()
 }
