@@ -292,6 +292,8 @@ export const api = {
       body,
       headers: {},
     }),
+  uploadForBlob: (path: string, body: FormData) =>
+    requestBlob(path, { method: "POST", body }),
   postWithAuth: <T>(path: string, token: string, body?: unknown) =>
     request<T>(path, {
       method: "POST",
