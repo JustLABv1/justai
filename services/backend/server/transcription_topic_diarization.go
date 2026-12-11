@@ -93,7 +93,7 @@ func (m *TranscriptionManager) diarizeTopicTranscript(ctx context.Context, topic
 	if err != nil {
 		return err
 	}
-	if !copyID.Valid || !syncedAt.Valid || !start.Valid || !end.Valid || end.Int64-start.Int64 < topicDiarizationMinAudioMs {
+	if !copyID.Valid || !syncedAt.Valid || !start.Valid || !end.Valid {
 		return nil
 	}
 
@@ -117,6 +117,30 @@ func (m *TranscriptionManager) diarizeTopicTranscript(ctx context.Context, topic
 		return err
 	}
 
+	// From here the item is separated on its own; its transcript shows each step, and
+	// a run that cannot go on says why instead of leaving the item waiting.
+	stage := ""
+	step := func(next string) {
+		stage = next
+		m.setTopicSpeakerStatus(topicID, "processing", next, "")
+	}
+	step(topicSpeakerStageAudio)
+	defer func() {
+		var skip *topicSpeakersSkipped
+		switch {
+		case errors.As(resultErr, &skip):
+			m.setTopicSpeakerStatus(topicID, "skipped", "", skip.reason)
+			resultErr = nil
+		case resultErr != nil:
+			m.setTopicSpeakerStatus(topicID, "failed", stage, resultErr.Error()) // keeps the step that failed
+		default:
+			m.setTopicSpeakerStatus(topicID, "completed", "", "")
+		}
+	}()
+	if end.Int64-start.Int64 < topicDiarizationMinAudioMs {
+		return &topicSpeakersSkipped{"The topic is too short to tell voices apart."}
+	}
+
 	recordings, err := loadTranscriptionRecordings(ctx, m.DB, parentID)
 	if err != nil {
 		return err
@@ -131,22 +155,12 @@ func (m *TranscriptionManager) diarizeTopicTranscript(ctx context.Context, topic
 		if audioSource == uuid.Nil {
 			audioSource = r.SourceID
 		} else if r.SourceID != audioSource {
-			return nil
+			return &topicSpeakersSkipped{"The topic was recorded from several sources. Its speakers are separated with the whole sitting once capture ends."}
 		}
 	}
 	if audioSource == uuid.Nil {
-		return nil
+		return &topicSpeakersSkipped{"There is no audio recording of this topic to separate speakers from."}
 	}
-
-	// From here the item is separated on its own; its transcript shows the progress.
-	m.setTopicSpeakerStatus(topicID, "processing", "")
-	defer func() {
-		if resultErr != nil {
-			m.setTopicSpeakerStatus(topicID, "failed", resultErr.Error())
-		} else {
-			m.setTopicSpeakerStatus(topicID, "completed", "")
-		}
-	}()
 
 	endpoint, err := m.app.providerEndpoint(ctx, diarizationID.UUID)
 	if err != nil {
@@ -181,6 +195,7 @@ func (m *TranscriptionManager) diarizeTopicTranscript(ctx context.Context, topic
 	if err := finalizeLiveWAV(file, size); err != nil {
 		return err
 	}
+	step(topicSpeakerStageSeparation)
 	turns, err := m.diarizeWAVFile(ctx, copyID.UUID, endpoint, file, size, language)
 	if err != nil {
 		return err
@@ -190,6 +205,7 @@ func (m *TranscriptionManager) diarizeTopicTranscript(ctx context.Context, topic
 	if touched, err := m.topicTranscriptTouched(ctx, copyID.UUID, syncedAt.Time); err != nil || touched {
 		return err
 	}
+	step(topicSpeakerStageNames)
 	segments, err := loadTranscriptionSegments(ctx, m.DB, copyID.UUID)
 	if err != nil {
 		return err
@@ -218,12 +234,25 @@ func (m *TranscriptionManager) diarizeTopicTranscript(ctx context.Context, topic
 	return nil
 }
 
+// Steps of an item's own speaker separation, kept in speaker_stage while it runs.
+const (
+	topicSpeakerStageAudio      = "audio"      // cutting the item from the sitting's recording
+	topicSpeakerStageSeparation = "separation" // the provider tells the voices apart
+	topicSpeakerStageNames      = "names"      // voices are placed on lines and named
+)
+
+// topicSpeakersSkipped ends a run that cannot separate the item on its own, with the
+// reason shown on the item's transcript.
+type topicSpeakersSkipped struct{ reason string }
+
+func (s *topicSpeakersSkipped) Error() string { return s.reason }
+
 // setTopicSpeakerStatus records the progress of an item's own speaker separation and
 // tells the item's transcript, which polls its snapshot, through the topic broadcast.
-func (m *TranscriptionManager) setTopicSpeakerStatus(topicID uuid.UUID, status, message string) {
+func (m *TranscriptionManager) setTopicSpeakerStatus(topicID uuid.UUID, status, stage, message string) {
 	var sessionID uuid.UUID
-	if err := m.DB.QueryRow(`UPDATE transcription_topics SET speaker_status = $2, speaker_error = $3, updated_at = now() WHERE id = $1 RETURNING session_id`,
-		topicID, status, truncateRunes(message, 1000)).Scan(&sessionID); err != nil {
+	if err := m.DB.QueryRow(`UPDATE transcription_topics SET speaker_status = $2, speaker_stage = $3, speaker_error = $4, updated_at = now() WHERE id = $1 RETURNING session_id`,
+		topicID, status, stage, truncateRunes(message, 1000)).Scan(&sessionID); err != nil {
 		slog.Warn("topic speaker status could not be saved", "topicId", topicID, "error", err)
 		return
 	}

@@ -321,7 +321,7 @@ func (a *App) applyTopicCorrection(ctx context.Context, userID, organizationID, 
 		if change.Reset {
 			if _, err := tx.ExecContext(ctx, `UPDATE transcription_topics SET status = 'planned', started_offset_ms = NULL, ended_offset_ms = NULL, detected_by = '',
 				summary = '', summary_status = 'none', summary_error = '', boundary_status = 'none', boundary_topic_id = NULL, boundary_offset_ms = NULL, boundary_quote = '', boundary_reason = '', boundary_deadline = NULL, boundary_checked_at = NULL, boundary_checked_until_ms = NULL,
-				speaker_status = 'none', speaker_error = '', updated_at = now() WHERE id = $1`, change.ID); err != nil {
+				speaker_status = 'none', speaker_stage = '', speaker_error = '', updated_at = now() WHERE id = $1`, change.ID); err != nil {
 				return nil, err
 			}
 			kept, err := releaseTopicTranscript(ctx, tx, before)
@@ -345,7 +345,7 @@ func (a *App) applyTopicCorrection(ctx context.Context, userID, organizationID, 
 			source_id = COALESCE(source_id, (SELECT source_id FROM transcription_segments WHERE session_id = $6 AND canonical AND start_offset_ms = $3 LIMIT 1)),
 			summary = '', summary_status = CASE WHEN summary_status = 'processing' THEN summary_status ELSE 'none' END, summary_error = '',
 			boundary_status = 'none', boundary_topic_id = NULL, boundary_offset_ms = NULL, boundary_quote = '', boundary_reason = '', boundary_deadline = NULL, boundary_checked_at = NULL, boundary_checked_until_ms = NULL,
-			speaker_status = 'none', speaker_error = '', updated_at = now() WHERE id = $1`,
+			speaker_status = 'none', speaker_stage = '', speaker_error = '', updated_at = now() WHERE id = $1`,
 			change.ID, change.Status, change.Start, change.End, detectedBy, plan.SessionID); err != nil {
 			return nil, err
 		}

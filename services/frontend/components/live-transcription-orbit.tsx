@@ -71,9 +71,16 @@ export type LiveTranscriptProcessing = {
  */
 export type TopicSpeakerState = {
   topicId: string
-  /** waiting: separated with the sitting; edited: changed by hand, so no longer separated. */
-  status: "waiting" | "processing" | "failed" | "edited"
+  /**
+   * waiting: the item's own run has not started; skipped: it cannot be separated on
+   * its own (error says why); edited: changed by hand, so no longer separated.
+   */
+  status: "waiting" | "processing" | "failed" | "skipped" | "edited"
+  /** The running or failed step (audio, separation, names); "sitting" when the sitting does it. */
+  stage?: string
   error?: string
+  /** When the item's transcript was made; its own run starts shortly after. */
+  since?: string
 }
 
 export type LiveTranscriptionSnapshot = {

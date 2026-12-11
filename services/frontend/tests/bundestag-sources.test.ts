@@ -40,6 +40,9 @@ test("Bundestag channel sources become one card per relay", () => {
   if (bundestag.kind !== "bundestag") return
   // The plenary source is stored; the backend routes to the sitting's channel.
   assert.equal(bundestag.source.id, "bundestag")
+  // With the plenary TV channel, it is stored instead of the radio.
+  const [withTV] = relayChoices([source("bundestag"), source("bundestag-hk1")])
+  assert.equal(withTV.kind === "bundestag" && withTV.source.id, "bundestag-hk1")
   assert.deepEqual(bundestag.channels, [1, 3, 7, 8])
   assert.equal(bundestag.status, "live")
   // Any channel URL, e.g. of an existing session, selects the merged card.

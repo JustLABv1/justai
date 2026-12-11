@@ -49,7 +49,12 @@ import {
   streamSchedulePayload as buildStreamSchedulePayload,
   type StreamSchedule,
 } from "@/components/livestream-setup"
-import { TopicSpeakerNotice } from "@/components/topic-speaker-notice"
+import {
+  TopicSpeakerNotice,
+  TopicSpeakerProcessingPanel,
+  topicSpeakersActive,
+  topicSpeakersShown,
+} from "@/components/topic-speaker-notice"
 import { relayChoices, type RelaySource } from "@/lib/bundestag-sources"
 import { LiveTranscriptProcessingPanel } from "@/components/live-transcript-processing-panel"
 import { ConfirmActionDialog } from "@/components/confirm-action-dialog"
@@ -332,9 +337,12 @@ export function LiveTranscriptionView({
     }
   }, [processingSessionId, processingSessionStatus, processingStatus])
 
-  // An agenda item's transcript gets its speakers in the background; follow the run so
-  // the voices appear without a reload.
-  const topicSpeakersRunning = snapshot?.topicSpeakers?.status === "processing"
+  // An agenda item's transcript gets its speakers in the background, shortly after the
+  // item ends; follow the wait and the run so the voices appear without a reload.
+  const topicSpeakersRunning =
+    snapshot?.topicSpeakers?.status === "processing" ||
+    (snapshot?.topicSpeakers?.status === "waiting" &&
+      snapshot.topicSpeakers.stage !== "sitting")
   useEffect(() => {
     if (!processingSessionId || !topicSpeakersRunning) return
     const id = processingSessionId
@@ -2617,8 +2625,10 @@ export function LiveTranscriptionView({
               ) : undefined
             }
             processingActive={
-              snapshot.liveProcessing?.status !== undefined &&
-              snapshot.liveProcessing.status !== "completed"
+              (snapshot.liveProcessing?.status !== undefined &&
+                snapshot.liveProcessing.status !== "completed") ||
+              (!snapshot.liveProcessing &&
+                topicSpeakersActive(snapshot.topicSpeakers))
             }
             processingStatus={
               snapshot.liveProcessing && snapshot.session.startedAt ? (
@@ -2628,13 +2638,12 @@ export function LiveTranscriptionView({
                   onError={setError}
                   readOnly={(snapshot.access ?? "owner") !== "owner"}
                 />
-              ) : undefined
-            }
-            speakerNotice={
-              snapshot.topicSpeakers ? (
-                <TopicSpeakerNotice
+              ) : snapshot.topicSpeakers &&
+                topicSpeakersShown(snapshot.topicSpeakers) ? (
+                <TopicSpeakerProcessingPanel
                   state={snapshot.topicSpeakers}
                   onError={setError}
+                  readOnly={snapshot.access === "view"}
                   onRetried={() =>
                     setSnapshot((current) =>
                       current?.topicSpeakers
@@ -2643,6 +2652,7 @@ export function LiveTranscriptionView({
                             topicSpeakers: {
                               ...current.topicSpeakers,
                               status: "processing",
+                              stage: "audio",
                               error: undefined,
                             },
                           }
@@ -2650,6 +2660,11 @@ export function LiveTranscriptionView({
                     )
                   }
                 />
+              ) : undefined
+            }
+            speakerNotice={
+              snapshot.topicSpeakers ? (
+                <TopicSpeakerNotice state={snapshot.topicSpeakers} />
               ) : undefined
             }
             speakerSeparation={

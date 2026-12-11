@@ -278,3 +278,92 @@ export function liveTimeline(
     fusing: false,
   }
 }
+
+/** Where an agenda item's own speaker separation is, as the backend reports it. */
+export type TopicSpeakerProgress = {
+  status: "waiting" | "processing" | "failed" | "skipped" | "edited"
+  /** The running or failed step; while waiting, "sitting" means it waits for the sitting. */
+  stage?: string
+}
+
+const TOPIC_SPEAKER_STEPS = [
+  { key: "wait", label: "Topic finished", weight: 0.6 },
+  { key: "audio", label: "Cut audio", weight: 1 },
+  { key: "separation", label: "Separate speakers", weight: 3 },
+  { key: "names", label: "Name speakers", weight: 1 },
+] as const
+
+export type TopicSpeakerStep = {
+  key: (typeof TOPIC_SPEAKER_STEPS)[number]["key"]
+  /** English source message; the component translates it. */
+  label: string
+  state: TimelineSegmentState
+}
+
+/**
+ * The steps of an item's own speaker separation: the item ends and its last lines
+ * arrive, its audio is cut from the sitting's recording, the voices are told apart,
+ * and they are placed on the lines and named from the chair's announcements.
+ */
+export function topicSpeakerSteps(
+  progress: TopicSpeakerProgress
+): TopicSpeakerStep[] {
+  const keys = TOPIC_SPEAKER_STEPS.map((step) => step.key) as string[]
+  const { status, stage = "" } = progress
+  // The sitting separates the item: its own cut is not needed.
+  const sitting = stage === "sitting"
+  const current =
+    status === "waiting"
+      ? sitting
+        ? -1
+        : 0
+      : sitting
+        ? keys.indexOf("separation")
+        : keys.indexOf(stage)
+  return TOPIC_SPEAKER_STEPS.map((step, index): TopicSpeakerStep => {
+    let state: TimelineSegmentState = "pending"
+    if (status === "skipped" || status === "edited") {
+      state = index === 0 ? "completed" : "skipped"
+    } else if (status === "waiting" && sitting) {
+      state = index === 0 ? "completed" : "pending"
+    } else if (status === "failed") {
+      const failedAt = current >= 0 ? current : keys.indexOf("separation")
+      state =
+        index < failedAt
+          ? "completed"
+          : index === failedAt
+            ? "failed"
+            : "pending"
+    } else if (current >= 0) {
+      state =
+        index < current ? "completed" : index === current ? "active" : "pending"
+    }
+    if (sitting && step.key === "audio" && state === "completed")
+      state = "skipped"
+    return { key: step.key, label: step.label, state }
+  })
+}
+
+/** How long an item's own run waits after the item ends for its last lines. */
+export const TOPIC_SPEAKER_WAIT_MS = 30_000
+
+export function topicSpeakerTimeline(
+  progress: TopicSpeakerProgress,
+  waitedMs?: number
+): TimelineModel {
+  return {
+    segments: topicSpeakerSteps(progress).map((step, index) => ({
+      key: step.key,
+      label: step.label,
+      state: step.state,
+      progress:
+        step.key === "wait" && step.state === "active" && waitedMs !== undefined
+          ? clamp01(waitedMs / TOPIC_SPEAKER_WAIT_MS)
+          : null,
+      weight: TOPIC_SPEAKER_STEPS[index].weight,
+    })),
+    lanes: null,
+    laneStepKey: null,
+    fusing: false,
+  }
+}

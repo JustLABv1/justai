@@ -60,6 +60,19 @@ func TestBundestagChannelURL(t *testing.T) {
 	}
 }
 
+func TestPlenaryRadioGivesWayToTheTVChannel(t *testing.T) {
+	t.Setenv("JUSTAI_STREAM_RELAY_URL", "https://relay.example.org")
+	relay := "https://relay.example.org/v1/sources/"
+	radioOnly := []streamrelay.Source{{ID: "bundestag", URL: relay + "bundestag"}}
+	withTV := append(radioOnly, streamrelay.Source{ID: "bundestag-hk1", URL: relay + "bundestag-hk1"})
+	if got := plenaryRelaySourceFrom(relay+"bundestag", withTV); got != relay+"bundestag-hk1" {
+		t.Errorf("the plenary TV channel should be recorded, got %q", got)
+	}
+	if got := plenaryRelaySourceFrom(relay+"bundestag", radioOnly); got != relay+"bundestag" {
+		t.Errorf("without a TV channel the radio stays, got %q", got)
+	}
+}
+
 func TestRunningBundestagSession(t *testing.T) {
 	now := time.Date(2026, 11, 23, 11, 30, 0, 0, time.UTC)
 	committee := newPlanSession("verkehr", "Verkehr", now.Add(-30*time.Minute), now.Add(90*time.Minute))
