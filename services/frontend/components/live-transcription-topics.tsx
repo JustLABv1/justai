@@ -60,12 +60,12 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { Input } from "@/components/panelui/input"
 import { Spinner } from "@/components/panelui/spinner"
-import { Card } from "@/components/panelui/card"
 import {
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
 } from "@/components/ui/collapsible"
+import { Inspector } from "@/components/panelui/inspector"
 import { ProcessingStepRow } from "@/components/processing-step-row"
 import { ProcessingTimeline } from "@/components/processing-timeline"
 import type {
@@ -491,70 +491,131 @@ export function LiveTranscriptionTopics({
                 ? t("over")
                 : null
     const selectionId = `${agendaId}-record-${topic.id}`
+    // A topic copied from a sitting without its timing reads 0:00:00–0:00:00; say nothing then.
+    const offsets =
+      topic.startedOffsetMs !== undefined &&
+      !missed &&
+      !unrecorded &&
+      Math.max(topic.startedOffsetMs, topic.endedOffsetMs ?? 0) >= 1000
+        ? `${formatOffset(topic.startedOffsetMs)}${
+            topic.endedOffsetMs !== undefined
+              ? `–${formatOffset(topic.endedOffsetMs)}`
+              : ""
+          }`
+        : null
+    const canNotify = !topicsOnly && !canStart && canEdit
+    const canOpen =
+      topic.status !== "planned" &&
+      !missed &&
+      !notBeingRecorded(topic, topicsOnly)
 
     return (
       <ProcessingStepRow
         action={
-          canStart || canSearch || canSeparate ? (
-            <DropdownMenu>
-              <DropdownMenuTrigger
-                render={
-                  <Button
-                    aria-label={t("More actions for {value0}", {
-                      value0: topic.title,
-                    })}
-                    disabled={busyId === topic.id}
-                    size="icon-sm"
-                    variant="ghost"
-                  />
-                }
-              >
-                <Ellipsis />
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuGroup>
-                  {canStart ? (
-                    <DropdownMenuItem
-                      onClick={() =>
-                        void run(topic.id, async () => {
-                          const result = await api.post<{
-                            topic: TranscriptionTopic
-                          }>(`/api/v1/transcription/topics/${topic.id}/start`)
-                          upsert(result.topic)
-                        })
-                      }
-                      title={t("Use if the announcement was not recognised.")}
-                    >
-                      <Play /> {t("Start now")}
-                    </DropdownMenuItem>
-                  ) : null}
-                  {canSearch ? (
-                    <DropdownMenuItem onClick={() => setSearchTopic(topic)}>
-                      <Search /> {t("Search the recording…")}
-                    </DropdownMenuItem>
-                  ) : null}
-                  {canSeparate ? (
-                    <DropdownMenuItem onClick={() => setSpeakersTopic(topic)}>
-                      <Users /> {t("Separate speakers again…")}
-                    </DropdownMenuItem>
-                  ) : null}
-                  {canStart && !topicsOnly ? (
-                    <DropdownMenuItem
-                      onClick={() => toggleStarred(topic, !topic.starred)}
-                    >
-                      {topic.starred ? <TopicNotifyIcon /> : <TopicQuietIcon />}
-                      {notifyLabel}
-                    </DropdownMenuItem>
-                  ) : null}
-                </DropdownMenuGroup>
-              </DropdownMenuContent>
-            </DropdownMenu>
+          canNotify || canOpen || canStart || canSearch || canSeparate ? (
+            <div className="-me-1 flex items-center">
+              {canNotify ? (
+                <Button
+                  aria-label={notifyLabel}
+                  aria-pressed={topic.starred}
+                  disabled={busyId === topic.id}
+                  onClick={() => toggleStarred(topic, !topic.starred)}
+                  size="icon-sm"
+                  title={notifyLabel}
+                  variant="ghost"
+                >
+                  {topic.starred ? (
+                    <TopicNotifyIcon className="size-4 text-primary" />
+                  ) : (
+                    <TopicQuietIcon className="size-4 text-muted-foreground" />
+                  )}
+                </Button>
+              ) : null}
+              {canOpen ? (
+                <Button
+                  aria-label={t("Open transcript")}
+                  disabled={busyId === topic.id}
+                  onClick={() => openTranscript(topic)}
+                  size="icon-sm"
+                  title={t("Open transcript")}
+                  variant="ghost"
+                >
+                  <FileText />
+                </Button>
+              ) : null}
+              {canStart || canSearch || canSeparate ? (
+                <DropdownMenu>
+                  <DropdownMenuTrigger
+                    render={
+                      <Button
+                        aria-label={t("More actions for {value0}", {
+                          value0: topic.title,
+                        })}
+                        disabled={busyId === topic.id}
+                        size="icon-sm"
+                        variant="ghost"
+                      />
+                    }
+                  >
+                    <Ellipsis />
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end">
+                    <DropdownMenuGroup>
+                      {canStart ? (
+                        <DropdownMenuItem
+                          onClick={() =>
+                            void run(topic.id, async () => {
+                              const result = await api.post<{
+                                topic: TranscriptionTopic
+                              }>(
+                                `/api/v1/transcription/topics/${topic.id}/start`
+                              )
+                              upsert(result.topic)
+                            })
+                          }
+                          title={t(
+                            "Use if the announcement was not recognised."
+                          )}
+                        >
+                          <Play /> {t("Start now")}
+                        </DropdownMenuItem>
+                      ) : null}
+                      {canSearch ? (
+                        <DropdownMenuItem onClick={() => setSearchTopic(topic)}>
+                          <Search /> {t("Search the recording…")}
+                        </DropdownMenuItem>
+                      ) : null}
+                      {canSeparate ? (
+                        <DropdownMenuItem
+                          onClick={() => setSpeakersTopic(topic)}
+                        >
+                          <Users /> {t("Separate speakers again…")}
+                        </DropdownMenuItem>
+                      ) : null}
+                      {canStart && !topicsOnly ? (
+                        <DropdownMenuItem
+                          onClick={() => toggleStarred(topic, !topic.starred)}
+                        >
+                          {topic.starred ? (
+                            <TopicNotifyIcon />
+                          ) : (
+                            <TopicQuietIcon />
+                          )}
+                          {notifyLabel}
+                        </DropdownMenuItem>
+                      ) : null}
+                    </DropdownMenuGroup>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              ) : null}
+            </div>
           ) : null
         }
         className="scroll-mt-3 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
         detail={[
           status,
           topic.label,
+          offsets,
           start && !moved && !(ended && isRecorded(topic))
             ? `${t("planned")} ${start}${end ? `–${end}` : ""}`
             : null,
@@ -586,7 +647,7 @@ export function LiveTranscriptionTopics({
         state={topicState(topic, index)}
         tabIndex={-1}
       >
-        <div className="flex flex-col gap-1 not-empty:pt-1">
+        <div className="flex flex-col gap-1 not-empty:pt-1 empty:hidden">
           {moved ? (
             <p className="flex items-center gap-1.5 text-xs text-warning-foreground">
               <CalendarClock aria-hidden="true" className="size-3.5 shrink-0" />
@@ -604,14 +665,6 @@ export function LiveTranscriptionTopics({
                   {end ? `–${end}` : ""}
                 </strong>
               </span>
-            </p>
-          ) : null}
-          {topic.startedOffsetMs !== undefined && !missed && !unrecorded ? (
-            <p className="text-xs text-muted-foreground tabular-nums">
-              {formatOffset(topic.startedOffsetMs)}
-              {topic.endedOffsetMs !== undefined
-                ? `–${formatOffset(topic.endedOffsetMs)}`
-                : ""}
             </p>
           ) : null}
           <div className="flex flex-wrap items-center gap-1.5 empty:hidden">
@@ -645,23 +698,6 @@ export function LiveTranscriptionTopics({
                 </label>
               </div>
             ) : null}
-            {!topicsOnly && !canStart && canEdit ? (
-              <Button
-                aria-label={notifyLabel}
-                aria-pressed={topic.starred}
-                title={notifyLabel}
-                disabled={busyId === topic.id}
-                onClick={() => toggleStarred(topic, !topic.starred)}
-                size="icon-sm"
-                variant="ghost"
-              >
-                {topic.starred ? (
-                  <TopicNotifyIcon className="size-4 text-primary" />
-                ) : (
-                  <TopicQuietIcon className="size-4 text-muted-foreground" />
-                )}
-              </Button>
-            ) : null}
             {topic.status === "active" && !unrecorded && canEdit ? (
               <Button
                 disabled={busyId === topic.id}
@@ -679,18 +715,6 @@ export function LiveTranscriptionTopics({
                 <Square data-icon="inline-start" /> {t("Finish")}
               </Button>
             ) : null}
-            {topic.status !== "planned" &&
-            !missed &&
-            !notBeingRecorded(topic, topicsOnly) ? (
-              <Button
-                disabled={busyId === topic.id}
-                onClick={() => openTranscript(topic)}
-                size="sm"
-                variant="secondary"
-              >
-                <FileText data-icon="inline-start" /> {t("Transcript")}
-              </Button>
-            ) : null}
           </div>
         </div>
       </ProcessingStepRow>
@@ -700,7 +724,7 @@ export function LiveTranscriptionTopics({
   return (
     <section
       aria-label={t("Topics")}
-      className="flex flex-col gap-3 text-left text-sm"
+      className="flex flex-col gap-2 text-left text-sm"
     >
       {inline ? (
         <SittingScheduleStrip
@@ -712,14 +736,14 @@ export function LiveTranscriptionTopics({
           topicsOnly={topicsOnly}
         />
       ) : (
-        <div className="flex min-w-0 items-center justify-between gap-2">
-          <h3 className="ps-2 text-sm font-medium">{t("Topics")}</h3>
+        <Inspector.Section className="py-0">
+          <Inspector.SectionTitle>{t("Topics")}</Inspector.SectionTitle>
           {topics.length > 0 ? (
-            <div className="flex shrink-0 items-center gap-0.5">
+            <Inspector.SectionAction className="gap-0.5">
               {agendaActions}
-            </div>
+            </Inspector.SectionAction>
           ) : null}
-        </div>
+        </Inspector.Section>
       )}
 
       {topics.map((topic) =>
@@ -860,10 +884,10 @@ export function LiveTranscriptionTopics({
           </div>
         </form>
       ) : inline ? null : (
-        <Card className="min-w-0 gap-0 overflow-hidden py-0">
+        <div className="-mx-2 flex min-w-0 flex-col">
           {/* While live, the schedule is shown wide in the main area. */}
           {!ended && (!live || activeTopic) ? (
-            <div className="px-3 pt-2 pb-3">
+            <div className="px-2 pb-3">
               {!live ? (
                 <ProcessingTimeline
                   label={t("{value0} of {value1} finished", {
@@ -887,8 +911,8 @@ export function LiveTranscriptionTopics({
               ) : null}
             </div>
           ) : null}
-          <div className="border-t border-border px-2 py-2">
-            <div className="flex justify-end px-2 pt-1 pb-2">
+          <div>
+            <div className="px-2 pb-1.5">
               <span className="text-xs text-muted-foreground tabular-nums">
                 {ended
                   ? recordedTopics.length === 1
@@ -912,10 +936,10 @@ export function LiveTranscriptionTopics({
             ) : null}
             {ended && otherCount > 0 ? (
               <Collapsible
-                className="mt-2 border-t border-border pt-2"
+                className="mx-2 mt-2 border-t border-foreground/[0.08] pt-2"
                 defaultOpen={recordedTopics.length === 0}
               >
-                <CollapsibleTrigger className="group/other flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-start text-xs font-medium text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
+                <CollapsibleTrigger className="group/other -mx-2 flex w-[calc(100%+1rem)] items-center gap-2 rounded-lg px-2 py-1.5 text-start text-[13px] font-medium text-muted-foreground outline-none hover:bg-foreground/[0.04] hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
                   <span className="flex-1">
                     {t("Other agenda items ({value0})", {
                       value0: otherCount,
@@ -928,7 +952,7 @@ export function LiveTranscriptionTopics({
                 </CollapsibleTrigger>
                 <CollapsibleContent>
                   {otherGroups.map((group) => (
-                    <div className="pt-2" key={group.key}>
+                    <div className="-mx-2 pt-2" key={group.key}>
                       <h4 className="px-2 pb-1 text-xs text-muted-foreground">
                         {group.label}
                       </h4>
@@ -944,7 +968,7 @@ export function LiveTranscriptionTopics({
               </Collapsible>
             ) : null}
           </div>
-        </Card>
+        </div>
       )}
 
       {topics.length > 0 && bundestagEnabled && !inline ? (

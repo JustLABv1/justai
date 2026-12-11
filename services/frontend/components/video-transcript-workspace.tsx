@@ -3973,7 +3973,7 @@ export function TranscriptWorkspace({
                 ) : null}
                 {topicsPanel ? (
                   <Inspector.Page value="topics">
-                    <div className="shrink-0 p-3">
+                    <div className="shrink-0">
                       <TranscriptTopicToolsContext.Provider
                         value={{ jumpTo, currentTimeMs }}
                       >
