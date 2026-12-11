@@ -73,7 +73,17 @@ func (a *App) addViewerAccess(ctx context.Context, snapshot map[string]any, sess
 			return err
 		}
 		snapshot["sharedBy"] = owner
+		// A workspace admin working on it under support access sees until when.
+		var until sql.NullTime
+		if err := a.DB.QueryRowContext(ctx, `SELECT sa.expires_at FROM transcription_support_access sa
+			WHERE sa.user_id = $2 AND sa.expires_at > now() AND sa.session_id = COALESCE(
+				(SELECT t.session_id FROM transcription_topics t WHERE t.transcript_session_id = $1 LIMIT 1), $1)`, sessionID, userID).Scan(&until); err == nil && until.Valid {
+			snapshot["supportUntil"] = until.Time
+		}
 	}
+	mode := "auto"
+	_ = a.DB.QueryRowContext(ctx, `SELECT topic_detection FROM transcription_sessions WHERE id = $1`, sessionID).Scan(&mode)
+	snapshot["topicDetection"] = mode
 	return nil
 }
 

@@ -433,6 +433,17 @@ func DiarizeMediaURL(ctx context.Context, endpoint Endpoint, mediaURL, language 
 	if model := strings.TrimSpace(endpoint.DiarizationModel); model != "" {
 		payload["model"] = model
 	}
+	switch minimum, maximum := endpoint.DiarizationMinSpeakers, endpoint.DiarizationMaxSpeakers; {
+	case minimum > 0 && minimum == maximum:
+		payload["num_speakers"] = minimum
+	default:
+		if minimum > 0 {
+			payload["min_speakers"] = minimum
+		}
+		if maximum > 0 {
+			payload["max_speakers"] = maximum
+		}
+	}
 	if language != "" && language != "auto" {
 		// The current pyannote pipeline is language agnostic. Keep this field in
 		// the request contract so a future service can use it without requiring

@@ -19,31 +19,34 @@ import (
 // Event kinds of a transcription's log. The frontend words each of them; `data` holds
 // the details it shows (topic label and title, times, the cause).
 const (
-	eventSessionCreated     = "session_created"     // origin: manual, subscription, protocol
-	eventCaptureScheduled   = "capture_scheduled"   // a stream source with its window and scope
-	eventCaptureStarted     = "capture_started"     // the stream is connected and transcribed
-	eventCaptureResumed     = "capture_resumed"     // connected again after a pause between topics
-	eventConnectionLost     = "connection_lost"     // reconnecting
-	eventReconnected        = "reconnected"         // connected after reconnecting
-	eventCaptureFailed      = "capture_failed"      // error
-	eventWaitingBroadcast   = "waiting_broadcast"   // watching for the broadcast to go live
-	eventCapturePaused      = "capture_paused"      // resumeAt, next topic
-	eventCaptureRescheduled = "capture_rescheduled" // startAt, endAt, planChanged
-	eventCaptureFinished    = "capture_finished"    // reason
-	eventTopicStarted       = "topic_started"       // by: announcement, ai, manual, …
-	eventTopicFinished      = "topic_finished"      // by
-	eventTopicMissed        = "topic_missed"        // a selected item passed unrecorded (data.unrecognised: during the capture; data.uncalled: not called before the capture ended)
-	eventTopicMoved         = "topic_moved"         // fromStart, toStart, fromEnd, toEnd
-	eventTopicRemoved       = "topic_removed"       // no longer on the published plan
-	eventTopicSelected      = "topic_selected"      // by: user, chat, plan
-	eventTopicDeselected    = "topic_deselected"    // by
-	eventBoundaryProposed   = "boundary_proposed"   // the AI suggests the next item began
-	eventBoundaryDecided    = "boundary_decided"    // accepted (by user or after the window) or rejected
-	eventTopicSplit         = "topic_split"         // a missed call found afterwards
-	eventTopicRecovered     = "topic_recovered"     // a selected item found in speech outside the selected topics
-	eventCallUnmatched      = "call_unmatched"      // the chair called something up that matched no open item
-	eventAllTopicsDone      = "all_topics_done"
-	eventProtocolLinked     = "protocol_linked" // status
+	eventSessionCreated        = "session_created"     // origin: manual, subscription, protocol
+	eventCaptureScheduled      = "capture_scheduled"   // a stream source with its window and scope
+	eventCaptureStarted        = "capture_started"     // the stream is connected and transcribed
+	eventCaptureResumed        = "capture_resumed"     // connected again after a pause between topics
+	eventConnectionLost        = "connection_lost"     // reconnecting
+	eventReconnected           = "reconnected"         // connected after reconnecting
+	eventCaptureFailed         = "capture_failed"      // error
+	eventWaitingBroadcast      = "waiting_broadcast"   // watching for the broadcast to go live
+	eventCapturePaused         = "capture_paused"      // resumeAt, next topic
+	eventCaptureRescheduled    = "capture_rescheduled" // startAt, endAt, planChanged
+	eventCaptureFinished       = "capture_finished"    // reason
+	eventTopicStarted          = "topic_started"       // by: announcement, ai, manual, …
+	eventTopicFinished         = "topic_finished"      // by
+	eventTopicMissed           = "topic_missed"        // a selected item passed unrecorded (data.unrecognised: during the capture; data.uncalled: not called before the capture ended)
+	eventTopicMoved            = "topic_moved"         // fromStart, toStart, fromEnd, toEnd
+	eventTopicRemoved          = "topic_removed"       // no longer on the published plan
+	eventTopicSelected         = "topic_selected"      // by: user, chat, plan
+	eventTopicDeselected       = "topic_deselected"    // by
+	eventBoundaryProposed      = "boundary_proposed"   // the AI suggests the next item began
+	eventBoundaryDecided       = "boundary_decided"    // accepted (by user or after the window) or rejected
+	eventTopicSplit            = "topic_split"         // a missed call found afterwards
+	eventTopicCorrected        = "topic_corrected"     // someone set where an item ran (by: chat, transcript; startMs, endMs)
+	eventTopicRecovered        = "topic_recovered"     // a selected item found in speech outside the selected topics
+	eventCallUnmatched         = "call_unmatched"      // the chair called something up that matched no open item
+	eventAllTopicsDone         = "all_topics_done"
+	eventProtocolLinked        = "protocol_linked"         // status
+	eventRepaired              = "repaired"                // someone ran a repair: action, count
+	eventTopicDetectionChanged = "topic_detection_changed" // mode: auto, confirm, off (previous)
 )
 
 type transcriptionEvent struct {
