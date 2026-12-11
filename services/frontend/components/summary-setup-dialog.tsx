@@ -723,16 +723,21 @@ export function SummarySetupDialog({
             </div>
           ) : null}
         </ScrollArea>
-        <DialogFooter className="shrink-0 items-center px-5 py-4 sm:px-6">
-          <p className="me-auto text-xs text-muted-foreground">
+        {used <= 0 || replacing ? (
+          <p
+            className={cn(
+              "shrink-0 px-5 pt-3 text-center text-xs sm:px-6",
+              used <= 0 ? "text-destructive" : "text-muted-foreground"
+            )}
+          >
             {used <= 0
               ? t("Keep at least one passage to create a summary.")
-              : replacing
-                ? t(
-                    "Replaces the current summary. The transcript stays as it is."
-                  )
-                : null}
+              : t(
+                  "Replaces the current summary. The transcript stays as it is."
+                )}
           </p>
+        ) : null}
+        <DialogFooter>
           <Button onClick={() => onOpenChange(false)} variant="ghost">
             {t("Cancel")}
           </Button>
