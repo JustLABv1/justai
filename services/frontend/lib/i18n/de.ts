@@ -423,6 +423,81 @@ export const de = {
   "Avg latency": "Ø Latenz",
   Day: "Tag",
   Success: "Erfolg",
+  "Open the tool catalog": "Tool-Katalog öffnen",
+  "1 page": "1 Seite",
+  "{value0} pages": "{value0} Seiten",
+  Redaction: "Schwärzung",
+  "Selected passages: {value0}": "Ausgewählte Stellen: {value0}",
+  "The PDF keeps the page layout. Text in the exported pages cannot be selected or searched.":
+    "Das Seitenlayout bleibt erhalten. Der Text in der exportierten PDF lässt sich weder markieren noch durchsuchen.",
+  "The export contains the redacted text as a TXT file.":
+    "Du erhältst den geschwärzten Text als TXT-Datei.",
+  "Find and redact personal data in documents.":
+    "Persönliche Daten in Dokumenten finden und schwärzen.",
+  "Redact all matches ({value0})": "Alle Treffer schwärzen ({value0})",
+  "Contact details": "Kontaktdaten",
+  "The file exceeds 10 MiB.": "Die Datei überschreitet 10 MiB.",
+  "The file could not be opened.": "Die Datei konnte nicht geöffnet werden.",
+  "The scan could not be completed.":
+    "Die Analyse konnte nicht abgeschlossen werden.",
+  "redacted-document.pdf": "geschwaerztes-dokument.pdf",
+  "Page {value0}": "Seite {value0}",
+  "Download PDF": "PDF herunterladen",
+  "The document could not be exported.":
+    "Das Dokument konnte nicht exportiert werden.",
+  "the PDF could not be read": "Die PDF konnte nicht gelesen werden.",
+  "the PDF has more than 40 pages": "Die PDF hat mehr als 40 Seiten.",
+  "the redactions do not match the document":
+    "Die Schwärzungen passen nicht zum Dokument.",
+  "redacted-document.txt": "geschwaerztes-dokument.txt",
+  "Reading document…": "Dokument wird gelesen …",
+  "Drop a document here": "Dokument hier ablegen",
+  "PDF with selectable text, DOCX, TXT, Markdown or CSV":
+    "PDF mit auswählbarem Text, DOCX, TXT, Markdown oder CSV",
+  "Up to 10 MiB and 20,000 characters · PDF up to 40 pages":
+    "Bis zu 10 MiB und 20.000 Zeichen · PDF bis 40 Seiten",
+  "Replace file": "Datei ersetzen",
+  "AI scanning requires an enabled chat endpoint. Manual redaction is available.":
+    "Für die KI-Analyse ist ein aktiver Chat-Endpunkt erforderlich. Manuelle Schwärzungen sind möglich.",
+  "Export preview": "Exportvorschau",
+  "Document text": "Dokumenttext",
+  Findings: "Fundstellen",
+  "Redact all matches": "Alle Treffer schwärzen",
+  Redact: "Schwärzen",
+  "Download TXT": "TXT herunterladen",
+  Addresses: "Adressen",
+  "Personal identifiers": "Kennnummern",
+  "Other personal information": "Weitere personenbezogene Angaben",
+  "Added by you": "Von dir ergänzt",
+  "Scan again": "Erneut suchen",
+  "{value0} of {value1} sections checked":
+    "{value0} von {value1} Abschnitten geprüft",
+  "Scan progress": "Fortschritt der Suche",
+  "Only {value0} of {value1} sections were checked. Scan again to cover the whole document.":
+    "Nur {value0} von {value1} Abschnitten wurden geprüft. Starte die Suche erneut, um das ganze Dokument abzudecken.",
+  "AI model": "KI-Modell",
+  "Find personal data": "Personenbezogene Daten suchen",
+  "The document text is sent to the selected model.":
+    "Der Dokumenttext wird an das gewählte Modell gesendet.",
+  "The model found no personal data.":
+    "Das Modell hat keine personenbezogenen Daten gefunden.",
+  "Redact more text": "Weiteren Text schwärzen",
+  "This text does not appear in the document.":
+    "Dieser Text kommt im Dokument nicht vor.",
+  "Or select a passage in the document.":
+    "Oder markiere eine Stelle im Dokument.",
+  "the file contains no readable text":
+    "Die Datei enthält keinen lesbaren Text. Bei gescannten PDFs ist eine Textebene erforderlich.",
+  "the extracted text exceeds 20,000 characters":
+    "Der extrahierte Text überschreitet 20.000 Zeichen.",
+  "the selected model endpoint is unavailable":
+    "Der gewählte Modell-Endpunkt ist nicht verfügbar.",
+  "the model could not analyze this excerpt":
+    "Das Modell konnte diesen Abschnitt nicht analysieren.",
+  "the model did not return a list of findings":
+    "Das Modell hat keine gültige Fundstellenliste geliefert.",
+  "a finding did not match the document text":
+    "Eine Fundstelle stimmte nicht mit dem Dokumenttext überein.",
   Tools: "Tools",
   "Token usage is unavailable for the selected providers.":
     "Für die ausgewählten Anbieter ist kein Tokenverbrauch verfügbar.",
