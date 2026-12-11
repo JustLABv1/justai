@@ -226,3 +226,19 @@ func (a *App) openTopicTranscript(c *gin.Context) {
 	a.Live.broadcastTopic(topic.SessionID, topic.ID)
 	c.JSON(http.StatusOK, gin.H{"sessionId": id})
 }
+
+// topicCopyNotSelected tells whether a transcript copy belongs to an item that was not
+// selected in a "selected topics only" capture. Such a copy holds only what was
+// recorded while a selected item still counted as running, so it is likely incomplete.
+func topicCopyNotSelected(ctx context.Context, db *sql.DB, copyID uuid.UUID) (bool, error) {
+	var notSelected bool
+	err := db.QueryRowContext(ctx, `SELECT NOT t.starred AND EXISTS (
+			SELECT 1 FROM transcription_sources src
+			JOIN transcription_stream_sources ss ON ss.source_id = src.id
+			WHERE src.session_id = t.session_id AND (t.source_id IS NULL OR src.id = t.source_id) AND ss.capture_scope = 'topics')
+		FROM transcription_topics t WHERE t.transcript_session_id = $1 LIMIT 1`, copyID).Scan(&notSelected)
+	if errors.Is(err, sql.ErrNoRows) {
+		return false, nil
+	}
+	return notSelected, err
+}

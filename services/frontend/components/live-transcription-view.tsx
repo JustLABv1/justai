@@ -50,6 +50,7 @@ import {
   type StreamSchedule,
 } from "@/components/livestream-setup"
 import {
+  TopicNotSelectedNotice,
   TopicSpeakerNotice,
   TopicSpeakerProcessingPanel,
   topicSpeakersActive,
@@ -2661,6 +2662,9 @@ export function LiveTranscriptionView({
                   }
                 />
               ) : undefined
+            }
+            transcriptNotice={
+              snapshot.topicNotSelected ? <TopicNotSelectedNotice /> : undefined
             }
             speakerNotice={
               snapshot.topicSpeakers ? (

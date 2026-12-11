@@ -184,6 +184,8 @@ export type TranscriptWorkspaceProps = {
   processingActive?: boolean
   /** Why the speakers look the way they do, shown above them (an agenda item's copy). */
   speakerNotice?: ReactNode
+  /** Shown above the transcript, for what the transcript itself does not say. */
+  transcriptNotice?: ReactNode
   /** Live sessions can separate their speakers again from the recording. */
   speakerSeparation?: {
     running: boolean
@@ -555,6 +557,7 @@ export function TranscriptWorkspace({
   processingStatus,
   processingActive = false,
   speakerNotice,
+  transcriptNotice,
   speakerSeparation,
   readOnly = false,
   topicsPanel,
@@ -2923,6 +2926,9 @@ export function TranscriptWorkspace({
                   ) : null}
                 </CardHeader>
                 <CardContent className="flex min-h-0 flex-1 flex-col p-0">
+                  {transcriptNotice ? (
+                    <div className="px-3 pt-3 sm:px-4">{transcriptNotice}</div>
+                  ) : null}
                   <ScrollArea
                     className="min-h-0 flex-1"
                     contentClassName="px-3 pt-3 pb-8 sm:px-4"

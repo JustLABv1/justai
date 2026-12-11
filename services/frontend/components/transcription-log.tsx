@@ -350,7 +350,9 @@ export function describeEvent(
             ? t("in the chat")
             : by === "plan"
               ? t("taken over from the renumbered item")
-              : "",
+              : by === "started"
+                ? t("because it was started or confirmed by hand")
+                : "",
         ]
           .filter(Boolean)
           .join(" · "),

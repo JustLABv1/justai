@@ -225,7 +225,7 @@ func TestTopicBoundaryProposalDecisionsIntegration(t *testing.T) {
 		m := &TranscriptionManager{DB: db}
 		_, _, agri, education := seedBoundarySession(t, ctx, db, "done")
 		proposeBoundary(t, ctx, db, agri, education, "10 minutes")
-		if _, err := m.decideBoundaryProposal(ctx, agri, false, "manual"); err != nil {
+		if _, err := m.decideBoundaryProposal(ctx, agri, false, "manual", uuid.Nil); err != nil {
 			t.Fatal(err)
 		}
 		first, _ := loadTopic(ctx, db, agri)
@@ -233,7 +233,7 @@ func TestTopicBoundaryProposalDecisionsIntegration(t *testing.T) {
 		if first.BoundaryProposal != nil || *first.EndedOffsetMs != 20000 || second.Status != "planned" {
 			t.Fatalf("reject changed topics: %+v %+v", first, second)
 		}
-		if _, err := m.decideBoundaryProposal(ctx, agri, true, "manual"); err != errNoBoundaryProposal {
+		if _, err := m.decideBoundaryProposal(ctx, agri, true, "manual", uuid.Nil); err != errNoBoundaryProposal {
 			t.Fatalf("a decided proposal was decided again: %v", err)
 		}
 	})
@@ -256,7 +256,7 @@ func TestTopicBoundaryProposalDecisionsIntegration(t *testing.T) {
 		m := &TranscriptionManager{DB: db}
 		_, _, agri, education := seedBoundarySession(t, ctx, db, "active")
 		proposeBoundary(t, ctx, db, agri, education, "10 minutes")
-		if _, err := m.decideBoundaryProposal(ctx, agri, true, "manual"); err != nil {
+		if _, err := m.decideBoundaryProposal(ctx, agri, true, "manual", uuid.Nil); err != nil {
 			t.Fatal(err)
 		}
 		first, _ := loadTopic(ctx, db, agri)

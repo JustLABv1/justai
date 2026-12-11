@@ -329,6 +329,26 @@ func (m *TranscriptionManager) promoteForTopic(ctx context.Context, sessionID, s
 	m.promoteOffscope(ctx, sessionID, sourceID, from, to)
 }
 
+// selectTopicTakenUp: an item someone starts by hand, or whose start someone accepts,
+// is wanted. With "only selected topics" an unselected one becomes selected, so its
+// speech is recorded from now on and promoteForTopic takes in what was kept of it.
+func (m *TranscriptionManager) selectTopicTakenUp(ctx context.Context, sessionID, sourceID, topicID, actorID uuid.UUID) {
+	var scope string
+	if err := m.DB.QueryRowContext(ctx, `SELECT capture_scope FROM transcription_stream_sources WHERE source_id = $1`, sourceID).Scan(&scope); err != nil || scope != "topics" {
+		return
+	}
+	result, err := m.DB.ExecContext(ctx, `UPDATE transcription_topics SET starred = TRUE, updated_at = now() WHERE id = $1 AND NOT starred`, topicID)
+	if err != nil {
+		slog.Warn("could not select a topic that was taken up", "topicId", topicID, "error", err)
+		return
+	}
+	if n, _ := result.RowsAffected(); n == 0 {
+		return
+	}
+	m.logTopicEvent(topicID, actorID, eventTopicSelected, ginData{"by": "started"})
+	m.broadcastTopic(sessionID, topicID)
+}
+
 // unmatchedCallSettle is how long after a call that could not be placed the AI looks
 // at it: long enough for the item's title and the first words of the debate to follow.
 const unmatchedCallSettle = 45 * time.Second
