@@ -129,6 +129,7 @@ import {
   type TranscriptionMessage,
 } from "@/lib/transcription"
 import { TopicIcon } from "@/components/topic-icons"
+import { useVirtualRows } from "@/components/use-virtual-rows"
 import {
   LineCorrectionMenu,
   type LineMenuTarget,
@@ -435,9 +436,7 @@ const TranscriptLine = memo(function TranscriptLine({
   return (
     <div
       className={cn(
-        // Lines out of view skip layout, so a long transcript
-        // reflows quickly when its width changes.
-        "group flex w-full flex-col gap-1.5 rounded-xl px-3 py-2.5 text-left transition-colors [contain-intrinsic-size:auto_7.5rem] [content-visibility:auto]",
+        "group flex w-full flex-col gap-1.5 rounded-xl px-3 py-2.5 text-left transition-colors",
         active ? "bg-primary/10 ring-1 ring-primary/30" : "hover:bg-muted/50"
       )}
       ref={(element) => actions.register(message.id, element)}
@@ -1697,29 +1696,44 @@ export function TranscriptWorkspace({
     })
   }, [displayDurationMs, displaySegments, snapshot.speakers])
 
+  // Only the lines in view are rendered; a long sitting has thousands.
+  const transcriptScrollRef = useRef<HTMLDivElement>(null)
+  const transcriptListRef = useRef<HTMLDivElement>(null)
+  const transcriptKeyAt = useCallback(
+    (index: number) => filteredTranscript[index].id,
+    [filteredTranscript]
+  )
+  const transcriptRows = useVirtualRows({
+    count: editorOpen ? 0 : filteredTranscript.length,
+    keyAt: transcriptKeyAt,
+    estimate: 110,
+    scrollRef: transcriptScrollRef,
+    listRef: transcriptListRef,
+  })
+  const scrollToTranscriptLine = transcriptRows.scrollToIndex
+  const transcriptIndexById = useMemo(
+    () =>
+      new Map(filteredTranscript.map((message, index) => [message.id, index])),
+    [filteredTranscript]
+  )
+
   useEffect(() => {
     if (filteredTranscript.length === 0) return
-    const message =
-      filteredTranscript[Math.min(matchIndex, filteredTranscript.length - 1)]
-    messageRefs.current.get(message.id)?.scrollIntoView({
-      behavior: "smooth",
-      block: "nearest",
-    })
-  }, [filteredTranscript, matchIndex])
+    scrollToTranscriptLine(
+      Math.min(matchIndex, filteredTranscript.length - 1),
+      "nearest"
+    )
+  }, [filteredTranscript, matchIndex, scrollToTranscriptLine])
 
   useEffect(() => {
     if (!mediaPlaying || editorOpen || hasActiveFilter || !activeMessageId) {
       return
     }
-    const message = messageRefs.current.get(activeMessageId)
-    if (!message) return
-    const frame = window.requestAnimationFrame(() => {
-      message.scrollIntoView({
-        behavior: "smooth",
-        block: "center",
-        inline: "nearest",
-      })
-    })
+    const index = transcriptIndexById.get(activeMessageId)
+    if (index === undefined) return
+    const frame = window.requestAnimationFrame(() =>
+      scrollToTranscriptLine(index, "center")
+    )
     return () => window.cancelAnimationFrame(frame)
   }, [
     activeMessageId,
@@ -1727,6 +1741,8 @@ export function TranscriptWorkspace({
     hasActiveFilter,
     mediaPlaying,
     workspaceView,
+    transcriptIndexById,
+    scrollToTranscriptLine,
   ])
 
   useEffect(() => {
@@ -1827,10 +1843,9 @@ export function TranscriptWorkspace({
     const messageId = pendingJump.current
     if (!messageId) return
     pendingJump.current = null
-    const message = messageRefs.current.get(messageId)
-    const line = message?.querySelector("[data-active-segment]") ?? message
-    line?.scrollIntoView({ behavior: "smooth", block: "center" })
-  }, [currentTimeMs, jumps])
+    const index = transcriptIndexById.get(messageId)
+    if (index !== undefined) scrollToTranscriptLine(index, "center")
+  }, [currentTimeMs, jumps, transcriptIndexById, scrollToTranscriptLine])
 
   const playSpeakerSample = useCallback(
     (summary: SpeakerSummary) => {
@@ -3223,6 +3238,7 @@ export function TranscriptWorkspace({
                     className="min-h-0 flex-1"
                     contentClassName="px-3 pt-3 pb-8 sm:px-4"
                     fade
+                    viewportRef={transcriptScrollRef}
                   >
                     {editorOpen ? (
                       editParagraphs.length > 0 ? (
@@ -3354,27 +3370,41 @@ export function TranscriptWorkspace({
                         </Empty>
                       )
                     ) : filteredTranscript.length > 0 ? (
-                      <div className="flex flex-col gap-1">
-                        {filteredTranscript.map((message) => (
-                          <TranscriptLine
-                            actions={lineActions}
-                            active={message.id === activeMessageId}
-                            activeSegmentId={
-                              message.id === activeMessageId
-                                ? activeSegmentId
-                                : null
-                            }
-                            canSeek={canSeek}
-                            key={message.id}
-                            lineMenu={Boolean(lineTopics) && !readOnly}
-                            message={message}
-                            query={transcriptQuery}
-                            readOnly={readOnly}
-                            segmentById={displaySegmentById}
-                            showIssues={filtersOpen || qualityOnly}
-                            speaker={speakerById.get(message.speakerKey)}
-                          />
-                        ))}
+                      <div
+                        className="relative"
+                        ref={transcriptListRef}
+                        style={{ height: transcriptRows.total }}
+                      >
+                        {transcriptRows.rows.map(({ index, key, top }) => {
+                          const message = filteredTranscript[index]
+                          return (
+                            <div
+                              className="absolute inset-x-0 top-0 pb-1"
+                              data-virtual-key={key}
+                              key={key}
+                              ref={transcriptRows.measure}
+                              style={{ transform: `translateY(${top}px)` }}
+                            >
+                              <TranscriptLine
+                                actions={lineActions}
+                                active={message.id === activeMessageId}
+                                activeSegmentId={
+                                  message.id === activeMessageId
+                                    ? activeSegmentId
+                                    : null
+                                }
+                                canSeek={canSeek}
+                                lineMenu={Boolean(lineTopics) && !readOnly}
+                                message={message}
+                                query={transcriptQuery}
+                                readOnly={readOnly}
+                                segmentById={displaySegmentById}
+                                showIssues={filtersOpen || qualityOnly}
+                                speaker={speakerById.get(message.speakerKey)}
+                              />
+                            </div>
+                          )
+                        })}
                       </div>
                     ) : transcript.length > 0 && transcriptQuery ? (
                       <Empty className="min-h-48 border-0 p-4">
