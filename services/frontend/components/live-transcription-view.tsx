@@ -69,6 +69,7 @@ import {
 } from "@/components/transcript-owner-controls"
 import type { LiveTranscriptionCaptureViewMode } from "@/components/live-transcription-source-view"
 import { TranscriptionCreationFlow } from "@/components/transcription-creation-flow"
+import { useReadingOffset } from "@/components/reading-position"
 import {
   TranscriptWorkspace,
   useTranscriptTopicTools,
@@ -2590,6 +2591,7 @@ export function LiveTranscriptionView({
               {snapshot.access !== "view" ? (
                 <TranscriptRepairMenu
                   live={false}
+                  speakers={snapshot.speakers}
                   onChanged={() => void reloadOpenSnapshot()}
                   onDelete={
                     (snapshot.access ?? "owner") === "owner"
@@ -2639,6 +2641,7 @@ export function LiveTranscriptionView({
           ) : null}
           <TranscriptWorkspace
             key={snapshot.session.id}
+            agendaTopics={sessionTopics}
             lineTopics={
               sessionTopics.length > 0 && snapshot.access !== "view"
                 ? {
@@ -2861,6 +2864,7 @@ export function LiveTranscriptionView({
                         ) : null}
                         <TranscriptRepairMenu
                           live
+                          speakers={snapshot.speakers}
                           onChanged={() => void reloadOpenSnapshot()}
                           onError={setError}
                           sessionId={snapshot.session.id}
@@ -4098,12 +4102,18 @@ function WorkspaceTopics({
   canEdit: boolean
 }) {
   const tools = useTranscriptTopicTools()
+  const reading = useReadingOffset(tools?.readingPosition)
   return (
     <LiveTranscriptionTopics
       canEdit={canEdit}
       capturing={false}
       ended
-      currentOffsetMs={tools?.currentTimeMs}
+      // Without media to play, the line being read is where the transcript is.
+      currentOffsetMs={
+        tools && !tools.canSeek
+          ? (reading ?? tools.currentTimeMs)
+          : tools?.currentTimeMs
+      }
       finishedNotice={null}
       onDismissNotice={() => undefined}
       onJump={tools?.jumpTo}

@@ -191,8 +191,23 @@ export function useVirtualRows({
     return visible
   }, [keys, offsets, heights, view, overscan, guess])
 
-  // Rows near the target are measured only once they show, so a jump is made
-  // again, without animation, once they have been.
+  // The row in the middle of the view: where the reader is.
+  const centerIndex = useMemo(() => {
+    if (keys.length === 0) return -1
+    const middle = view.top + view.height / 2
+    let low = 0
+    let high = keys.length - 1
+    while (low < high) {
+      const index = (low + high + 1) >> 1
+      if (offsets[index] <= middle) low = index
+      else high = index - 1
+    }
+    return low
+  }, [keys.length, offsets, view])
+
+  // Rows near the target are measured only once they show, and measuring them
+  // moves every row estimated by the average: the jump is made again, without
+  // animation, until the target stays put.
   const settle = useRef(0)
   const scrollToIndex = useCallback(
     (
@@ -200,10 +215,11 @@ export function useVirtualRows({
       align: "center" | "nearest" = "center",
       behavior: ScrollBehavior = "smooth"
     ) => {
+      /** Scrolls toward the row; false once it is where it belongs. */
       const go = (how: ScrollBehavior) => {
         const scroller = scrollerOf(scrollRef, listRef.current)
         const { keys: order, offsets: starts, heights: known } = latest.current
-        if (!scroller || index < 0 || index >= order.length) return
+        if (!scroller || index < 0 || index >= order.length) return false
         const height = known.get(order[index]) ?? latest.current.guess
         const top = listTopIn(scroller, listRef.current) + starts[index]
         const viewHeight = scroller.clientHeight
@@ -212,19 +228,31 @@ export function useVirtualRows({
           target = top - (viewHeight - height) / 2
         } else {
           const current = scroller.scrollTop
-          if (top >= current && top + height <= current + viewHeight) return
+          if (top >= current && top + height <= current + viewHeight) {
+            return false
+          }
           target = top < current ? top : top + height - viewHeight
         }
         target = Math.max(0, Math.round(target))
-        if (Math.abs(scroller.scrollTop - target) > 2)
-          scroller.scrollTo({ top: target, behavior: how })
+        if (Math.abs(scroller.scrollTop - target) <= 2) return false
+        // Far away, an animation would pass, and measure, thousands of rows.
+        const far = Math.abs(scroller.scrollTop - target) > viewHeight * 3
+        scroller.scrollTo({ top: target, behavior: far ? "auto" : how })
+        return true
       }
-      go(behavior)
       window.clearTimeout(settle.current)
-      settle.current = window.setTimeout(() => go("auto"), 450)
+      const moved = go(behavior)
+      let tries = 0
+      const again = () => {
+        tries += 1
+        if (go("auto") && tries < 12) {
+          settle.current = window.setTimeout(again, 120)
+        }
+      }
+      if (moved) settle.current = window.setTimeout(again, 450)
     },
     [listRef, scrollRef]
   )
 
-  return { rows, total, measure, scrollToIndex }
+  return { rows, total, measure, scrollToIndex, centerIndex }
 }

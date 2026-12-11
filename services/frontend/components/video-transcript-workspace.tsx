@@ -22,8 +22,8 @@ import {
   EyeOff,
   PanelRight,
   Check,
-  ChevronLeft,
-  ChevronRight,
+  ChevronDown,
+  ChevronUp,
   CircleAlert,
   Clock3,
   Copy,
@@ -130,6 +130,11 @@ import {
   type TranscriptionMessage,
 } from "@/lib/transcription"
 import { TopicIcon } from "@/components/topic-icons"
+import {
+  createReadingPosition,
+  type ReadingPosition,
+  useReadingOffset,
+} from "@/components/reading-position"
 import { useVirtualRows } from "@/components/use-virtual-rows"
 import {
   LineCorrectionMenu,
@@ -211,6 +216,8 @@ export type TranscriptWorkspaceProps = {
    * Inside it, useTranscriptTopicTools jumps the transcript to a moment.
    */
   topicsPanel?: ReactNode
+  /** The sitting's agenda: the transcript says which item the reader is in. */
+  agendaTopics?: TranscriptionTopic[]
   /**
    * The sitting's agenda, for correcting from a line where an item began or ended.
    * Only for a sitting itself, not for an item's own transcript.
@@ -231,6 +238,9 @@ export type TranscriptTopicTools = {
   /** Shows the transcript at this moment (and moves the media there, paused). */
   jumpTo: (offsetMs: number) => void
   currentTimeMs: number
+  /** The line the reader is at. Without media to play, it is the one place in the transcript. */
+  readingPosition: ReadingPosition
+  canSeek: boolean
 }
 
 const TranscriptTopicToolsContext = createContext<TranscriptTopicTools | null>(
@@ -396,6 +406,7 @@ const TranscriptLine = memo(function TranscriptLine({
   active,
   activeSegmentId,
   canSeek,
+  currentMatch,
   readOnly,
   lineMenu,
   showIssues,
@@ -408,6 +419,8 @@ const TranscriptLine = memo(function TranscriptLine({
   active: boolean
   activeSegmentId: string | null
   canSeek: boolean
+  /** The search match the user is at. */
+  currentMatch: boolean
   readOnly: boolean
   lineMenu: boolean
   showIssues: boolean
@@ -434,13 +447,38 @@ const TranscriptLine = memo(function TranscriptLine({
     endOffsetMs: message.endOffsetMs,
   })
   const name = speakerDisplayName(speaker, t)
+  // A long line may not fit the view: once the list has scrolled to it, the
+  // matched word itself is brought into view.
+  const lineRef = useRef<HTMLDivElement | null>(null)
+  useEffect(() => {
+    if (!currentMatch) return
+    const timer = window.setTimeout(() => {
+      const mark = lineRef.current?.querySelector("mark")
+      const scroller = lineRef.current?.closest<HTMLElement>(
+        "[data-slot=scroll-area-viewport]"
+      )
+      if (!mark || !scroller) return
+      const view = scroller.getBoundingClientRect()
+      const box = mark.getBoundingClientRect()
+      if (box.top >= view.top + 24 && box.bottom <= view.bottom - 24) return
+      scroller.scrollBy({
+        top: box.top - view.top - view.height / 2,
+        behavior: "smooth",
+      })
+    }, 520)
+    return () => window.clearTimeout(timer)
+  }, [currentMatch, query])
   return (
     <div
       className={cn(
         "group flex w-full flex-col gap-1.5 rounded-xl px-3 py-2.5 text-left transition-colors",
-        active ? "bg-primary/10 ring-1 ring-primary/30" : "hover:bg-muted/50"
+        active ? "bg-primary/10 ring-1 ring-primary/30" : "hover:bg-muted/50",
+        currentMatch && "ring-2 ring-primary/60"
       )}
-      ref={(element) => actions.register(message.id, element)}
+      ref={(element) => {
+        lineRef.current = element
+        actions.register(message.id, element)
+      }}
     >
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-1.5">
@@ -574,6 +612,8 @@ const VirtualTranscriptList = memo(function VirtualTranscriptList({
   scrollRef,
   handleRef,
   activeMessageId,
+  currentMatchId,
+  readingPosition,
   activeSegmentId,
   speakerById,
   segmentById,
@@ -588,6 +628,8 @@ const VirtualTranscriptList = memo(function VirtualTranscriptList({
   scrollRef: RefObject<HTMLDivElement | null>
   handleRef: RefObject<TranscriptListHandle | null>
   activeMessageId: string | null | undefined
+  currentMatchId: string | undefined
+  readingPosition: ReadingPosition
   activeSegmentId: string | null | undefined
   speakerById: Map<string, TranscriptionSpeaker>
   segmentById: Map<string, TranscriptionSegment>
@@ -600,7 +642,7 @@ const VirtualTranscriptList = memo(function VirtualTranscriptList({
 }) {
   const listRef = useRef<HTMLDivElement>(null)
   const keyAt = useCallback((index: number) => messages[index].id, [messages])
-  const { rows, total, measure, scrollToIndex } = useVirtualRows({
+  const { rows, total, measure, scrollToIndex, centerIndex } = useVirtualRows({
     count: messages.length,
     keyAt,
     estimate: 110,
@@ -608,6 +650,16 @@ const VirtualTranscriptList = memo(function VirtualTranscriptList({
     listRef,
   })
   useImperativeHandle(handleRef, () => ({ scrollToIndex }), [scrollToIndex])
+  useEffect(() => {
+    const message = centerIndex >= 0 ? messages[centerIndex] : undefined
+    // On the line jumped or played to, that moment says more than the line's
+    // start: an agenda item may begin in the middle of it.
+    readingPosition.set(
+      message && message.id !== activeMessageId
+        ? message.startOffsetMs
+        : undefined
+    )
+  }, [activeMessageId, centerIndex, messages, readingPosition])
   return (
     <div className="relative" ref={listRef} style={{ height: total }}>
       {rows.map(({ index, key, top }) => {
@@ -626,6 +678,7 @@ const VirtualTranscriptList = memo(function VirtualTranscriptList({
               active={active}
               activeSegmentId={active ? (activeSegmentId ?? null) : null}
               canSeek={canSeek}
+              currentMatch={message.id === currentMatchId}
               lineMenu={lineMenu}
               message={message}
               query={query}
@@ -640,6 +693,46 @@ const VirtualTranscriptList = memo(function VirtualTranscriptList({
     </div>
   )
 })
+
+/**
+ * The agenda item at the line being read, or at the playback while it runs. It
+ * renders on its own as the reader scrolls; the transcript does not.
+ */
+function ReadingTopic({
+  topics,
+  position,
+  playbackMs,
+  currentMs,
+  onOpen,
+}: {
+  topics: TranscriptionTopic[]
+  position: ReadingPosition
+  /** Set while the media plays: then the playback says where the reader is. */
+  playbackMs: number | undefined
+  /** The moment last jumped to, for the line it is in. */
+  currentMs: number
+  onOpen: () => void
+}) {
+  const { t } = useTranslations()
+  const reading = useReadingOffset(position)
+  const at = playbackMs ?? reading ?? currentMs
+  const topic = at === undefined ? undefined : topicAt(topics, at)
+  if (!topic) return null
+  return (
+    <button
+      className="mt-1 flex max-w-full min-w-0 items-center gap-1.5 rounded-sm text-left text-xs text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+      onClick={onOpen}
+      title={t("Show in topics")}
+      type="button"
+    >
+      <TopicIcon aria-hidden="true" className="size-3.5 shrink-0" />
+      {topic.label ? (
+        <span className="shrink-0 font-medium">{topic.label}</span>
+      ) : null}
+      <span className="truncate">{topic.title}</span>
+    </button>
+  )
+}
 
 function Empty({ className, ...props }: React.ComponentProps<"div">) {
   return (
@@ -853,6 +946,7 @@ export function TranscriptWorkspace({
   speakerSeparation,
   readOnly = false,
   topicsPanel,
+  agendaTopics,
   lineTopics,
   onError,
   mediaKind = "video",
@@ -905,6 +999,7 @@ export function TranscriptWorkspace({
   const [speakerFilter, setSpeakerFilter] = useState("all")
   const [qualityOnly, setQualityOnly] = useState(false)
   const [matchIndex, setMatchIndex] = useState(0)
+  const [readingPosition] = useState(createReadingPosition)
   const [savingSegmentId, setSavingSegmentId] = useState<string | null>(null)
   const [paragraphDrafts, setParagraphDrafts] = useState<
     Record<string, string>
@@ -1586,9 +1681,35 @@ export function TranscriptWorkspace({
   const editedAvailable = snapshot.segments.some(
     (segment) => segment.editedText != null
   )
+  // The speaker and review filters take lines out; the search only marks its
+  // matches, so they are read in their context.
   const filteredTranscript = useMemo(
     () =>
-      transcript.filter((message) =>
+      speakerFilter === "all" && !qualityOnly
+        ? transcript
+        : transcript.filter((message) =>
+            message.segmentIds.some((segmentId) => {
+              const segment = displaySegmentById.get(segmentId)
+              return (
+                segment &&
+                transcriptMatches(
+                  segment,
+                  "",
+                  speakerFilter,
+                  speakerById,
+                  qualityOnly,
+                  t
+                )
+              )
+            })
+          ),
+    [displaySegmentById, qualityOnly, speakerById, speakerFilter, transcript, t]
+  )
+  const searchMatches = useMemo(() => {
+    if (!transcriptQuery.trim()) return []
+    const found: number[] = []
+    filteredTranscript.forEach((message, index) => {
+      if (
         message.segmentIds.some((segmentId) => {
           const segment = displaySegmentById.get(segmentId)
           return (
@@ -1596,24 +1717,18 @@ export function TranscriptWorkspace({
             transcriptMatches(
               segment,
               transcriptQuery,
-              speakerFilter,
+              "all",
               speakerById,
-              qualityOnly,
+              false,
               t
             )
           )
         })
-      ),
-    [
-      displaySegmentById,
-      qualityOnly,
-      speakerById,
-      speakerFilter,
-      transcript,
-      transcriptQuery,
-      t,
-    ]
-  )
+      )
+        found.push(index)
+    })
+    return found
+  }, [displaySegmentById, filteredTranscript, speakerById, transcriptQuery, t])
   const filteredSegments = useMemo(
     () =>
       displaySegments.filter((segment) =>
@@ -1696,8 +1811,21 @@ export function TranscriptWorkspace({
   )
   const activeMatchIndex = Math.min(
     matchIndex,
-    Math.max(0, filteredTranscript.length - 1)
+    Math.max(0, searchMatches.length - 1)
   )
+  const currentMatchId =
+    searchMatches.length > 0
+      ? filteredTranscript[searchMatches[activeMatchIndex]]?.id
+      : undefined
+  const stepMatch = (step: 1 | -1) =>
+    setMatchIndex((current) =>
+      searchMatches.length === 0
+        ? 0
+        : (Math.min(current, searchMatches.length - 1) +
+            step +
+            searchMatches.length) %
+          searchMatches.length
+    )
   const annotations = snapshot.annotations ?? []
   const insights = snapshot.insights ?? {
     sessionId: snapshot.session.id,
@@ -1793,12 +1921,12 @@ export function TranscriptWorkspace({
   )
 
   useEffect(() => {
-    if (filteredTranscript.length === 0) return
+    if (searchMatches.length === 0) return
     scrollToTranscriptLine(
-      Math.min(matchIndex, filteredTranscript.length - 1),
-      "nearest"
+      searchMatches[Math.min(matchIndex, searchMatches.length - 1)],
+      "center"
     )
-  }, [filteredTranscript, matchIndex, scrollToTranscriptLine])
+  }, [searchMatches, matchIndex, scrollToTranscriptLine])
 
   useEffect(() => {
     if (!mediaPlaying || editorOpen || hasActiveFilter || !activeMessageId) {
@@ -1913,6 +2041,10 @@ export function TranscriptWorkspace({
       setJumps((count) => count + 1)
     },
     [canSeek, displaySegments, onCurrentTimeChange, seekTo, transcript]
+  )
+  const topicTools = useMemo<TranscriptTopicTools>(
+    () => ({ jumpTo, currentTimeMs, readingPosition, canSeek }),
+    [jumpTo, currentTimeMs, readingPosition, canSeek]
   )
   useEffect(() => {
     const messageId = pendingJump.current
@@ -3029,12 +3161,27 @@ export function TranscriptWorkspace({
                         />
                         {t("Transcript")}
                       </CardTitle>
-                      {transcriptQuery ? (
+                      {transcriptQuery.trim() ? (
                         <CardDescription>
-                          {t("{value0} matches", {
-                            value0: filteredTranscript.length,
-                          })}
+                          {searchMatches.length > 0
+                            ? t("{value0} matches", {
+                                value0: searchMatches.length,
+                              })
+                            : t("No matching lines")}
                         </CardDescription>
+                      ) : null}
+                      {agendaTopics?.length ? (
+                        <ReadingTopic
+                          onOpen={() => {
+                            if (!topicsPanel) return
+                            setViewPicked(true)
+                            setWorkspaceView("topics")
+                          }}
+                          currentMs={currentTimeMs}
+                          playbackMs={mediaPlaying ? currentTimeMs : undefined}
+                          position={readingPosition}
+                          topics={agendaTopics}
+                        />
                       ) : null}
                       {mediaPlaying && !hasActiveFilter ? (
                         <span className="mt-1 inline-flex items-center gap-1.5 text-[11px] text-primary">
@@ -3180,10 +3327,34 @@ export function TranscriptWorkspace({
                       <Input
                         aria-label={t("Search transcript")}
                         className="h-9 pl-9"
-                        onChange={(event) =>
+                        onChange={(event) => {
                           setTranscriptQuery(event.target.value)
-                        }
+                          setMatchIndex(0)
+                        }}
+                        onKeyDown={(event) => {
+                          if (event.key === "Escape" && transcriptQuery) {
+                            event.preventDefault()
+                            setTranscriptQuery("")
+                            setMatchIndex(0)
+                          } else if (
+                            event.key === "Enter" ||
+                            event.key === "ArrowDown" ||
+                            event.key === "ArrowUp"
+                          ) {
+                            if (searchMatches.length === 0) return
+                            event.preventDefault()
+                            stepMatch(
+                              event.key === "ArrowUp" ||
+                                (event.key === "Enter" && event.shiftKey)
+                                ? -1
+                                : 1
+                            )
+                          }
+                        }}
                         placeholder={t("Search transcript")}
+                        title={t(
+                          "Enter or ↓ for the next match, ↑ for the previous one"
+                        )}
                         value={transcriptQuery}
                       />
                     </div>
@@ -3229,46 +3400,36 @@ export function TranscriptWorkspace({
                           {t("Review flags")}
                         </Button>
                       </>
-                    ) : hasActiveFilter ? (
+                    ) : speakerFilter !== "all" || qualityOnly ? (
                       <Badge className="h-7" variant="outline">
                         {t("Filters active")}
                       </Badge>
                     ) : null}
-                    {filteredTranscript.length > 0 &&
-                    !editorOpen &&
-                    hasActiveFilter ? (
+                    {searchMatches.length > 0 && !editorOpen ? (
                       <div className="flex items-center gap-1 text-xs text-muted-foreground">
                         <Button
                           aria-label={t("Previous search match")}
-                          disabled={filteredTranscript.length < 2}
-                          onClick={() =>
-                            setMatchIndex(
-                              (current) =>
-                                (current - 1 + filteredTranscript.length) %
-                                filteredTranscript.length
-                            )
-                          }
+                          disabled={searchMatches.length < 2}
+                          onClick={() => stepMatch(-1)}
                           size="icon-sm"
                           variant="ghost"
                         >
-                          <ChevronLeft />
+                          <ChevronUp />
                         </Button>
-                        <span className="min-w-16 text-center tabular-nums">
-                          {activeMatchIndex + 1} / {filteredTranscript.length}
+                        <span
+                          aria-live="polite"
+                          className="min-w-16 text-center tabular-nums"
+                        >
+                          {activeMatchIndex + 1} / {searchMatches.length}
                         </span>
                         <Button
                           aria-label={t("Next search match")}
-                          disabled={filteredTranscript.length < 2}
-                          onClick={() =>
-                            setMatchIndex(
-                              (current) =>
-                                (current + 1) % filteredTranscript.length
-                            )
-                          }
+                          disabled={searchMatches.length < 2}
+                          onClick={() => stepMatch(1)}
                           size="icon-sm"
                           variant="ghost"
                         >
-                          <ChevronRight />
+                          <ChevronDown />
                         </Button>
                       </div>
                     ) : null}
@@ -3452,6 +3613,8 @@ export function TranscriptWorkspace({
                         canSeek={canSeek}
                         handleRef={transcriptListHandle}
                         lineMenu={Boolean(lineTopics) && !readOnly}
+                        currentMatchId={currentMatchId}
+                        readingPosition={readingPosition}
                         messages={filteredTranscript}
                         query={transcriptQuery}
                         readOnly={readOnly}
@@ -3460,24 +3623,6 @@ export function TranscriptWorkspace({
                         showIssues={filtersOpen || qualityOnly}
                         speakerById={speakerById}
                       />
-                    ) : transcript.length > 0 && transcriptQuery ? (
-                      <Empty className="min-h-48 border-0 p-4">
-                        <EmptyHeader>
-                          <EmptyTitle>{t("No matching lines")}</EmptyTitle>
-                          <EmptyDescription>
-                            {t(
-                              "Try another word or clear the transcript search."
-                            )}
-                          </EmptyDescription>
-                        </EmptyHeader>
-                        <Button
-                          onClick={() => setTranscriptQuery("")}
-                          size="sm"
-                          variant="outline"
-                        >
-                          {t("Clear search")}
-                        </Button>
-                      </Empty>
                     ) : preview.length > 0 ? (
                       <LiveTranscriptPreview segments={preview} />
                     ) : isVideoProcessing ? (
@@ -3974,9 +4119,7 @@ export function TranscriptWorkspace({
                 {topicsPanel ? (
                   <Inspector.Page value="topics">
                     <div className="shrink-0">
-                      <TranscriptTopicToolsContext.Provider
-                        value={{ jumpTo, currentTimeMs }}
-                      >
+                      <TranscriptTopicToolsContext.Provider value={topicTools}>
                         {topicsPanel}
                       </TranscriptTopicToolsContext.Provider>
                     </div>
