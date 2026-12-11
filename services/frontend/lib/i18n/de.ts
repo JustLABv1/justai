@@ -6953,8 +6953,44 @@ export const de = {
   "{value0} lines": "{value0} Zeilen",
   "at {value0}": "bei {value0}",
   "undone by {value0}": "rückgängig gemacht von {value0}",
-  "Undo": "Rückgängig",
+  Undo: "Rückgängig",
   "Show in topics": "In den Themen zeigen",
   "Enter or ↓ for the next match, ↑ for the previous one":
     "Enter oder ↓ für den nächsten Treffer, ↑ für den vorherigen",
+  Everything: "Alles",
+  "A time range": "Zeitraum",
+  "Some speakers": "Sprecher",
+  "Single passages": "Einzelne Stellen",
+  "Three choices, all optional. The defaults work well.":
+    "Drei Entscheidungen, alle optional. Die Voreinstellungen passen meistens.",
+  Template: "Vorlage",
+  Standard: "Standard",
+  "A balanced summary with chapters, topics and next steps.":
+    "Eine ausgewogene Zusammenfassung mit Kapiteln, Themen und nächsten Schritten.",
+  "What should it cover?": "Was soll sie abdecken?",
+  "{value0} of {value1} lines": "{value0} von {value1} Zeilen",
+  to: "bis",
+  End: "Ende",
+  "Anything to keep in mind?": "Worauf soll die KI achten?",
+  "Rules on what to leave out (on)": "Regeln zum Weglassen (aktiv)",
+  "Rules on what to leave out": "Regeln zum Weglassen",
+  "Replaces the current summary. The transcript stays as it is.":
+    "Ersetzt die bisherige Zusammenfassung. Das Transkript bleibt unverändert.",
+  "Create summary": "Zusammenfassung erstellen",
+  "Reading part {value0} of {value1}": "Lese Teil {value0} von {value1}",
+  "Reading the conversation": "Lese das Gespräch",
+  "Writing your summary": "Schreibe deine Zusammenfassung",
+  "Applying your rules on what to leave out":
+    "Wende deine Regeln zum Weglassen an",
+  "Getting ready": "Bereite vor",
+  "Bringing all parts together": "Führe alle Teile zusammen",
+  "Found so far": "Bisher gefunden",
+  "{value0} lines left out by your rules.":
+    "{value0} Zeilen nach deinen Regeln weggelassen.",
+  "Keep it brief.": "Halte es kurz.",
+  "Focus on decisions and next steps.":
+    "Konzentriere dich auf Entscheidungen und nächste Schritte.",
+  "Use bullet points.": "Nutze Stichpunkte.",
+  "Quote the key statements.": "Zitiere die wichtigsten Aussagen.",
+  "Name who said what.": "Nenne, wer was gesagt hat.",
 } as const

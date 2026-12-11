@@ -357,6 +357,16 @@
   }
 }
 
+/* The light running along a summary's progress bar. */
+@keyframes summary-sheen {
+  from {
+    background-position: -50% 0;
+  }
+  to {
+    background-position: 150% 0;
+  }
+}
+
 @keyframes theme-wave-reveal {
   from {
     clip-path: circle(0 at 0 100%);

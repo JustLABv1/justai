@@ -631,6 +631,21 @@ type TranscriptionInsights struct {
 	Error         string                            `json:"error,omitempty"`
 	GeneratedAt   *time.Time                        `json:"generatedAt,omitempty"`
 	UpdatedAt     time.Time                         `json:"updatedAt"`
+	// Progress says how far a summary being written has come.
+	Progress *TranscriptionInsightProgress `json:"progress,omitempty"`
+}
+
+// TranscriptionInsightProgress: stage is preparing, selecting (applying the rules on
+// what to leave out), reading (window Done+1 of Total, FromMs to ToMs) or writing
+// (bringing the windows together). Found holds chapter titles found so far.
+type TranscriptionInsightProgress struct {
+	Stage   string   `json:"stage"`
+	Done    int      `json:"done"`
+	Total   int      `json:"total"`
+	FromMs  int64    `json:"fromMs,omitempty"`
+	ToMs    int64    `json:"toMs,omitempty"`
+	Found   []string `json:"found,omitempty"`
+	Omitted int      `json:"omitted,omitempty"`
 }
 
 type TranscriptionRecording struct {

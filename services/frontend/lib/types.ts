@@ -1117,6 +1117,19 @@ export type TranscriptionInsights = {
   error?: string
   generatedAt?: string | null
   updatedAt: string
+  /** How far a summary being written has come. */
+  progress?: TranscriptionInsightProgress
+}
+
+export type TranscriptionInsightProgress = {
+  stage: "preparing" | "selecting" | "reading" | "writing"
+  done: number
+  total: number
+  fromMs?: number
+  toMs?: number
+  /** Chapter titles found so far. */
+  found?: string[]
+  omitted?: number
 }
 
 export type TranscriptionRecording = {
