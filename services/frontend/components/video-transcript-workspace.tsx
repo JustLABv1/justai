@@ -22,8 +22,8 @@ import {
   EyeOff,
   PanelRight,
   Check,
-  ChevronLeft,
-  ChevronRight,
+  ChevronDown,
+  ChevronUp,
   CircleAlert,
   Clock3,
   Copy,
@@ -77,7 +77,7 @@ import {
   DialogTitle,
   DialogBody,
 } from "@/components/panelui/dialog"
-import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
+import { Field, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/panelui/input"
 import { Badge } from "@/components/panelui/badge"
 import { Button } from "@/components/panelui/button"
@@ -90,24 +90,18 @@ import {
   Select,
   SelectContent,
   SelectItem,
-  SelectGroup,
   SelectTrigger,
   SelectValue,
 } from "@/components/panelui/select"
 import { Textarea } from "@/components/panelui/textarea"
-import { Checkbox } from "@/components/panelui/checkbox"
 import { seekMedia } from "@/lib/media-seek"
 import { api } from "@/lib/api"
 import { TranscriptionExportDialog } from "@/components/transcription-export-dialog"
-import {
-  SummaryTemplatePicker,
-  SummaryTemplateEditor,
-} from "@/components/transcription-summary-templates"
+import { SummaryTemplateEditor } from "@/components/transcription-summary-templates"
 import { SummaryOmissionReview } from "@/components/transcription-summary-omissions"
 import { TranscriptionSummaryReadingView } from "@/components/transcription-summary-reading-view"
 import {
   defaultSummaryStandard,
-  summaryTimeOffset,
   resolveSummaryTemplateDefaults,
   type SummaryStandard,
   type SummaryTemplate,
@@ -130,6 +124,12 @@ import {
   type TranscriptionMessage,
 } from "@/lib/transcription"
 import { TopicIcon } from "@/components/topic-icons"
+import {
+  createReadingPosition,
+  type ReadingPosition,
+  useReadingOffset,
+} from "@/components/reading-position"
+import { SummarySetupDialog } from "@/components/summary-setup-dialog"
 import { useVirtualRows } from "@/components/use-virtual-rows"
 import {
   LineCorrectionMenu,
@@ -211,6 +211,8 @@ export type TranscriptWorkspaceProps = {
    * Inside it, useTranscriptTopicTools jumps the transcript to a moment.
    */
   topicsPanel?: ReactNode
+  /** The sitting's agenda: the transcript says which item the reader is in. */
+  agendaTopics?: TranscriptionTopic[]
   /**
    * The sitting's agenda, for correcting from a line where an item began or ended.
    * Only for a sitting itself, not for an item's own transcript.
@@ -231,6 +233,9 @@ export type TranscriptTopicTools = {
   /** Shows the transcript at this moment (and moves the media there, paused). */
   jumpTo: (offsetMs: number) => void
   currentTimeMs: number
+  /** The line the reader is at. Without media to play, it is the one place in the transcript. */
+  readingPosition: ReadingPosition
+  canSeek: boolean
 }
 
 const TranscriptTopicToolsContext = createContext<TranscriptTopicTools | null>(
@@ -396,6 +401,7 @@ const TranscriptLine = memo(function TranscriptLine({
   active,
   activeSegmentId,
   canSeek,
+  currentMatch,
   readOnly,
   lineMenu,
   showIssues,
@@ -408,6 +414,8 @@ const TranscriptLine = memo(function TranscriptLine({
   active: boolean
   activeSegmentId: string | null
   canSeek: boolean
+  /** The search match the user is at. */
+  currentMatch: boolean
   readOnly: boolean
   lineMenu: boolean
   showIssues: boolean
@@ -434,13 +442,38 @@ const TranscriptLine = memo(function TranscriptLine({
     endOffsetMs: message.endOffsetMs,
   })
   const name = speakerDisplayName(speaker, t)
+  // A long line may not fit the view: once the list has scrolled to it, the
+  // matched word itself is brought into view.
+  const lineRef = useRef<HTMLDivElement | null>(null)
+  useEffect(() => {
+    if (!currentMatch) return
+    const timer = window.setTimeout(() => {
+      const mark = lineRef.current?.querySelector("mark")
+      const scroller = lineRef.current?.closest<HTMLElement>(
+        "[data-slot=scroll-area-viewport]"
+      )
+      if (!mark || !scroller) return
+      const view = scroller.getBoundingClientRect()
+      const box = mark.getBoundingClientRect()
+      if (box.top >= view.top + 24 && box.bottom <= view.bottom - 24) return
+      scroller.scrollBy({
+        top: box.top - view.top - view.height / 2,
+        behavior: "smooth",
+      })
+    }, 520)
+    return () => window.clearTimeout(timer)
+  }, [currentMatch, query])
   return (
     <div
       className={cn(
         "group flex w-full flex-col gap-1.5 rounded-xl px-3 py-2.5 text-left transition-colors",
-        active ? "bg-primary/10 ring-1 ring-primary/30" : "hover:bg-muted/50"
+        active ? "bg-primary/10 ring-1 ring-primary/30" : "hover:bg-muted/50",
+        currentMatch && "ring-2 ring-primary/60"
       )}
-      ref={(element) => actions.register(message.id, element)}
+      ref={(element) => {
+        lineRef.current = element
+        actions.register(message.id, element)
+      }}
     >
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-1.5">
@@ -574,6 +607,8 @@ const VirtualTranscriptList = memo(function VirtualTranscriptList({
   scrollRef,
   handleRef,
   activeMessageId,
+  currentMatchId,
+  readingPosition,
   activeSegmentId,
   speakerById,
   segmentById,
@@ -588,6 +623,8 @@ const VirtualTranscriptList = memo(function VirtualTranscriptList({
   scrollRef: RefObject<HTMLDivElement | null>
   handleRef: RefObject<TranscriptListHandle | null>
   activeMessageId: string | null | undefined
+  currentMatchId: string | undefined
+  readingPosition: ReadingPosition
   activeSegmentId: string | null | undefined
   speakerById: Map<string, TranscriptionSpeaker>
   segmentById: Map<string, TranscriptionSegment>
@@ -600,7 +637,7 @@ const VirtualTranscriptList = memo(function VirtualTranscriptList({
 }) {
   const listRef = useRef<HTMLDivElement>(null)
   const keyAt = useCallback((index: number) => messages[index].id, [messages])
-  const { rows, total, measure, scrollToIndex } = useVirtualRows({
+  const { rows, total, measure, scrollToIndex, centerIndex } = useVirtualRows({
     count: messages.length,
     keyAt,
     estimate: 110,
@@ -608,6 +645,16 @@ const VirtualTranscriptList = memo(function VirtualTranscriptList({
     listRef,
   })
   useImperativeHandle(handleRef, () => ({ scrollToIndex }), [scrollToIndex])
+  useEffect(() => {
+    const message = centerIndex >= 0 ? messages[centerIndex] : undefined
+    // On the line jumped or played to, that moment says more than the line's
+    // start: an agenda item may begin in the middle of it.
+    readingPosition.set(
+      message && message.id !== activeMessageId
+        ? message.startOffsetMs
+        : undefined
+    )
+  }, [activeMessageId, centerIndex, messages, readingPosition])
   return (
     <div className="relative" ref={listRef} style={{ height: total }}>
       {rows.map(({ index, key, top }) => {
@@ -626,6 +673,7 @@ const VirtualTranscriptList = memo(function VirtualTranscriptList({
               active={active}
               activeSegmentId={active ? (activeSegmentId ?? null) : null}
               canSeek={canSeek}
+              currentMatch={message.id === currentMatchId}
               lineMenu={lineMenu}
               message={message}
               query={query}
@@ -640,6 +688,46 @@ const VirtualTranscriptList = memo(function VirtualTranscriptList({
     </div>
   )
 })
+
+/**
+ * The agenda item at the line being read, or at the playback while it runs. It
+ * renders on its own as the reader scrolls; the transcript does not.
+ */
+function ReadingTopic({
+  topics,
+  position,
+  playbackMs,
+  currentMs,
+  onOpen,
+}: {
+  topics: TranscriptionTopic[]
+  position: ReadingPosition
+  /** Set while the media plays: then the playback says where the reader is. */
+  playbackMs: number | undefined
+  /** The moment last jumped to, for the line it is in. */
+  currentMs: number
+  onOpen: () => void
+}) {
+  const { t } = useTranslations()
+  const reading = useReadingOffset(position)
+  const at = playbackMs ?? reading ?? currentMs
+  const topic = at === undefined ? undefined : topicAt(topics, at)
+  if (!topic) return null
+  return (
+    <button
+      className="mt-1 flex max-w-full min-w-0 items-center gap-1.5 rounded-sm text-left text-xs text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+      onClick={onOpen}
+      title={t("Show in topics")}
+      type="button"
+    >
+      <TopicIcon aria-hidden="true" className="size-3.5 shrink-0" />
+      {topic.label ? (
+        <span className="shrink-0 font-medium">{topic.label}</span>
+      ) : null}
+      <span className="truncate">{topic.title}</span>
+    </button>
+  )
+}
 
 function Empty({ className, ...props }: React.ComponentProps<"div">) {
   return (
@@ -853,6 +941,7 @@ export function TranscriptWorkspace({
   speakerSeparation,
   readOnly = false,
   topicsPanel,
+  agendaTopics,
   lineTopics,
   onError,
   mediaKind = "video",
@@ -905,6 +994,7 @@ export function TranscriptWorkspace({
   const [speakerFilter, setSpeakerFilter] = useState("all")
   const [qualityOnly, setQualityOnly] = useState(false)
   const [matchIndex, setMatchIndex] = useState(0)
+  const [readingPosition] = useState(createReadingPosition)
   const [savingSegmentId, setSavingSegmentId] = useState<string | null>(null)
   const [paragraphDrafts, setParagraphDrafts] = useState<
     Record<string, string>
@@ -1034,52 +1124,6 @@ export function TranscriptWorkspace({
   const [templateError, setTemplateError] = useState("")
   const [templateSuggestion, setTemplateSuggestion] = useState(false)
   const [ruleProposing, setRuleProposing] = useState(false)
-
-  const [sourceSearch, setSourceSearch] = useState("")
-  const [sourceFrom, setSourceFrom] = useState("")
-  const [sourceTo, setSourceTo] = useState("")
-  const [sourceSpeaker, setSourceSpeaker] = useState("all")
-  const sourceFromMs = summaryTimeOffset(sourceFrom)
-  const sourceToMs = summaryTimeOffset(sourceTo)
-  const sourceTimeRangeValid =
-    sourceFromMs !== null &&
-    sourceToMs !== null &&
-    (sourceFromMs === undefined ||
-      sourceToMs === undefined ||
-      sourceFromMs <= sourceToMs)
-  const { matchingSourceSegments, sourcePassages } = useMemo(() => {
-    const matching = snapshot.segments.filter(
-      (segment) =>
-        (segment.editedText ?? segment.polishedText ?? segment.text)
-          .toLocaleLowerCase()
-          .includes(sourceSearch.toLocaleLowerCase()) &&
-        (sourceSpeaker === "all" || segment.speakerId === sourceSpeaker) &&
-        sourceTimeRangeValid &&
-        (sourceFromMs === undefined ||
-          (segment.endOffsetMs || segment.startOffsetMs) >=
-            (sourceFromMs ?? 0)) &&
-        (sourceToMs === undefined || segment.startOffsetMs <= (sourceToMs ?? 0))
-    )
-    return {
-      matchingSourceSegments: matching,
-      sourcePassages: groupTranscriptionSegments(
-        matching.map((segment) => ({
-          ...segment,
-          text: segment.editedText ?? segment.polishedText ?? segment.text,
-        })),
-        4000,
-        1200,
-        90000
-      ),
-    }
-  }, [
-    snapshot.segments,
-    sourceSearch,
-    sourceSpeaker,
-    sourceTimeRangeValid,
-    sourceFromMs,
-    sourceToMs,
-  ])
 
   const [sourceSelection, setSourceSelection] = useState<{
     sessionId: string
@@ -1348,99 +1392,6 @@ export function TranscriptWorkspace({
       setRuleProposing(false)
     }
   }
-  // Built only while the summary dialog is open: it lists every passage of the
-  // transcript, which is costly to prepare on each render of a long sitting.
-  const summaryStandardControls = () => (
-    <FieldGroup>
-      <Field>
-        <FieldLabel>{t("Language")}</FieldLabel>
-        <Select
-          disabled={
-            insightsGenerating || snapshot.insights?.status === "processing"
-          }
-          items={insightLanguageOptions}
-          value={insightLanguage}
-          onValueChange={(value) => setInsightLanguage(value ?? "auto")}
-        >
-          <SelectTrigger aria-label={t("AI insight output language")}>
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectGroup>
-              {insightLanguageOptions.map((option) => (
-                <SelectItem key={option.value} value={option.value}>
-                  {option.label}
-                </SelectItem>
-              ))}
-            </SelectGroup>
-          </SelectContent>
-        </Select>
-      </Field>
-      <Field>
-        <FieldLabel htmlFor="summary-exclusion-rules">
-          {t("What should be left out?")}
-        </FieldLabel>
-        <Textarea
-          id="summary-exclusion-rules"
-          maxLength={6000}
-          value={summaryExclusionRules}
-          onChange={(event) => setSummaryExclusionRules(event.target.value)}
-          placeholder={t(
-            "For example: Leave out purely organizational openings and closings. Keep substantive statements, including from the chair."
-          )}
-        />
-      </Field>
-      {templateError ? (
-        <p role="alert" className="text-sm text-destructive">
-          {t(templateError)}
-        </p>
-      ) : null}
-
-      <Field>
-        <FieldLabel htmlFor="summary-writing-style">
-          {t("How should your summary read?")}
-        </FieldLabel>
-        <Textarea
-          id="summary-writing-style"
-          maxLength={4000}
-          value={summaryInstructions}
-          onChange={(event) => setSummaryInstructions(event.target.value)}
-          placeholder={t(
-            "For example: keep it brief, focus on decisions, and leave out small talk."
-          )}
-        />
-      </Field>
-      <div className="flex flex-wrap items-center gap-2">
-        <Button
-          variant="secondary"
-          size="sm"
-          disabled={standardLoading || standardSaving}
-          onClick={() => void saveSummaryStandard(summaryInstructions, true)}
-        >
-          {t(standardSaving ? "Saving…" : "Remember writing style")}
-        </Button>
-        {savedStandard ? (
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => setSummaryInstructions(savedStandard.instructions)}
-          >
-            {t("Use saved style")}
-          </Button>
-        ) : null}
-      </div>
-      {standardMessage ? (
-        <p role="status" className="text-sm text-muted-foreground">
-          {t("Saved for your next summaries.")}
-        </p>
-      ) : null}
-      {standardError ? (
-        <p role="alert" className="text-sm text-destructive">
-          {t(standardError)}
-        </p>
-      ) : null}
-    </FieldGroup>
-  )
   const summaryExportQuery = () =>
     new URLSearchParams(
       Object.fromEntries(
@@ -1586,9 +1537,35 @@ export function TranscriptWorkspace({
   const editedAvailable = snapshot.segments.some(
     (segment) => segment.editedText != null
   )
+  // The speaker and review filters take lines out; the search only marks its
+  // matches, so they are read in their context.
   const filteredTranscript = useMemo(
     () =>
-      transcript.filter((message) =>
+      speakerFilter === "all" && !qualityOnly
+        ? transcript
+        : transcript.filter((message) =>
+            message.segmentIds.some((segmentId) => {
+              const segment = displaySegmentById.get(segmentId)
+              return (
+                segment &&
+                transcriptMatches(
+                  segment,
+                  "",
+                  speakerFilter,
+                  speakerById,
+                  qualityOnly,
+                  t
+                )
+              )
+            })
+          ),
+    [displaySegmentById, qualityOnly, speakerById, speakerFilter, transcript, t]
+  )
+  const searchMatches = useMemo(() => {
+    if (!transcriptQuery.trim()) return []
+    const found: number[] = []
+    filteredTranscript.forEach((message, index) => {
+      if (
         message.segmentIds.some((segmentId) => {
           const segment = displaySegmentById.get(segmentId)
           return (
@@ -1596,24 +1573,18 @@ export function TranscriptWorkspace({
             transcriptMatches(
               segment,
               transcriptQuery,
-              speakerFilter,
+              "all",
               speakerById,
-              qualityOnly,
+              false,
               t
             )
           )
         })
-      ),
-    [
-      displaySegmentById,
-      qualityOnly,
-      speakerById,
-      speakerFilter,
-      transcript,
-      transcriptQuery,
-      t,
-    ]
-  )
+      )
+        found.push(index)
+    })
+    return found
+  }, [displaySegmentById, filteredTranscript, speakerById, transcriptQuery, t])
   const filteredSegments = useMemo(
     () =>
       displaySegments.filter((segment) =>
@@ -1696,8 +1667,21 @@ export function TranscriptWorkspace({
   )
   const activeMatchIndex = Math.min(
     matchIndex,
-    Math.max(0, filteredTranscript.length - 1)
+    Math.max(0, searchMatches.length - 1)
   )
+  const currentMatchId =
+    searchMatches.length > 0
+      ? filteredTranscript[searchMatches[activeMatchIndex]]?.id
+      : undefined
+  const stepMatch = (step: 1 | -1) =>
+    setMatchIndex((current) =>
+      searchMatches.length === 0
+        ? 0
+        : (Math.min(current, searchMatches.length - 1) +
+            step +
+            searchMatches.length) %
+          searchMatches.length
+    )
   const annotations = snapshot.annotations ?? []
   const insights = snapshot.insights ?? {
     sessionId: snapshot.session.id,
@@ -1793,12 +1777,12 @@ export function TranscriptWorkspace({
   )
 
   useEffect(() => {
-    if (filteredTranscript.length === 0) return
+    if (searchMatches.length === 0) return
     scrollToTranscriptLine(
-      Math.min(matchIndex, filteredTranscript.length - 1),
-      "nearest"
+      searchMatches[Math.min(matchIndex, searchMatches.length - 1)],
+      "center"
     )
-  }, [filteredTranscript, matchIndex, scrollToTranscriptLine])
+  }, [searchMatches, matchIndex, scrollToTranscriptLine])
 
   useEffect(() => {
     if (!mediaPlaying || editorOpen || hasActiveFilter || !activeMessageId) {
@@ -1913,6 +1897,10 @@ export function TranscriptWorkspace({
       setJumps((count) => count + 1)
     },
     [canSeek, displaySegments, onCurrentTimeChange, seekTo, transcript]
+  )
+  const topicTools = useMemo<TranscriptTopicTools>(
+    () => ({ jumpTo, currentTimeMs, readingPosition, canSeek }),
+    [jumpTo, currentTimeMs, readingPosition, canSeek]
   )
   useEffect(() => {
     const messageId = pendingJump.current
@@ -2268,10 +2256,15 @@ export function TranscriptWorkspace({
       if (Date.now() > deadline) {
         throw new Error("AI insights generation timed out.")
       }
-      await new Promise((resolve) => setTimeout(resolve, 3000))
+      await new Promise((resolve) => setTimeout(resolve, 2000))
       insights = (
         await api.get<{ insights: TranscriptionInsights }>(insightsUrl)
       ).insights
+      // The progress feeds the animation while the summary is written.
+      if (insights.status === "processing") {
+        const latest = insights
+        updateSnapshot((current) => ({ ...current, insights: latest }))
+      }
     }
     if (insights.status === "failed") {
       throw new Error(
@@ -2607,341 +2600,46 @@ export function TranscriptWorkspace({
 
   return (
     <div className="flex min-w-0 flex-col gap-4">
-      <Dialog open={summarySetupOpen} onOpenChange={setSummarySetupOpen}>
-        <DialogContent className="flex max-h-[85dvh] flex-col gap-0 overflow-hidden p-0 sm:max-w-xl sm:p-0">
-          <DialogHeader className="shrink-0 px-5 pt-5 pr-12 pb-4 sm:px-6 sm:pr-12">
-            <DialogTitle>{t("Create your summary")}</DialogTitle>
-            <DialogDescription>
-              {t("Choose a template. We will take care of the rest.")}
-            </DialogDescription>
-          </DialogHeader>
-          <ScrollArea
-            className="min-h-0"
-            contentClassName="flex flex-col gap-4 px-5 pb-4 sm:px-6"
-          >
-            <SummaryTemplatePicker
-              templates={summaryTemplates}
-              selectedId={summaryTemplateId}
-              onSelect={chooseSummaryTemplate}
-              loading={standardLoading}
-              onEdit={(draft) => {
-                setTemplateSuggestion(false)
-                setTemplateError("")
-                setTemplateDraft(draft)
-              }}
-            />
-
-            <details className="rounded-lg bg-muted p-3">
-              <summary className="cursor-pointer text-sm font-medium">
-                {t("Adjust for this summary")}
-              </summary>
-              <div className="mt-4">
-                {summarySetupOpen ? summaryStandardControls() : null}
-              </div>
-            </details>
-            {restoredSummaryIds.length ? (
-              <p role="status" className="text-sm text-muted-foreground">
-                {t(
-                  "{value0} passages will be included even if a template rule matches. Create the summary again to apply this.",
-                  { value0: restoredSummaryIds.length }
-                )}
-              </p>
-            ) : null}
-            <details className="rounded-lg bg-muted p-3">
-              <summary className="cursor-pointer text-sm font-medium">
-                {t("Choose specific passages")}
-                {excludedSourceIds.length ? (
-                  <span className="ml-2 text-xs text-muted-foreground">
-                    {t("{value0} left out", {
-                      value0: excludedSourceIds.length,
-                    })}
-                  </span>
-                ) : null}
-              </summary>
-              {summarySetupOpen ? (
-                <FieldGroup className="mt-4">
-                  <p className="text-sm text-muted-foreground">
-                    {t(
-                      "The whole conversation is used by default. Only change this if you want to leave out a specific passage yourself."
-                    )}
-                  </p>
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <p className="text-xs text-muted-foreground">
-                      {t("Use the checked passages")}
-                    </p>
-                    <div className="flex flex-wrap gap-2">
-                      <Button
-                        size="sm"
-                        variant="secondary"
-                        onClick={() => setExcludedSourceIds([])}
-                      >
-                        {t("Include all")}
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="secondary"
-                        onClick={() =>
-                          setExcludedSourceIds(
-                            snapshot.segments.map((segment) => segment.id)
-                          )
-                        }
-                      >
-                        {t("Exclude all")}
-                      </Button>
-                    </div>
-                  </div>
-                  <details className="rounded-lg bg-muted p-3">
-                    <summary className="cursor-pointer text-sm font-medium">
-                      {t("Find specific passages")}
-                    </summary>
-                    <div className="mt-3 flex flex-col gap-3">
-                      <Input
-                        aria-label={t("Search the conversation")}
-                        placeholder={t("Search the conversation")}
-                        value={sourceSearch}
-                        onChange={(event) =>
-                          setSourceSearch(event.target.value)
-                        }
-                      />
-                      <div className="grid gap-3 sm:grid-cols-3">
-                        <Field>
-                          <FieldLabel htmlFor="summary-source-from">
-                            {t("From")}
-                          </FieldLabel>
-                          <Input
-                            id="summary-source-from"
-                            placeholder="0:00"
-                            aria-invalid={sourceFromMs === null}
-                            value={sourceFrom}
-                            onChange={(event) =>
-                              setSourceFrom(event.target.value)
-                            }
-                          />
-                        </Field>
-                        <Field>
-                          <FieldLabel htmlFor="summary-source-to">
-                            {t("To")}
-                          </FieldLabel>
-                          <Input
-                            id="summary-source-to"
-                            placeholder="12:30"
-                            aria-invalid={sourceToMs === null}
-                            value={sourceTo}
-                            onChange={(event) =>
-                              setSourceTo(event.target.value)
-                            }
-                          />
-                        </Field>
-                        <Field>
-                          <FieldLabel>{t("Speaker")}</FieldLabel>
-                          <Select
-                            value={sourceSpeaker}
-                            onValueChange={(value) =>
-                              setSourceSpeaker(value ?? "all")
-                            }
-                            items={[
-                              { value: "all", label: t("All speakers") },
-                              ...snapshot.speakers.map((speaker) => ({
-                                value: speaker.id,
-                                label: speaker.displayName || speaker.label,
-                              })),
-                            ]}
-                          >
-                            <SelectTrigger aria-label={t("Speaker")}>
-                              <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent>
-                              <SelectGroup>
-                                <SelectItem value="all">
-                                  {t("All speakers")}
-                                </SelectItem>
-                                {snapshot.speakers.map((speaker) => (
-                                  <SelectItem
-                                    key={speaker.id}
-                                    value={speaker.id}
-                                  >
-                                    {speaker.displayName || speaker.label}
-                                  </SelectItem>
-                                ))}
-                              </SelectGroup>
-                            </SelectContent>
-                          </Select>
-                        </Field>
-                      </div>
-                      <div className="flex flex-wrap gap-2">
-                        <Button
-                          size="sm"
-                          variant="secondary"
-                          disabled={!matchingSourceSegments.length}
-                          onClick={() =>
-                            setExcludedSourceIds([
-                              ...new Set([
-                                ...excludedSourceIds,
-                                ...matchingSourceSegments.map(
-                                  (segment) => segment.id
-                                ),
-                              ]),
-                            ])
-                          }
-                        >
-                          {t("Exclude matching passages")} (
-                          {matchingSourceSegments.length})
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          disabled={!matchingSourceSegments.length}
-                          onClick={() => {
-                            const matching = new Set(
-                              matchingSourceSegments.map(
-                                (segment) => segment.id
-                              )
-                            )
-                            setExcludedSourceIds(
-                              excludedSourceIds.filter(
-                                (id) => !matching.has(id)
-                              )
-                            )
-                          }}
-                        >
-                          {t("Include matching passages")}
-                        </Button>
-                        {selectedSegmentIds.length ? (
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            onClick={() =>
-                              setExcludedSourceIds([
-                                ...new Set([
-                                  ...excludedSourceIds,
-                                  ...selectedSegmentIds,
-                                ]),
-                              ])
-                            }
-                          >
-                            {t("Exclude selected transcript lines")} (
-                            {selectedSegmentIds.length})
-                          </Button>
-                        ) : null}
-                      </div>
-                      {!sourceTimeRangeValid ? (
-                        <p role="status" className="text-sm text-destructive">
-                          {t(
-                            "Enter a time like 2:30, with the end after the start."
-                          )}
-                        </p>
-                      ) : null}
-                    </div>
-                  </details>
-                  <ScrollArea
-                    className="max-h-80 rounded-lg bg-muted"
-                    contentClassName="flex flex-col gap-3 p-3"
-                  >
-                    {sourcePassages.map((passage) => {
-                      const includedCount = passage.segmentIds.filter(
-                        (id) => !excludedSourceIds.includes(id)
-                      ).length
-                      const speaker = snapshot.speakers.find(
-                        (item) => item.id === passage.speakerKey
-                      )
-                      const rawName =
-                        speaker?.displayName || speaker?.label || ""
-                      const genericSpeaker = /^SPEAKER[_ -]?(\d+)$/i.exec(
-                        rawName
-                      )
-                      const name = genericSpeaker
-                        ? t("Speaker {value0}", {
-                            value0: Number(genericSpeaker[1]),
-                          })
-                        : rawName || t("Speaker")
-                      return (
-                        <Field key={passage.id} orientation="horizontal">
-                          <Checkbox
-                            id={`summary-source-${passage.id}`}
-                            checked={
-                              includedCount === passage.segmentIds.length
-                            }
-                            indeterminate={
-                              includedCount > 0 &&
-                              includedCount < passage.segmentIds.length
-                            }
-                            onCheckedChange={(checked) => {
-                              const groupIds = new Set(passage.segmentIds)
-                              setExcludedSourceIds(
-                                checked
-                                  ? excludedSourceIds.filter(
-                                      (id) => !groupIds.has(id)
-                                    )
-                                  : [
-                                      ...new Set([
-                                        ...excludedSourceIds,
-                                        ...passage.segmentIds,
-                                      ]),
-                                    ]
-                              )
-                            }}
-                          />
-                          <FieldLabel htmlFor={`summary-source-${passage.id}`}>
-                            <span className="flex flex-col gap-1">
-                              <span className="text-xs text-muted-foreground">
-                                {formatVideoDuration(passage.startOffsetMs)} ·{" "}
-                                {name}
-                              </span>
-                              <span className="text-sm leading-6">
-                                {passage.text}
-                              </span>
-                            </span>
-                          </FieldLabel>
-                        </Field>
-                      )
-                    })}
-                  </ScrollArea>
-                  <p className="text-sm text-muted-foreground">
-                    {t(
-                      "Generation replaces the shared summary, chapters, topics, and action items. The original transcript is preserved."
-                    )}
-                  </p>
-                </FieldGroup>
-              ) : null}
-            </details>
-            {snapshot.segments.length > 0 &&
-            excludedSourceIds.length >= snapshot.segments.length ? (
-              <p role="status" className="text-sm text-muted-foreground">
-                {t("Keep at least one passage to create a summary.")}
-              </p>
-            ) : null}
-            {templateError ? (
-              <p role="alert" className="text-sm text-destructive">
-                {t(templateError)}
-              </p>
-            ) : null}
-            {standardError ? (
-              <p role="alert" className="text-sm text-destructive">
-                {t(standardError)}
-              </p>
-            ) : null}
-          </ScrollArea>
-          <DialogFooter className="shrink-0 px-5 py-4 sm:px-6">
-            <Button variant="ghost" onClick={() => setSummarySetupOpen(false)}>
-              {t("Cancel")}
-            </Button>
-            <Button
-              disabled={
-                readOnly ||
-                standardLoading ||
-                insightsProcessing ||
-                excludedSourceIds.length >= snapshot.segments.length
-              }
-              onClick={() => {
-                setSummarySetupOpen(false)
-                void generateInsights()
-              }}
-            >
-              {t("Generate summary")}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      {summarySetupOpen ? (
+        <SummarySetupDialog
+          disabled={readOnly || standardLoading || insightsProcessing}
+          errors={[templateError, standardError].filter(Boolean)}
+          excludedIds={excludedSourceIds}
+          exclusionRules={summaryExclusionRules}
+          instructions={summaryInstructions}
+          language={insightLanguage}
+          languageOptions={insightLanguageOptions}
+          loading={standardLoading}
+          onEditTemplate={(draft) => {
+            setTemplateSuggestion(false)
+            setTemplateError("")
+            setTemplateDraft(draft)
+          }}
+          onExcludedIds={setExcludedSourceIds}
+          onExclusionRules={setSummaryExclusionRules}
+          onGenerate={() => {
+            setSummarySetupOpen(false)
+            void generateInsights()
+          }}
+          onInstructions={setSummaryInstructions}
+          onLanguage={setInsightLanguage}
+          onOpenChange={setSummarySetupOpen}
+          onRememberStyle={() =>
+            void saveSummaryStandard(summaryInstructions, true)
+          }
+          onTemplate={chooseSummaryTemplate}
+          open
+          replacing={insightsReady}
+          restoredCount={restoredSummaryIds.length}
+          savedInstructions={savedStandard?.instructions ?? null}
+          segments={snapshot.segments}
+          speakers={snapshot.speakers}
+          styleSaved={Boolean(standardMessage)}
+          styleSaving={standardSaving}
+          templateId={summaryTemplateId}
+          templates={summaryTemplates}
+        />
+      ) : null}
       <SummaryTemplateEditor
         key={templateDraft?.id ?? "new"}
         draft={templateDraft}
@@ -3029,12 +2727,27 @@ export function TranscriptWorkspace({
                         />
                         {t("Transcript")}
                       </CardTitle>
-                      {transcriptQuery ? (
+                      {transcriptQuery.trim() ? (
                         <CardDescription>
-                          {t("{value0} matches", {
-                            value0: filteredTranscript.length,
-                          })}
+                          {searchMatches.length > 0
+                            ? t("{value0} matches", {
+                                value0: searchMatches.length,
+                              })
+                            : t("No matching lines")}
                         </CardDescription>
+                      ) : null}
+                      {agendaTopics?.length ? (
+                        <ReadingTopic
+                          onOpen={() => {
+                            if (!topicsPanel) return
+                            setViewPicked(true)
+                            setWorkspaceView("topics")
+                          }}
+                          currentMs={currentTimeMs}
+                          playbackMs={mediaPlaying ? currentTimeMs : undefined}
+                          position={readingPosition}
+                          topics={agendaTopics}
+                        />
                       ) : null}
                       {mediaPlaying && !hasActiveFilter ? (
                         <span className="mt-1 inline-flex items-center gap-1.5 text-[11px] text-primary">
@@ -3180,10 +2893,34 @@ export function TranscriptWorkspace({
                       <Input
                         aria-label={t("Search transcript")}
                         className="h-9 pl-9"
-                        onChange={(event) =>
+                        onChange={(event) => {
                           setTranscriptQuery(event.target.value)
-                        }
+                          setMatchIndex(0)
+                        }}
+                        onKeyDown={(event) => {
+                          if (event.key === "Escape" && transcriptQuery) {
+                            event.preventDefault()
+                            setTranscriptQuery("")
+                            setMatchIndex(0)
+                          } else if (
+                            event.key === "Enter" ||
+                            event.key === "ArrowDown" ||
+                            event.key === "ArrowUp"
+                          ) {
+                            if (searchMatches.length === 0) return
+                            event.preventDefault()
+                            stepMatch(
+                              event.key === "ArrowUp" ||
+                                (event.key === "Enter" && event.shiftKey)
+                                ? -1
+                                : 1
+                            )
+                          }
+                        }}
                         placeholder={t("Search transcript")}
+                        title={t(
+                          "Enter or ↓ for the next match, ↑ for the previous one"
+                        )}
                         value={transcriptQuery}
                       />
                     </div>
@@ -3229,46 +2966,36 @@ export function TranscriptWorkspace({
                           {t("Review flags")}
                         </Button>
                       </>
-                    ) : hasActiveFilter ? (
+                    ) : speakerFilter !== "all" || qualityOnly ? (
                       <Badge className="h-7" variant="outline">
                         {t("Filters active")}
                       </Badge>
                     ) : null}
-                    {filteredTranscript.length > 0 &&
-                    !editorOpen &&
-                    hasActiveFilter ? (
+                    {searchMatches.length > 0 && !editorOpen ? (
                       <div className="flex items-center gap-1 text-xs text-muted-foreground">
                         <Button
                           aria-label={t("Previous search match")}
-                          disabled={filteredTranscript.length < 2}
-                          onClick={() =>
-                            setMatchIndex(
-                              (current) =>
-                                (current - 1 + filteredTranscript.length) %
-                                filteredTranscript.length
-                            )
-                          }
+                          disabled={searchMatches.length < 2}
+                          onClick={() => stepMatch(-1)}
                           size="icon-sm"
                           variant="ghost"
                         >
-                          <ChevronLeft />
+                          <ChevronUp />
                         </Button>
-                        <span className="min-w-16 text-center tabular-nums">
-                          {activeMatchIndex + 1} / {filteredTranscript.length}
+                        <span
+                          aria-live="polite"
+                          className="min-w-16 text-center tabular-nums"
+                        >
+                          {activeMatchIndex + 1} / {searchMatches.length}
                         </span>
                         <Button
                           aria-label={t("Next search match")}
-                          disabled={filteredTranscript.length < 2}
-                          onClick={() =>
-                            setMatchIndex(
-                              (current) =>
-                                (current + 1) % filteredTranscript.length
-                            )
-                          }
+                          disabled={searchMatches.length < 2}
+                          onClick={() => stepMatch(1)}
                           size="icon-sm"
                           variant="ghost"
                         >
-                          <ChevronRight />
+                          <ChevronDown />
                         </Button>
                       </div>
                     ) : null}
@@ -3452,6 +3179,8 @@ export function TranscriptWorkspace({
                         canSeek={canSeek}
                         handleRef={transcriptListHandle}
                         lineMenu={Boolean(lineTopics) && !readOnly}
+                        currentMatchId={currentMatchId}
+                        readingPosition={readingPosition}
                         messages={filteredTranscript}
                         query={transcriptQuery}
                         readOnly={readOnly}
@@ -3460,24 +3189,6 @@ export function TranscriptWorkspace({
                         showIssues={filtersOpen || qualityOnly}
                         speakerById={speakerById}
                       />
-                    ) : transcript.length > 0 && transcriptQuery ? (
-                      <Empty className="min-h-48 border-0 p-4">
-                        <EmptyHeader>
-                          <EmptyTitle>{t("No matching lines")}</EmptyTitle>
-                          <EmptyDescription>
-                            {t(
-                              "Try another word or clear the transcript search."
-                            )}
-                          </EmptyDescription>
-                        </EmptyHeader>
-                        <Button
-                          onClick={() => setTranscriptQuery("")}
-                          size="sm"
-                          variant="outline"
-                        >
-                          {t("Clear search")}
-                        </Button>
-                      </Empty>
                     ) : preview.length > 0 ? (
                       <LiveTranscriptPreview segments={preview} />
                     ) : isVideoProcessing ? (
@@ -3974,9 +3685,7 @@ export function TranscriptWorkspace({
                 {topicsPanel ? (
                   <Inspector.Page value="topics">
                     <div className="shrink-0">
-                      <TranscriptTopicToolsContext.Provider
-                        value={{ jumpTo, currentTimeMs }}
-                      >
+                      <TranscriptTopicToolsContext.Provider value={topicTools}>
                         {topicsPanel}
                       </TranscriptTopicToolsContext.Provider>
                     </div>

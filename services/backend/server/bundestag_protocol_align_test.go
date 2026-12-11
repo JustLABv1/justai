@@ -98,6 +98,32 @@ func TestAlignProtocolRecoversTimesNamesAndErrors(t *testing.T) {
 	}
 }
 
+func TestAlignProtocolPlacesLinesSaidBeforeTheRecordingBeforeIt(t *testing.T) {
+	s := newSyntheticSitting(t, 0.05)
+	// The recording began with the 41st line: the forty before it were never heard.
+	const missed = 40
+	alignment := alignProtocol(s.protocol.Lines, s.segments[missed:])
+	for i := 1; i < len(alignment.LineStarts); i++ {
+		if alignment.LineStarts[i] <= alignment.LineStarts[i-1] {
+			t.Fatalf("line %d starts at %d, not after line %d at %d", i, alignment.LineStarts[i], i-1, alignment.LineStarts[i-1])
+		}
+	}
+	if alignment.LineStarts[missed-1] >= s.trueStart[missed] {
+		t.Fatalf("line %d starts at %d, after the recording's first line at %d", missed-1, alignment.LineStarts[missed-1], s.trueStart[missed])
+	}
+	// Before the recording the usual pace stands in for the real one.
+	unheard := float64(s.trueStart[missed] - s.trueStart[0])
+	estimated := float64(s.trueStart[missed] - alignment.LineStarts[0])
+	if estimated < unheard*0.8 || estimated > unheard*1.4 {
+		t.Fatalf("the unheard lines span %.0f ms, estimated %.0f ms", unheard, estimated)
+	}
+	for i := missed; i < len(alignment.LineStarts); i++ {
+		if diff := alignment.LineStarts[i] - s.trueStart[i]; diff < -2_000 || diff > 2_000 {
+			t.Fatalf("line %d starts at %d, said at %d", i, alignment.LineStarts[i], s.trueStart[i])
+		}
+	}
+}
+
 func TestAlignProtocolNeedsMatchingText(t *testing.T) {
 	s := newSyntheticSitting(t, 0)
 	other := newSyntheticSitting(t, 0)
@@ -209,6 +235,27 @@ func TestLinkSessionProtocolIntegration(t *testing.T) {
 	if err := db.QueryRowContext(ctx, `SELECT started_offset_ms FROM transcription_topics WHERE session_id = $1 AND topic_key = 'top-2'`, *link.ProtocolSessionID).Scan(&topicStart); err != nil || math.Abs(float64(topicStart-s.trueStart[60])) > 2_000 {
 		t.Fatalf("TOP 2 starts at %d (%v)", topicStart, err)
 	}
+
+	// An earlier link put the lines before the recording all at zero, where they came
+	// back in any order. Linking again puts them back in the protocol's order.
+	exec(`UPDATE transcription_segments SET start_offset_ms = 0, end_offset_ms = 500 WHERE session_id = $1 AND start_offset_ms < $2`, *link.ProtocolSessionID, s.trueStart[40])
+	if _, err := a.linkSessionProtocol(ctx, sessionID); err != nil {
+		t.Fatal(err)
+	}
+	texts, err := db.QueryContext(ctx, `SELECT text FROM transcription_segments WHERE session_id = $1 ORDER BY start_offset_ms, created_at`, *link.ProtocolSessionID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	line := 0
+	for texts.Next() {
+		var text string
+		_ = texts.Scan(&text)
+		if text != s.protocol.Lines[line].Text {
+			t.Fatalf("line %d reads %.40q, the protocol's %.40q", line, text, s.protocol.Lines[line].Text)
+		}
+		line++
+	}
+	texts.Close()
 
 	// A linked sitting is not checked again; the imported protocol itself never is.
 	var candidates int

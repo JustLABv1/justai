@@ -132,9 +132,16 @@ func (a *App) assignTranscriptionRange(c *gin.Context, sessionID, speakerID uuid
 		writeError(c, http.StatusNotFound, fmt.Errorf("speaker not found"))
 		return
 	}
-	rows, err := a.DB.QueryContext(c, `UPDATE transcription_segments SET speaker_id = $2, updated_at = now()
-		WHERE session_id = $1 AND start_offset_ms >= $3 AND ($4::bigint IS NULL OR start_offset_ms < $4) AND ($5::uuid IS NULL OR speaker_id = $5)
-		AND speaker_id IS DISTINCT FROM $2 RETURNING id`, sessionID, speakerID, *request.FromMs, to, only)
+	rows, err := a.DB.QueryContext(c, `WITH old AS (
+			SELECT id, speaker_id FROM transcription_segments
+			WHERE session_id = $1 AND start_offset_ms >= $3 AND ($4::bigint IS NULL OR start_offset_ms < $4) AND ($5::uuid IS NULL OR speaker_id = $5)
+			AND speaker_id IS DISTINCT FROM $2 FOR UPDATE
+		), changed AS (
+			UPDATE transcription_segments s SET speaker_id = $2, updated_at = now() FROM old WHERE s.id = old.id
+			RETURNING s.id, old.speaker_id AS before
+		)
+		INSERT INTO transcription_segment_revisions (change_id, session_id, segment_id, user_id, kind, before_speaker_id, after_speaker_id)
+		SELECT $6, $1, id, $7, 'speaker', before, $2 FROM changed RETURNING segment_id`, sessionID, speakerID, *request.FromMs, to, only, uuid.New(), principal.UserID)
 	if err != nil {
 		writeError(c, http.StatusInternalServerError, err)
 		return

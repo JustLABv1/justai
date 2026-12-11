@@ -213,31 +213,28 @@ func (a *App) linkSessionProtocol(ctx context.Context, sessionID uuid.UUID) (pro
 }
 
 // applyProtocolTimes gives the imported protocol the recording's times instead of the
-// estimated ones. Lines keep their order; the protocol starts when the recording did.
+// estimated ones. The protocol starts with its first line: when the recording began
+// mid-sitting, that is before the recording did.
 func (a *App) applyProtocolTimes(ctx context.Context, protocolSession uuid.UUID, p plenaryProtocol, alignment protocolAlignment, startedAt time.Time) error {
 	tx, err := a.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return err
 	}
 	defer tx.Rollback()
-	rows, err := tx.QueryContext(ctx, `SELECT id FROM transcription_segments WHERE session_id = $1 ORDER BY start_offset_ms, created_at`, protocolSession)
-	if err != nil {
-		return err
+	ids, err := protocolLineIDs(ctx, tx, protocolSession, p)
+	if err != nil || ids == nil {
+		return err // without ids the lines were changed since the import; leave them be
 	}
-	var ids []string
-	for rows.Next() {
-		var id string
-		if rows.Scan(&id) == nil {
-			ids = append(ids, id)
-		}
-	}
-	rows.Close()
-	if len(ids) != len(p.Lines) {
-		return nil // the lines were changed since the import; leave them be
+	lead := max(-alignment.LineStarts[0], 0)
+	starts := make([]int64, len(ids))
+	ends := make([]int64, len(ids))
+	for i := range ids {
+		starts[i] = alignment.LineStarts[i] + lead
+		ends[i] = alignment.LineEnds[i] + lead
 	}
 	if _, err := tx.ExecContext(ctx, `UPDATE transcription_segments s SET start_offset_ms = t.start_ms, end_offset_ms = t.end_ms
 		FROM unnest($2::uuid[], $3::bigint[], $4::bigint[]) AS t(id, start_ms, end_ms) WHERE s.id = t.id AND s.session_id = $1`,
-		protocolSession, pq.Array(ids), pq.Array(alignment.LineStarts), pq.Array(alignment.LineEnds)); err != nil {
+		protocolSession, pq.Array(ids), pq.Array(starts), pq.Array(ends)); err != nil {
 		return err
 	}
 	for i, item := range p.Items {
@@ -254,13 +251,14 @@ func (a *App) applyProtocolTimes(ctx context.Context, protocolSession uuid.UUID,
 			continue
 		}
 		if _, err := tx.ExecContext(ctx, `UPDATE transcription_topics SET started_offset_ms = $3, ended_offset_ms = $4, updated_at = now() WHERE session_id = $1 AND topic_key = $2`,
-			protocolSession, item.Key, alignment.LineStarts[first], alignment.LineEnds[last]); err != nil {
+			protocolSession, item.Key, starts[first], ends[last]); err != nil {
 			return err
 		}
 	}
-	end := alignment.LineEnds[len(alignment.LineEnds)-1]
+	begin := startedAt.Add(-time.Duration(lead) * time.Millisecond)
+	end := ends[len(ends)-1]
 	if _, err := tx.ExecContext(ctx, `UPDATE transcription_sessions SET started_at = $2, ended_at = $3, updated_at = now() WHERE id = $1`,
-		protocolSession, startedAt, startedAt.Add(time.Duration(end)*time.Millisecond)); err != nil {
+		protocolSession, begin, begin.Add(time.Duration(end)*time.Millisecond)); err != nil {
 		return err
 	}
 	if err := tx.Commit(); err != nil {
@@ -268,6 +266,61 @@ func (a *App) applyProtocolTimes(ctx context.Context, protocolSession uuid.UUID,
 	}
 	a.refreshTopicTranscripts(ctx, protocolSession)
 	return nil
+}
+
+// protocolLineIDs returns the segment of each protocol line, in the protocol's order,
+// or nil when the imported lines no longer match the protocol's. Lines are matched by
+// their text and speaker: an earlier link may have left lines sharing a time, which
+// the database returns in any order.
+func protocolLineIDs(ctx context.Context, tx *sql.Tx, protocolSession uuid.UUID, p plenaryProtocol) ([]string, error) {
+	rows, err := tx.QueryContext(ctx, `SELECT s.id, s.text, COALESCE(sp.label, '') FROM transcription_segments s
+		LEFT JOIN transcription_speakers sp ON sp.id = s.speaker_id
+		WHERE s.session_id = $1 ORDER BY s.start_offset_ms, s.created_at, s.id`, protocolSession)
+	if err != nil {
+		return nil, err
+	}
+	type stored struct{ id, text, label string }
+	var segments []stored
+	for rows.Next() {
+		var segment stored
+		if err := rows.Scan(&segment.id, &segment.text, &segment.label); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		segments = append(segments, segment)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	if len(segments) != len(p.Lines) {
+		return nil, nil
+	}
+	key := func(text, label string) string { return label + "\x00" + text }
+	waiting := map[string][]string{}
+	for _, segment := range segments {
+		k := key(segment.text, segment.label)
+		waiting[k] = append(waiting[k], segment.id)
+	}
+	ids := make([]string, len(p.Lines))
+	for i, line := range p.Lines {
+		label := ""
+		if line.Speaker >= 0 && line.Speaker < len(p.Speakers) {
+			label = parliamentSpeakerPrefix + p.Speakers[line.Speaker].displayName()
+		}
+		k := key(line.Text, label)
+		if len(waiting[k]) == 0 {
+			// A line was edited: only the stored order is left to go by.
+			ids = ids[:0]
+			for _, segment := range segments {
+				ids = append(ids, segment.id)
+			}
+			return ids, nil
+		}
+		ids[i] = waiting[k][0]
+		waiting[k] = waiting[k][1:]
+	}
+	return ids, nil
 }
 
 // nameSpeakersFromProtocol names the recording's voices the protocol identifies.

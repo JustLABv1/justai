@@ -1,6 +1,6 @@
 "use client"
 
-import { Spinner } from "@/components/panelui/spinner"
+import { SummaryProgress } from "@/components/summary-progress"
 import type { ReactNode } from "react"
 import { Check, Copy, FileText } from "lucide-react"
 import { useTranslations } from "@/components/locale-provider"
@@ -80,25 +80,7 @@ export function TranscriptionSummaryReadingView({
   }
   return (
     <article className="mx-auto w-full max-w-[76ch] px-2 pt-1 pb-6 text-base sm:px-3 sm:pt-1 sm:pb-8">
-      {processing ? (
-        <div
-          role="status"
-          aria-live="polite"
-          className="mb-6 flex items-start gap-3 rounded-xl bg-muted p-4"
-        >
-          <Spinner className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
-          <div>
-            <p className="text-sm font-medium">
-              {t("Your summary is taking shape…")}
-            </p>
-            <p className="mt-1 text-sm text-muted-foreground">
-              {t(
-                "We are reading the conversation and gathering the key points."
-              )}
-            </p>
-          </div>
-        </div>
-      ) : null}
+      {processing ? <SummaryProgress progress={insights.progress} /> : null}
       {!processing && insights.error ? (
         <div
           role="alert"

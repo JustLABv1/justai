@@ -134,7 +134,7 @@ func TestSummarySourceScopeLoadsWithInsights(t *testing.T) {
 	id, omitted := uuid.New(), uuid.NewString()
 	customization, _ := json.Marshal(models.TranscriptionSummaryCustomization{Instructions: "Focus on decisions", ExcludedSegmentIDs: []string{omitted}})
 	mock.ExpectQuery("SELECT COALESCE").WithArgs(id).WillReturnRows(sqlmock.NewRows([]string{"duration"}).AddRow(30000))
-	mock.ExpectQuery("SELECT language, status, summary").WithArgs(id).WillReturnRows(sqlmock.NewRows([]string{"language", "status", "summary", "chapters", "topics", "action_items", "error_message", "generated_at", "updated_at", "customization"}).AddRow("en", "completed", "Decision report", []byte(`[]`), []byte(`[]`), []byte(`[]`), nil, time.Now(), time.Now(), customization))
+	mock.ExpectQuery("SELECT language, status, summary").WithArgs(id).WillReturnRows(sqlmock.NewRows([]string{"language", "status", "summary", "chapters", "topics", "action_items", "error_message", "generated_at", "updated_at", "customization", "progress"}).AddRow("en", "completed", "Decision report", []byte(`[]`), []byte(`[]`), []byte(`[]`), nil, time.Now(), time.Now(), customization, nil))
 	c, _ := gin.CreateTestContext(httptest.NewRecorder())
 	result, err := loadTranscriptionInsights(c, db, id)
 	if err != nil {

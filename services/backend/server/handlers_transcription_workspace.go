@@ -179,7 +179,17 @@ func (a *App) updateTranscriptionSegmentsBatch(c *gin.Context) {
 		writeError(c, http.StatusNotFound, fmt.Errorf("one or more transcription segments were not found"))
 		return
 	}
-	if _, err := transaction.ExecContext(c, `UPDATE transcription_segments AS segment SET edited_text = edits.edited_text, updated_at = now() FROM UNNEST($1::uuid[], $2::text[]) AS edits(id, edited_text) WHERE segment.session_id = $3 AND segment.id = edits.id`, pq.Array(ids), pq.Array(texts), sessionID); err != nil {
+	if _, err := transaction.ExecContext(c, `WITH old AS (
+			SELECT segment.id, segment.edited_text FROM transcription_segments segment WHERE segment.session_id = $3 AND segment.id = ANY($1::uuid[]) FOR UPDATE
+		), changed AS (
+			UPDATE transcription_segments AS segment SET edited_text = edits.edited_text, updated_at = now()
+			FROM UNNEST($1::uuid[], $2::text[]) AS edits(id, edited_text), old
+			WHERE segment.session_id = $3 AND segment.id = edits.id AND old.id = edits.id
+			RETURNING segment.id, old.edited_text AS before, segment.edited_text AS after
+		)
+		INSERT INTO transcription_segment_revisions (change_id, session_id, segment_id, user_id, kind, before_text, after_text)
+		SELECT $4, $3, id, $5, 'text', before, after FROM changed WHERE before IS DISTINCT FROM after`,
+		pq.Array(ids), pq.Array(texts), sessionID, uuid.New(), principal.UserID); err != nil {
 		writeError(c, http.StatusInternalServerError, err)
 		return
 	}
@@ -244,7 +254,7 @@ func (a *App) updateTranscriptionSegment(c *gin.Context) {
 	}
 	if request.EditedText != nil {
 		editedText := strings.TrimSpace(*request.EditedText)
-		if _, err := transaction.ExecContext(c, `UPDATE transcription_segments SET edited_text = $3, updated_at = now() WHERE id = $1 AND session_id = $2`, segmentID, sessionID, editedText); err != nil {
+		if _, err := transaction.ExecContext(c, recordedTextUpdate, segmentID, sessionID, editedText, uuid.New(), principal.UserID); err != nil {
 			writeError(c, http.StatusInternalServerError, err)
 			return
 		}
@@ -268,7 +278,7 @@ func (a *App) updateTranscriptionSegment(c *gin.Context) {
 			}
 			speakerValue = speakerID
 		}
-		if _, err := transaction.ExecContext(c, `UPDATE transcription_segments SET speaker_id = $3, updated_at = now() WHERE id = $1 AND session_id = $2`, segmentID, sessionID, speakerValue); err != nil {
+		if _, err := transaction.ExecContext(c, recordedSpeakerUpdate, pq.Array([]uuid.UUID{segmentID}), sessionID, speakerValue, uuid.New(), principal.UserID); err != nil {
 			writeError(c, http.StatusInternalServerError, err)
 			return
 		}
@@ -346,7 +356,7 @@ func (a *App) assignTranscriptionSegments(c *gin.Context) {
 		writeError(c, http.StatusNotFound, fmt.Errorf("speaker not found"))
 		return
 	}
-	if _, err := a.DB.ExecContext(c, `UPDATE transcription_segments SET speaker_id = $3, updated_at = now() WHERE session_id = $1 AND id = ANY($2::uuid[])`, sessionID, pq.Array(segmentIDs), speakerID); err != nil {
+	if _, err := a.DB.ExecContext(c, recordedSpeakerUpdate, pq.Array(segmentIDs), sessionID, speakerID, uuid.New(), principal.UserID); err != nil {
 		writeError(c, http.StatusInternalServerError, err)
 		return
 	}
@@ -940,7 +950,7 @@ func (a *App) generateTranscriptionInsights(c *gin.Context) {
 		writeError(c, http.StatusBadRequest, err)
 		return
 	}
-	claim, err := a.DB.ExecContext(c, `INSERT INTO transcription_insights (session_id, language, status, error_message, updated_at, customization) VALUES ($1, $2, 'processing', NULL, now(), $4) ON CONFLICT (session_id) DO UPDATE SET language = $2, status = 'processing', error_message = NULL, updated_at = now(), customization = $4 WHERE transcription_insights.status <> 'processing' OR transcription_insights.updated_at < now() - make_interval(secs => $3)`, sessionID, requestedLanguage, transcriptionInsightStaleAfter.Seconds(), string(customizationJSON))
+	claim, err := a.DB.ExecContext(c, `INSERT INTO transcription_insights (session_id, language, status, error_message, updated_at, customization) VALUES ($1, $2, 'processing', NULL, now(), $4) ON CONFLICT (session_id) DO UPDATE SET language = $2, status = 'processing', error_message = NULL, updated_at = now(), customization = $4, progress = '{"stage":"preparing"}' WHERE transcription_insights.status <> 'processing' OR transcription_insights.updated_at < now() - make_interval(secs => $3)`, sessionID, requestedLanguage, transcriptionInsightStaleAfter.Seconds(), string(customizationJSON))
 	if err != nil {
 		writeError(c, http.StatusInternalServerError, err)
 		return
@@ -992,9 +1002,21 @@ func (a *App) runTranscriptionInsights(ctx context.Context, sessionID uuid.UUID,
 	markFailed := func(cause error) {
 		_, _ = a.DB.ExecContext(context.WithoutCancel(ctx), `UPDATE transcription_insights SET status = 'failed', error_message = $2, updated_at = now() WHERE session_id = $1`, sessionID, cause.Error())
 	}
+	progress := models.TranscriptionInsightProgress{Stage: "preparing", Total: len(chunks)}
+	report := func() {
+		encoded, err := json.Marshal(progress)
+		if err != nil {
+			return
+		}
+		_, _ = a.DB.ExecContext(ctx, `UPDATE transcription_insights SET progress = $2, updated_at = now() WHERE session_id = $1 AND status = 'processing'`, sessionID, string(encoded))
+	}
 	outputLanguage := requestedLanguage
 	if outputLanguage == "auto" {
 		outputLanguage = language
+	}
+	if strings.TrimSpace(customization.ExclusionRules) != "" {
+		progress.Stage = "selecting"
+		report()
 	}
 	filteredChunks, omissions, scopeErr := classifySummarySource(ctx, endpoint, chunks, customization, transcriptionInsightLanguageLabel(outputLanguage))
 	if scopeErr != nil {
@@ -1017,7 +1039,13 @@ func (a *App) runTranscriptionInsights(ctx context.Context, sessionID uuid.UUID,
 		customInstructions[0] += "\nExplicitly restored passages marked in the source must be represented in the summary, including organizational contributions. Do not omit them because of their role or category."
 	}
 	analyses := make([]transcriptionInsightChunkAnalysis, 0, len(chunks))
+	for _, omission := range omissions {
+		progress.Omitted += len(omission.SegmentIDs)
+	}
+	progress.Stage, progress.Total = "reading", len(chunks)
 	for index, chunk := range chunks {
+		progress.Done, progress.FromMs, progress.ToMs = index, chunk.StartOffsetMs, chunk.EndOffsetMs
+		report()
 		response, chunkErr := requestTranscriptionInsight(
 			ctx,
 			endpoint,
@@ -1031,7 +1059,14 @@ func (a *App) runTranscriptionInsights(ctx context.Context, sessionID uuid.UUID,
 			return
 		}
 		analyses = append(analyses, transcriptionInsightChunkAnalysis{Chunk: chunk, Response: response})
+		for _, chapter := range response.Chapters {
+			if title := strings.TrimSpace(chapter.Title); title != "" && len(progress.Found) < 24 {
+				progress.Found = append(progress.Found, title)
+			}
+		}
 	}
+	progress.Stage, progress.Done = "writing", len(chunks)
+	report()
 
 	decoded := transcriptionInsightResponse{}
 	if len(analyses) == 1 {
@@ -1066,7 +1101,7 @@ func (a *App) runTranscriptionInsights(ctx context.Context, sessionID uuid.UUID,
 	chaptersJSON, _ := json.Marshal(decoded.Chapters)
 	topicsJSON, _ := json.Marshal(decoded.Topics)
 	actionItemsJSON, _ := json.Marshal(decoded.ActionItems)
-	if _, err := a.DB.ExecContext(ctx, `UPDATE transcription_insights SET language = $2, status = 'completed', summary = $3, chapters = $4, topics = $5, action_items = $6, error_message = NULL, generated_at = $7, updated_at = $7 WHERE session_id = $1`, sessionID, requestedLanguage, strings.TrimSpace(decoded.Summary), chaptersJSON, topicsJSON, actionItemsJSON, generatedAt); err != nil {
+	if _, err := a.DB.ExecContext(ctx, `UPDATE transcription_insights SET language = $2, status = 'completed', summary = $3, chapters = $4, topics = $5, action_items = $6, error_message = NULL, generated_at = $7, updated_at = $7, progress = NULL WHERE session_id = $1`, sessionID, requestedLanguage, strings.TrimSpace(decoded.Summary), chaptersJSON, topicsJSON, actionItemsJSON, generatedAt); err != nil {
 		slog.Error("transcription insights failed", "sessionId", sessionID, "error", err)
 		markFailed(err)
 		return
@@ -1252,9 +1287,9 @@ func loadTranscriptionInsights(ctx context.Context, db *sql.DB, sessionID uuid.U
 	if err != nil {
 		return item, err
 	}
-	var chaptersJSON, topicsJSON, actionItemsJSON, customizationJSON []byte
+	var chaptersJSON, topicsJSON, actionItemsJSON, customizationJSON, progressJSON []byte
 	var errorMessage sql.NullString
-	err = db.QueryRowContext(ctx, `SELECT language, status, summary, chapters, topics, action_items, error_message, generated_at, updated_at, customization FROM transcription_insights WHERE session_id = $1`, sessionID).Scan(&item.Language, &item.Status, &item.Summary, &chaptersJSON, &topicsJSON, &actionItemsJSON, &errorMessage, &item.GeneratedAt, &item.UpdatedAt, &customizationJSON)
+	err = db.QueryRowContext(ctx, `SELECT language, status, summary, chapters, topics, action_items, error_message, generated_at, updated_at, customization, progress FROM transcription_insights WHERE session_id = $1`, sessionID).Scan(&item.Language, &item.Status, &item.Summary, &chaptersJSON, &topicsJSON, &actionItemsJSON, &errorMessage, &item.GeneratedAt, &item.UpdatedAt, &customizationJSON, &progressJSON)
 	if err == sql.ErrNoRows {
 		return item, nil
 	}
@@ -1265,6 +1300,12 @@ func loadTranscriptionInsights(ctx context.Context, db *sql.DB, sessionID uuid.U
 		return item, err
 	}
 	item.Error = errorMessage.String
+	if item.Status == "processing" && len(progressJSON) > 0 {
+		var progress models.TranscriptionInsightProgress
+		if json.Unmarshal(progressJSON, &progress) == nil {
+			item.Progress = &progress
+		}
+	}
 	// A job that outlived its timeout was lost (e.g. the server restarted).
 	if item.Status == "processing" && time.Since(item.UpdatedAt) > transcriptionInsightStaleAfter {
 		item.Status = "failed"

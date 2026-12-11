@@ -356,6 +356,8 @@ func (a *App) Router() *gin.Engine {
 	org.POST("/transcription/sessions/:id/repair", a.platformFeature("transcription"), a.repairTranscription)
 	org.PUT("/transcription/sessions/:id/topic-detection", a.platformFeature("transcription"), a.setTopicDetection)
 	org.GET("/transcription/sessions/:id/repeats", a.platformFeature("transcription"), a.listRepeats)
+	org.GET("/transcription/sessions/:id/changes", a.platformFeature("transcription"), a.listTranscriptionChanges)
+	org.POST("/transcription/sessions/:id/changes/:changeId/undo", a.platformFeature("transcription"), a.undoTranscriptionChange)
 	org.POST("/transcription/sessions/:id/repeats", a.platformFeature("transcription"), a.hideRepeats)
 	org.POST("/transcription/topics/:id/speakers", a.platformFeature("transcription"), a.retryTopicSpeakers)
 	org.GET("/transcription/topics/:id/export/:format", a.platformFeature("transcription"), a.exportTranscriptionTopic)

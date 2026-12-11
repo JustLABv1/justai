@@ -40,8 +40,10 @@ type alignSegment struct {
 type alignAnchor struct{ P, L int } // protocol and recording word positions
 
 type protocolAlignment struct {
-	Anchors      int
-	LineStarts   []int64 // per protocol line, in recording time
+	Anchors int
+	// LineStarts holds per protocol line its time in the recording. Lines said before
+	// the recording began lie before it: their times are negative.
+	LineStarts   []int64
 	LineEnds     []int64
 	AlignedLines int
 	// WordErrorRate compares the transcript with the protocol where both are close
@@ -181,7 +183,9 @@ func alignProtocol(lines []protocolLine, segments []alignSegment) protocolAlignm
 		k := sort.Search(len(anchors), func(i int) bool { return anchors[i].P > p })
 		switch {
 		case k == 0:
-			return max(liveTime[anchors[0].L]-int64(anchors[0].P-p)*alignFallbackPace, 0)
+			// Before the first anchor: the recording may have begun mid-sitting, so the
+			// time runs on backwards, below zero if need be.
+			return liveTime[anchors[0].L] - int64(anchors[0].P-p)*alignFallbackPace
 		case k == len(anchors):
 			last := anchors[len(anchors)-1]
 			return liveTime[last.L] + int64(p-last.P)*alignFallbackPace
@@ -211,8 +215,11 @@ func alignProtocol(lines []protocolLine, segments []alignSegment) protocolAlignm
 
 	result.LineStarts = make([]int64, len(lines))
 	result.LineEnds = make([]int64, len(lines))
-	var cursor int64
+	// Every line starts after the one before, so the times alone keep the protocol's
+	// order: lines sharing a time would come back in any order.
+	cursor := timeAt(0) - 1 // there are words: there are anchors
 	for i := range lines {
+		cursor++
 		if lineFirst[i] >= 0 {
 			cursor = max(cursor, timeAt(lineFirst[i]))
 			if alignedAt(lineFirst[i]) {
