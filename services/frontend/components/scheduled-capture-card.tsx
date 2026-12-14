@@ -105,13 +105,20 @@ export function ScheduledCaptureCard({
     minute: "2-digit",
   })
   const start = source.scheduledStartAt!
+  const selected = topics
+    .filter((topic) => topic.starred && topic.status === "planned")
+    .sort((a, b) => a.order - b.order)
 
   return (
-    <div className="flex w-full max-w-2xl flex-col gap-4 rounded-xl bg-muted/40 p-5 text-left text-sm">
+    // Flat on the canvas: the workbench is frame enough.
+    <div className="flex w-full flex-col items-center gap-3 text-center text-sm">
       <div className="flex flex-col gap-1">
-        <p className="text-xs font-medium text-muted-foreground">
-          {source.name || t("Live stream")}
-        </p>
+        {/* For topic monitoring the source is always the Bundestag, as the title says. */}
+        {topicsOnly ? null : (
+          <p className="text-xs font-medium text-muted-foreground">
+            {source.name || t("Live stream")}
+          </p>
+        )}
         {topicsOnly ? (
           <p className="text-lg font-semibold">
             {t("Scheduled topic monitoring")}
@@ -121,10 +128,14 @@ export function ScheduledCaptureCard({
         )}
         <p className="text-muted-foreground">
           {topicsOnly
-            ? t(
-                "Monitoring from {value0}. Transcription begins when a selected topic is called.",
-                { value0: dateTime.format(new Date(start)) }
-              )
+            ? source.scheduledEndAt
+              ? t("From {value0} · until {value1} at the latest", {
+                  value0: dateTime.format(new Date(start)),
+                  value1: time.format(new Date(source.scheduledEndAt)),
+                })
+              : t("From {value0}", {
+                  value0: dateTime.format(new Date(start)),
+                })
             : watching
               ? t("Listening now. Capture begins as soon as speech is heard.")
               : source.startMode === "when_live"
@@ -138,6 +149,44 @@ export function ScheduledCaptureCard({
         </p>
       </div>
 
+      {topicsOnly && topics.length > 0 ? (
+        // A summary only: the topics themselves are listed beside it.
+        <dl className="flex flex-wrap justify-center gap-x-8 gap-y-2">
+          <div>
+            <dt className="text-xs text-muted-foreground">{t("Recording")}</dt>
+            <dd className="font-medium">
+              {selected.length === 0
+                ? t("No topic selected yet")
+                : t("{value0} of {value1} topics selected", {
+                    value0: selected.length,
+                    value1: topics.length,
+                  })}
+            </dd>
+          </div>
+          {selected[0] ? (
+            <div className="min-w-0">
+              <dt className="text-xs text-muted-foreground">
+                {t("First topic")}
+              </dt>
+              <dd className="font-medium">
+                {[selected[0].label, selected[0].title]
+                  .filter(Boolean)
+                  .join(" · ")}
+                {selected[0].plannedStartAt ? (
+                  <span className="font-normal text-muted-foreground">
+                    {" "}
+                    ·{" "}
+                    {t("planned for {value0}", {
+                      value0: time.format(new Date(selected[0].plannedStartAt)),
+                    })}
+                  </span>
+                ) : null}
+              </dd>
+            </div>
+          ) : null}
+        </dl>
+      ) : null}
+
       {source.alert ? (
         <p
           className="rounded-lg bg-amber-500/10 px-3 py-2 text-amber-900 dark:text-amber-200"
@@ -147,18 +196,7 @@ export function ScheduledCaptureCard({
         </p>
       ) : null}
 
-      {topicsOnly ? (
-        <p className="text-muted-foreground">
-          {t(
-            "Pauses between the selected topics and ends after the last one. If the sitting runs late, JustAI waits longer; at the latest it stops at {value0}.",
-            {
-              value0: source.scheduledEndAt
-                ? time.format(new Date(source.scheduledEndAt))
-                : "–",
-            }
-          )}
-        </p>
-      ) : (
+      {topicsOnly ? null : (
         <p className="text-muted-foreground">
           {source.scheduledEndAt
             ? t("Ends at the latest {value0}.", {
@@ -176,13 +214,23 @@ export function ScheduledCaptureCard({
         </p>
       ) : null}
 
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="flex flex-col items-center gap-2">
         <p className="text-xs text-muted-foreground">
-          {source.planFollow || topicsOnly
+          {topicsOnly
             ? t(
-                "JustAI regularly checks the Bundestag plan and follows changes."
+                "Pauses between topics and waits if the sitting runs late. You can close your browser; changes to the Bundestag plan are applied automatically."
               )
-            : t("The JustAI server must remain running.")}
+            : t(
+                "JustAI will capture the stream automatically. You can close your browser."
+              )}
+          {topicsOnly ? null : " "}
+          {topicsOnly
+            ? null
+            : source.planFollow
+              ? t(
+                  "JustAI regularly checks the Bundestag plan and follows changes."
+                )
+              : t("The JustAI server must remain running.")}
         </p>
         {onEditSchedule && !topicsOnly ? (
           <Button

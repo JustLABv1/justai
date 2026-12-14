@@ -167,7 +167,11 @@ async function request<T>(path: string, init?: APIRequestInit): Promise<T> {
   }
 }
 
-async function requestBlob(path: string, init?: RequestInit): Promise<Blob> {
+async function requestBlob(
+  path: string,
+  options?: APIRequestInit
+): Promise<Blob> {
+  const { timeoutMs, ...init } = options ?? {}
   const headers = new Headers(init?.headers)
   if (!(init?.body instanceof FormData) && !headers.has("Content-Type")) {
     headers.set("Content-Type", "application/json")
@@ -179,7 +183,7 @@ async function requestBlob(path: string, init?: RequestInit): Promise<Blob> {
   const controller = new AbortController()
   const timeout = globalThis.setTimeout(
     () => controller.abort(),
-    REQUEST_TIMEOUT_MS
+    timeoutMs ?? REQUEST_TIMEOUT_MS
   )
   if (init?.signal) {
     if (init.signal.aborted) controller.abort()
@@ -286,14 +290,15 @@ export const api = {
       method: "DELETE",
       body: body === undefined ? undefined : JSON.stringify(body),
     }),
-  upload: <T>(path: string, body: FormData) =>
+  upload: <T>(path: string, body: FormData, init?: APIRequestInit) =>
     request<T>(path, {
+      ...init,
       method: "POST",
       body,
       headers: {},
     }),
-  uploadForBlob: (path: string, body: FormData) =>
-    requestBlob(path, { method: "POST", body }),
+  uploadForBlob: (path: string, body: FormData, init?: APIRequestInit) =>
+    requestBlob(path, { ...init, method: "POST", body }),
   postWithAuth: <T>(path: string, token: string, body?: unknown) =>
     request<T>(path, {
       method: "POST",

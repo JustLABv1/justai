@@ -48,6 +48,10 @@ test("the redaction editor is reachable from the Tools catalog", () => {
   assert.equal(route.targetId, "redaction")
   assert.equal(isKnownWorkspaceRoute("/tools/redaction"), true)
   assert.equal(isKnownWorkspaceRoute("/tools/unknown"), false)
+  for (const tool of ["pseudonymize", "compare", "ocr"]) {
+    assert.equal(parseWorkspaceRoute(`/tools/${tool}`, query).targetId, tool)
+    assert.equal(isKnownWorkspaceRoute(`/tools/${tool}`), true)
+  }
 })
 
 test("repeated wording becomes one finding with all its places", () => {

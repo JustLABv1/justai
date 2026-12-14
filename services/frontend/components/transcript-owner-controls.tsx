@@ -1041,11 +1041,17 @@ export function TranscriptRepairMenu({
   onChanged,
   onError,
   onDelete,
+  topics = [],
+  hasLines,
 }: {
   sessionId: string
   live: boolean
   /** Names the speakers in the change history. */
   speakers: TranscriptionSpeaker[]
+  /** The agenda: which repairs can apply at all depends on it. */
+  topics?: TranscriptionTopic[]
+  /** The transcript has lines to search for repeats and to change. */
+  hasLines: boolean
   /** Adds “Delete” below the repairs; the menu then holds the header's secondary actions. */
   onDelete?: () => void
   onChanged: () => void
@@ -1056,6 +1062,14 @@ export function TranscriptRepairMenu({
   const [repeatsOpen, setRepeatsOpen] = useState(false)
   const [historyOpen, setHistoryOpen] = useState(false)
   const [note, setNote] = useState("")
+  // Offer only what can apply: an item can only hang open once no capture runs,
+  // and a speaker separation only runs for a finished item with its own transcript.
+  const canFinishTopics =
+    !live && topics.some((topic) => topic.status === "active")
+  const canResetSpeakers = topics.some(
+    (topic) => topic.status === "done" && Boolean(topic.transcriptSessionId)
+  )
+  const hasRepairs = canFinishTopics || canResetSpeakers || hasLines
   const repair = async (action: string) => {
     setBusy(true)
     setNote("")
@@ -1077,6 +1091,7 @@ export function TranscriptRepairMenu({
       setBusy(false)
     }
   }
+  if (!hasRepairs && !onDelete) return null
   return (
     <>
       <DropdownMenu>
@@ -1094,31 +1109,43 @@ export function TranscriptRepairMenu({
           {busy ? <Spinner /> : onDelete ? <Ellipsis /> : <Wrench />}
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-max min-w-64">
-          <DropdownMenuGroup>
-            <DropdownMenuLabel>{t("Repair")}</DropdownMenuLabel>
-            {!live ? (
-              <DropdownMenuItem
-                onClick={() => void repair("finish_open_topics")}
-              >
-                <SquareStop /> {t("Close topics still running")}
-              </DropdownMenuItem>
-            ) : null}
-            <DropdownMenuItem
-              onClick={() => void repair("reset_stuck_speakers")}
-            >
-              <RotateCcw /> {t("Reset hanging speaker separations")}
-            </DropdownMenuItem>
-            <DropdownMenuItem onClick={() => setRepeatsOpen(true)}>
-              <ListX /> {t("Find repeated lines…")}
-            </DropdownMenuItem>
-          </DropdownMenuGroup>
-          <DropdownMenuSeparator />
-          <DropdownMenuItem onClick={() => setHistoryOpen(true)}>
-            <History /> {t("Change history…")}
-          </DropdownMenuItem>
+          {hasRepairs ? (
+            <>
+              <DropdownMenuGroup>
+                <DropdownMenuLabel>{t("Repair")}</DropdownMenuLabel>
+                {canFinishTopics ? (
+                  <DropdownMenuItem
+                    onClick={() => void repair("finish_open_topics")}
+                  >
+                    <SquareStop /> {t("Close topics still running")}
+                  </DropdownMenuItem>
+                ) : null}
+                {canResetSpeakers ? (
+                  <DropdownMenuItem
+                    onClick={() => void repair("reset_stuck_speakers")}
+                  >
+                    <RotateCcw /> {t("Reset hanging speaker separations")}
+                  </DropdownMenuItem>
+                ) : null}
+                {hasLines ? (
+                  <DropdownMenuItem onClick={() => setRepeatsOpen(true)}>
+                    <ListX /> {t("Find repeated lines…")}
+                  </DropdownMenuItem>
+                ) : null}
+              </DropdownMenuGroup>
+              {hasLines ? (
+                <>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem onClick={() => setHistoryOpen(true)}>
+                    <History /> {t("Change history…")}
+                  </DropdownMenuItem>
+                </>
+              ) : null}
+            </>
+          ) : null}
           {onDelete ? (
             <>
-              <DropdownMenuSeparator />
+              {hasRepairs ? <DropdownMenuSeparator /> : null}
               <DropdownMenuItem onClick={onDelete} variant="destructive">
                 <Trash2 /> {t("Delete")}
               </DropdownMenuItem>

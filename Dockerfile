@@ -123,6 +123,9 @@ RUN apk add --upgrade --no-cache \
     libstdc++ \
     libatomic \
     poppler-utils \
+    tesseract-ocr \
+    tesseract-ocr-data-deu \
+    tesseract-ocr-data-eng \
     'libexpat>=2.9.0-r0' \
     tini \
     python3 \

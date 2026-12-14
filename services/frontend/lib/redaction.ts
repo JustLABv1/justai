@@ -91,6 +91,8 @@ export type PdfPage = {
   height: number
   image: string
   words: PdfWord[]
+  /** The words come from text recognition. */
+  ocr?: boolean
 }
 
 /** The words of a page, with their place in the text of the whole document. */

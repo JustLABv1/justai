@@ -25,11 +25,7 @@ import { useRouter } from "next/navigation"
 import { useCallback, useEffect, useId, useState, type ReactNode } from "react"
 
 import { HelpLink } from "@/components/help-link"
-import {
-  notableDelay,
-  plannedMinutes,
-  topicSchedule,
-} from "@/lib/topic-schedule"
+import { plannedMinutes } from "@/lib/topic-schedule"
 import { useTranslations } from "@/components/locale-provider"
 import { Button } from "@/components/panelui/button"
 import { Checkbox } from "@/components/panelui/checkbox"
@@ -74,7 +70,6 @@ import type {
 } from "@/lib/processing-timeline"
 import { api } from "@/lib/api"
 import type { TopicBoundaryProposal, TranscriptionTopic } from "@/lib/types"
-import { cn } from "@/lib/utils"
 import { workspacePath } from "@/lib/workspace-routes"
 import { topicMoved } from "@/components/scheduled-capture-card"
 import { SittingScheduleStrip } from "@/components/sitting-schedule-strip"
@@ -262,14 +257,6 @@ export function LiveTranscriptionTopics({
   )
   const passed = (topic: TranscriptionTopic) =>
     topic.status === "planned" && topic.order < reachedOrder
-  const nextSelectedTopic = topicsOnly
-    ? topics
-        .filter(
-          (topic) =>
-            topic.starred && topic.status === "planned" && !passed(topic)
-        )
-        .sort((a, b) => a.order - b.order)[0]
-    : undefined
   const time = new Intl.DateTimeFormat(locale, {
     ...(topicsOnly ? { timeZone: "Europe/Berlin" } : {}),
     hour: "2-digit",
@@ -356,7 +343,6 @@ export function LiveTranscriptionTopics({
   }
 
   const live = capturing || paused
-  const schedule = topicSchedule(topics, now)
   // Items are as wide as their planned slot.
   const timeline: TimelineModel = {
     segments: topics.map((topic, index) => ({
@@ -389,16 +375,6 @@ export function LiveTranscriptionTopics({
       ) : null}
       <HelpLink anchor="topic-list" article="user/bundestag" size="icon-sm" />
     </>
-  )
-
-  const agendaTitle = (topic: TranscriptionTopic) => (
-    <a
-      className="line-clamp-2 rounded-sm font-medium underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-      href={`#agenda-topic-${topic.id}`}
-      title={topic.title}
-    >
-      {topic.title}
-    </a>
   )
 
   // Once the capture is over, the topics with a transcript are the result.
@@ -490,7 +466,6 @@ export function LiveTranscriptionTopics({
               : over && topicsOnly
                 ? t("over")
                 : null
-    const selectionId = `${agendaId}-record-${topic.id}`
     // A topic copied from a sitting without its timing reads 0:00:00–0:00:00; say nothing then.
     const offsets =
       topic.startedOffsetMs !== undefined &&
@@ -521,8 +496,34 @@ export function LiveTranscriptionTopics({
     return (
       <ProcessingStepRow
         action={
-          canNotify || canOpen || canStart || canSearch || canSeparate ? (
+          selectable ||
+          canNotify ||
+          canOpen ||
+          canStart ||
+          canSearch ||
+          canSeparate ? (
             <div className="-me-1 flex items-center">
+              {selectable ? (
+                <span
+                  className="grid size-8 place-items-center"
+                  title={t(
+                    topic.starred
+                      ? "Selected for recording"
+                      : "Record this topic"
+                  )}
+                >
+                  <Checkbox
+                    aria-label={t("Record “{value0}”", {
+                      value0: topic.title,
+                    })}
+                    checked={topic.starred}
+                    disabled={busyId === topic.id}
+                    onCheckedChange={(next) =>
+                      toggleStarred(topic, Boolean(next))
+                    }
+                  />
+                </span>
+              ) : null}
               {canNotify ? (
                 <Button
                   aria-label={notifyLabel}
@@ -623,6 +624,7 @@ export function LiveTranscriptionTopics({
         className="scroll-mt-3 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
         detail={[
           status,
+          selectable && topic.starred ? t("Selected") : null,
           topic.label,
           offsets,
           start && !moved && !(ended && isRecorded(topic))
@@ -677,36 +679,6 @@ export function LiveTranscriptionTopics({
             </p>
           ) : null}
           <div className="flex flex-wrap items-center gap-1.5 empty:hidden">
-            {selectable ? (
-              <div className="me-auto flex min-h-8 items-center gap-2">
-                <Checkbox
-                  aria-label={t("Record “{value0}”", {
-                    value0: topic.title,
-                  })}
-                  checked={topic.starred}
-                  disabled={busyId === topic.id}
-                  id={selectionId}
-                  onCheckedChange={(next) =>
-                    toggleStarred(topic, Boolean(next))
-                  }
-                />
-                <label
-                  className={cn(
-                    "cursor-pointer text-xs",
-                    topic.starred
-                      ? "font-medium text-primary"
-                      : "text-muted-foreground"
-                  )}
-                  htmlFor={selectionId}
-                >
-                  {t(
-                    topic.starred
-                      ? "Selected for recording"
-                      : "Record this topic"
-                  )}
-                </label>
-              </div>
-            ) : null}
             {topic.status === "active" && !unrecorded && canEdit ? (
               <Button
                 disabled={busyId === topic.id}
@@ -745,10 +717,13 @@ export function LiveTranscriptionTopics({
           topicsOnly={topicsOnly}
         />
       ) : (
-        <Inspector.Section className="py-0">
-          <Inspector.SectionTitle>{t("Topics")}</Inspector.SectionTitle>
+        // The actions wrap below the title when the inspector is narrow.
+        <Inspector.Section className="flex flex-wrap py-0">
+          <Inspector.SectionTitle className="shrink-0">
+            {t("Topics")}
+          </Inspector.SectionTitle>
           {topics.length > 0 ? (
-            <Inspector.SectionAction className="gap-0.5">
+            <Inspector.SectionAction className="ms-auto flex-wrap justify-end gap-0.5">
               {agendaActions}
             </Inspector.SectionAction>
           ) : null}
@@ -784,43 +759,6 @@ export function LiveTranscriptionTopics({
           ? `${t(activeStatus(activeTopic))} · ${activeTopic.title}`
           : ""}
       </p>
-
-      {nextSelectedTopic && !inline ? (
-        <div className="rounded-xl bg-muted/50" aria-live="polite">
-          <div className="grid grid-cols-[1.75rem_minmax(0,1fr)] items-start gap-2.5 px-3 py-2.5">
-            <span className="grid size-7 place-items-center rounded-full bg-background text-muted-foreground">
-              <CalendarClock aria-hidden="true" className="size-4" />
-            </span>
-            <div>
-              <p className="text-xs font-medium text-muted-foreground">
-                {t("Next selected topic")}
-              </p>
-              {agendaTitle(nextSelectedTopic)}
-              {nextSelectedTopic.plannedStartAt ? (
-                <p className="mt-0.5 text-xs text-muted-foreground">
-                  {t("Planned for {value0} (Berlin time)", {
-                    value0: time.format(
-                      new Date(nextSelectedTopic.plannedStartAt)
-                    ),
-                  })}
-                  {notableDelay(schedule.delayMs) &&
-                  schedule.delayMs! > 0 &&
-                  schedule.next?.topic.id === nextSelectedTopic.id
-                    ? ` · ${t("expected around {value0}", {
-                        value0: time.format(new Date(schedule.next.expectedAt)),
-                      })}`
-                    : null}
-                </p>
-              ) : null}
-              {!activeTopic?.starred ? (
-                <p className="mt-1 text-xs text-muted-foreground">
-                  {t("Transcription begins when a selected topic is called.")}
-                </p>
-              ) : null}
-            </div>
-          </div>
-        </div>
-      ) : null}
 
       {finishedNotice ? (
         <div
@@ -980,7 +918,10 @@ export function LiveTranscriptionTopics({
         </div>
       )}
 
-      {topics.length > 0 && bundestagEnabled && !inline ? (
+      {topics.length > 0 &&
+      bundestagEnabled &&
+      !inline &&
+      (ended || topics.some((topic) => topic.status !== "planned")) ? (
         <ProtocolLinkCard capturing={capturing} sessionId={sessionId} />
       ) : null}
       {topics.length > 0 && bundestagEnabled && !inline ? (

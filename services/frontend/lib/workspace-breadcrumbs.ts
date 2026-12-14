@@ -47,7 +47,7 @@ const pages: Record<ViewId, { label: string; href: string; group?: string }> = {
   },
   bundestag: { label: "Bundestag", href: "/bundestag", group: "Capture" },
   prompts: { label: "Prompts", href: "/prompts", group: "Create" },
-  tools: { label: "Tools", href: "/tools" },
+  tools: { label: "Tools", href: "/tools", group: "Create" },
   templates: { label: "Templates", href: "/templates", group: "Storage" },
   knowledge: { label: "Storage", href: "/knowledge" },
   notes: { label: "Notes", href: "/knowledge?type=note", group: "Storage" },
@@ -62,6 +62,13 @@ const pages: Record<ViewId, { label: string; href: string; group?: string }> = {
 export type WorkspaceCrumb = { label: string; href?: string; literal?: boolean }
 
 /** Route hierarchy; entity names are data and must not go through translation. */
+const toolLabels: Record<string, string> = {
+  redaction: "Redaction",
+  pseudonymize: "Pseudonymization",
+  compare: "Document comparison",
+  ocr: "Text recognition",
+}
+
 export function workspaceBreadcrumbs(
   route: WorkspaceRoute,
   detailTitle?: string
@@ -70,8 +77,8 @@ export function workspaceBreadcrumbs(
   const crumbs: WorkspaceCrumb[] = page.group ? [{ label: page.group }] : []
   crumbs.push({ label: page.label })
   let child: WorkspaceCrumb | undefined
-  if (route.view === "tools" && route.targetId === "redaction")
-    child = { label: "Redaction" }
+  if (route.view === "tools" && route.targetId && route.targetId in toolLabels)
+    child = { label: toolLabels[route.targetId] }
   if (route.view === "settings")
     child = { label: settingsBreadcrumbLabels[route.settingsTab] }
   if (route.view === "admin")

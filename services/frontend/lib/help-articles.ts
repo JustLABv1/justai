@@ -110,6 +110,13 @@ export const helpArticles: HelpArticle[] = [
     summary: "Store files, cite them in the chat and fill document templates.",
   },
   {
+    id: "user/tools",
+    section: "user",
+    title: "Tools",
+    summary:
+      "Redact, pseudonymize, compare and recognize the text of documents.",
+  },
+  {
     id: "user/agents",
     section: "user",
     title: "Agents",

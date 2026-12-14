@@ -369,10 +369,15 @@ export function LiveTranscriptionConversationView({
                 {isOwner ? (
                   <AlertDialog>
                     <AlertDialogTrigger
-                      render={<Button size="sm" variant="destructive" />}
+                      render={
+                        <Button
+                          className="text-destructive hover:not-disabled:text-destructive"
+                          size="sm"
+                          variant="outline"
+                        />
+                      }
                     >
-                      <X data-icon="inline-start" />{" "}
-                      {t("Cancel scheduled capture")}
+                      <X data-icon="inline-start" /> {t("Cancel schedule")}
                     </AlertDialogTrigger>
                     <AlertDialogContent>
                       <AlertDialogTitle>
@@ -402,11 +407,13 @@ export function LiveTranscriptionConversationView({
             <ScrollArea
               aria-label={t("Scheduled capture")}
               className="min-h-0 flex-1"
-              contentClassName="flex min-h-full flex-col px-5 py-6 text-center sm:px-6"
+              contentClassName="flex min-h-full flex-col px-5 py-6 sm:px-6"
               role="region"
             >
-              <div className="flex min-h-full flex-col items-center justify-center gap-5">
+              {/* The mascot waits above the status: asleep until the stream is watched. */}
+              <div className="m-auto flex w-full max-w-2xl flex-col items-center gap-5">
                 <Mascot
+                  className="shrink-0"
                   mood={
                     scheduledSources.some(
                       (source) => source.transportStatus === "watching"
@@ -414,7 +421,7 @@ export function LiveTranscriptionConversationView({
                       ? "listening"
                       : "sleeping"
                   }
-                  size={88}
+                  size={72}
                   fallback={
                     <CalendarClock
                       aria-hidden="true"
@@ -422,21 +429,7 @@ export function LiveTranscriptionConversationView({
                     />
                   }
                 />
-                <div className="flex flex-col gap-2">
-                  <h2 className="text-xl font-semibold">
-                    {scheduledSources.some(
-                      (source) => source.transportStatus === "watching"
-                    )
-                      ? t("JustAI is waiting for the broadcast")
-                      : t("Your transcription is scheduled")}
-                  </h2>
-                  <p className="text-sm text-muted-foreground">
-                    {t(
-                      "JustAI will capture the stream automatically. You can close your browser."
-                    )}
-                  </p>
-                </div>
-                <div className="flex w-full flex-col items-center gap-3">
+                <div className="flex w-full min-w-0 flex-col gap-6">
                   {scheduledSources.map((source) => (
                     <ScheduledCaptureCard
                       key={source.id}
@@ -1198,7 +1191,7 @@ export function LiveTranscriptionConversationView({
           <Workbench.Inspector title={t("Stream details")} className="ps-2">
             <ScrollArea
               className="w-full rounded-[20px] bg-background"
-              contentClassName="p-4"
+              contentClassName="p-4 pb-20"
             >
               {details}
             </ScrollArea>

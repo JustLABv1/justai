@@ -1,5 +1,19 @@
 import type { AdminTab, AgentTab, SettingsTab, ViewId } from "@/lib/types"
 
+/** The tools of the tool catalog, each at /tools/<id>. */
+export const workspaceToolIds = [
+  "redaction",
+  "pseudonymize",
+  "compare",
+  "ocr",
+] as const
+
+export type WorkspaceToolId = (typeof workspaceToolIds)[number]
+
+export function isWorkspaceTool(value: string | null | undefined) {
+  return workspaceToolIds.includes(value as WorkspaceToolId)
+}
+
 const validViews: ViewId[] = [
   "tools",
   "templates",
@@ -411,12 +425,12 @@ export function parseWorkspaceRoute(
     }
   }
 
-  if (section === "tools" && segments[1] === "redaction") {
+  if (section === "tools" && isWorkspaceTool(segments[1])) {
     return {
       view: "tools",
       conversationId: null,
       sessionId: null,
-      targetId: "redaction",
+      targetId: segments[1],
       settingsTab: "workspace",
       adminTab: "overview",
       agentTab: "agents",
@@ -510,7 +524,7 @@ export function isKnownWorkspaceRoute(pathname: string) {
     segments.length === 1 ||
     (segments.length === 2 &&
       (takesId.includes(section) ||
-        (section === "tools" && segments[1] === "redaction"))) ||
+        (section === "tools" && isWorkspaceTool(segments[1])))) ||
     // A help article: /help/<section>/<article>.
     (segments.length === 3 && section === "help")
   )
