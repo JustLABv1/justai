@@ -1,71 +1,115 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-
-  "extends": ["config:recommended"],
-
+  "extends": [
+    "config:recommended"
+  ],
   "timezone": "Europe/Berlin",
-
-  "labels": ["dependencies"],
-
+  "labels": [
+    "dependencies"
+  ],
   "rangeStrategy": "bump",
-
-  "postUpdateOptions": ["gomodTidy"],
-
+  "postUpdateOptions": [
+    "gomodTidy"
+  ],
   "osvVulnerabilityAlerts": true,
   "vulnerabilityAlerts": {
-    "labels": ["dependencies", "security"],
+    "labels": [
+      "dependencies",
+      "security"
+    ],
     "minimumReleaseAge": null
   },
-
   "packageRules": [
     {
       "description": "Keep TypeScript below v7 until Next.js supports its compiler API",
-      "matchManagers": ["npm"],
-      "matchPackageNames": ["typescript"],
+      "matchManagers": [
+        "npm"
+      ],
+      "matchPackageNames": [
+        "typescript"
+      ],
       "allowedVersions": "<7"
     },
     {
       "description": "Keep @internationalized/date aligned with HeroUI and React Aria",
-      "matchManagers": ["npm"],
-      "matchPackageNames": ["@internationalized/date"],
+      "matchManagers": [
+        "npm"
+      ],
+      "matchPackageNames": [
+        "@internationalized/date"
+      ],
       "allowedVersions": "3.12.1"
     },
     {
       "description": "Group all minor/patch updates",
-      "matchUpdateTypes": ["minor", "patch"],
+      "matchUpdateTypes": [
+        "minor",
+        "patch"
+      ],
       "groupName": "all non-major dependencies",
       "minimumReleaseAge": "2 days"
     },
     {
       "description": "Separate major updates",
-      "matchUpdateTypes": ["major"],
+      "matchUpdateTypes": [
+        "major"
+      ],
       "minimumReleaseAge": "2 days"
     },
     {
       "description": "Go modules",
-      "matchManagers": ["gomod"],
+      "matchManagers": [
+        "gomod"
+      ],
       "groupName": "go dependencies",
       "minimumReleaseAge": "2 days"
     },
     {
       "description": "Node / Next.js dependencies",
-      "matchManagers": ["npm"],
+      "matchManagers": [
+        "npm"
+      ],
       "groupName": "frontend dependencies",
       "minimumReleaseAge": "2 days"
     },
     {
       "description": "Indirect Go modules (for example golang.org/x/net via Kubernetes and Helm) are skipped by default; update them weekly in their own group so direct updates are not held back",
-      "matchManagers": ["gomod"],
-      "matchDepTypes": ["indirect"],
+      "matchManagers": [
+        "gomod"
+      ],
+      "matchDepTypes": [
+        "indirect"
+      ],
       "enabled": true,
       "groupName": "go indirect dependencies",
-      "schedule": ["before 6am on monday"],
+      "schedule": [
+        "before 6am on monday"
+      ],
       "minimumReleaseAge": "2 days"
+    },
+    {
+      "description": "Automatically merge tested patch, minor, and digest updates",
+      "matchUpdateTypes": [
+        "patch",
+        "minor",
+        "digest"
+      ],
+      "automerge": true,
+      "automergeType": "pr",
+      "platformAutomerge": true
+    },
+    {
+      "description": "Keep major updates separate and require manual merging",
+      "matchUpdateTypes": [
+        "major"
+      ],
+      "groupName": null,
+      "automerge": false
     }
   ],
-
-  "ignoreDeps": ["eslint"],
-
+  "ignoreDeps": [
+    "eslint"
+  ],
   "prConcurrentLimit": 5,
   "prHourlyLimit": 2
 }
