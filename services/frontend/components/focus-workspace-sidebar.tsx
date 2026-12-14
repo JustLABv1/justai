@@ -14,6 +14,7 @@ import {
   RotateCcw,
   Trash2,
   UserRound,
+  Wrench,
 } from "lucide-react"
 import { HugeiconsIcon } from "@hugeicons/react"
 import {
@@ -136,6 +137,13 @@ export const railNavigation: Array<{
     label: "Agents",
     hint: "Native and connected agents",
     icon: Bot,
+    group: "Create",
+  },
+  {
+    id: "tools",
+    label: "Tools",
+    hint: "Open the tool catalog",
+    icon: Wrench,
     group: "Create",
   },
   {

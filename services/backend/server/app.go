@@ -576,6 +576,9 @@ func (a *App) Router() *gin.Engine {
 	org.GET("/conversations/:id/messages", a.listConversationMessages)
 	org.PUT("/conversations/:id/messages/:messageId", a.upsertAssistantMessage)
 	org.PATCH("/conversations/:id/messages/:messageId", a.updateAssistantMessage)
+	org.POST("/tools/redaction/extract", a.scopedRateLimit("redaction-extract", 20), a.extractRedactionText)
+	org.POST("/tools/redaction/export", a.scopedRateLimit("redaction-export", 20), a.exportRedactedPDF)
+	org.POST("/tools/redaction/scan", a.platformFeature("ai"), a.scopedRateLimit("redaction-scan", 60), a.scanRedactionText)
 	org.POST("/chat", a.platformFeature("ai"), a.scopedRateLimit("chat", 60), a.assistantUIChat)
 	org.GET("/chat/resume/:streamId", a.platformFeature("ai"), a.resumeChatStream)
 

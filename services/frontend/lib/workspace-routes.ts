@@ -1,6 +1,7 @@
 import type { AdminTab, AgentTab, SettingsTab, ViewId } from "@/lib/types"
 
 const validViews: ViewId[] = [
+  "tools",
   "templates",
   "prompts",
   "chat",
@@ -410,6 +411,18 @@ export function parseWorkspaceRoute(
     }
   }
 
+  if (section === "tools" && segments[1] === "redaction") {
+    return {
+      view: "tools",
+      conversationId: null,
+      sessionId: null,
+      targetId: "redaction",
+      settingsTab: "workspace",
+      adminTab: "overview",
+      agentTab: "agents",
+    }
+  }
+
   if (section && validViews.includes(section as ViewId)) {
     return {
       view: section as ViewId,
@@ -495,7 +508,9 @@ export function isKnownWorkspaceRoute(pathname: string) {
   ]
   return (
     segments.length === 1 ||
-    (segments.length === 2 && takesId.includes(section)) ||
+    (segments.length === 2 &&
+      (takesId.includes(section) ||
+        (section === "tools" && segments[1] === "redaction"))) ||
     // A help article: /help/<section>/<article>.
     (segments.length === 3 && section === "help")
   )

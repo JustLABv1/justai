@@ -7,7 +7,7 @@ import Link from "next/link"
 import { workspaceBreadcrumbs } from "@/lib/workspace-breadcrumbs"
 import { HelpView } from "@/components/help-view"
 import type { WorkspaceRoute } from "@/lib/workspace-routes"
-import { Home, Info } from "lucide-react"
+import { Home, Info, Wrench } from "lucide-react"
 import { ChatView } from "@/components/chat-view"
 import { BrandMark } from "@/components/brand-mark"
 import { LiveTranscriptionView } from "@/components/live-transcription-view"
@@ -21,6 +21,7 @@ import { WorkspaceMaintenanceScreen } from "@/components/maintenance-gate"
 import { TranscriptChatDock } from "@/components/transcript-chat-dock"
 import { TemplatesView } from "@/components/templates-view"
 import { PromptsView } from "@/components/prompts-view"
+import { ToolsView } from "@/components/tools-view"
 import { KnowledgeWorkspace } from "@/components/knowledge-workspace"
 import { useFolderTrail } from "@/lib/knowledge-folder-trail"
 import { ProfileView } from "@/components/profile-view"
@@ -1329,6 +1330,7 @@ export function Workspace({
               "workspace-view-enter min-h-0 w-full flex-1",
               activeView === "transcription" ||
                 activeView === "video-transcription" ||
+                (activeView === "tools" && route.targetId === "redaction") ||
                 // A sitting opened in the Bundestag area is a transcript view too.
                 (activeView === "bundestag" && requestedSessionId)
                 ? "flex overflow-hidden"
@@ -1517,6 +1519,14 @@ export function Workspace({
               ) : platformConfigLoading ? null : (
                 <FeatureDisabledPanel label={t("Bundestag")} />
               ))}
+            {activeView === "tools" && (
+              <ToolsView
+                key={activeOrganization?.id}
+                redaction={route.targetId === "redaction"}
+                endpoints={endpoints}
+                aiDisabled={Boolean(disabledFeatures.chat)}
+              />
+            )}
             {activeView === "templates" && (
               <TemplatesView key={activeOrganization?.id} />
             )}
@@ -1672,63 +1682,77 @@ function WorkspaceHeader({
     <header className="flex h-12 shrink-0 items-center gap-2 border-b border-border/60 px-3">
       <SidebarTrigger className="-ml-1 md:hidden" />
       <Separator className="mr-1 h-4 md:hidden" orientation="vertical" />
-      <Breadcrumb size="sm" className="min-w-0 flex-1">
-        <Breadcrumb.List>
-          <Breadcrumb.Item>
-            <Breadcrumb.Link aria-label={t("Home")} render={<Link href="/" />}>
-              <Home aria-hidden="true" className="size-3.5" />
-            </Breadcrumb.Link>
-          </Breadcrumb.Item>
-          {crumbs.map((crumb, index) => {
-            const label = crumb.literal ? crumb.label : t(crumb.label)
-            const current = index === crumbs.length - 1 && folders.length === 0
-            return (
-              <Breadcrumb.Item key={`${index}:${crumb.label}`}>
-                {current ? (
-                  <Breadcrumb.Page>{label}</Breadcrumb.Page>
-                ) : crumb.href ? (
-                  <Breadcrumb.Link render={<Link href={crumb.href} />}>
-                    {label}
-                  </Breadcrumb.Link>
-                ) : folders.length > 0 && index === crumbs.length - 1 ? (
+      {route.view === "tools" && !route.targetId ? (
+        <h1 className="flex min-w-0 flex-1 items-center gap-2.5 text-sm font-semibold">
+          <Wrench
+            aria-hidden="true"
+            className="size-4 shrink-0 text-muted-foreground"
+          />
+          {t("Tools")}
+        </h1>
+      ) : (
+        <Breadcrumb size="sm" className="min-w-0 flex-1">
+          <Breadcrumb.List>
+            <Breadcrumb.Item>
+              <Breadcrumb.Link
+                aria-label={t("Home")}
+                render={<Link href="/" />}
+              >
+                <Home aria-hidden="true" className="size-3.5" />
+              </Breadcrumb.Link>
+            </Breadcrumb.Item>
+            {crumbs.map((crumb, index) => {
+              const label = crumb.literal ? crumb.label : t(crumb.label)
+              const current =
+                index === crumbs.length - 1 && folders.length === 0
+              return (
+                <Breadcrumb.Item key={`${index}:${crumb.label}`}>
+                  {current ? (
+                    <Breadcrumb.Page>{label}</Breadcrumb.Page>
+                  ) : crumb.href ? (
+                    <Breadcrumb.Link render={<Link href={crumb.href} />}>
+                      {label}
+                    </Breadcrumb.Link>
+                  ) : folders.length > 0 && index === crumbs.length - 1 ? (
+                    <Breadcrumb.Link
+                      render={
+                        <button
+                          type="button"
+                          onClick={() => folderTrail?.select("all")}
+                        />
+                      }
+                    >
+                      {label}
+                    </Breadcrumb.Link>
+                  ) : (
+                    <span className="truncate text-muted-foreground">
+                      {label}
+                    </span>
+                  )}
+                </Breadcrumb.Item>
+              )
+            })}
+            {folders.map((folder, index) => (
+              <Breadcrumb.Item key={folder.id}>
+                {index === folders.length - 1 ? (
+                  <Breadcrumb.Page>{folder.name}</Breadcrumb.Page>
+                ) : (
                   <Breadcrumb.Link
                     render={
                       <button
                         type="button"
-                        onClick={() => folderTrail?.select("all")}
+                        onClick={() => folderTrail?.select(folder.id)}
                       />
                     }
                   >
-                    {label}
+                    {folder.name}
                   </Breadcrumb.Link>
-                ) : (
-                  <span className="truncate text-muted-foreground">
-                    {label}
-                  </span>
                 )}
               </Breadcrumb.Item>
-            )
-          })}
-          {folders.map((folder, index) => (
-            <Breadcrumb.Item key={folder.id}>
-              {index === folders.length - 1 ? (
-                <Breadcrumb.Page>{folder.name}</Breadcrumb.Page>
-              ) : (
-                <Breadcrumb.Link
-                  render={
-                    <button
-                      type="button"
-                      onClick={() => folderTrail?.select(folder.id)}
-                    />
-                  }
-                >
-                  {folder.name}
-                </Breadcrumb.Link>
-              )}
-            </Breadcrumb.Item>
-          ))}
-        </Breadcrumb.List>
-      </Breadcrumb>
+            ))}
+          </Breadcrumb.List>
+        </Breadcrumb>
+      )}
       <div
         className="ml-auto flex min-w-0 items-center gap-2"
         id={PAGE_ACTIONS_SLOT_ID}

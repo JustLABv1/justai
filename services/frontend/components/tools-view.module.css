@@ -1,0 +1,22 @@
+@media (prefers-reduced-motion: no-preference) {
+  .bar {
+    transform-origin: left center;
+    animation: cover 250ms cubic-bezier(0.23, 1, 0.32, 1) both;
+  }
+
+  .mark {
+    animation: highlight 250ms cubic-bezier(0.23, 1, 0.32, 1) both;
+  }
+}
+
+@keyframes highlight {
+  from {
+    background-color: transparent;
+  }
+}
+
+@keyframes cover {
+  from {
+    transform: scaleX(0);
+  }
+}

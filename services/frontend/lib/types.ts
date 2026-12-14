@@ -1,4 +1,5 @@
 export type ViewId =
+  | "tools"
   | "templates"
   | "prompts"
   | "chat"
