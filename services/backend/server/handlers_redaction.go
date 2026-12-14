@@ -21,38 +21,73 @@ import (
 
 const maxRedactionFile = 10 << 20
 
-func (a *App) extractRedactionText(c *gin.Context) {
-	c.Header("Cache-Control", "no-store")
+// readToolUpload reads the single file of a tool request. On failure it has
+// written the error response.
+func readToolUpload(c *gin.Context) (string, []byte, bool) {
 	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, maxRedactionFile+(64<<10))
 	form, err := c.Request.MultipartReader()
 	if err != nil {
 		writeError(c, http.StatusBadRequest, fmt.Errorf("a document upload is required"))
-		return
+		return "", nil, false
 	}
 	part, err := form.NextPart()
 	if err != nil || part.FormName() != "file" || part.FileName() == "" {
 		writeError(c, http.StatusBadRequest, fmt.Errorf("a document upload is required"))
-		return
+		return "", nil, false
 	}
 	extension := strings.ToLower(filepath.Ext(part.FileName()))
 	switch extension {
-	case ".txt", ".md", ".csv", ".pdf", ".docx":
+	case ".txt", ".md", ".csv", ".docx":
 	default:
-		writeError(c, http.StatusUnsupportedMediaType, fmt.Errorf("use a TXT, Markdown, CSV, PDF or DOCX file"))
-		return
+		if !isPagedFile(extension) {
+			writeError(c, http.StatusUnsupportedMediaType, fmt.Errorf("use a PDF, image, DOCX, TXT, Markdown or CSV file"))
+			return "", nil, false
+		}
 	}
 	body, err := io.ReadAll(io.LimitReader(part, maxRedactionFile+1))
 	var tooLarge *http.MaxBytesError
 	if len(body) > maxRedactionFile || errors.As(err, &tooLarge) {
 		writeError(c, http.StatusRequestEntityTooLarge, fmt.Errorf("the file exceeds 10 MiB"))
-		return
+		return "", nil, false
 	}
 	if err != nil {
 		writeError(c, http.StatusBadRequest, fmt.Errorf("the upload could not be read"))
+		return "", nil, false
+	}
+	return part.FileName(), body, true
+}
+
+// readPlainText returns the text of a TXT, Markdown, CSV or DOCX upload.
+func readPlainText(ctx context.Context, name string, body []byte, limit int, tooLong error) (string, error) {
+	content := string(body)
+	var err error
+	if extension := strings.ToLower(filepath.Ext(name)); extension == ".docx" {
+		content, err = rag.ExtractUploadContext(ctx, "document"+extension, "", body)
+	}
+	if err != nil || !utf8.ValidString(content) || strings.ContainsRune(content, 0) || strings.TrimSpace(content) == "" {
+		return "", errRedactionNoText
+	}
+	if utf8.RuneCountInString(content) > limit {
+		return "", tooLong
+	}
+	return content, nil
+}
+
+// extractRedactionText returns the text of a document, or for a PDF or a
+// picture its pages with their words and a preview image. Pages without a text
+// layer are recognized; ?ocr=1 recognizes every page.
+func (a *App) extractRedactionText(c *gin.Context) {
+	c.Header("Cache-Control", "no-store")
+	name, body, ok := readToolUpload(c)
+	if !ok {
 		return
 	}
-	if extension == ".pdf" {
-		pages, err := redactionPreview(c.Request.Context(), body)
+	if isPagedFile(strings.ToLower(filepath.Ext(name))) {
+		doc, err := openDocument(name, body)
+		var pages []redactionPage
+		if err == nil {
+			pages, err = readDocumentPages(c.Request.Context(), doc, redactionLimits, c.Query("ocr") == "1", true)
+		}
 		if err != nil {
 			writeRedactionPDFError(c, err)
 			return
@@ -60,16 +95,9 @@ func (a *App) extractRedactionText(c *gin.Context) {
 		c.JSON(http.StatusOK, gin.H{"pages": pages})
 		return
 	}
-	content := string(body)
-	if extension == ".docx" {
-		content, err = rag.ExtractUploadContext(c.Request.Context(), "document"+extension, "", body)
-	}
-	if err != nil || !utf8.ValidString(content) || strings.ContainsRune(content, 0) || strings.TrimSpace(content) == "" {
-		writeError(c, http.StatusUnprocessableEntity, errRedactionNoText)
-		return
-	}
-	if utf8.RuneCountInString(content) > maxRedactionCharacters {
-		writeError(c, http.StatusRequestEntityTooLarge, errRedactionTooLong)
+	content, err := readPlainText(c.Request.Context(), name, body, maxRedactionCharacters, errRedactionTooLong)
+	if err != nil {
+		writeRedactionPDFError(c, err)
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"text": content})
@@ -106,11 +134,6 @@ func parseRedactionFindings(content, response string) ([]redactionFinding, error
 
 func (a *App) scanRedactionText(c *gin.Context) {
 	c.Header("Cache-Control", "no-store")
-	principal, organizationID, err := workspaceScope(c)
-	if err != nil {
-		writeError(c, http.StatusForbidden, err)
-		return
-	}
 	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, 24<<10)
 	var request struct {
 		Text       string `json:"text"`
@@ -123,9 +146,30 @@ func (a *App) scanRedactionText(c *gin.Context) {
 		writeError(c, http.StatusBadRequest, fmt.Errorf("a text excerpt and model endpoint are required"))
 		return
 	}
-	ctx, cancel := context.WithTimeout(c.Request.Context(), 55*time.Second)
+	a.answerWithToolModel(c, request.EndpointID, 55*time.Second, redactionPrompt, string(jsonRaw(request.Text)), 32<<10,
+		"the model could not analyze this excerpt",
+		func(response string) (gin.H, error) {
+			findings, err := parseRedactionFindings(request.Text, response)
+			return gin.H{"findings": findings}, err
+		})
+}
+
+// answerWithToolModel sends one instruction and one message to a model the
+// workspace may use, with no tools or history, records the run and writes the
+// result of accept as the response.
+func (a *App) answerWithToolModel(
+	c *gin.Context, requestedEndpoint string, timeout time.Duration,
+	system, message string, maxOutput int, failure string,
+	accept func(response string) (gin.H, error),
+) {
+	principal, organizationID, err := workspaceScope(c)
+	if err != nil {
+		writeError(c, http.StatusForbidden, err)
+		return
+	}
+	ctx, cancel := context.WithTimeout(c.Request.Context(), timeout)
 	defer cancel()
-	endpointID, err := a.resolveEndpoint(ctx, principal.UserID, organizationID, request.EndpointID)
+	endpointID, err := a.resolveEndpoint(ctx, principal.UserID, organizationID, requestedEndpoint)
 	if err != nil {
 		writeError(c, http.StatusBadRequest, err)
 		return
@@ -158,31 +202,31 @@ func (a *App) scanRedactionText(c *gin.Context) {
 		_ = a.finishChatRun(finishCtx, runID, status, 0)
 	}()
 
-	// The provider receives only the excerpt, with no tool access or chat history.
+	// The provider receives only this message, with no tool access or chat history.
 	var response strings.Builder
 	err = provider.StreamChat(ctx, endpoint, provider.ChatOptions{
 		Model:   endpoint.ChatModel,
 		OnUsage: func(value provider.Usage) { usage = value },
 		Messages: []provider.Message{
-			{Role: "system", Content: redactionPrompt},
-			{Role: "user", Content: string(jsonRaw(request.Text))},
+			{Role: "system", Content: system},
+			{Role: "user", Content: message},
 		},
 	}, func(delta string) error {
-		if response.Len()+len(delta) > 32<<10 {
+		if response.Len()+len(delta) > maxOutput {
 			return fmt.Errorf("model output exceeded the analysis limit")
 		}
 		_, err := response.WriteString(delta)
 		return err
 	})
 	if err != nil {
-		writeError(c, http.StatusBadGateway, fmt.Errorf("the model could not analyze this excerpt"))
+		writeError(c, http.StatusBadGateway, errors.New(failure))
 		return
 	}
-	findings, err := parseRedactionFindings(request.Text, response.String())
+	result, err := accept(response.String())
 	if err != nil {
 		writeError(c, http.StatusBadGateway, err)
 		return
 	}
 	status = "complete"
-	c.JSON(http.StatusOK, gin.H{"findings": findings})
+	c.JSON(http.StatusOK, result)
 }

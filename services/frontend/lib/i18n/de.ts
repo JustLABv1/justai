@@ -430,8 +430,6 @@ export const de = {
   "Selected passages: {value0}": "Ausgewählte Stellen: {value0}",
   "The PDF keeps the page layout. Text in the exported pages cannot be selected or searched.":
     "Das Seitenlayout bleibt erhalten. Der Text in der exportierten PDF lässt sich weder markieren noch durchsuchen.",
-  "The export contains the redacted text as a TXT file.":
-    "Du erhältst den geschwärzten Text als TXT-Datei.",
   "Find and redact personal data in documents.":
     "Persönliche Daten in Dokumenten finden und schwärzen.",
   "Redact all matches ({value0})": "Alle Treffer schwärzen ({value0})",
@@ -440,20 +438,15 @@ export const de = {
   "The file could not be opened.": "Die Datei konnte nicht geöffnet werden.",
   "The scan could not be completed.":
     "Die Analyse konnte nicht abgeschlossen werden.",
-  "redacted-document.pdf": "geschwaerztes-dokument.pdf",
   "Page {value0}": "Seite {value0}",
-  "Download PDF": "PDF herunterladen",
   "The document could not be exported.":
     "Das Dokument konnte nicht exportiert werden.",
   "the PDF could not be read": "Die PDF konnte nicht gelesen werden.",
   "the PDF has more than 40 pages": "Die PDF hat mehr als 40 Seiten.",
   "the redactions do not match the document":
     "Die Schwärzungen passen nicht zum Dokument.",
-  "redacted-document.txt": "geschwaerztes-dokument.txt",
   "Reading document…": "Dokument wird gelesen …",
   "Drop a document here": "Dokument hier ablegen",
-  "PDF with selectable text, DOCX, TXT, Markdown or CSV":
-    "PDF mit auswählbarem Text, DOCX, TXT, Markdown oder CSV",
   "Up to 10 MiB and 20,000 characters · PDF up to 40 pages":
     "Bis zu 10 MiB und 20.000 Zeichen · PDF bis 40 Seiten",
   "Replace file": "Datei ersetzen",
@@ -7068,4 +7061,153 @@ export const de = {
   "Use bullet points.": "Nutze Stichpunkte.",
   "Quote the key statements.": "Zitiere die wichtigsten Aussagen.",
   "Name who said what.": "Nenne, wer was gesagt hat.",
+  Detail: "Angabe",
+  Pseudonymize: "Pseudonymisieren",
+  Pseudonymization: "Pseudonymisierung",
+  "pseudonymization-key.json": "pseudonymisierungs-schluessel.json",
+  "PDF, scan or photo, DOCX, TXT, Markdown or CSV":
+    "PDF, Scan oder Foto, DOCX, TXT, Markdown oder CSV",
+  "Restore names in a text": "Namen in einem Text wiederherstellen",
+  "Load the key of an earlier pseudonymization and paste the answer you got for it.":
+    "Lade den Schlüssel einer früheren Pseudonymisierung und füge die Antwort ein, die du dazu erhalten hast.",
+  "Text recognized on {value0} of {value1} pages":
+    "Text auf {value0} von {value1} Seiten erkannt",
+  OCR: "OCR",
+  "Read the page images instead of the PDF's text layer, for example when the text layer is broken.":
+    "Liest die Seitenbilder statt der Textebene der PDF, etwa wenn die Textebene fehlerhaft ist.",
+  "Recognize text": "Text erkennen",
+  "Recognizing text…": "Text wird erkannt …",
+  "Download key": "Schlüssel herunterladen",
+  Placeholders: "Platzhalter",
+  "Paste what a model answered about the pseudonymized text. The names are put back in your browser only.":
+    "Füge ein, was ein Modell zum pseudonymisierten Text geantwortet hat. Die Namen werden nur in deinem Browser wieder eingesetzt.",
+  "The text of {value0} pages was recognized from the image. Recognition can misread words, so check the pages yourself as well.":
+    "Auf {value0} Seiten wurde der Text aus dem Bild erkannt. Dabei können Wörter falsch gelesen werden – prüfe die Seiten deshalb auch selbst.",
+  "Pseudonymize more text": "Weiteren Text pseudonymisieren",
+  "Pseudonymize all matches": "Alle Treffer pseudonymisieren",
+  "Pseudonymize all matches ({value0})":
+    "Alle Treffer pseudonymisieren ({value0})",
+  "Document comparison": "Dokumentvergleich",
+  "Text recognition": "Texterkennung",
+  "Turn scans and photos of documents into text.":
+    "Scans und Fotos von Dokumenten in Text umwandeln.",
+  "Replace personal data with placeholders and restore it in answers later.":
+    "Persönliche Daten durch Platzhalter ersetzen und später in Antworten wiederherstellen.",
+  "See what changed between two versions and have it summarized.":
+    "Sehen, was sich zwischen zwei Fassungen geändert hat, und es zusammenfassen lassen.",
+  Person: "Person",
+  Contact: "Kontakt",
+  Identifier: "Kennung",
+  "The changes could not be summarized.":
+    "Die Änderungen konnten nicht zusammengefasst werden.",
+  "Comparison: {value0} → {value1}": "Vergleich: {value0} → {value1}",
+  "Words added: {value0} · Words removed: {value1} · Changes: {value2}":
+    "Wörter hinzugefügt: {value0} · Wörter entfernt: {value1} · Änderungen: {value2}",
+  Changes: "Änderungen",
+  Removed: "Entfernt",
+  Replaced: "Ersetzt",
+  "document-comparison.md": "dokumentvergleich.md",
+  "Original version": "Ursprüngliche Fassung",
+  "Revised version": "Neue Fassung",
+  "{value0} words": "{value0} Wörter",
+  "Up to 10 MiB and 150,000 characters": "Bis zu 10 MiB und 150.000 Zeichen",
+  "The comparison runs in your browser. Neither document is stored.":
+    "Der Vergleich läuft in deinem Browser. Keines der Dokumente wird gespeichert.",
+  "Full text": "Ganzer Text",
+  "Download report": "Bericht herunterladen",
+  Comparison: "Vergleich",
+  "Previous change": "Vorherige Änderung",
+  "Next change": "Nächste Änderung",
+  "Other documents": "Andere Dokumente",
+  "The texts of both versions are the same.":
+    "Die Texte beider Fassungen sind gleich.",
+  "Some pages were recognized from images. Misread words can show up as changes.":
+    "Einige Seiten wurden aus Bildern erkannt. Falsch gelesene Wörter können als Änderungen erscheinen.",
+  "Summarize again": "Erneut zusammenfassen",
+  "Summaries require an enabled chat endpoint.":
+    "Für Zusammenfassungen ist ein aktiver Chat-Endpunkt erforderlich.",
+  "There is nothing to summarize.": "Es gibt nichts zusammenzufassen.",
+  "Summarizing changes…": "Änderungen werden zusammengefasst …",
+  "Summarize changes": "Änderungen zusammenfassen",
+  "The changes and a few words around each are sent to the selected model.":
+    "Die Änderungen und jeweils einige Wörter davor und danach werden an das ausgewählte Modell gesendet.",
+  "{value0} unchanged characters": "{value0} unveränderte Zeichen",
+  "Drop a scan or photo here": "Scan oder Foto hier ablegen",
+  "PDF, PNG, JPG, WebP or TIFF": "PDF, PNG, JPG, WebP oder TIFF",
+  "Up to 10 MiB · up to 40 scanned pages":
+    "Bis zu 10 MiB · bis zu 40 gescannte Seiten",
+  "Also recognize pages that already contain text":
+    "Auch Seiten erkennen, die schon Text enthalten",
+  "Text recognition runs on the JustAI server. Neither the file nor the text is stored.":
+    "Die Texterkennung läuft auf dem JustAI-Server. Weder die Datei noch der Text werden gespeichert.",
+  "Other document": "Anderes Dokument",
+  "Recognition can misread words, especially in handwriting, tables and poor scans. Check the text before you rely on it.":
+    "Bei der Erkennung können Wörter falsch gelesen werden, vor allem bei Handschrift, Tabellen und schlechten Scans. Prüfe den Text, bevor du dich darauf verlässt.",
+  "No text on this page.": "Kein Text auf dieser Seite.",
+  "Copied to the clipboard.": "In die Zwischenablage kopiert.",
+  "The text could not be copied.": "Der Text konnte nicht kopiert werden.",
+  "Recognizing scanned pages. This can take a minute.":
+    "Gescannte Seiten werden erkannt. Das kann eine Minute dauern.",
+  "This is not a pseudonymization key.":
+    "Das ist kein Pseudonymisierungs-Schlüssel.",
+  "Load another key": "Anderen Schlüssel laden",
+  "Load key file": "Schlüsseldatei laden",
+  "{value0} · {value1} placeholders": "{value0} · {value1} Platzhalter",
+  "Text with placeholders": "Text mit Platzhaltern",
+  "Paste a text with placeholders, such as a model's answer.":
+    "Füge einen Text mit Platzhaltern ein, etwa die Antwort eines Modells.",
+  "Load the key file first.": "Lade zuerst die Schlüsseldatei.",
+  "1 placeholder restored": "1 Platzhalter wiederhergestellt",
+  "{value0} placeholders restored": "{value0} Platzhalter wiederhergestellt",
+  "use a PDF, image, DOCX, TXT, Markdown or CSV file":
+    "Verwende eine PDF, ein Bild, DOCX, TXT, Markdown oder CSV.",
+  "more than 40 pages need text recognition":
+    "Bei mehr als 40 Seiten müsste der Text erkannt werden.",
+  "the document contains no text and text recognition is unavailable":
+    "Das Dokument enthält keinen Text, und die Texterkennung ist nicht verfügbar.",
+  "the image is too large": "Das Bild ist zu groß.",
+  "the document could not be read": "Das Dokument konnte nicht gelesen werden.",
+  "reading the document took too long":
+    "Das Lesen des Dokuments hat zu lange gedauert.",
+  "the extracted text exceeds 150,000 characters":
+    "Der ausgelesene Text überschreitet 150.000 Zeichen.",
+  "the PDF has more than 150 pages": "Die PDF hat mehr als 150 Seiten.",
+  "a list of changes and a model endpoint are required":
+    "Eine Liste der Änderungen und ein Modell-Endpunkt sind erforderlich.",
+  "the model could not summarize the changes":
+    "Das Modell konnte die Änderungen nicht zusammenfassen.",
+  "the model returned no summary":
+    "Das Modell hat keine Zusammenfassung geliefert.",
+  "the PDF has no pages": "Die PDF hat keine Seiten.",
+  "Redact, pseudonymize, compare and recognize the text of documents.":
+    "Dokumente schwärzen, pseudonymisieren, vergleichen und ihren Text erkennen.",
+  "redacted-document": "geschwaerztes-dokument",
+  "pseudonymized-document": "pseudonymisiertes-dokument",
+  "1 passage was not found in the Word file, for example because it is split by a field or a text box. Check the document.":
+    "1 Stelle wurde in der Word-Datei nicht gefunden, etwa weil ein Feld oder ein Textfeld sie teilt. Prüfe das Dokument.",
+  "{value0} passages were not found in the Word file, for example because they are split by a field or a text box. Check the document.":
+    "{value0} Stellen wurden in der Word-Datei nicht gefunden, etwa weil ein Feld oder ein Textfeld sie teilt. Prüfe das Dokument.",
+  "The PDF keeps the page layout and shows the placeholders where the passages were. Text in the exported pages cannot be selected or searched.":
+    "Das Seitenlayout bleibt erhalten, und die Platzhalter stehen dort, wo die Stellen waren. Der Text in der exportierten PDF lässt sich weder markieren noch durchsuchen.",
+  "The Word document keeps its formatting. Comments, tracked changes and document properties are removed. Pictures in the document are not checked.":
+    "Das Word-Dokument behält seine Formatierung. Kommentare, Änderungsverfolgung und Dokumenteigenschaften werden entfernt. Bilder im Dokument werden nicht geprüft.",
+  "The export keeps the file format ({value0}).":
+    "Der Export behält das Dateiformat ({value0}).",
+  "Keep the key separately: it turns the placeholders back into names.":
+    "Bewahre den Schlüssel getrennt auf: Mit ihm werden aus den Platzhaltern wieder Namen.",
+  "{value0}-searchable.pdf": "{value0}-durchsuchbar.pdf",
+  "The pages look like the original, and their text can be searched and copied.":
+    "Die Seiten sehen aus wie das Original, und ihr Text lässt sich durchsuchen und kopieren.",
+  "Download searchable PDF": "Durchsuchbare PDF herunterladen",
+  "a DOCX upload is required": "Eine DOCX-Datei ist erforderlich.",
+  "the DOCX file could not be read":
+    "Die DOCX-Datei konnte nicht gelesen werden.",
+  "use a PDF or an image": "Verwende eine PDF oder ein Bild.",
+  "Work on documents without storing them: find personal data, compare versions and read scans.":
+    "Bearbeite Dokumente, ohne dass sie gespeichert werden: Finde persönliche Daten, vergleiche Fassungen und lies Scans aus.",
+  "PDF, scan, DOCX, text": "PDF, Scan, DOCX, Text",
+  "Two versions, any format": "Zwei Fassungen, beliebiges Format",
+  "PDF, scan, photo": "PDF, Scan, Foto",
+  "AI optional": "KI optional",
+  "Without an AI model": "Ohne KI-Modell",
 } as const

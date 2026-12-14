@@ -8,6 +8,7 @@ import {
   type PointerEvent,
 } from "react"
 import { useTranslations } from "@/components/locale-provider"
+import { pseudonymBars, type PlacedPseudonym } from "@/lib/pseudonymize"
 import {
   redactedWords,
   redactionBars,
@@ -39,6 +40,7 @@ export function RedactionPages({
   active,
   focused,
   preview,
+  pseudonyms,
   selection,
   onSelect,
 }: {
@@ -46,6 +48,8 @@ export function RedactionPages({
   active: RedactionRange[]
   focused?: RedactionRange & { id: string }
   preview: boolean
+  /** In a pseudonymization, the preview shows placeholders instead of bars. */
+  pseudonyms?: PlacedPseudonym[]
   selection: RedactionRange | null
   onSelect: (selection: TextSelection | null) => void
 }) {
@@ -54,6 +58,8 @@ export function RedactionPages({
   const anchorRef = useRef<RedactionRange | null>(null)
   const [dragged, setDragged] = useState<RedactionRange | null>(null)
   const chosen = dragged ?? selection
+  const labelled =
+    preview && pseudonyms ? pseudonymBars(pages, pseudonyms) : null
 
   function wordAt(event: PointerEvent): RedactionRange | null {
     const element = document
@@ -132,17 +138,33 @@ export function RedactionPages({
             draggable={false}
             className="absolute inset-0 size-full"
           />
-          {redactionBars(page, redactedWords(page, active)).map((bar) => (
+          {labelled?.[index].map((bar, barIndex) => (
             <span
-              key={bar.index}
+              key={barIndex}
               className={cn(
-                "absolute rounded-[1px] motion-safe:transition-colors motion-safe:duration-300",
-                preview ? "bg-black" : "bg-[#2675ff]/30",
+                "absolute flex items-center justify-center overflow-hidden rounded-[1px] bg-[#e6edff] leading-none font-medium whitespace-nowrap text-[#1d4fd8]",
                 styles.bar
               )}
-              style={place(page, bar)}
-            />
+              style={{
+                ...place(page, bar),
+                fontSize: `${(70 * (bar.y1 - bar.y0)) / page.width}cqw`,
+              }}
+            >
+              {bar.label}
+            </span>
           ))}
+          {!labelled &&
+            redactionBars(page, redactedWords(page, active)).map((bar) => (
+              <span
+                key={bar.index}
+                className={cn(
+                  "absolute rounded-[1px] motion-safe:transition-colors motion-safe:duration-300",
+                  preview ? "bg-black" : "bg-[#2675ff]/30",
+                  styles.bar
+                )}
+                style={place(page, bar)}
+              />
+            ))}
           {!preview && focused && (
             <Bars
               page={page}

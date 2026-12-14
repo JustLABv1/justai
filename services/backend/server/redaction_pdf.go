@@ -4,7 +4,6 @@ import (
 	"bufio"
 	"bytes"
 	"context"
-	"encoding/base64"
 	"encoding/json"
 	"encoding/xml"
 	"errors"
@@ -18,6 +17,8 @@ import (
 	"mime/multipart"
 	"net/http"
 	"os/exec"
+	"path/filepath"
+	"regexp"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -55,6 +56,8 @@ type redactionPage struct {
 	Height float64         `json:"height"`
 	Image  string          `json:"image"`
 	Words  []redactionWord `json:"words"`
+	// OCR marks a page whose words come from text recognition.
+	OCR bool `json:"ocr,omitempty"`
 }
 
 var (
@@ -64,10 +67,9 @@ var (
 	errRedactionRange   = errors.New("the redactions do not match the document")
 )
 
-// readRedactionPDF reads the words of a PDF and where they stand on the page.
-// The same file always gives the same words in the same order, which lets an
-// export name the words to redact by their index.
-func readRedactionPDF(ctx context.Context, body []byte) ([]redactionPage, error) {
+// readPDFWords reads the words of a PDF's text layer and where they stand on
+// the page. A page without a text layer, such as a scan, has no words.
+func readPDFWords(ctx context.Context, body []byte, limits documentLimits) ([]redactionPage, error) {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	command := exec.CommandContext(ctx, "pdftotext", "-bbox-layout", "-enc", "UTF-8", "-", "-")
@@ -84,7 +86,7 @@ func readRedactionPDF(ctx context.Context, body []byte) ([]redactionPage, error)
 	if len(output) > limit {
 		cancel()
 		_ = command.Wait()
-		return nil, errRedactionTooLong
+		return nil, limits.tooLong
 	}
 	if err := errors.Join(readErr, command.Wait()); err != nil {
 		return nil, err
@@ -129,8 +131,8 @@ func readRedactionPDF(ctx context.Context, body []byte) ([]redactionPage, error)
 			if page.Width <= 0 || page.Height <= 0 {
 				return nil, fmt.Errorf("a PDF page has no size")
 			}
-			if len(pages) == maxRedactionPages {
-				return nil, errRedactionPages
+			if len(pages) == limits.pages {
+				return nil, limits.tooMany
 			}
 			pages = append(pages, page)
 			line, block = 0, 0
@@ -153,8 +155,8 @@ func readRedactionPDF(ctx context.Context, body []byte) ([]redactionPage, error)
 				continue
 			}
 			characters += utf8.RuneCountInString(word.Text) + 1
-			if characters > maxRedactionCharacters {
-				return nil, errRedactionTooLong
+			if characters > limits.characters {
+				return nil, limits.tooLong
 			}
 			page := &pages[len(pages)-1]
 			page.Words = append(page.Words, redactionWord{
@@ -164,8 +166,8 @@ func readRedactionPDF(ctx context.Context, body []byte) ([]redactionPage, error)
 			})
 		}
 	}
-	if characters == 0 {
-		return nil, errRedactionNoText
+	if len(pages) == 0 {
+		return nil, fmt.Errorf("the PDF has no pages")
 	}
 	return pages, nil
 }
@@ -173,9 +175,18 @@ func readRedactionPDF(ctx context.Context, body []byte) ([]redactionPage, error)
 // renderRedactionPDF draws every page and passes the images on one by one, so
 // only a single uncompressed page is in memory. Nothing is written to disk.
 func renderRedactionPDF(ctx context.Context, body []byte, size int, each func(index int, page *image.RGBA) error) (int, error) {
+	return renderPDFPages(ctx, body, size, 0, each)
+}
+
+// renderPDFPages draws one page, counted from 1, or every page for 0.
+func renderPDFPages(ctx context.Context, body []byte, size, only int, each func(index int, page *image.RGBA) error) (int, error) {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
-	command := exec.CommandContext(ctx, "pdftoppm", "-scale-to", fmt.Sprint(size))
+	arguments := []string{"-scale-to", fmt.Sprint(size)}
+	if only > 0 {
+		arguments = append(arguments, "-f", fmt.Sprint(only), "-l", fmt.Sprint(only))
+	}
+	command := exec.CommandContext(ctx, "pdftoppm", arguments...)
 	command.Stdin = bytes.NewReader(body)
 	stdout, err := command.StdoutPipe()
 	if err != nil {
@@ -237,67 +248,100 @@ func (p *redactionPage) turnToImage(bounds image.Rectangle) {
 	}
 }
 
-func redactionPreview(ctx context.Context, body []byte) ([]redactionPage, error) {
-	ctx, cancel := context.WithTimeout(ctx, redactionPDFTimeout)
-	defer cancel()
-	pages, err := readRedactionPDF(ctx, body)
-	if err != nil {
-		return nil, err
-	}
-	count, err := renderRedactionPDF(ctx, body, redactionPreviewSize, func(index int, page *image.RGBA) error {
-		if index >= len(pages) {
-			return errRedactionRange
-		}
-		var encoded bytes.Buffer
-		if err := jpeg.Encode(&encoded, page, &jpeg.Options{Quality: 85}); err != nil {
-			return err
-		}
-		pages[index].turnToImage(page.Bounds())
-		pages[index].Image = "data:image/jpeg;base64," + base64.StdEncoding.EncodeToString(encoded.Bytes())
-		return nil
-	})
-	if err == nil && count != len(pages) {
-		err = fmt.Errorf("the PDF could not be rendered completely")
-	}
-	return pages, err
+// redactionBox is a bar to paint over, in points from the top left corner.
+type redactionBox struct {
+	X0 float64 `json:"x0"`
+	Y0 float64 `json:"y0"`
+	X1 float64 `json:"x1"`
+	Y1 float64 `json:"y1"`
+	// Label is a placeholder written into the bar of a pseudonymized passage.
+	Label string `json:"label,omitempty"`
 }
 
-// redactPDF builds a new PDF from page images in which the chosen words are
-// painted over. The result holds no text, metadata, attachments or other parts
-// of the original file, so a redacted word cannot be recovered from it.
-func redactPDF(ctx context.Context, body []byte, redactions [][]int) ([]byte, error) {
+const maxRedactionBoxes = 20000
+
+// Pseudonymized passages are painted light and carry their placeholder.
+var (
+	pseudonymFill  = color.RGBA{R: 0xe6, G: 0xed, B: 0xff, A: 0xff}
+	pseudonymInk   = color.RGBA{R: 0x1d, G: 0x4f, B: 0xd8, A: 0xff}
+	redactionLabel = regexp.MustCompile(`^\[[A-Z]{1,24}_\d{1,5}\]$`)
+)
+
+// checkRedactionBoxes makes sure the bars belong to the pages: one list per
+// page, and every bar on its page.
+func checkRedactionBoxes(pages []redactionPage, boxes [][]redactionBox) error {
+	if len(boxes) != len(pages) {
+		return errRedactionRange
+	}
+	total := 0
+	for index, bars := range boxes {
+		total += len(bars)
+		if total > maxRedactionBoxes {
+			return errRedactionRange
+		}
+		// A rotated page swaps its sides only once it is drawn.
+		side := max(pages[index].Width, pages[index].Height)
+		for _, bar := range bars {
+			for _, value := range []float64{bar.X0, bar.Y0, bar.X1, bar.Y1} {
+				if math.IsNaN(value) || math.IsInf(value, 0) {
+					return errRedactionRange
+				}
+			}
+			if bar.X1 <= bar.X0 || bar.Y1 <= bar.Y0 || bar.X0 < -10 || bar.Y0 < -10 || bar.X1 > side+10 || bar.Y1 > side+10 {
+				return errRedactionRange
+			}
+			if bar.Label != "" && !redactionLabel.MatchString(bar.Label) {
+				return errRedactionRange
+			}
+		}
+	}
+	return nil
+}
+
+// redactDocument builds a new PDF from page images in which the given bars
+// are painted over. The result holds no text, metadata, attachments or other
+// parts of the original file, so a redacted word cannot be recovered from it.
+// The bars come from the review, which knows the words of scanned pages too.
+//
+// With pseudonyms, the bars are painted light and show their placeholder.
+func redactDocument(ctx context.Context, doc *uploadedDocument, boxes [][]redactionBox, pseudonyms bool) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(ctx, redactionPDFTimeout)
 	defer cancel()
-	pages, err := readRedactionPDF(ctx, body)
+	// The page sizes only; scanned pages have no words here.
+	pages, err := doc.layout(ctx, documentLimits{
+		characters: math.MaxInt, pages: maxRedactionPages,
+		tooLong: errRedactionTooLong, tooMany: errRedactionPages,
+	})
 	if err != nil {
 		return nil, err
 	}
-	if len(redactions) != len(pages) {
-		return nil, errRedactionRange
-	}
-	for index, words := range redactions {
-		for _, word := range words {
-			if word < 0 || word >= len(pages[index].Words) {
-				return nil, errRedactionRange
-			}
-		}
+	if err := checkRedactionBoxes(pages, boxes); err != nil {
+		return nil, err
 	}
 
 	pdf := &gopdf.GoPdf{}
 	pdf.Start(gopdf.Config{Unit: gopdf.UnitPT, PageSize: *gopdf.PageSizeA4})
-	count, err := renderRedactionPDF(ctx, body, redactionExportSize, func(index int, rendered *image.RGBA) error {
+	count, err := doc.render(ctx, redactionExportSize, func(index int, rendered *image.RGBA) error {
 		if index >= len(pages) {
 			return errRedactionRange
 		}
 		page := &pages[index]
 		page.turnToImage(rendered.Bounds())
-		for _, box := range redactionBoxes(page.Words, redactions[index]) {
-			scaleX := float64(rendered.Bounds().Dx()) / page.Width
-			scaleY := float64(rendered.Bounds().Dy()) / page.Height
-			draw.Draw(rendered, image.Rect(
+		scaleX := float64(rendered.Bounds().Dx()) / page.Width
+		scaleY := float64(rendered.Bounds().Dy()) / page.Height
+		for _, box := range boxes[index] {
+			area := image.Rect(
 				int(math.Floor(box.X0*scaleX)), int(math.Floor(box.Y0*scaleY)),
 				int(math.Ceil(box.X1*scaleX)), int(math.Ceil(box.Y1*scaleY)),
-			), image.NewUniform(color.Black), image.Point{}, draw.Src)
+			).Intersect(rendered.Bounds())
+			if !pseudonyms {
+				draw.Draw(rendered, area, image.NewUniform(color.Black), image.Point{}, draw.Src)
+				continue
+			}
+			draw.Draw(rendered, area, image.NewUniform(pseudonymFill), image.Point{}, draw.Src)
+			if box.Label != "" {
+				drawLabel(rendered, area, box.Label)
+			}
 		}
 		var encoded bytes.Buffer
 		if err := jpeg.Encode(&encoded, rendered, &jpeg.Options{Quality: 88}); err != nil {
@@ -320,89 +364,78 @@ func redactPDF(ctx context.Context, body []byte, redactions [][]int) ([]byte, er
 	return pdf.GetBytesPdfReturnErr()
 }
 
-// redactionBoxes joins neighbouring words of a line into one bar, so the gaps
-// do not give away how long each word was.
-func redactionBoxes(words []redactionWord, indexes []int) []redactionWord {
-	chosen := make(map[int]bool, len(indexes))
-	for _, index := range indexes {
-		chosen[index] = true
-	}
-	var boxes []redactionWord
-	for index, word := range words {
-		if !chosen[index] {
-			continue
-		}
-		box := redactionWord{
-			X0: word.X0 - redactionPadding, Y0: word.Y0,
-			X1: word.X1 + redactionPadding, Y1: word.Y1, Line: word.Line,
-		}
-		if chosen[index-1] && words[index-1].Line == word.Line {
-			last := &boxes[len(boxes)-1]
-			last.X0, last.Y0 = min(last.X0, box.X0), min(last.Y0, box.Y0)
-			last.X1, last.Y1 = max(last.X1, box.X1), max(last.Y1, box.Y1)
-			continue
-		}
-		boxes = append(boxes, box)
-	}
-	return boxes
-}
-
 func writeRedactionPDFError(c *gin.Context, err error) {
 	switch {
-	case errors.Is(err, errRedactionTooLong), errors.Is(err, errRedactionPages):
+	case errors.Is(err, errRedactionTooLong), errors.Is(err, errRedactionPages),
+		errors.Is(err, errCompareTooLong), errors.Is(err, errComparePages),
+		errors.Is(err, errOCRPages), errors.Is(err, errPictureTooLarge):
 		writeError(c, http.StatusRequestEntityTooLarge, err)
-	case errors.Is(err, errRedactionNoText):
+	case errors.Is(err, errRedactionNoText), errors.Is(err, errOCRUnavailable), errors.Is(err, errDocumentUnreadable):
 		writeError(c, http.StatusUnprocessableEntity, err)
 	case errors.Is(err, errRedactionRange):
 		writeError(c, http.StatusBadRequest, err)
+	case errors.Is(err, context.DeadlineExceeded):
+		writeError(c, http.StatusGatewayTimeout, fmt.Errorf("reading the document took too long"))
 	default:
 		writeError(c, http.StatusUnprocessableEntity, fmt.Errorf("the PDF could not be read"))
 	}
 }
 
-// exportRedactedPDF takes the original file and, for each page, the indexes of
-// the words to redact. Neither the file nor the result is stored.
+// exportRedactedPDF takes the original file and, for each page, the bars to
+// paint over. Neither the file nor the result is stored.
 func (a *App) exportRedactedPDF(c *gin.Context) {
 	c.Header("Cache-Control", "no-store")
-	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, maxRedactionFile+(256<<10))
+	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, maxRedactionFile+(2<<20))
 	form, err := c.Request.MultipartReader()
 	if err != nil {
 		writeError(c, http.StatusBadRequest, fmt.Errorf("a document upload is required"))
 		return
 	}
-	var redactions [][]int
+	var boxes [][]redactionBox
 	var body []byte
+	var name, style string
 	for {
 		part, err := form.NextPart()
 		if errors.Is(err, io.EOF) {
 			break
 		}
 		if err == nil {
-			err = readRedactionExportPart(part, &redactions, &body)
+			err = readRedactionExportPart(part, &boxes, &body, &name, &style)
 		}
 		if err != nil {
 			writeError(c, http.StatusBadRequest, fmt.Errorf("the upload could not be read"))
 			return
 		}
 	}
-	if body == nil || redactions == nil {
+	if body == nil || boxes == nil || !isPagedFile(strings.ToLower(filepath.Ext(name))) {
 		writeError(c, http.StatusBadRequest, fmt.Errorf("a document upload is required"))
 		return
 	}
-	result, err := redactPDF(c.Request.Context(), body, redactions)
+	doc, err := openDocument(name, body)
+	if err == nil {
+		body, err = redactDocument(c.Request.Context(), doc, boxes, style == "pseudonym")
+	}
 	if err != nil {
 		writeRedactionPDFError(c, err)
 		return
 	}
-	c.Data(http.StatusOK, "application/pdf", result)
+	c.Data(http.StatusOK, "application/pdf", body)
 }
 
-func readRedactionExportPart(part *multipart.Part, redactions *[][]int, body *[]byte) (err error) {
+func readRedactionExportPart(part *multipart.Part, boxes *[][]redactionBox, body *[]byte, name, style *string) (err error) {
 	switch part.FormName() {
-	case "redactions":
-		return json.NewDecoder(part).Decode(redactions)
+	case "style":
+		value, err := io.ReadAll(io.LimitReader(part, 32))
+		*style = string(value)
+		return err
+	case "boxes":
+		return json.NewDecoder(io.LimitReader(part, 2<<20)).Decode(boxes)
 	case "file":
-		*body, err = io.ReadAll(part)
+		*name = part.FileName()
+		*body, err = io.ReadAll(io.LimitReader(part, maxRedactionFile+1))
+		if err == nil && len(*body) > maxRedactionFile {
+			err = fmt.Errorf("the file exceeds 10 MiB")
+		}
 		return err
 	}
 	return nil

@@ -579,6 +579,10 @@ func (a *App) Router() *gin.Engine {
 	org.POST("/tools/redaction/extract", a.scopedRateLimit("redaction-extract", 20), a.extractRedactionText)
 	org.POST("/tools/redaction/export", a.scopedRateLimit("redaction-export", 20), a.exportRedactedPDF)
 	org.POST("/tools/redaction/scan", a.platformFeature("ai"), a.scopedRateLimit("redaction-scan", 60), a.scanRedactionText)
+	org.POST("/tools/redaction/docx", a.scopedRateLimit("redaction-export", 20), a.exportRewrittenDOCX)
+	org.POST("/tools/documents/text", a.scopedRateLimit("document-text", 20), a.extractDocumentText)
+	org.POST("/tools/documents/searchable", a.scopedRateLimit("document-text", 20), a.exportSearchablePDF)
+	org.POST("/tools/compare/summarize", a.platformFeature("ai"), a.scopedRateLimit("compare-summary", 20), a.summarizeDocumentChanges)
 	org.POST("/chat", a.platformFeature("ai"), a.scopedRateLimit("chat", 60), a.assistantUIChat)
 	org.GET("/chat/resume/:streamId", a.platformFeature("ai"), a.resumeChatStream)
 

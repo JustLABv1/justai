@@ -136,6 +136,9 @@ RUN apk add --upgrade --no-cache \
     libssl3 \
     'libexpat>=2.9.0-r0' \
     poppler-utils \
+    tesseract-ocr \
+    tesseract-ocr-data-deu \
+    tesseract-ocr-data-eng \
     python3 \
     py3-pip \
     tzdata \
