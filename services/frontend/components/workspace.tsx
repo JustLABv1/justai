@@ -1413,6 +1413,11 @@ export function Workspace({
               activeView === "bundestag") &&
             sessionViewMatches &&
             activeSessionId &&
+            // A scheduled session has no transcript to ask about yet.
+            !transcriptionSessions.some(
+              (session) =>
+                session.id === activeSessionId && session.status === "waiting"
+            ) &&
             !disabledFeatures.transcription &&
             !disabledFeatures.chat ? (
               <TranscriptChatDock

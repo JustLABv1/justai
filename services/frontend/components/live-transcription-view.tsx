@@ -2590,8 +2590,10 @@ export function LiveTranscriptionView({
               ) : null}
               {snapshot.access !== "view" ? (
                 <TranscriptRepairMenu
+                  hasLines={snapshot.segments.length > 0}
                   live={false}
                   speakers={snapshot.speakers}
+                  topics={sessionTopics}
                   onChanged={() => void reloadOpenSnapshot()}
                   onDelete={
                     (snapshot.access ?? "owner") === "owner"
@@ -2863,8 +2865,10 @@ export function LiveTranscriptionView({
                           />
                         ) : null}
                         <TranscriptRepairMenu
+                          hasLines={snapshot.segments.length > 0}
                           live
                           speakers={snapshot.speakers}
+                          topics={sessionTopics}
                           onChanged={() => void reloadOpenSnapshot()}
                           onError={setError}
                           sessionId={snapshot.session.id}

@@ -2866,14 +2866,23 @@ export const de = {
   "Live stream": "Livestream",
   Scheduled: "Geplant",
   Share: "Teilen",
-  "Cancel scheduled capture": "Geplante Aufnahme abbrechen",
+  "Cancel schedule": "Planung abbrechen",
+  Selected: "ausgewählt",
+  "No topic selected yet": "Noch kein Thema ausgewählt",
+  "First topic": "Erstes Thema",
+  "From {value0}": "Ab {value0}",
+  "From {value0} · until {value1} at the latest":
+    "Ab {value0} · spätestens bis {value1}",
+  "Pauses between topics and waits if the sitting runs late. You can close your browser; changes to the Bundestag plan are applied automatically.":
+    "Pausiert zwischen den Themen und wartet, wenn die Sitzung länger dauert. Du kannst den Browser schließen; Änderungen am Bundestagsplan werden automatisch übernommen.",
+  "{value0} of {value1} topics selected":
+    "{value0} von {value1} Themen ausgewählt",
   "Cancel scheduled capture?": "Geplante Aufnahme abbrechen?",
   "The stream will no longer start automatically at the scheduled time.":
     "Der Stream wird nicht mehr automatisch zur geplanten Zeit gestartet.",
   "Keep scheduled": "Zeitplan beibehalten",
   "Cancel capture": "Aufnahme abbrechen",
   "Scheduled capture": "Geplante Aufnahme",
-  "Your transcription is scheduled": "Deine Transkription ist geplant",
   "JustAI will capture the stream automatically. You can close your browser.":
     "JustAI nimmt den Stream automatisch auf. Du kannst deinen Browser schließen.",
   "Starts ·": "Start ·",
@@ -2905,8 +2914,6 @@ export const de = {
   "Transcription begins when a selected topic is called.":
     "Die Transkription beginnt, sobald ein ausgewähltes Thema aufgerufen wird.",
   "Scheduled topic monitoring": "Warten auf Themenbeginn",
-  "Monitoring from {value0}. Transcription begins when a selected topic is called.":
-    "JustAI hört ab {value0} auf den Themenaufruf. Die Transkription beginnt mit dem Aufruf eines ausgewählten Themas.",
   "Load the Bundestag agenda to follow individual topics live.":
     "Lade die Tagesordnung, um einzelne Themen live zu verfolgen.",
   "Load agenda": "Tagesordnung laden",
@@ -5081,7 +5088,6 @@ export const de = {
     "Wähle eine Quelle deines Stream-Relays oder füge unten einen Link ein. Grün: live, gelb: startet bei Bedarf, grau: offline.",
   "Some relays could not be reached: {value0}":
     "Einige Relays waren nicht erreichbar: {value0}",
-  "JustAI is waiting for the broadcast": "JustAI wartet auf die Sendung",
   "Watching since ·": "Beobachtet seit ·",
   "Watches from ·": "Beobachtet ab ·",
   "Listening now. Capture begins as soon as speech is heard.":
@@ -5303,8 +5309,6 @@ export const de = {
   "Notify me when this topic is finished":
     "Benachrichtigen, wenn das Thema abgeschlossen ist",
   "Not selected": "Nicht ausgewählt",
-  "Pauses between the selected topics and ends after the last one. If the sitting runs late, JustAI waits longer; at the latest it stops at {value0}.":
-    "Pausiert zwischen den ausgewählten Themen und endet nach dem letzten. Läuft die Sitzung länger, wartet JustAI mit; spätestens um {value0} ist Schluss.",
   "Invite participants": "Teilnehmende einladen",
   "Export topics": "Themen exportieren",
   "Subscribe to topics": "Themen abonnieren",
