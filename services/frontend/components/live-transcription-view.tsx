@@ -35,6 +35,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import Link from "next/link"
 import { VideoTranscriptionLibrary } from "@/components/video-transcription-library"
 import { LiveProcessingSettings } from "@/components/live-processing-settings"
+import {
+  captionEndpointChoices,
+  defaultCaptionOptions,
+  saveCaptionOptions,
+  useStoredCaptionOptions,
+  VideoCaptionSettings,
+  type VideoCaptionOptions,
+} from "@/components/video-caption-settings"
 import { LiveTranscriptionTopics } from "@/components/live-transcription-topics"
 import {
   StreamScheduleEditDialog,
@@ -415,6 +423,10 @@ export function LiveTranscriptionView({
   const [selectedDiarizationEndpoint, setSelectedDiarizationEndpoint] =
     useState("")
   const [selectedGrammarEndpoint, setSelectedGrammarEndpoint] = useState("")
+  // Speaker names read from on-screen captions of a TV stream after separation.
+  const [captionOptions, setCaptionOptions] =
+    useState<VideoCaptionOptions | null>(null)
+  useStoredCaptionOptions(setCaptionOptions)
   const [starting, setStarting] = useState(false)
   const [capturing, setCapturing] = useState(false)
   const [deviceLabel, setDeviceLabel] = useState("")
@@ -1830,6 +1842,32 @@ export function LiveTranscriptionView({
       !checkedStreamReady
     )
       return
+    // Only TV streams carry pictures to read names from.
+    const captionsForSession =
+      captureMode === "external" &&
+      externalSourceType === "stream" &&
+      selectedDiarizationEndpoint &&
+      captionOptions?.endpointId
+        ? captionOptions
+        : null
+    if (captionsForSession) {
+      const visionEndpoint = captionEndpointChoices(endpoints).find(
+        (endpoint) => endpoint.id === captionsForSession.endpointId
+      )
+      if (
+        !visionEndpoint ||
+        !(
+          captionsForSession.model.trim() ||
+          visionEndpoint.visionModel ||
+          visionEndpoint.chatModel
+        )
+      ) {
+        setError(
+          "Select an available vision endpoint and model for speaker name captions."
+        )
+        return
+      }
+    }
     setStarting(true)
     setError("")
     // Ask for the tab first, while the click still counts as a user gesture;
@@ -1851,6 +1889,7 @@ export function LiveTranscriptionView({
         transcriptionEndpointId: effectiveSelectedEndpoint,
         diarizationEndpointId: selectedDiarizationEndpoint || undefined,
         grammarEndpointId: effectiveGrammarEndpoint || undefined,
+        captionOptions: captionsForSession ?? undefined,
       })
       const createdSession = {
         ...result.session,
@@ -3299,6 +3338,49 @@ export function LiveTranscriptionView({
                       </Frame.Actions>
                     </Frame.Row>
 
+                    {selectedWizardSource === "stream" ? (
+                      <Frame.Row>
+                        <Frame.Content>
+                          <Frame.Title as="p">
+                            {t("Names from video captions")}
+                          </Frame.Title>
+                          <Frame.Description>
+                            {!selectedDiarizationEndpoint
+                              ? t(
+                                  "Enable speaker separation to match names to voices."
+                                )
+                              : captionEndpointChoices(endpoints).length === 0
+                                ? t(
+                                    "Configure an enabled vision endpoint to use this step."
+                                  )
+                                : t(
+                                    "Read the speaker names shown on screen after speaker separation. Works for TV livestreams captured through a stream relay with images."
+                                  )}
+                          </Frame.Description>
+                        </Frame.Content>
+                        <Frame.Actions>
+                          <Switch
+                            checked={Boolean(
+                              selectedDiarizationEndpoint && captionOptions
+                            )}
+                            disabled={
+                              !selectedDiarizationEndpoint ||
+                              captionEndpointChoices(endpoints).length === 0
+                            }
+                            aria-label={t("Names from video captions")}
+                            id="session-option-captions"
+                            onCheckedChange={(on) => {
+                              const next = on
+                                ? defaultCaptionOptions(endpoints)
+                                : null
+                              setCaptionOptions(next)
+                              saveCaptionOptions(next)
+                            }}
+                          />
+                        </Frame.Actions>
+                      </Frame.Row>
+                    ) : null}
+
                     <Frame.Row>
                       <Frame.Content>
                         <Frame.Title as="p">{t("Polish grammar")}</Frame.Title>
@@ -3480,6 +3562,15 @@ export function LiveTranscriptionView({
                             )}
                           </FieldDescription>
                         </Field>
+                      ) : null}
+                      {selectedWizardSource === "stream" ? (
+                        <VideoCaptionSettings
+                          endpoints={endpoints}
+                          enabled={Boolean(selectedDiarizationEndpoint)}
+                          value={captionOptions}
+                          onChange={setCaptionOptions}
+                          showToggle={false}
+                        />
                       ) : null}
                       {selectedGrammarEndpoint ? (
                         <Field>
