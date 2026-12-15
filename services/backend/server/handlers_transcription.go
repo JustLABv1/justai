@@ -41,6 +41,9 @@ type transcriptionSessionRequest struct {
 	RecordAudio           bool   `json:"recordAudio"`
 	// Private keeps a new transcription from being shared with the workspace.
 	Private bool `json:"private"`
+	// CaptionOptions reads speaker names from the picture of a TV capture after
+	// speaker separation; only live sessions with speaker separation accept it.
+	CaptionOptions *videoCaptionOptions `json:"captionOptions,omitempty"`
 }
 
 type transcriptionSourceRequest struct {
@@ -161,6 +164,22 @@ func (a *App) createTranscriptionSession(c *gin.Context) {
 			return
 		}
 	}
+	var captionJSON any // NULL keeps automatic name reading off
+	if request.CaptionOptions != nil {
+		if strings.EqualFold(strings.TrimSpace(request.Kind), "video") {
+			writeError(c, http.StatusBadRequest, fmt.Errorf("choose speaker name captions when uploading the video"))
+			return
+		}
+		if diarizationEndpoint == uuid.Nil {
+			writeError(c, http.StatusBadRequest, fmt.Errorf("enable speaker separation before reading speaker name captions"))
+			return
+		}
+		if err = a.validateCaptionEndpoint(c, request.CaptionOptions, principal, organizationID); err != nil {
+			writeError(c, http.StatusBadRequest, err)
+			return
+		}
+		captionJSON, _ = json.Marshal(request.CaptionOptions)
+	}
 	transcriptionEndpointMetadata, err := a.getEndpoint(c, transcriptionEndpoint)
 	if err != nil {
 		writeError(c, http.StatusBadRequest, fmt.Errorf("transcription endpoint not found"))
@@ -225,6 +244,12 @@ func (a *App) createTranscriptionSession(c *gin.Context) {
 	if err != nil {
 		writeError(c, http.StatusInternalServerError, err)
 		return
+	}
+	if captionJSON != nil {
+		if _, err := transaction.ExecContext(c, `UPDATE transcription_sessions SET caption_options = $2 WHERE id = $1`, item.ID, captionJSON); err != nil {
+			writeError(c, http.StatusInternalServerError, err)
+			return
+		}
 	}
 	if request.Private {
 		if _, err := transaction.ExecContext(c, `UPDATE transcription_sessions SET workspace_access = 'none' WHERE id = $1`, item.ID); err != nil {
