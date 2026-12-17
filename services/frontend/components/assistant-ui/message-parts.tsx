@@ -1041,7 +1041,9 @@ export function UserMessageParts() {
     <MessagePrimitive.Parts>
       {({ part }) =>
         part.type === "file" ? null : part.type === "text" &&
-          /:(?:mcp|knowledge|transcription|note)\[/.test(part.text) ? (
+          /:(?:mcp|git|knowledge|transcription|note)(?:\[|\{label=)/.test(
+            part.text
+          ) ? (
           <MentionMessageText text={part.text} />
         ) : (
           renderPart(
