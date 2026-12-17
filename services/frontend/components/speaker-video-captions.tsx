@@ -447,6 +447,13 @@ export function SpeakerVideoCaptions({
       ? speaker
       : null
   }
+  // A run keeps the speaker ids it read names for. When the transcript's speakers
+  // are rebuilt later (an agenda item copy refreshed from its sitting, speakers
+  // detected again), those ids are gone: the names can no longer be accepted.
+  const outdatedResult = (result: CaptionRun["results"][number]) =>
+    Boolean(result.name) && speakers.length > 0 && !speakerFor(result.speakerId)
+  const outdatedResults =
+    run?.status === "completed" ? run.results.filter(outdatedResult).length : 0
   const acceptedManually = (result: CaptionRun["results"][number]) =>
     Boolean(result.name) &&
     !result.applied &&
@@ -462,6 +469,7 @@ export function SpeakerVideoCaptions({
     run?.status === "failed" ||
     run?.status === "cancelled" ||
     Boolean(run?.errorMessage) ||
+    outdatedResults > 0 ||
     failedImages > 0 ||
     (run?.status === "completed" &&
       (!run.results.length ||
@@ -490,30 +498,30 @@ export function SpeakerVideoCaptions({
           <Alert.Title>{t("Names from video captions")}</Alert.Title>
           <Alert.Description>
             {t("Match printed name captions to speaker turns.")}
-          </Alert.Description>
-          {active ? (
-            <div role="status" className="mt-2 flex flex-col gap-2">
-              <p className="text-xs text-muted-foreground">
-                {run?.status === "queued"
-                  ? t("Queued · waiting for an analysis worker")
-                  : t(
-                      "Reading name captions · {value0} of {value1} images analyzed",
-                      { value0: analyzed, value1: total }
-                    )}
+            {active ? (
+              <div role="status" className="mt-2 flex flex-col gap-2">
+                <p className="text-xs text-muted-foreground">
+                  {run?.status === "queued"
+                    ? t("Queued · waiting for an analysis worker")
+                    : t(
+                        "Reading name captions · {value0} of {value1} images analyzed",
+                        { value0: analyzed, value1: total }
+                      )}
+                </p>
+                <Progress
+                  aria-label={t("Name caption analysis")}
+                  value={total ? (analyzed / total) * 100 : 0}
+                />
+              </div>
+            ) : null}
+            {!available && !active ? (
+              <p className="mt-2 text-xs text-muted-foreground">
+                {t(
+                  "Analysis requires a completed video with an available source file."
+                )}
               </p>
-              <Progress
-                aria-label={t("Name caption analysis")}
-                value={total ? (analyzed / total) * 100 : 0}
-              />
-            </div>
-          ) : null}
-          {!available && !active ? (
-            <p className="mt-2 text-xs text-muted-foreground">
-              {t(
-                "Analysis requires a completed video with an available source file."
-              )}
-            </p>
-          ) : null}
+            ) : null}
+          </Alert.Description>
           {error && !open ? (
             <ToastFeedback message={error} type="destructive" />
           ) : null}
@@ -665,6 +673,18 @@ export function SpeakerVideoCaptions({
                       </Frame.Content>
                     </Frame.Row>
                   ) : null}
+                  {outdatedResults > 0 && !manualMode ? (
+                    <Frame.Row>
+                      <Frame.Content>
+                        <p role="status" className="text-sm leading-relaxed">
+                          {t(
+                            "{value0} names belong to speakers that no longer exist in this recording, for example because the transcript was rebuilt. Start a new analysis to assign them.",
+                            { value0: outdatedResults }
+                          )}
+                        </p>
+                      </Frame.Content>
+                    </Frame.Row>
+                  ) : null}
                   {manyResults && !manualMode ? (
                     <Frame.Row>
                       <Frame.Content className="min-w-0 space-y-3">
@@ -728,6 +748,7 @@ export function SpeakerVideoCaptions({
                     )
                     const suggestion = pendingSuggestion(result)
                     const accepted = acceptedManually(result)
+                    const outdated = outdatedResult(result)
                     const caption = result.name
                       ? run.observations.find(
                           (item) =>
@@ -763,28 +784,32 @@ export function SpeakerVideoCaptions({
                                 className="max-w-full whitespace-normal"
                                 size="sm"
                                 variant={
-                                  result.applied || accepted
-                                    ? "success"
-                                    : result.conflict
-                                      ? "warning"
-                                      : result.name
-                                        ? "info"
-                                        : "secondary"
+                                  outdated
+                                    ? "secondary"
+                                    : result.applied || accepted
+                                      ? "success"
+                                      : result.conflict
+                                        ? "warning"
+                                        : result.name
+                                          ? "info"
+                                          : "secondary"
                                 }
                               >
                                 {t(
-                                  result.applied
-                                    ? "Automatically applied"
-                                    : accepted
-                                      ? "Applied"
-                                      : result.conflict
-                                        ? "Review needed"
-                                        : result.name
-                                          ? "Suggestion"
-                                          : "No name found"
+                                  outdated
+                                    ? "Outdated"
+                                    : result.applied
+                                      ? "Automatically applied"
+                                      : accepted
+                                        ? "Applied"
+                                        : result.conflict
+                                          ? "Review needed"
+                                          : result.name
+                                            ? "Suggestion"
+                                            : "No name found"
                                 )}
                               </Badge>
-                              {result.name ? (
+                              {result.name && !outdated ? (
                                 <Badge
                                   size="sm"
                                   variant="outline"

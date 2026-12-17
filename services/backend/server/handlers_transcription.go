@@ -1664,6 +1664,30 @@ func (a *App) transcriptionSnapshot(ctx context.Context, sessionID uuid.UUID) (g
 	if err != nil {
 		return nil, err
 	}
+	if (session.Status == "completed" || len(recordings) > 0) && !topicNotSelected {
+		for _, source := range sources {
+			if source.Kind != "stream" {
+				continue
+			}
+			tracks, err := loadStreamTracks(ctx, a.DB, sessionID)
+			if err != nil {
+				return nil, err
+			}
+			if len(tracks) > 0 {
+				kept := recordings[:0]
+				for _, r := range recordings {
+					if r.MimeType != "audio/wav" || tracks[r.SourceID] == nil {
+						kept = append(kept, r)
+					}
+				}
+				recordings = kept
+				for _, track := range tracks {
+					recordings = append(recordings, track.recording)
+				}
+			}
+			break
+		}
+	}
 	// Still images of a TV livestream: speaker names can be read from them.
 	liveFrames := false
 	if videoUpload == nil {

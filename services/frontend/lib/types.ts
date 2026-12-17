@@ -1147,6 +1147,7 @@ export type TranscriptionInsightProgress = {
 }
 
 export type TranscriptionRecording = {
+  playbackUrl?: string
   id: string
   sessionId: string
   sourceId: string

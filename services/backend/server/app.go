@@ -448,6 +448,7 @@ func (a *App) Router() *gin.Engine {
 	org.GET("/transcription/sessions/:id/speaker-captions/:runId/frames/:frameIndex", a.platformFeature("transcription"), a.speakerCaptionImage)
 	org.DELETE("/transcription/sessions/:id/speakers/:speakerId/suggestion", a.platformFeature("transcription"), a.dismissTranscriptionSpeakerSuggestion)
 	org.GET("/transcription/sessions/:id/recordings", a.platformFeature("transcription"), a.listTranscriptionRecordings)
+	org.GET("/transcription/sessions/:id/audio/:sourceId", a.platformFeature("transcription"), a.playStreamAudio)
 	org.GET("/transcription/recordings/:id", a.platformFeature("transcription"), a.streamTranscriptionRecording)
 	org.DELETE("/transcription/recordings/:id", a.platformFeature("transcription"), a.deleteTranscriptionRecording)
 	// The handler takes session and source from the body; the browser posts to

@@ -104,7 +104,7 @@ import {
 } from "@/components/panelui/select"
 import { Textarea } from "@/components/panelui/textarea"
 import { seekMedia } from "@/lib/media-seek"
-import { api } from "@/lib/api"
+import { api, resolveAPIURL } from "@/lib/api"
 import { TranscriptionExportDialog } from "@/components/transcription-export-dialog"
 import { SummaryTemplateEditor } from "@/components/transcription-summary-templates"
 import { SummaryOmissionReview } from "@/components/transcription-summary-omissions"
@@ -1478,16 +1478,17 @@ export function TranscriptWorkspace({
   const selectedRecording = recordings.find(
     (recording) => recording.id === effectiveRecordingId
   )
+  const playbackPath = selectedRecording?.playbackUrl
+  const audioKey = playbackPath || effectiveRecordingId
+  const currentAudio =
+    audioSource?.recordingId === audioKey ? audioSource : null
+  const audioPlaybackError = currentAudio?.error ?? ""
   const audioSourceURL =
-    mediaKind === "audio" &&
-    audioSource?.recordingId === effectiveRecordingId &&
-    !audioSource.error
-      ? audioSource.url
-      : ""
-  const audioPlaybackError =
-    mediaKind === "audio" && audioSource?.recordingId === effectiveRecordingId
-      ? audioSource.error
-      : ""
+    mediaKind !== "audio" || audioPlaybackError
+      ? ""
+      : playbackPath
+        ? resolveAPIURL(playbackPath)
+        : (currentAudio?.url ?? "")
   const canSeek =
     mediaKind === "video"
       ? Boolean(snapshot.videoUpload?.playbackUrl)
@@ -1502,6 +1503,7 @@ export function TranscriptWorkspace({
     let cancelled = false
     let objectURL = ""
     const recordingId = effectiveRecordingId
+    if (playbackPath) return
     void api
       .getBlob(`/api/v1/transcription/recordings/${recordingId}`)
       .then((blob) => {
@@ -1528,7 +1530,7 @@ export function TranscriptWorkspace({
       cancelled = true
       if (objectURL) URL.revokeObjectURL(objectURL)
     }
-  }, [effectiveRecordingId, mediaKind])
+  }, [effectiveRecordingId, mediaKind, playbackPath])
 
   const updateSnapshot = useCallback(
     (
@@ -3590,17 +3592,12 @@ export function TranscriptWorkspace({
                                       onError={() => {
                                         setMediaPlaying(false)
                                         setSpeakerSample(null)
-                                        setAudioSource((current) =>
-                                          current?.recordingId ===
-                                          effectiveRecordingId
-                                            ? {
-                                                ...current,
-                                                url: "",
-                                                error:
-                                                  "The source recording could not be decoded.",
-                                              }
-                                            : current
-                                        )
+                                        setAudioSource({
+                                          recordingId: audioKey,
+                                          url: "",
+                                          error:
+                                            "The source recording could not be decoded.",
+                                        })
                                       }}
                                       onLoadedMetadata={(event) => {
                                         if (
@@ -3639,6 +3636,11 @@ export function TranscriptWorkspace({
                                       }}
                                       preload="metadata"
                                       ref={audioRef}
+                                      crossOrigin={
+                                        playbackPath
+                                          ? "use-credentials"
+                                          : undefined
+                                      }
                                       src={audioSourceURL}
                                     />
                                     <MediaPlayerBar
