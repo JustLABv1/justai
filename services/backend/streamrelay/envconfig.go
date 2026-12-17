@@ -32,6 +32,24 @@ func ParseSources(raw string) (Config, error) {
 	return cfg, nil
 }
 
+// ParseMedia parses "id=https://host/prefix/,id2=https://other/prefix/" into
+// media URL prefixes. Validation happens in New.
+func ParseMedia(raw string) (map[string]string, error) {
+	media := map[string]string{}
+	for _, entry := range strings.FieldsFunc(raw, func(r rune) bool { return r == ',' || r == '\n' || r == '\r' }) {
+		id, u, ok := strings.Cut(strings.TrimSpace(entry), "=")
+		id, u = strings.TrimSpace(id), strings.TrimSpace(u)
+		if !ok || id == "" || u == "" {
+			return nil, fmt.Errorf("RELAY_MEDIA entries must look like id=https://host/prefix/")
+		}
+		if _, dup := media[id]; dup {
+			return nil, fmt.Errorf("duplicate media %q", id)
+		}
+		media[id] = u
+	}
+	return media, nil
+}
+
 // ParseTokens splits tokens separated by commas or newlines (rotation allows several).
 func ParseTokens(raw string) []string {
 	var out []string

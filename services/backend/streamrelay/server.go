@@ -50,6 +50,9 @@ type Config struct {
 	// Frames also serves one still image per segment from sources with video (HLS
 	// transport streams), so JustAI can read the speaker names shown on screen.
 	Frames bool `json:"frames,omitempty"`
+	// Media are URL prefixes of recorded MP3 files the relay fetches on request
+	// (/v1/media), such as the Bundestag Mediathek's single speeches.
+	Media map[string]string `json:"media,omitempty"`
 }
 
 // SourceInfo is the non-secret description of a source; upstream URLs are never listed.
@@ -86,6 +89,8 @@ type Relay struct {
 	sources        map[string]*source
 	names          map[string]string
 	slots          chan struct{}
+	media          []*url.URL
+	mediaSlots     chan struct{}
 	inflight       atomic.Int64
 	metrics        *metrics
 	log            *slog.Logger
@@ -108,8 +113,11 @@ func NewWithTokens(cfg Config, tokens []string) (*Relay, error) {
 		}
 		hashed = append(hashed, sha256.Sum256([]byte(token)))
 	}
-	if len(cfg.Sources) == 0 || len(cfg.Sources) > 8 {
-		return nil, fmt.Errorf("configure between one and eight sources")
+	if len(cfg.Sources) > 8 || len(cfg.Sources)+len(cfg.Media) == 0 {
+		return nil, fmt.Errorf("configure between one and eight sources, or media prefixes")
+	}
+	if len(cfg.Media) > maxMediaPrefixes {
+		return nil, fmt.Errorf("configure at most %d media prefixes", maxMediaPrefixes)
 	}
 	segSeconds := cfg.SegmentSeconds
 	if segSeconds == 0 {
@@ -126,6 +134,17 @@ func NewWithTokens(cfg Config, tokens []string) (*Relay, error) {
 		return nil, fmt.Errorf("idle timeout must be between 10 and 3600 seconds")
 	}
 	r := &Relay{segmentSeconds: segSeconds, segBytes: 32000 * segSeconds, retained: (60 + segSeconds - 1) / segSeconds, onDemand: cfg.OnDemand, frames: cfg.Frames, idle: time.Duration(idleSeconds) * time.Second, tokens: hashed, throttle: newAuthThrottle(), sources: make(map[string]*source), names: map[string]string{}, slots: make(chan struct{}, 32), metrics: newMetrics(), log: slog.Default()}
+	r.mediaSlots = make(chan struct{}, mediaConcurrency)
+	for id, raw := range cfg.Media {
+		prefix, err := mediaPrefix(id, raw)
+		if err != nil {
+			return nil, err
+		}
+		if ip := net.ParseIP(prefix.Hostname()); ip != nil && !publicIP(ip) {
+			return nil, fmt.Errorf("media %q has a forbidden address", id)
+		}
+		r.media = append(r.media, prefix)
+	}
 	for id, raw := range cfg.Sources {
 		u, err := url.Parse(raw)
 		if !sourceID.MatchString(id) || err != nil || u.Scheme != "https" || u.Hostname() == "" || u.User != nil || u.Fragment != "" || (u.Port() != "" && u.Port() != "443") {
@@ -269,6 +288,11 @@ func (r *Relay) serve(w *recorder, req *http.Request) {
 		w.endpoint = "metrics"
 		w.Header().Set("Content-Type", "text/plain; version=0.0.4")
 		r.metrics.write(w)
+		return
+	}
+	if req.URL.Path == "/v1/media" {
+		// Media have their own, smaller limit: each one is a download and a decode.
+		r.serveMedia(w, req)
 		return
 	}
 	select {

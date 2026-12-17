@@ -20,6 +20,7 @@ import (
 	"github.com/google/uuid"
 	"justai-backend/middleware"
 	"justai-backend/provider"
+	"justai-backend/streamrelay"
 )
 
 // The Bundestag publishes every plenary speech as its own recording. Each has
@@ -289,10 +290,27 @@ func (a *App) importBundestagVoices(ctx context.Context, user uuid.UUID, endpoin
 	return nil
 }
 
+// diarizeBundestagSpeech has Pyannote analyse the start of a speech. Where the
+// CDN cannot be reached from here, a stream relay that offers the Mediathek
+// fetches the speech and Pyannote gets the audio itself instead of its URL.
+func (a *App) diarizeBundestagSpeech(ctx context.Context, endpoint provider.Endpoint, mediaURL string) ([]provider.DiarizationSegment, error) {
+	wav, offered, err := fetchRelayMedia(ctx, mediaURL, int(bundestagMaxAnalysis.Seconds()))
+	if err != nil {
+		return nil, err
+	}
+	if offered {
+		return provider.DiarizeVoiceSample(ctx, endpoint, wav)
+	}
+	return provider.DiarizeMediaExcerpt(ctx, endpoint, mediaURL, "de", true, true, bundestagMaxAnalysis.Seconds())
+}
+
+// fetchRelayMedia is replaced in tests.
+var fetchRelayMedia = streamrelay.FetchMedia
+
 func (a *App) importBundestagSpeech(ctx context.Context, user uuid.UUID, endpoint provider.Endpoint, s bundestagSpeech) (status, detail string, profile *uuid.UUID, score *float64) {
 	// Feed durations are not always right; a voice sample never needs more
 	// than the start of a speech.
-	turns, err := provider.DiarizeMediaExcerpt(ctx, endpoint, s.URL, "de", true, true, bundestagMaxAnalysis.Seconds())
+	turns, err := a.diarizeBundestagSpeech(ctx, endpoint, s.URL)
 	if err != nil {
 		return "failed", err.Error(), nil, nil
 	}

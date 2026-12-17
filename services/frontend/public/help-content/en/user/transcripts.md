@@ -95,6 +95,11 @@ name. Speeches under 45 seconds and speeches without a clearly dominant voice
 are skipped. Each person keeps at most five samples. **Cancel** stops a running import;
 the speech being analysed is picked up again next time.
 
+If your installation cannot reach the Mediathek directly, a stream relay fetches
+the speeches: when it has a Mediathek source, the relay downloads each speech and
+sends JustAI its first ten minutes. JustAI still reads the list of speeches from
+`webtv.bundestag.de` itself.
+
 With **Import every night** JustAI fetches new single speeches on its own, at
 the chosen hour (German time) and up to the chosen number. The first run is the
 night after you switch it on. If an import is running, the nightly run waits

@@ -319,3 +319,46 @@ type audioReader struct {
 func (r *audioReader) Close() error { r.cancel(); return r.PipeReader.Close() }
 
 func (c *Client) Close() { c.http.CloseIdleConnections() }
+
+// mediaTransport replaces the relay transport in tests.
+var mediaTransport http.RoundTripper
+
+// FetchMedia asks the configured relays for the first seconds of a recorded MP3,
+// as a WAV file. offered is false when no relay offers the URL, so the caller
+// can fetch it some other way.
+func FetchMedia(ctx context.Context, mediaURL string, seconds int) (wav []byte, offered bool, err error) {
+	if seconds < 1 || seconds > MaxMediaSeconds {
+		return nil, false, fmt.Errorf("media excerpt must be 1-%d seconds", MaxMediaSeconds)
+	}
+	query := url.Values{"url": {mediaURL}, "seconds": {strconv.Itoa(seconds)}}.Encode()
+	limit := int64(seconds)*32000 + 44
+	for _, e := range endpoints() {
+		b, originErr := e.origin()
+		if originErr != nil {
+			continue
+		}
+		c, clientErr := newClient(e, b.String()+"/v1/media?"+query)
+		if clientErr != nil {
+			return nil, true, clientErr
+		}
+		// Fetching and decoding a speech takes far longer than a live segment.
+		c.http.Timeout = mediaTimeout + time.Minute
+		c.http.Transport.(*http.Transport).ResponseHeaderTimeout = mediaTimeout + 30*time.Second
+		if mediaTransport != nil {
+			c.http.Transport = mediaTransport
+		}
+		body, status, getErr := c.get(ctx, "", limit)
+		c.Close()
+		if status == http.StatusNotFound {
+			continue
+		}
+		if getErr != nil {
+			return nil, true, fmt.Errorf("stream relay %s could not deliver the media: %w", e.displayName(), getErr)
+		}
+		if len(body) < 44 || string(body[:4]) != "RIFF" || string(body[8:12]) != "WAVE" {
+			return nil, true, fmt.Errorf("stream relay %s returned no WAV file", e.displayName())
+		}
+		return body, true, nil
+	}
+	return nil, false, nil
+}
