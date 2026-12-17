@@ -7,7 +7,8 @@
  * server remembers which ids a user has read.
  */
 
-export type WhatsNewFeature = "apiAccess" | "bundestag" | "chatgpt"
+export type WhatsNewFeature =
+  "apiAccess" | "bundestag" | "chatgpt" | "speakerLibrary"
 
 export type WhatsNewEntry = {
   /** Stable and unique, "<yyyy>-<mm>-<slug>". */
@@ -27,6 +28,30 @@ export type WhatsNewEntry = {
 }
 
 export const whatsNewEntries: WhatsNewEntry[] = [
+  {
+    id: "2026-12-speaker-library",
+    publishedAt: "2026-12-17",
+    title: "Recognise voices across your transcripts",
+    summary:
+      "The speaker library remembers voices: save a person once and JustAI suggests or fills in their name in later video and live transcripts. A person's History shows everything they said in transcripts you can read, and you can ask the chat about it.",
+    audience: "everyone",
+    requires: "speakerLibrary",
+    action: { label: "Open speaker library", href: "/speaker-library" },
+    helpArticle: "user/transcripts",
+  },
+  {
+    id: "2026-12-speaker-library-admin",
+    publishedAt: "2026-12-17",
+    title: "Speaker library for your platform",
+    summary:
+      "Recurring voices can be recognised in transcripts with Pyannote. It is off until you turn it on in the platform controls. The Bundestag library is shared by all workspaces: import speeches from the Bundestag Mediathek once or every night, and calibrate the thresholds there.",
+    audience: "admin",
+    action: {
+      label: "Open platform controls",
+      href: "/admin?tab=controls",
+    },
+    helpArticle: "user/transcripts",
+  },
   {
     id: "2026-12-prompt-library",
     publishedAt: "2026-12-11",
