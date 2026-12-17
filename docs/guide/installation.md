@@ -52,15 +52,32 @@ connections – size `max_connections` accordingly. Details are in the
 
 ## First-run setup
 
-On a new instance, the sign-in page asks for the first administrator account.
+On a new instance, the sign-in page asks for the first administrator account
+and a **setup code**. While no user exists, every backend prints its own code to
+its log when it starts (look for `setup_code`); any of them works. Without the
+code nobody can create the first account, with a password or through OIDC, so a
+freshly deployed instance cannot be taken over by whoever opens it first. The
+codes are deleted once the first administrator exists. Restart the backend for a
+new code.
+
+```bash
+docker compose logs backend | grep setup_code                 # Docker Compose
+kubectl -n justai logs -l app.kubernetes.io/instance=justai --all-containers --tail=-1 | grep setup_code  # Helm
+```
+
 `/setup` then walks through:
 
 1. **Workspace** – name the first workspace.
 2. **Sign-in** – optionally add OIDC providers.
 3. **AI models** – connect and test a global AI endpoint.
-4. **Review** – summary and finish.
+4. **E-mail** – optionally set up the mail server and send a test message.
+5. **Services** – optionally connect the code runner, meeting bot and stream
+   relays.
+6. **Review** – summary and finish.
 
-OIDC and AI can also be configured later in the platform admin. Progress is
+OIDC, AI, e-mail and services can also be configured later in the platform
+admin; retention, limits and the storage test are under **Platform admin →
+Transcription**. Progress is
 saved. Keep the local administrator account as an emergency login in case the
 identity provider fails.
 

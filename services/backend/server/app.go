@@ -31,9 +31,11 @@ type App struct {
 	Tokens          *auth.TokenManager
 	Secrets         *security.SecretBox
 	// limits caches the transcription limits in use (see transcription_settings.go).
-	limits limitsCache
-	RAG    *rag.Worker
-	Live   *TranscriptionManager
+	// setupCodeRequired makes the first account need a setup code from the log.
+	setupCodeRequired bool
+	limits            limitsCache
+	RAG               *rag.Worker
+	Live              *TranscriptionManager
 	// AgentWorker owns durable workflow execution and scheduling. Keeping the
 	// engine on App lets HTTP handlers, chat delegation, and the lifecycle all
 	// share the same leases, snapshots, and executor adapters.
@@ -660,6 +662,7 @@ func (a *App) registerAuthRoutes(router *gin.Engine) {
 	group := router.Group("/api/v1/auth")
 	group.POST("/register", a.register)
 	group.POST("/login", a.login)
+	group.POST("/setup-code", a.verifySetupCode)
 	group.GET("/oidc/start", a.oidcStart)
 	group.GET("/oidc/:provider/start", a.oidcStart)
 	group.GET("/oidc/callback", a.oidcCallback)
@@ -795,6 +798,7 @@ func (a *App) authConfig(c *gin.Context) {
 	_ = a.DB.QueryRowContext(c, `SELECT NOT EXISTS (SELECT 1 FROM users)`).Scan(&setupRequired)
 	c.JSON(http.StatusOK, gin.H{
 		"setupRequired":       setupRequired,
+		"setupCodeRequired":   setupRequired && a.setupCodeRequired,
 		"oidcEnabled":         len(providers) > 0,
 		"oidcLabel":           "Continue with OIDC",
 		"oidcProviders":       providers,

@@ -34,6 +34,14 @@ helm upgrade --install justai ./charts/justai \
   --set uploads.persistence.enabled=true
 ```
 
+On a new installation, the sign-in page asks for a setup code before it
+creates the first platform admin. Every backend pod prints one to its log while
+no user exists; any of them works:
+
+```bash
+kubectl -n justai logs -l app.kubernetes.io/instance=justai --all-containers --tail=-1 | grep setup_code
+```
+
 The Secret's `database-url` should point to a pgvector-capable PostgreSQL
 database. To run the bundled pgvector instance instead, set
 `postgresql.enabled=true` and provide the password through the configured

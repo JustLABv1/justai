@@ -26,6 +26,8 @@ import { BrandMark } from "@/components/brand-mark"
 import { Mascot } from "@/components/mascot"
 import { EndpointsView } from "@/components/endpoints-view"
 import { PlatformAuthenticationView } from "@/components/platform-authentication-view"
+import { PlatformEmailView } from "@/components/platform-email-view"
+import { PlatformServicesView } from "@/components/platform-services-view"
 import { Alert } from "@/components/panelui/alert"
 import { Steps } from "@/components/panelui/steps"
 import { Frame } from "@/components/panelui/frame"
@@ -55,6 +57,8 @@ const installationStepsMessages = [
   { id: "workspace", title: "Workspace" },
   { id: "authentication", title: "Sign-in" },
   { id: "endpoints", title: "AI models" },
+  { id: "email", title: "E-mail" },
+  { id: "services", title: "Services" },
   { id: "ready", title: "Review" },
 ]
 const userStepsMessages = [
@@ -246,9 +250,11 @@ export function Onboarding() {
     )
 
   return (
-    <main className="flex min-h-0 w-full flex-1 overflow-y-auto bg-background p-4 sm:p-8">
-      <div className="m-auto grid w-full max-w-6xl overflow-hidden rounded-3xl border border-border bg-card shadow-xl shadow-black/5 md:min-h-[42rem] md:grid-cols-[16rem_minmax(0,1fr)]">
-        <aside className="flex flex-col gap-7 bg-muted/50 p-6 md:p-7">
+    <main className="flex min-h-0 w-full flex-1 overflow-y-auto bg-background p-4 sm:p-8 md:overflow-hidden">
+      {/* From md up the card fits the window: the step list and the step's
+          content scroll inside it and the buttons stay in view. */}
+      <div className="m-auto grid w-full max-w-6xl overflow-hidden rounded-3xl border border-border bg-card shadow-xl shadow-black/5 md:h-full md:max-h-[52rem] md:grid-cols-[16rem_minmax(0,1fr)] md:grid-rows-[minmax(0,1fr)]">
+        <aside className="flex flex-col gap-6 bg-muted/50 p-6 md:min-h-0 md:overflow-y-auto md:p-7">
           <div
             className="flex justify-center md:justify-start"
             role="img"
@@ -278,7 +284,7 @@ export function Onboarding() {
               if (next < index) void navigate(next)
             }}
             aria-label={t("Setup steps")}
-            className="hidden md:flex"
+            className="hidden md:flex [&_[data-slot=steps-separator]]:h-3"
           >
             {steps.map((step, position) => (
               <Steps.Item
@@ -304,7 +310,11 @@ export function Onboarding() {
                               ? "OIDC · optional"
                               : step.id === "endpoints"
                                 ? "Provider and model"
-                                : "Check and launch"
+                                : step.id === "email"
+                                  ? "Invitations · optional"
+                                  : step.id === "services"
+                                    ? "Helper services · optional"
+                                    : "Check and launch"
                     )}
                   </Steps.Description>
                 </Steps.Trigger>
@@ -323,8 +333,8 @@ export function Onboarding() {
             </p>
           </div>
         </aside>
-        <section className="flex min-w-0 flex-col gap-6 p-6 sm:p-9 lg:p-12">
-          <div className="min-w-0 flex-1">
+        <section className="flex min-w-0 flex-col gap-6 p-6 sm:p-9 md:min-h-0 lg:p-12">
+          <div className="min-w-0 flex-1 md:-mx-2 md:min-h-0 md:overflow-y-auto md:px-2">
             <div className="mb-6 flex flex-col gap-3">
               <p className="text-xs text-muted-foreground">
                 {t("Step")} {index + 1} {t("of")} {steps.length}
@@ -348,7 +358,11 @@ export function Onboarding() {
                         ? t("Choose how your team signs in")
                         : current.id === "endpoints"
                           ? t("Connect your first AI model")
-                          : t("Ready for your first conversation")}
+                          : current.id === "email"
+                            ? t("Send e-mail from JustAI")
+                            : current.id === "services"
+                              ? t("Connect optional services")
+                              : t("Ready for your first conversation")}
               </h1>
             </div>
             <SetupStep current={current.id} step="welcome">
@@ -527,6 +541,40 @@ export function Onboarding() {
                   <p className="text-xs text-muted-foreground">
                     {t(
                       "Prefer to configure AI later? Continue to review; chat becomes available once a model is connected."
+                    )}
+                  </p>
+                </div>
+              </SetupStep>
+            )}
+            {state.installation && (
+              <SetupStep current={current.id} step="email">
+                <div className="flex flex-col gap-4">
+                  <p className="text-sm text-muted-foreground">
+                    {t(
+                      "JustAI sends invitations, password resets and notifications by e-mail. Enter your mail server and send a test message."
+                    )}
+                  </p>
+                  <PlatformEmailView />
+                  <p className="text-xs text-muted-foreground">
+                    {t(
+                      "Without e-mail, share invitation links yourself. You can set it up later in Platform admin → E-mail."
+                    )}
+                  </p>
+                </div>
+              </SetupStep>
+            )}
+            {state.installation && (
+              <SetupStep current={current.id} step="services">
+                <div className="flex flex-col gap-4">
+                  <p className="text-sm text-muted-foreground">
+                    {t(
+                      "Connect the helper services you run next to JustAI: the code runner for Python in chat, the meeting bot for online meetings and stream relays for livestreams behind a firewall."
+                    )}
+                  </p>
+                  <PlatformServicesView />
+                  <p className="text-xs text-muted-foreground">
+                    {t(
+                      "Skip what you don’t run. Retention, upload limits and recording storage are under Platform admin → Transcription."
                     )}
                   </p>
                 </div>

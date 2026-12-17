@@ -12,6 +12,8 @@ cp .env.example .env
 # JUSTAI_ENCRYPTION_KEY, and the public/OIDC URLs.
 docker compose up -d
 docker compose ps
+# On a new installation: the setup code for the first platform admin
+docker compose logs backend | grep setup_code
 ```
 
 Optional services are overlay files next to `compose.yaml`. Enable them by

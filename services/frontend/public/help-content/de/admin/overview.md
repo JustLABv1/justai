@@ -41,7 +41,8 @@ Administratoren oder den Inhaber.
 ## Checkliste nach der Installation {#checklist}
 
 1. Den Setup-Assistenten abschließen (erster Workspace, optional OIDC, erster
-   KI-Endpunkt).
+   KI-Endpunkt, E-Mail und Dienste). Für das erste Administratorkonto braucht
+   es den Setup-Code aus dem Backend-Log.
 2. Anmeldung festlegen: OIDC-Anbieter einrichten, Registrierung und
    Passwortanmeldung passend einschränken. Den lokalen Administrator als
    Notfallzugang behalten.

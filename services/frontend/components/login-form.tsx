@@ -16,7 +16,7 @@ import { Button, buttonVariants } from "@/components/panelui/button"
 import { Field, FieldLabel, FieldDescription } from "@/components/panelui/field"
 import { Input } from "@/components/panelui/input"
 import { Spinner } from "@/components/panelui/spinner"
-import { api, API_URL } from "@/lib/api"
+import { APIError, api, API_URL } from "@/lib/api"
 import { usePlatformConfig } from "@/components/platform-config"
 import { oidcLoginPath } from "@/lib/platform-config-logic"
 import { cn } from "@/lib/utils"
@@ -39,6 +39,7 @@ export function LoginForm({
   const [error, setError] = useState("")
   const [loading, setLoading] = useState(false)
   const [adminFallbackRequested, setAdminFallbackRequested] = useState(false)
+  const [setupCode, setSetupCode] = useState("")
 
   const { config, loading: configLoading } = usePlatformConfig()
   const oidcProviders = config?.oidcProviders?.length
@@ -62,6 +63,8 @@ export function LoginForm({
 
   const initialSetup = config?.setupRequired === true
   const isRegister = initialSetup || mode === "register"
+  // A new installation needs the setup code from the backend log.
+  const setupCodeRequired = initialSetup && config?.setupCodeRequired === true
   const adminFallbackAvailable =
     !configLoading && !isRegister && (!localAuthEnabled || !loginEnabled)
   const adminFallbackActive = adminFallbackAvailable && adminFallbackRequested
@@ -118,6 +121,7 @@ export function LoginForm({
           email,
           password,
           ...(isRegister ? { displayName } : {}),
+          ...(setupCodeRequired ? { setupCode } : {}),
         }
       )
       window.location.assign(
@@ -125,9 +129,34 @@ export function LoginForm({
       )
     } catch (caught) {
       setError(
-        caught instanceof Error ? caught.message : "Could not authenticate"
+        caught instanceof Error
+          ? authErrorMessage(caught, t)
+          : "Could not authenticate"
       )
     } finally {
+      setLoading(false)
+    }
+  }
+
+  // OIDC leaves the page, so the backend keeps a confirmed setup code in a
+  // short-lived cookie for the callback.
+  async function continueWithSetupCode(
+    event: React.MouseEvent<HTMLAnchorElement>
+  ) {
+    if (!setupCodeRequired) return
+    event.preventDefault()
+    const href = event.currentTarget.href
+    setError("")
+    if (!setupCode.trim()) {
+      setError(t("Enter the setup code from the backend log."))
+      return
+    }
+    setLoading(true)
+    try {
+      await api.post("/api/v1/auth/setup-code", { code: setupCode })
+      window.location.assign(href)
+    } catch (caught) {
+      setError(authErrorMessage(caught, t))
       setLoading(false)
     }
   }
@@ -199,7 +228,33 @@ export function LoginForm({
                         <div className="flex items-center justify-center gap-2 py-8 text-sm text-muted-foreground">
                           <Spinner /> {t("Loading sign-in options…")}
                         </div>
-                      ) : localCredentialsVisible ? (
+                      ) : null}
+                      {setupCodeRequired && (
+                        <Field>
+                          <FieldLabel>{t("Setup code")}</FieldLabel>
+                          <Input
+                            size="lg"
+                            disabled={loading}
+                            id="setup-code"
+                            autoComplete="off"
+                            spellCheck={false}
+                            className="font-mono tracking-wider uppercase"
+                            placeholder="XXXX-XXXX-XXXX-XXXX"
+                            value={setupCode}
+                            onChange={(event) =>
+                              setSetupCode(event.target.value)
+                            }
+                            required={localCredentialsVisible}
+                          />
+                          <FieldDescription>
+                            {t(
+                              "The backend prints it to its log when it starts. Only whoever enters it becomes the platform administrator."
+                            )}
+                          </FieldDescription>
+                        </Field>
+                      )}
+                      {configLoading &&
+                      !config ? null : localCredentialsVisible ? (
                         <>
                           {isRegister && (
                             <Field>
@@ -386,6 +441,10 @@ export function LoginForm({
                                       styles.authSsoPrimary
                                   ),
                                 })}
+                                onClick={(event) =>
+                                  void continueWithSetupCode(event)
+                                }
+                                aria-disabled={loading || undefined}
                                 href={`${API_URL}${oidcLoginPath(
                                   provider.slug,
                                   safeNext(
@@ -451,6 +510,22 @@ export function LoginForm({
       </div>
     </div>
   )
+}
+
+// authErrorMessage translates the errors the sign-in page expects.
+function authErrorMessage(
+  caught: unknown,
+  t: (message: string, values?: Record<string, string | number>) => string
+) {
+  if (caught instanceof APIError && caught.code === "setup_code_invalid") {
+    return t(
+      "The setup code is missing or wrong. It is printed in the backend log."
+    )
+  }
+  if (caught instanceof APIError && caught.code === "setup_complete") {
+    return t("JustAI is already set up. Reload the page and sign in.")
+  }
+  return caught instanceof Error ? caught.message : String(caught)
 }
 
 function ssoLabel(
