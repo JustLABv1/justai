@@ -96,11 +96,13 @@ Ramelow zur Rente gesagt?“. JustAI sucht dann in ihren Redebeiträgen.
 Die Bibliothek **Bundestag** gilt für die ganze Plattform: Alle Workspaces
 sehen dieselben Profile und importierten Proben, gespeichert wird jede Rede nur
 einmal. Plattform-Admins können **Reden importieren** und Personen anlegen oder
-bearbeiten. JustAI lädt dafür bis zu 20 neue Einzelreden aus der Mediathek des
-Bundestages, lässt die ersten zehn Minuten von Pyannote analysieren und
+bearbeiten. JustAI lädt dafür neue Einzelreden aus der Mediathek des
+Bundestages, wahlweise 20 bis 500 pro Lauf, lässt die ersten zehn Minuten von Pyannote analysieren und
 speichert die Stimme des angekündigten Redners unter seinem Namen. Reden unter
 45 Sekunden und Reden ohne klar überwiegende Stimme werden übersprungen. Pro
-Person werden höchstens fünf Proben gespeichert.
+Person werden höchstens fünf Proben gespeichert. Mit **Abbrechen** stoppst du
+einen laufenden Import; die gerade analysierte Rede kommt beim nächsten Lauf
+wieder dran.
 
 Alle anderen können Sprecher aus ihren Transkripten mit diesen Profilen
 verknüpfen. Proben, die dabei aus einem eigenen Transkript entstehen, bleiben

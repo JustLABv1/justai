@@ -88,11 +88,12 @@ about pensions?", and JustAI searches their contributions.
 
 The **Bundestag** library is shared by the whole platform: every workspace
 sees the same profiles and imported samples, and each speech is stored once.
-Platform admins can **Import speeches** and add or edit people. JustAI loads up
-to 20 new single speeches from the Bundestag Mediathek, has Pyannote analyse
+Platform admins can **Import speeches** and add or edit people. JustAI loads new
+single speeches from the Bundestag Mediathek, 20 to 500 per run, has Pyannote analyse
 their first ten minutes, and stores the announced speaker's voice under their
 name. Speeches under 45 seconds and speeches without a clearly dominant voice
-are skipped. Each person keeps at most five samples.
+are skipped. Each person keeps at most five samples. **Cancel** stops a running import;
+the speech being analysed is picked up again next time.
 
 Everyone else can link speakers in their transcripts to these profiles.
 Samples that come from their own transcripts stay in their own workspace.

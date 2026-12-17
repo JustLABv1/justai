@@ -1,8 +1,9 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import { Download, Gauge } from "lucide-react"
+import { Download, Gauge, Square } from "lucide-react"
 import { Button } from "@/components/panelui/button"
+import { Micro } from "@/components/panelui/micro"
 import { Spinner } from "@/components/panelui/spinner"
 import { useTranslations } from "@/components/locale-provider"
 import { toast } from "@/components/ui/toast"
@@ -22,11 +23,13 @@ type ImportState = {
     done: number
     current?: string
     error?: string
+    canceled?: boolean
   }
   counts: Partial<Record<"imported" | "skipped" | "failed", number>>
 }
 
 const importPath = "/api/v1/speaker-library/import/bundestag"
+const importSizes = ["20", "50", "100", "250", "500"]
 
 /**
  * Builds the Bundestag library from the Mediathek's single speeches: each has
@@ -49,6 +52,8 @@ export function BundestagImport({
     : (choices[0]?.id ?? "")
   const [state, setState] = useState<ImportState>()
   const [tick, setTick] = useState(0)
+  const [size, setSize] = useState("20")
+  const [stopping, setStopping] = useState(false)
   const running = state?.run.running ?? false
 
   useEffect(() => {
@@ -75,11 +80,29 @@ export function BundestagImport({
 
   async function start() {
     try {
-      await api.post(importPath, { endpointId: chosen, limit: 20 })
+      await api.post(importPath, { endpointId: chosen, limit: Number(size) })
+      setStopping(false)
       setTick((n) => n + 1)
     } catch {
       toast.add({
         title: l("Import konnte nicht starten", "Import could not start"),
+        type: "destructive",
+      })
+    }
+  }
+  // The speech being analysed is dropped and analysed again next time.
+  async function cancel() {
+    setStopping(true)
+    try {
+      await api.delete(importPath)
+      setTick((n) => n + 1)
+    } catch {
+      setStopping(false)
+      toast.add({
+        title: l(
+          "Import konnte nicht abgebrochen werden",
+          "Could not cancel the import"
+        ),
         type: "destructive",
       })
     }
@@ -97,15 +120,32 @@ export function BundestagImport({
         </p>
         <p className="text-xs text-muted-foreground">
           {running
-            ? l(
-                `Analysiere ${state!.run.done + 1} von ${state!.run.total}${state!.run.current ? ` · ${state!.run.current}` : ""}`,
-                `Analysing ${state!.run.done + 1} of ${state!.run.total}${state!.run.current ? ` · ${state!.run.current}` : ""}`
-              )
+            ? stopping
+              ? l("Wird abgebrochen …", "Stopping …")
+              : l(
+                  `Analysiere ${state!.run.done + 1} von ${state!.run.total}${state!.run.current ? ` · ${state!.run.current}` : ""}`,
+                  `Analysing ${state!.run.done + 1} of ${state!.run.total}${state!.run.current ? ` · ${state!.run.current}` : ""}`
+                )
             : l(
-                `Bis zu 20 neue Einzelreden; die angekündigte Stimme wird unter ihrem Namen gespeichert. Bisher: ${counts.imported ?? 0} übernommen, ${counts.skipped ?? 0} übersprungen, ${counts.failed ?? 0} fehlgeschlagen.`,
-                `Up to 20 new single speeches; the announced voice is stored under its name. So far: ${counts.imported ?? 0} imported, ${counts.skipped ?? 0} skipped, ${counts.failed ?? 0} failed.`
+                `Neue Einzelreden analysieren; die angekündigte Stimme wird unter ihrem Namen gespeichert. Bisher: ${counts.imported ?? 0} übernommen, ${counts.skipped ?? 0} übersprungen, ${counts.failed ?? 0} fehlgeschlagen.`,
+                `Analyse new single speeches; the announced voice is stored under its name. So far: ${counts.imported ?? 0} imported, ${counts.skipped ?? 0} skipped, ${counts.failed ?? 0} failed.`
               )}
         </p>
+        {running && state!.run.total > 0 && (
+          <Micro.Progress
+            className="mt-2 max-w-sm"
+            value={state!.run.done}
+            max={state!.run.total}
+          />
+        )}
+        {state?.run.canceled && !running && (
+          <p className="mt-1 text-xs text-muted-foreground">
+            {l(
+              `Letzter Import abgebrochen nach ${state.run.done} von ${state.run.total} Reden.`,
+              `Last import canceled after ${state.run.done} of ${state.run.total} speeches.`
+            )}
+          </p>
+        )}
         {state?.run.error && !running && (
           <p className="mt-1 text-xs text-destructive">{state.run.error}</p>
         )}
@@ -118,17 +158,33 @@ export function BundestagImport({
           onChange={setEndpoint}
         />
       )}
-      <Button
-        variant="secondary"
-        size="sm"
-        disabled={running}
-        onClick={() => void start()}
-      >
-        {running ? <Spinner data-icon="inline-start" /> : <Download />}
-        {running
-          ? l("Import läuft", "Importing")
-          : l("Reden importieren", "Import speeches")}
-      </Button>
+      {!running && (
+        <VoiceSelect
+          label={l("Anzahl Reden", "Number of speeches")}
+          items={importSizes.map((n) => ({
+            value: n,
+            label: l(`${n} Reden`, `${n} speeches`),
+          }))}
+          value={size}
+          onChange={setSize}
+        />
+      )}
+      {running ? (
+        <Button
+          variant="secondary"
+          size="sm"
+          disabled={stopping}
+          onClick={() => void cancel()}
+        >
+          {stopping ? <Spinner data-icon="inline-start" /> : <Square />}
+          {l("Abbrechen", "Cancel")}
+        </Button>
+      ) : (
+        <Button variant="secondary" size="sm" onClick={() => void start()}>
+          <Download />
+          {l("Reden importieren", "Import speeches")}
+        </Button>
+      )}
     </div>
   )
 }

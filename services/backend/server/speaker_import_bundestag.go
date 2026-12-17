@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"encoding/xml"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -29,6 +30,7 @@ const (
 	bundestagMinSpeech       = 45 * time.Second
 	bundestagMaxAnalysis     = 10 * time.Minute
 	calibrationMinPeople     = 10
+	bundestagImportMax       = 500
 	calibrationMinSamples    = 30
 	bundestagSamplesPerVoice = 5
 	// The announced speaker must hold most of the speech; the rest is the chair
@@ -125,6 +127,12 @@ func parseBundestagFeed(r io.Reader) ([]bundestagSpeech, string, error) {
 	return speeches, next, nil
 }
 
+// bundestagFeedPages is how many feed pages to read for limit new speeches
+// after seen ones: about one in three speeches is skipped or capped.
+func bundestagFeedPages(seen, limit int) int {
+	return min(max(6, (seen+limit*3)/50+2), 80)
+}
+
 func fetchBundestagSpeeches(ctx context.Context, client *http.Client, pages int) ([]bundestagSpeech, error) {
 	var all []bundestagSpeech
 	url := bundestagSpeechFeed
@@ -189,19 +197,27 @@ type voiceImportRun struct {
 	Done     int       `json:"done"`
 	Current  string    `json:"current,omitempty"`
 	Error    string    `json:"error,omitempty"`
+	Canceled bool      `json:"canceled,omitempty"`
 	Started  time.Time `json:"started"`
 	Finished time.Time `json:"finished,omitempty"`
 }
 
 // The Bundestag library belongs to the platform, so one import runs at a time
 // for everyone.
-var voiceImport *voiceImportRun // guarded by voiceImportsMu
+var voiceImport *voiceImportRun          // guarded by voiceImportsMu
+var cancelVoiceImport context.CancelFunc // guarded by voiceImportsMu
 var voiceImportsMu sync.Mutex
 
 // importBundestagVoices analyses up to limit speeches that were not looked at
 // yet and stores the announced speaker's voice in the Bundestag library.
 func (a *App) importBundestagVoices(ctx context.Context, user uuid.UUID, endpoint provider.Endpoint, limit int, progress func(done, total int, current string)) error {
-	speeches, err := fetchBundestagSpeeches(ctx, provider.SafeHTTPClient(30*time.Second, false), 6)
+	// The feed lists the newest speeches first, 50 per page: read deep enough
+	// to find limit new ones past those analysed before.
+	var seen int
+	if err := a.DB.QueryRowContext(ctx, `SELECT count(*) FROM speaker_imports WHERE source=$1`, bundestagImportSource).Scan(&seen); err != nil {
+		return err
+	}
+	speeches, err := fetchBundestagSpeeches(ctx, provider.SafeHTTPClient(30*time.Second, false), bundestagFeedPages(seen, limit))
 	if err != nil {
 		return err
 	}
@@ -254,6 +270,10 @@ func (a *App) importBundestagVoices(ctx context.Context, user uuid.UUID, endpoin
 		}
 		progress(i, len(todo), s.Name)
 		status, detail, profile, score := a.importBundestagSpeech(ctx, user, endpoint, s)
+		if ctx.Err() != nil {
+			// Canceled mid-speech: leave it for the next run.
+			return ctx.Err()
+		}
 		if status == "failed" {
 			slog.Warn("bundestag speech import failed", "mediaId", s.ID, "error", detail)
 		}
@@ -334,6 +354,13 @@ func (a *App) bundestagVoiceImport(c *gin.Context) {
 	if voiceImport != nil {
 		run = *voiceImport
 	}
+	if c.Request.Method == "DELETE" {
+		if run.Running && cancelVoiceImport != nil {
+			cancelVoiceImport()
+		}
+		c.Status(204)
+		return
+	}
 	if c.Request.Method == "GET" {
 		rows, err := a.DB.QueryContext(c, `SELECT status,count(*) FROM speaker_imports WHERE source=$1 GROUP BY status`, bundestagImportSource)
 		if err != nil {
@@ -365,9 +392,10 @@ func (a *App) bundestagVoiceImport(c *gin.Context) {
 	if !decodeJSON(c, &req) {
 		return
 	}
-	if req.Limit < 1 || req.Limit > 100 {
+	if req.Limit < 1 {
 		req.Limit = 20
 	}
+	req.Limit = min(req.Limit, bundestagImportMax)
 	endpoint, err := a.providerEndpoint(c, req.EndpointID)
 	if err != nil || endpoint.ProviderType != "pyannote" {
 		writeError(c, 400, fmt.Errorf("choose a pyannote endpoint"))
@@ -375,8 +403,9 @@ func (a *App) bundestagVoiceImport(c *gin.Context) {
 	}
 	state := &voiceImportRun{Running: true, Started: time.Now()}
 	voiceImport = state
+	ctx, cancel := context.WithTimeout(context.Background(), 12*time.Hour)
+	cancelVoiceImport = cancel
 	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Hour)
 		defer cancel()
 		err := a.importBundestagVoices(ctx, principal.UserID, endpoint, req.Limit, func(done, total int, current string) {
 			voiceImportsMu.Lock()
@@ -385,7 +414,10 @@ func (a *App) bundestagVoiceImport(c *gin.Context) {
 		})
 		voiceImportsMu.Lock()
 		state.Running, state.Finished, state.Current = false, time.Now(), ""
-		if err != nil {
+		cancelVoiceImport = nil
+		if errors.Is(err, context.Canceled) {
+			state.Canceled = true
+		} else if err != nil {
 			state.Error = err.Error()
 			slog.Warn("bundestag voice import stopped", "error", err)
 		}

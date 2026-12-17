@@ -67,11 +67,20 @@ func TestSpeakerLibraryRoutesCoexist(t *testing.T) {
 	r.GET("/speaker-library", func(c *gin.Context) { hit = "list" })
 	r.GET("/speaker-library/import/bundestag", func(c *gin.Context) { hit = "import" })
 	r.GET("/speaker-library/calibration", func(c *gin.Context) { hit = "calibration" })
+	r.DELETE("/speaker-library/import/bundestag", func(c *gin.Context) { hit = "cancel" })
+	r.POST("/speaker-library/rematch", func(c *gin.Context) { hit = "rematch" })
 	for path, want := range map[string]string{"/speaker-library/import/bundestag": "import", "/speaker-library/abc/audio": "audio abc", "/speaker-library/calibration": "calibration"} {
 		hit = ""
 		r.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest("GET", path, nil))
 		if hit != want {
 			t.Fatalf("%s → %q", path, hit)
+		}
+	}
+	for request, want := range map[[2]string]string{{"DELETE", "/speaker-library/import/bundestag"}: "cancel", {"DELETE", "/speaker-library/abc"}: "delete", {"POST", "/speaker-library/rematch"}: "rematch"} {
+		hit = ""
+		r.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(request[0], request[1], nil))
+		if hit != want {
+			t.Fatalf("%v → %q", request, hit)
 		}
 	}
 }
@@ -91,5 +100,17 @@ func TestProposeThresholds(t *testing.T) {
 	impostor[39] = .9
 	if _, automatic, _ = proposeThresholds(impostor, 12); automatic < .929 || automatic > .931 {
 		t.Fatalf("automatic must clear the best impostor: %v", automatic)
+	}
+}
+
+func TestBundestagFeedPages(t *testing.T) {
+	if got := bundestagFeedPages(0, 20); got != 6 {
+		t.Fatalf("first run reads %d pages", got)
+	}
+	if got := bundestagFeedPages(300, 100); got != 14 {
+		t.Fatalf("later run reads %d pages", got)
+	}
+	if got := bundestagFeedPages(10000, 500); got != 80 {
+		t.Fatalf("pages are capped, got %d", got)
 	}
 }
