@@ -7,6 +7,7 @@ import {
   ArrowDownAZ,
   CalendarDays,
   UserPlus,
+  RefreshCw,
 } from "lucide-react"
 import { ProfilePanel, type Directory } from "./speaker-profiles"
 import type { Endpoint } from "@/lib/types"
@@ -560,6 +561,31 @@ export function VoiceDirectory({
       })
     }
   }
+  const [rematching, setRematching] = useState(false)
+  // Compares the user's earlier transcripts with the library as it is now.
+  const rematch = async () => {
+    setRematching(true)
+    try {
+      const result = await api.post<{ sessions: number; matched: number }>(
+        "/api/v1/speaker-library/rematch",
+        {}
+      )
+      toast.add({
+        title: t("Transcripts compared"),
+        description: t("{value0} voices recognized in {value1} transcripts.", {
+          value0: result.matched,
+          value1: result.sessions,
+        }),
+      })
+    } catch {
+      toast.add({
+        title: t("Speaker library unavailable."),
+        type: "destructive",
+      })
+    } finally {
+      setRematching(false)
+    }
+  }
   const hasResults =
     directory &&
     (directory.total > 0 || (!query && directory.pending.length > 0))
@@ -581,6 +607,19 @@ export function VoiceDirectory({
           actions={
             <div className="flex flex-wrap items-center gap-2">
               <HelpLink article="user/transcripts" />
+              {scope && policy?.platform.recognition && (
+                <Button
+                  variant="secondary"
+                  disabled={rematching}
+                  onClick={() => void rematch()}
+                  title={t(
+                    "Compare your earlier transcripts with the library again"
+                  )}
+                >
+                  <RefreshCw data-icon="inline-start" />
+                  {t("Compare transcripts")}
+                </Button>
+              )}
               {scope && (
                 <Button variant="secondary" onClick={onVideo}>
                   <Upload data-icon="inline-start" />

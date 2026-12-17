@@ -43,7 +43,10 @@ func TestVoicePostgres(t *testing.T) {
 	defer exec("DROP SCHEMA " + schema + " CASCADE")
 	exec("SET search_path TO " + schema)
 	exec(`CREATE TABLE users(id UUID PRIMARY KEY);CREATE TABLE organizations(id UUID PRIMARY KEY);
- CREATE TABLE transcription_sessions(id UUID PRIMARY KEY,organization_id UUID,user_id UUID,title text default 'Test',created_at timestamptz default now());
+ CREATE TABLE transcription_sessions(id UUID PRIMARY KEY,organization_id UUID,user_id UUID,title text default 'Test',started_at timestamptz,created_at timestamptz default now());
+ CREATE TABLE transcription_segments(id UUID PRIMARY KEY DEFAULT gen_random_uuid(),session_id UUID,speaker_id UUID,text TEXT,polished_text TEXT,edited_text TEXT,start_offset_ms BIGINT,end_offset_ms BIGINT,canonical BOOLEAN DEFAULT true,created_at timestamptz default now());
+ CREATE TABLE transcription_topics(session_id UUID,title TEXT,started_offset_ms BIGINT,ended_offset_ms BIGINT,transcript_session_id UUID);
+ CREATE TABLE transcription_protocol_links(session_id UUID,protocol_session_id UUID,status TEXT);
  CREATE TABLE transcription_video_uploads(session_id uuid);
  CREATE TABLE transcription_speakers(id UUID PRIMARY KEY,session_id UUID,display_name TEXT DEFAULT '',name_source TEXT,suggested_name TEXT DEFAULT '',suggestion_confidence real DEFAULT 0,suggestion_evidence TEXT DEFAULT '',merged_into UUID,updated_at TIMESTAMPTZ)`)
 	migration, err := os.ReadFile("../database/migrations/122_speaker_library.sql")
@@ -61,7 +64,7 @@ func TestVoicePostgres(t *testing.T) {
 		t.Fatal(err)
 	}
 	exec(string(migration))
-	for _, name := range []string{"125_speaker_imports.sql", "126_platform_bundestag_library.sql", "127_speaker_voice_scores.sql"} {
+	for _, name := range []string{"125_speaker_imports.sql", "126_platform_bundestag_library.sql", "127_speaker_voice_scores.sql", "128_speaker_name_sources.sql"} {
 		if migration, err = os.ReadFile("../database/migrations/" + name); err != nil {
 			t.Fatal(err)
 		}
@@ -337,6 +340,103 @@ func TestVoicePostgres(t *testing.T) {
 	app.addVoiceHints(ctx, map[string]any{"speakers": voices}, plenary, uuid.New())
 	if voices[1].Voice == nil || voices[1].Voice.Name != "Bodo Ramelow" || voices[1].Voice.Score != 0.88 || voices[1].VoiceHint != "" {
 		t.Fatalf("voice for review %+v hint %q", voices[1].Voice, voices[1].VoiceHint)
+	}
+	// Every source keeps its name; a speech where voice and protocol agree
+	// becomes a sample of the person.
+	if err = recordSpeakerSource(ctx, db, agree, speakerSourceProtocol, "Bodo Ramelow (Die Linke)", 0, "Plenarprotokoll 21/1"); err != nil {
+		t.Fatal(err)
+	}
+	if err = recordSpeakerSource(ctx, db, agree, speakerSourceCaption, "Bodo Ramelow", 0.8, "Einblendung"); err != nil {
+		t.Fatal(err)
+	}
+	sourced := []models.TranscriptionSpeaker{{ID: agree}}
+	app.addSpeakerSources(ctx, map[string]any{"speakers": sourced}, plenary)
+	if len(sourced[0].Sources) != 2 || sourced[0].Sources[0].Source != "protocol" || sourced[0].Sources[1].Confidence != 0.8 {
+		t.Fatalf("sources %+v", sourced[0].Sources)
+	}
+	exec(`INSERT INTO transcription_voiceprints(source_id,organization_id,scope,owner_id,model,ciphertext,quality,seconds) VALUES($1,$2,'bundestag',$3,'test','x','good',30),($4,$2,'bundestag',$3,'test','x','good',30)`, agree, other, member, disagree)
+	if err = app.confirmVoiceAgreement(ctx, plenary); err != nil {
+		t.Fatal(err)
+	}
+	var enrolled, untouched bool
+	if err = db.QueryRow(`SELECT (SELECT profile_id IS NOT NULL FROM transcription_voiceprints WHERE source_id=$1),(SELECT profile_id IS NULL FROM transcription_voiceprints WHERE source_id=$2)`, agree, disagree).Scan(&enrolled, &untouched); err != nil || !enrolled || !untouched {
+		t.Fatalf("agreed sample %v %v %v", enrolled, untouched, err)
+	}
+	// History: contributions are runs of a speaker's lines, counted once.
+	exec(`UPDATE transcription_sessions SET started_at='2026-11-05 09:00Z' WHERE id=$1`, plenary)
+	exec(`INSERT INTO transcription_segments(session_id,speaker_id,text,start_offset_ms,end_offset_ms) VALUES
+ ($1,$2,'Sehr geehrte Damen und Herren',0,5000),($1,$2,'die Rente ist sicher',5000,9000),($1,$3,'Zwischenfrage',9000,12000),($1,$2,'Thüringen braucht Investitionen',12000,15000)`, plenary, agree, disagree)
+	exec(`INSERT INTO transcription_topics(session_id,title,started_offset_ms,ended_offset_ms) VALUES($1,'TOP 1 Rente',0,10000),($1,'TOP 2 Länder',10000,NULL)`, plenary)
+	var ramelow uuid.UUID
+	if err = db.QueryRow("SELECT id FROM speaker_profiles WHERE name='Bodo Ramelow'").Scan(&ramelow); err != nil {
+		t.Fatal(err)
+	}
+	keys, err := app.speakerKeys(ctx, ramelow)
+	if err != nil {
+		t.Fatal(err)
+	}
+	type history struct {
+		Stats struct {
+			Contributions int `json:"contributions"`
+			Sessions      int `json:"sessions"`
+			SpeakingMs    int `json:"speakingMs"`
+			Words         int `json:"words"`
+		} `json:"stats"`
+		Timeline []struct {
+			Month string `json:"month"`
+		} `json:"timeline"`
+		Topics []struct {
+			Title string `json:"title"`
+		} `json:"topics"`
+		Contributions []struct {
+			StartMs int    `json:"startMs"`
+			Text    string `json:"text"`
+		} `json:"contributions"`
+	}
+	readHistory := func(raw json.RawMessage, err error) history {
+		t.Helper()
+		var h history
+		if err != nil || json.Unmarshal(raw, &h) != nil {
+			t.Fatalf("history %v %s", err, raw)
+		}
+		return h
+	}
+	h := readHistory(app.speakerHistory(ctx, uuid.NullUUID{UUID: ramelow, Valid: true}, keys, member, other, "", 10, 0, 600))
+	if h.Stats.Contributions != 2 || h.Stats.SpeakingMs != 12000 || h.Stats.Words != 12 || len(h.Topics) != 2 || len(h.Timeline) != 1 || h.Timeline[0].Month != "2026-11" ||
+		h.Contributions[0].StartMs != 12000 || h.Contributions[1].Text != "Sehr geehrte Damen und Herren die Rente ist sicher" {
+		t.Fatalf("history %+v", h)
+	}
+	if h = readHistory(app.speakerHistory(ctx, uuid.NullUUID{UUID: ramelow, Valid: true}, keys, member, other, "rente", 10, 0, 600)); h.Stats.Contributions != 1 {
+		t.Fatalf("history search %+v", h)
+	}
+	if h = readHistory(app.speakerHistory(ctx, uuid.NullUUID{UUID: ramelow, Valid: true}, keys, uuid.New(), other, "", 10, 0, 600)); h.Stats.Contributions != 0 {
+		t.Fatalf("history leaked %+v", h)
+	}
+	archive, err := app.speakerArchiveTool(ctx, member, other, map[string]any{"name": "Bodo Ramelow (Die Linke)"})
+	if err != nil || !strings.Contains(string(archive), "Thüringen braucht Investitionen") || !strings.Contains(string(archive), `"library":"bundestag"`) {
+		t.Fatalf("archive tool %v %s", err, archive)
+	}
+	// Rematching an older transcript finds people added to the library later.
+	vector, _ := json.Marshal([]float64{0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0})
+	sealed, err := app.Secrets.Encrypt(string(vector))
+	if err != nil {
+		t.Fatal(err)
+	}
+	exec(`UPDATE transcription_voiceprints SET ciphertext=$1 WHERE ciphertext='x'`, sealed)
+	exec(`INSERT INTO transcription_voiceprints(profile_id,organization_id,scope,owner_id,library_name,model,ciphertext) VALUES($1,NULL,'bundestag',$2,'Bodo Ramelow','test',$3)`, ramelow, admin, sealed)
+	older, olderSpeaker := uuid.New(), uuid.New()
+	exec(`INSERT INTO transcription_sessions(id,organization_id,user_id,voice_options) VALUES($1,$2,$3,'{"scope":"bundestag","recognize":true}')`, older, other, member)
+	exec(`INSERT INTO transcription_speakers(id,session_id,display_name) VALUES($1,$2,'Bodo Ramelow')`, olderSpeaker, older)
+	exec(`INSERT INTO transcription_voiceprints(source_id,organization_id,scope,owner_id,model,ciphertext,quality,seconds) VALUES($1,$2,'bundestag',$3,'test',$4,'good',20)`, olderSpeaker, other, member, sealed)
+	if r := callAs("POST", "/", "", middleware.Principal{UserID: member}, other, app.rematchVoices, gin.Params{{Key: "id", Value: older.String()}}); r.Code != 200 || !strings.Contains(r.Body.String(), `"matched":1`) {
+		t.Fatalf("rematch %d %s", r.Code, r.Body.String())
+	}
+	var rematched bool
+	if err = db.QueryRow("SELECT profile_id=$2 AND voice_score>0.99 FROM transcription_speakers WHERE id=$1", olderSpeaker, ramelow).Scan(&rematched); err != nil || !rematched {
+		t.Fatalf("rematch did not confirm %v", err)
+	}
+	if r := callAs("POST", "/", "", middleware.Principal{UserID: uuid.New()}, other, app.rematchVoices, gin.Params{{Key: "id", Value: older.String()}}); r.Code != 404 {
+		t.Fatalf("foreign rematch %d", r.Code)
 	}
 	exec("UPDATE transcription_voiceprints SET created_at=now()-interval '366 days'")
 	(&TranscriptionManager{DB: db}).expireVoices(ctx)

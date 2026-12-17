@@ -169,6 +169,11 @@ func (a *App) syncTopicTranscript(ctx context.Context, topicID uuid.UUID, refres
 		oldIDs = append(oldIDs, s.id.String())
 		newIDs = append(newIDs, id.String())
 	}
+	if _, err := tx.ExecContext(ctx, `INSERT INTO transcription_speaker_sources(speaker_id,source,name,confidence,evidence,updated_at)
+		SELECT map.new_id,c.source,c.name,c.confidence,c.evidence,c.updated_at FROM transcription_speaker_sources c
+		JOIN unnest($1::uuid[], $2::uuid[]) AS map(old_id, new_id) ON map.old_id = c.speaker_id`, pq.Array(oldIDs), pq.Array(newIDs)); err != nil {
+		return uuid.Nil, err
+	}
 
 	if _, err := tx.ExecContext(ctx, `INSERT INTO transcription_segments (session_id, source_id, speaker_id, text, raw_text, polished_text, edited_text, start_offset_ms, end_offset_ms, confidence, signal_quality, canonical)
 		SELECT $5, $6, map.new_id, s.text, s.raw_text, s.polished_text, s.edited_text, s.start_offset_ms - $2, GREATEST(s.end_offset_ms - $2, s.start_offset_ms - $2), s.confidence, s.signal_quality, TRUE

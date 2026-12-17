@@ -272,6 +272,8 @@ func (a *App) Router() *gin.Engine {
 	org.PUT("/speaker-policy", middleware.RequireOrgRole("owner", "admin"), a.workspaceVoiceSettings)
 	org.GET("/speaker-profiles", a.platformFeature("transcription"), a.voiceProfileNames)
 	org.GET("/speaker-profiles/:profile", a.platformFeature("transcription"), a.voiceProfile)
+	org.GET("/speaker-profiles/:profile/history", a.platformFeature("transcription"), a.voiceProfileHistory)
+	org.POST("/speaker-library/rematch", a.platformFeature("transcription"), a.rematchVoices)
 	org.POST("/speaker-profiles", a.platformFeature("transcription"), a.changeVoiceProfile)
 	org.PATCH("/speaker-profiles/:profile", a.platformFeature("transcription"), a.changeVoiceProfile)
 	org.DELETE("/speaker-profiles/:profile", a.platformFeature("transcription"), a.changeVoiceProfile)
@@ -433,6 +435,7 @@ func (a *App) Router() *gin.Engine {
 	}
 	org.PATCH("/transcription/sessions/:id/speakers/:speakerId", a.platformFeature("transcription"), a.renameTranscriptionSpeaker)
 	org.POST("/transcription/sessions/:id/speakers/:speakerId/profile", a.platformFeature("transcription"), a.linkSpeakerProfile)
+	org.POST("/transcription/sessions/:id/voices/rematch", a.platformFeature("transcription"), a.rematchVoices)
 	org.DELETE("/transcription/sessions/:id/speakers/:speakerId/profile", a.platformFeature("transcription"), a.linkSpeakerProfile)
 	org.POST("/transcription/sessions/:id/speakers/merge", a.platformFeature("transcription"), a.mergeTranscriptionSpeakers)
 	org.POST("/transcription/sessions/:id/speakers/identify", a.platformFeature("transcription"), a.identifyTranscriptionSpeakers)

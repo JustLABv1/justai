@@ -1683,6 +1683,16 @@ export const de = {
   "diarization service": "Sprechertrennungsdienst",
   "model endpoint": "Modell-Endpunkt",
   "Clear filters": "Filter zurücksetzen",
+  "Transcripts compared": "Transkripte abgeglichen",
+  "{value0} voices recognized in {value1} transcripts.":
+    "{value0} Stimmen in {value1} Transkripten erkannt.",
+  "Compare your earlier transcripts with the library again":
+    "Deine bisherigen Transkripte erneut mit der Bibliothek abgleichen",
+  "Compare transcripts": "Transkripte abgleichen",
+  "Voices compared": "Stimmen abgeglichen",
+  "{value0} voices recognized.": "{value0} Stimmen erkannt.",
+  "Compare voices with the speaker library":
+    "Stimmen mit der Sprecherbibliothek abgleichen",
   "The Bundestag library is shared by all workspaces and maintained by platform admins. You can link transcript speakers to its profiles.":
     "Die Bundestag-Bibliothek gilt für alle Workspaces und wird von Plattformadmins gepflegt. Du kannst Sprecher aus Transkripten mit ihren Profilen verknüpfen.",
   "Connect and manage the MCP servers JustAI can use in your everyday work.":

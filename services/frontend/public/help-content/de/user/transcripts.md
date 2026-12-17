@@ -63,6 +63,34 @@ Name zum selben Profil, gilt die Zuordnung als bestätigt und der Sprecher träg
 Profilkarte zeigt dann beide Quellen mit Ähnlichkeitswert, und du kannst den
 Namen der Stimme mit einem Klick übernehmen.
 
+Unter **Quellen** zeigt die Profilkarte außerdem jeden Namen, den Protokoll,
+Einblendung oder Ankündigung einem Sprecher gegeben haben, auch wenn ein anderer
+Name gilt. Stimmen alle überein, trägt der Sprecher **Quellen einig**, sonst
+**Quellen prüfen**. Jeden Namen kannst du direkt übernehmen.
+
+Stimmen Stimme und Plenarprotokoll überein und wurde die Stimmprobe gespeichert,
+nimmt JustAI die Probe automatisch in das Profil auf. Das geschieht nur bei guter
+Qualität und mit höchstens zehn solchen Proben pro Person und Workspace. So
+erkennt die Bibliothek Personen mit jeder Sitzung zuverlässiger.
+
+Mit **Transkripte abgleichen** in der Sprecherbibliothek oder dem
+Stimmen-Symbol in der Sprecherliste eines Transkripts vergleichst du gespeicherte
+Stimmen erneut mit der Bibliothek, etwa nachdem neue Personen hinzugekommen sind.
+
+#### Historie einer Person
+
+Der Reiter **Historie** im Profil zeigt alle Redebeiträge der Person in
+Transkripten, die du lesen kannst: Anzahl, Transkripte, Redezeit und Wörter,
+die Redezeit pro Monat und die Themen, zu denen sie gesprochen hat. Mit der
+Suche findest du, was sie zu einem Stichwort gesagt hat. Ein Klick auf einen
+Beitrag öffnet das Transkript an dieser Stelle. Ein Sprecher zählt zur Person,
+wenn er mit dem Profil verknüpft ist oder ihr Name oder Alias passt. Sitzungen
+zählen nur einmal, auch wenn es ein Themen-Transkript oder ein verknüpftes
+Plenarprotokoll dazu gibt.
+
+Im Chat kannst du nach dem Redearchiv einer Person fragen, etwa „Was hat Bodo
+Ramelow zur Rente gesagt?“. JustAI sucht dann in ihren Redebeiträgen.
+
 #### Bundestag-Bibliothek aus der Mediathek
 
 Die Bibliothek **Bundestag** gilt für die ganze Plattform: Alle Workspaces

@@ -1061,6 +1061,13 @@ export type TranscriptionSpeaker = {
   profile?: { id: string; scope: string; confirmed: boolean }
   /** The library profile the speaker's voice was recognized as. */
   voice?: { profileId: string; name: string; scope: string; score: number }
+  /** The name each source gave the speaker, whether or not it was applied. */
+  sources?: {
+    source: "protocol" | "caption" | "announcement"
+    name: string
+    confidence?: number
+    evidence?: string
+  }[]
 }
 
 export type TranscriptionSegment = {

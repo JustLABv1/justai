@@ -563,6 +563,15 @@ type TranscriptionSpeaker struct {
 	// Voice is the library profile the speaker's voice was recognized as, to
 	// compare with the name from other sources.
 	Voice *SpeakerVoiceRef `json:"voice,omitempty"`
+	// Sources lists the name each source gave the speaker.
+	Sources []SpeakerNameSource `json:"sources,omitempty"`
+}
+
+type SpeakerNameSource struct {
+	Source     string  `json:"source"`
+	Name       string  `json:"name"`
+	Confidence float64 `json:"confidence,omitempty"`
+	Evidence   string  `json:"evidence,omitempty"`
 }
 
 type SpeakerVoiceRef struct {

@@ -20,6 +20,7 @@ const exports: {
     party: string
   }
   voiceCheck: (speaker: object) => string | undefined
+  nameCheck: (speaker: object) => string | undefined
 } = {} as never
 new Function("exports", js)(exports)
 
@@ -74,4 +75,51 @@ test("a recognized voice agrees when it is the profile the name points to", () =
   )
   assert.equal(exports.voiceCheck({ displayName: "", voice }), undefined)
   assert.equal(exports.voiceCheck({ displayName: "Bodo Ramelow" }), undefined)
+})
+
+test("names are checked against every source", () => {
+  const protocol = { source: "protocol", name: "Bodo Ramelow (Die Linke)" }
+  const caption = { source: "caption", name: "bodo ramelow" }
+  assert.equal(
+    exports.nameCheck({
+      displayName: "Bodo Ramelow",
+      sources: [protocol, caption],
+    }),
+    "agrees"
+  )
+  assert.equal(
+    exports.nameCheck({ displayName: "Bodo Ramelow", sources: [protocol] }),
+    undefined
+  )
+  assert.equal(
+    exports.nameCheck({
+      displayName: "Bodo Ramelow",
+      sources: [protocol, { source: "announcement", name: "Julia Klöckner" }],
+    }),
+    "conflict"
+  )
+  const voice = {
+    profileId: "p1",
+    name: "Bodo Ramelow",
+    scope: "bundestag",
+    score: 0.9,
+  }
+  assert.equal(
+    exports.nameCheck({
+      displayName: "Bodo Ramelow",
+      profile: { id: "p1" },
+      voice,
+      sources: [protocol],
+    }),
+    "agrees"
+  )
+  assert.equal(
+    exports.nameCheck({
+      displayName: "Bodo Ramelow",
+      profile: { id: "p2" },
+      voice,
+      sources: [protocol],
+    }),
+    "conflict"
+  )
 })

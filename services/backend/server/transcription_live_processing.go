@@ -661,5 +661,6 @@ func (a *App) configureLiveProcessing(c *gin.Context) {
 	}
 	a.addVoiceHints(c, snapshot, id, principal.UserID)
 	a.addSpeakerProfiles(c, snapshot, id, principal.UserID)
+	a.addSpeakerSources(c, snapshot, id)
 	c.JSON(200, snapshot)
 }

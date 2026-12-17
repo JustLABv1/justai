@@ -100,6 +100,12 @@ func (a *App) builtInToolDiscovery(ctx context.Context) voiceToolDiscovery {
 			discovery.Bindings[definition.Name] = voiceToolBinding{ToolName: definition.Name, Builtin: true, Definition: definition}
 		}
 	}
+	if a.DB != nil && a.voiceLibraryEnabled(ctx) {
+		for _, definition := range speakerArchiveTools() {
+			discovery.Definitions = append(discovery.Definitions, definition)
+			discovery.Bindings[definition.Name] = voiceToolBinding{ToolName: definition.Name, Builtin: true, Definition: definition}
+		}
+	}
 	if !a.codeRunnerEnabled() {
 		return discovery
 	}

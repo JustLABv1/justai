@@ -58,18 +58,7 @@ func (a *App) storeSpeakerPrints(ctx context.Context, sid uuid.UUID, p voicePoli
 		if p.Options.Recognize {
 			hit, score := library.best(voiceSample{ID: id, model: t.VoiceModel, vector: t.Voiceprint}, p.Platform.Suggest)
 			if hit.Name != "" {
-				// The match is kept even when a name comes from elsewhere, so
-				// both can be compared (see confirmVoiceAgreement).
-				_, err = tx.ExecContext(ctx, "UPDATE transcription_speakers SET voice_match=$2,voice_score=$3 WHERE id=$1", id, hit.ID, score)
-				if err == nil && p.Options.Auto && score >= p.Platform.Automatic {
-					_, err = tx.ExecContext(ctx, `WITH assigned AS (
- UPDATE transcription_speakers SET display_name=$2,name_source='ai',updated_at=now(),
-  profile_id=(SELECT profile_id FROM transcription_voiceprints WHERE speaker_id=$3)
- WHERE id=$1 AND display_name='' AND suggested_name='' AND merged_into IS NULL RETURNING session_id)
- INSERT INTO speaker_profile_links(profile_id,session_id)
- SELECT v.profile_id,assigned.session_id FROM transcription_voiceprints v CROSS JOIN assigned
- WHERE v.speaker_id=$3 AND v.profile_id IS NOT NULL ON CONFLICT DO NOTHING`, id, hit.Name, hit.ID)
-				}
+				err = applyVoiceMatch(ctx, tx, id, hit, score, p)
 				if err != nil {
 					return err
 				}
@@ -121,6 +110,29 @@ func (a *App) confirmVoiceAgreement(ctx context.Context, sid uuid.UUID) error {
   SELECT lower(btrim(a)) FROM regexp_split_to_table(COALESCE(p.details->>'aliases',''),'[,;]') a WHERE btrim(a)<>'')
  RETURNING s.session_id,p.id)
 INSERT INTO speaker_profile_links(profile_id,session_id) SELECT id,session_id FROM confirmed ON CONFLICT DO NOTHING`, sid)
+	if err != nil {
+		return err
+	}
+	return a.enrollAgreedSamples(ctx, sid)
+}
+
+// applyVoiceMatch records a speaker's best library match. The match is kept
+// even when a name comes from elsewhere, so both can be compared (see
+// confirmVoiceAgreement); a confident match names an unnamed speaker.
+func applyVoiceMatch(ctx context.Context, db sqlExecer, id uuid.UUID, hit voiceSample, score float64, p voicePolicy) error {
+	if _, err := db.ExecContext(ctx, "UPDATE transcription_speakers SET voice_match=$2,voice_score=$3 WHERE id=$1", id, hit.ID, score); err != nil {
+		return err
+	}
+	if !p.Options.Auto || score < p.Platform.Automatic {
+		return nil
+	}
+	_, err := db.ExecContext(ctx, `WITH assigned AS (
+ UPDATE transcription_speakers SET display_name=$2,name_source='ai',updated_at=now(),
+  profile_id=(SELECT profile_id FROM transcription_voiceprints WHERE speaker_id=$3)
+ WHERE id=$1 AND display_name='' AND suggested_name='' AND merged_into IS NULL RETURNING session_id)
+ INSERT INTO speaker_profile_links(profile_id,session_id)
+ SELECT v.profile_id,assigned.session_id FROM transcription_voiceprints v CROSS JOIN assigned
+ WHERE v.speaker_id=$3 AND v.profile_id IS NOT NULL ON CONFLICT DO NOTHING`, id, hit.Name, hit.ID)
 	return err
 }
 

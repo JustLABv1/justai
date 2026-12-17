@@ -2,6 +2,7 @@
 
 import { Tabs } from "./panelui/tabs"
 import { VoiceWaveform } from "./voice-waveform"
+import { SpeakerHistory } from "./speaker-history"
 import { type CSSProperties, useEffect, useRef, useState } from "react"
 import Link from "next/link"
 import {
@@ -17,6 +18,7 @@ import {
   ArrowUpRight,
   Settings2,
   Trash2,
+  History,
 } from "lucide-react"
 import { useTranslations } from "./locale-provider"
 import { Button } from "./panelui/button"
@@ -909,6 +911,10 @@ export function ProfilePanel({
                     {l("Transkripte", "Transcripts")}
                     <Tabs.Badge>{person.links}</Tabs.Badge>
                   </Tabs.Trigger>
+                  <Tabs.Trigger value="history">
+                    <History />
+                    {l("Historie", "History")}
+                  </Tabs.Trigger>
                   <Tabs.Trigger value="profile">
                     <Settings2 />
                     {l("Profil", "Profile")}
@@ -952,6 +958,21 @@ export function ProfilePanel({
                         reloadDetail((n) => n + 1)
                       }}
                     />
+                  )}
+                </Tabs.Content>
+                <Tabs.Content
+                  value="history"
+                  className="max-h-[min(52dvh,30rem)] overflow-y-auto p-5 sm:p-6"
+                >
+                  {!person.demo ? (
+                    <SpeakerHistory profileId={person.id} scope={scope} />
+                  ) : (
+                    <p className="text-sm text-muted-foreground">
+                      {l(
+                        "Beispielprofile haben keine Historie.",
+                        "Example profiles have no history."
+                      )}
+                    </p>
                   )}
                 </Tabs.Content>
                 <Tabs.Content

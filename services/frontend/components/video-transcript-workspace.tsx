@@ -1,5 +1,7 @@
 "use client"
 
+import { toast } from "@/components/ui/toast"
+import { useSearchParams } from "next/navigation"
 import { Spinner } from "@/components/panelui/spinner"
 import { ScrollArea } from "@/components/panelui/scroll-area"
 import {
@@ -52,6 +54,7 @@ import {
   UserRoundPen,
   Users,
   Ellipsis,
+  AudioLines,
 } from "lucide-react"
 import {
   createContext,
@@ -1026,6 +1029,32 @@ export function TranscriptWorkspace({
   const openLineMenuRef = useRef<((target: LineMenuTarget) => void) | null>(
     null
   )
+  const [rematching, setRematching] = useState(false)
+  // Compares this transcript's stored voices with the library as it is now.
+  const rematchVoices = async () => {
+    setRematching(true)
+    try {
+      const result = await api.post<{ matched: number }>(
+        `/api/v1/transcription/sessions/${snapshot.session.id}/voices/rematch`,
+        {}
+      )
+      await reloadSnapshot()
+      toast.add({
+        title: t("Voices compared"),
+        description: t("{value0} voices recognized.", {
+          value0: result.matched,
+        }),
+      })
+    } catch (caught) {
+      onError(
+        caught instanceof Error
+          ? caught.message
+          : t("Speaker library unavailable.")
+      )
+    } finally {
+      setRematching(false)
+    }
+  }
   const reloadSnapshot = async () => {
     const next = await api.get<TranscriptWorkspaceSnapshot>(
       `/api/v1/transcription/sessions/${snapshot.session.id}`
@@ -1914,6 +1943,18 @@ export function TranscriptWorkspace({
     },
     [canSeek, displaySegments, onCurrentTimeChange, seekTo, transcript]
   )
+  // `?at=<ms>` (from a person's history) opens the transcript at that moment.
+  const searchParams = useSearchParams()
+  const requestedAt = searchParams?.get("at") ?? null
+  const jumpedTo = useRef<string | null>(null)
+  useEffect(() => {
+    const at = Number(requestedAt)
+    if (requestedAt === null || !Number.isFinite(at) || at < 0) return
+    const target = `${snapshot.session.id}:${at}`
+    if (jumpedTo.current === target || transcript.length === 0) return
+    jumpedTo.current = target
+    jumpTo(at)
+  }, [requestedAt, jumpTo, snapshot.session.id, transcript.length])
   const topicTools = useMemo<TranscriptTopicTools>(
     () => ({ jumpTo, currentTimeMs, readingPosition, canSeek }),
     [jumpTo, currentTimeMs, readingPosition, canSeek]
@@ -3788,6 +3829,21 @@ export function TranscriptWorkspace({
                                     className="contents"
                                     ref={setCaptionActionSlot}
                                   />
+                                  {!readOnly &&
+                                    "voiceOptions" in snapshot &&
+                                    Boolean(snapshot.voiceOptions) && (
+                                      <Button
+                                        disabled={rematching}
+                                        onClick={() => void rematchVoices()}
+                                        size="icon-sm"
+                                        title={t(
+                                          "Compare voices with the speaker library"
+                                        )}
+                                        variant="outline"
+                                      >
+                                        <AudioLines />
+                                      </Button>
+                                    )}
                                   <Button
                                     onClick={() => setIdentifyOpen(true)}
                                     size="icon-sm"

@@ -6,6 +6,8 @@ import {
   ArrowUpRight,
   AudioLines,
   BadgeCheck,
+  Check,
+  Layers,
   Filter,
   Link2,
   Link2Off,
@@ -73,6 +75,34 @@ export function voiceCheck(
   return speaker.profile?.id === speaker.voice.profileId ? "agrees" : "conflict"
 }
 
+/** Names compared the way the backend does: without "(Party)", any case. */
+export function sameSpeakerName(a: string, b: string) {
+  const key = (value: string) => splitSpeakerName(value).name.toLowerCase()
+  return key(a) !== "" && key(a) === key(b)
+}
+
+/**
+ * How the speaker's name stands against every source: the recognized voice
+ * and the names from the protocol, captions and announcements. "agrees" needs
+ * two signals that agree with the name, "conflict" one that does not.
+ */
+export function nameCheck(
+  speaker: TranscriptionSpeaker
+): "agrees" | "conflict" | undefined {
+  const name = speaker.displayName?.trim()
+  if (!name) return undefined
+  const voice = voiceCheck(speaker)
+  const sources = speaker.sources ?? []
+  if (
+    voice === "conflict" ||
+    sources.some((s) => !sameSpeakerName(s.name, name))
+  )
+    return "conflict"
+  return sources.length + (voice === "agrees" ? 1 : 0) >= 2
+    ? "agrees"
+    : undefined
+}
+
 function duration(ms: number) {
   const total = Math.round(ms / 1000)
   const minutes = Math.floor(total / 60)
@@ -87,34 +117,49 @@ export function VoiceCheckBadge({
 }) {
   const { locale } = useTranslations()
   const l = (de: string, en: string) => (locale.startsWith("de") ? de : en)
-  const check = voiceCheck(speaker)
-  if (!check || !speaker.voice) return null
-  const score = speaker.voice.score.toFixed(2)
-  return check === "agrees" ? (
+  const voice = voiceCheck(speaker)
+  const names = nameCheck(speaker)
+  if (!voice && !names) return null
+  const title = [
+    ...(speaker.voice
+      ? [
+          `${l("Stimme", "Voice")}: ${speaker.voice.name} (${speaker.voice.score.toFixed(2)})`,
+        ]
+      : []),
+    ...(speaker.sources ?? []).map(
+      (s) => `${sourceLabel(s.source, l)}: ${s.name}`
+    ),
+  ].join(" · ")
+  const Icon = voice ? AudioLines : Layers
+  const conflict = names === "conflict"
+  return (
     <Badge
       className="shrink-0 text-[9px]"
       size="sm"
-      variant="success"
-      title={l(
-        `Stimme erkannt als ${speaker.voice.name} (${score})`,
-        `Voice recognized as ${speaker.voice.name} (${score})`
-      )}
+      variant={conflict ? "warning" : "success"}
+      title={title}
     >
-      <AudioLines className="size-2.5" /> {l("Stimme passt", "Voice agrees")}
-    </Badge>
-  ) : (
-    <Badge
-      className="shrink-0 text-[9px]"
-      size="sm"
-      variant="warning"
-      title={l(
-        `Die Stimme passt eher zu ${speaker.voice.name} (${score})`,
-        `The voice sounds like ${speaker.voice.name} (${score})`
-      )}
-    >
-      <AudioLines className="size-2.5" /> {l("Stimme prüfen", "Check voice")}
+      <Icon className="size-2.5" />{" "}
+      {conflict
+        ? voice === "conflict"
+          ? l("Stimme prüfen", "Check voice")
+          : l("Quellen prüfen", "Check sources")
+        : voice === "agrees"
+          ? l("Stimme passt", "Voice agrees")
+          : l("Quellen einig", "Sources agree")}
     </Badge>
   )
+}
+
+function sourceLabel(source: string, l: (de: string, en: string) => string) {
+  switch (source) {
+    case "protocol":
+      return l("Plenarprotokoll", "Plenary protocol")
+    case "caption":
+      return l("Videoeinblendung", "Video caption")
+    default:
+      return l("Ankündigung", "Announcement")
+  }
 }
 
 export function SpeakerProfileCard({
@@ -227,6 +272,31 @@ function CardBody({
     run(() => api.post<SpeakerProfileRef>(path, body))
   const check = voiceCheck(speaker)
   const voice = speaker.voice
+  // Take a source's name; the profile resolves by name again.
+  const adoptName = async (value: string) => {
+    setBusy(true)
+    try {
+      await api.patch(
+        `/api/v1/transcription/sessions/${context.sessionId}/speakers/${speaker.id}`,
+        { displayName: value }
+      )
+      context.onSpeakerChange(speaker.id, {
+        displayName: value,
+        nameSource: "manual",
+        profile: undefined,
+      })
+    } catch {
+      toast.add({
+        title: l(
+          "Name konnte nicht übernommen werden",
+          "Could not apply the name"
+        ),
+        type: "destructive",
+      })
+    } finally {
+      setBusy(false)
+    }
+  }
   // Take the voice's name and confirm its profile in one step.
   const adoptVoice = async () => {
     if (!voice) return
@@ -347,6 +417,52 @@ function CardBody({
                 {l(`${voice.name} übernehmen`, `Use ${voice.name}`)}
               </Button>
             )}
+          </div>
+        )}
+        {!!speaker.sources?.length && (
+          <div className="flex flex-col gap-1.5">
+            <p className="text-[11px] font-medium text-muted-foreground">
+              {l("Quellen", "Sources")}
+            </p>
+            <ul className="flex flex-col gap-1">
+              {speaker.sources.map((source) => {
+                const agrees = sameSpeakerName(source.name, name)
+                return (
+                  <li
+                    key={source.source}
+                    className="flex items-center gap-2 rounded-lg bg-muted/50 px-2.5 py-1.5 text-xs"
+                    title={source.evidence || undefined}
+                  >
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-[11px] text-muted-foreground">
+                        {sourceLabel(source.source, l)}
+                        {source.confidence
+                          ? ` · ${Math.round(source.confidence * 100)} %`
+                          : ""}
+                      </span>
+                      <span className="block truncate">{source.name}</span>
+                    </span>
+                    {agrees ? (
+                      <Check
+                        aria-label={l("Stimmt überein", "Agrees")}
+                        className="size-3.5 shrink-0 text-success"
+                      />
+                    ) : (
+                      !context.readOnly && (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          disabled={busy}
+                          onClick={() => void adoptName(source.name)}
+                        >
+                          {l("Übernehmen", "Use")}
+                        </Button>
+                      )
+                    )}
+                  </li>
+                )
+              })}
+            </ul>
           </div>
         )}
         {ref && !loaded && !failed && <Spinner />}

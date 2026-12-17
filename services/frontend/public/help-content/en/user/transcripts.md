@@ -57,6 +57,33 @@ counts as confirmed and the speaker shows **Voice agrees**. If they disagree,
 **Check voice** appears: the profile card shows both sources with the
 similarity score, and you can use the voice's name with one click.
 
+Under **Sources** the profile card also lists every name the protocol, a video
+caption or an announcement gave the speaker, even when another name is in use.
+If they all agree, the speaker shows **Sources agree**, otherwise **Check
+sources**. You can use any of these names directly.
+
+If voice and plenary protocol agree and the voice sample was stored, JustAI adds
+the sample to the profile automatically. It only takes good samples and at most
+ten such samples per person and workspace, so the library recognizes people more
+reliably with every sitting.
+
+**Compare transcripts** in the speaker library, or the voice icon in a
+transcript's speaker list, compares stored voices with the library again, for
+example after new people were added.
+
+#### A person's history
+
+The **History** tab of a profile shows all of the person's contributions in
+transcripts you can read: count, transcripts, speaking time and words, speaking
+time per month and the topics they spoke on. Search finds what they said about
+a keyword, and selecting a contribution opens the transcript at that moment. A
+speaker counts as the person when linked to the profile or when their name or
+alias matches. A sitting counts once, even with a topic transcript or a linked
+plenary protocol.
+
+In chat, ask about a person's record, for example "What did Bodo Ramelow say
+about pensions?", and JustAI searches their contributions.
+
 #### Bundestag library from the Mediathek
 
 The **Bundestag** library is shared by the whole platform: every workspace

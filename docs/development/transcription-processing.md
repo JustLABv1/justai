@@ -110,3 +110,24 @@ trailing "(…)". Disagreements are not written: snapshots carry `voice`
 the speaker for review. Automatic renames clear a confirmed profile whose name
 no longer matches, as manual renames already did. Topic transcripts copy the
 match and the confirmed profile.
+
+### Name sources, agreed samples and history
+
+Migration 128 adds `transcription_speaker_sources`: the protocol link, caption
+analysis and AI identification each upsert the name they found per speaker,
+whether or not it was applied; topic transcripts copy them. Snapshots carry
+them as `sources`.
+
+`enrollAgreedSamples` runs after every agreement check: a pending sample
+(`profile_id IS NULL`, quality `good`) of a speaker whose confirmed profile is
+both the voice match and the protocol source's name joins that profile, at most
+`speakerAgreedSampleCap` (10) per profile and workspace, longest samples first.
+
+`GET /speaker-profiles/:profile/history` (and the `speaker_archive_search` chat
+tool, offered while the speaker library is on) collect a person's
+contributions: runs of consecutive lines of speakers linked to the profile or,
+unlinked, named like it, in transcripts the viewer can read. Topic transcripts
+and protocols linked with a readable recording are skipped so a sitting counts
+once. `POST /transcription/sessions/:id/voices/rematch` and
+`POST /speaker-library/rematch` (the user's 200 newest transcripts with stored
+samples) match stored samples against the current library.

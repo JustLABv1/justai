@@ -524,6 +524,9 @@ func (a *App) finishSpeakerCaptionRun(ctx context.Context, id, sessionID, token 
 		if r.Applied {
 			query = `UPDATE transcription_speakers SET profile_id=CASE WHEN display_name=$3 THEN profile_id END,display_name=$3,name_source='ai',suggested_name='',suggestion_confidence=$4,suggestion_evidence=$5,updated_at=now() WHERE id=$1 AND session_id=$2 AND merged_into IS NULL AND (display_name='' OR name_source='ai')`
 		}
+		if err = recordSpeakerSource(ctx, tx, r.SpeakerID, speakerSourceCaption, r.Name, r.Confidence, r.Evidence); err != nil {
+			return fmt.Errorf("could not save speaker names")
+		}
 		result, err := tx.ExecContext(ctx, query, r.SpeakerID, sessionID, r.Name, r.Confidence, r.Evidence)
 		if err != nil {
 			return fmt.Errorf("could not save speaker names")
