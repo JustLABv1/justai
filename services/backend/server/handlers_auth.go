@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"database/sql"
 	"encoding/base64"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -26,6 +27,8 @@ type credentialsRequest struct {
 	Email       string `json:"email"`
 	Password    string `json:"password"`
 	DisplayName string `json:"displayName"`
+	// SetupCode is only needed for the first account; see setup_code.go.
+	SetupCode string `json:"setupCode,omitempty"`
 }
 
 type oidcIdentityClaims struct {
@@ -88,7 +91,15 @@ func (a *App) register(c *gin.Context) {
 		writeError(c, http.StatusBadRequest, err)
 		return
 	}
-	user, err := a.createUserWorkspace(c, request.Email, request.DisplayName, passwordHash)
+	setupCode := request.SetupCode
+	if setupCode == "" {
+		setupCode = setupCodeFromRequest(c)
+	}
+	user, err := a.createUserWorkspace(c, request.Email, request.DisplayName, passwordHash, setupCode)
+	if errors.Is(err, errSetupCodeRequired) {
+		writeError(c, http.StatusForbidden, setupCodeError())
+		return
+	}
 	if err != nil {
 		if strings.Contains(err.Error(), "duplicate key") {
 			writeError(c, http.StatusConflict, fmt.Errorf("an account with that email already exists"))
@@ -97,6 +108,7 @@ func (a *App) register(c *gin.Context) {
 		writeError(c, http.StatusInternalServerError, err)
 		return
 	}
+	a.clearSetupCodeCookie(c)
 	if err := a.issueSession(c, user); err != nil {
 		writeError(c, http.StatusInternalServerError, err)
 	}
@@ -167,7 +179,7 @@ func localPasswordAuthAllowed(settings platformSettings, user models.User) bool 
 	return settings.LocalAuthEnabled || user.PlatformAdmin
 }
 
-func (a *App) createUserWorkspace(ctx context.Context, email, displayName, passwordHash string) (models.User, error) {
+func (a *App) createUserWorkspace(ctx context.Context, email, displayName, passwordHash, setupCode string) (models.User, error) {
 	transaction, err := a.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return models.User{}, err
@@ -179,6 +191,11 @@ func (a *App) createUserWorkspace(ctx context.Context, email, displayName, passw
 	var count int
 	if err := transaction.QueryRowContext(ctx, `SELECT COUNT(*) FROM users`).Scan(&count); err != nil {
 		return models.User{}, err
+	}
+	if count == 0 {
+		if err := a.claimFirstAdmin(ctx, transaction, setupCode); err != nil {
+			return models.User{}, err
+		}
 	}
 	userID := uuid.New()
 	user := models.User{ID: userID, Email: email, DisplayName: displayName, PlatformAdmin: count == 0, Status: "active"}
@@ -386,7 +403,11 @@ func (a *App) oidcCallback(c *gin.Context) {
 			return
 		}
 	}
-	user, err := a.upsertOIDCUser(c, provider.Issuer, claims.Subject, claims.Email, claims.Name)
+	user, err := a.upsertOIDCUser(c, provider.Issuer, claims.Subject, claims.Email, claims.Name, setupCodeFromRequest(c))
+	if errors.Is(err, errSetupCodeRequired) {
+		writeError(c, http.StatusForbidden, setupCodeError())
+		return
+	}
 	if err != nil {
 		writeError(c, http.StatusInternalServerError, err)
 		return
@@ -395,6 +416,7 @@ func (a *App) oidcCallback(c *gin.Context) {
 		writeError(c, http.StatusForbidden, fmt.Errorf("this account is suspended"))
 		return
 	}
+	a.clearSetupCodeCookie(c)
 	_, _ = a.DB.ExecContext(c, `UPDATE users SET last_login_at = now(), updated_at = now() WHERE id = $1`, user.ID)
 	if _, err := a.issueSessionToken(c, user); err != nil {
 		writeError(c, http.StatusInternalServerError, err)
@@ -447,7 +469,7 @@ func safeOIDCNext(value string) string {
 	return value
 }
 
-func (a *App) upsertOIDCUser(ctx context.Context, issuer, subject, email, name string) (models.User, error) {
+func (a *App) upsertOIDCUser(ctx context.Context, issuer, subject, email, name, setupCode string) (models.User, error) {
 	var user models.User
 	err := a.DB.QueryRowContext(ctx, `SELECT u.id, u.email, u.display_name, u.is_platform_admin, COALESCE(u.status, 'active'), COALESCE(u.session_version, 0) FROM oidc_identities oi JOIN users u ON u.id = oi.user_id WHERE oi.issuer = $1 AND oi.subject = $2`, issuer, subject).Scan(&user.ID, &user.Email, &user.DisplayName, &user.PlatformAdmin, &user.Status, &user.SessionVersion)
 	if err == nil {
@@ -493,6 +515,11 @@ func (a *App) upsertOIDCUser(ctx context.Context, issuer, subject, email, name s
 		var count int
 		if err := transaction.QueryRowContext(ctx, `SELECT COUNT(*) FROM users`).Scan(&count); err != nil {
 			return models.User{}, err
+		}
+		if count == 0 {
+			if err := a.claimFirstAdmin(ctx, transaction, setupCode); err != nil {
+				return models.User{}, err
+			}
 		}
 		user = models.User{ID: uuid.New(), Email: strings.ToLower(email), DisplayName: name, PlatformAdmin: count == 0, Status: "active"}
 		if _, err := transaction.ExecContext(ctx, `INSERT INTO users (id, email, display_name, is_platform_admin) VALUES ($1, $2, $3, $4)`, user.ID, user.Email, user.DisplayName, user.PlatformAdmin); err != nil {

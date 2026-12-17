@@ -41,5 +41,9 @@ automatically". It needs outbound internet access (HTTPS and UDP) to the meeting
 servers; see the "Optional meeting bot" section of the chart README.
 {{- end }}
 
+On a new installation, open JustAI and create the first platform admin with
+the setup code from the backend log:
+  kubectl -n {{ .Release.Namespace }} logs -l app.kubernetes.io/instance={{ .Release.Name }} --all-containers --tail=-1 | grep setup_code
+
 Check rollout status with:
   kubectl -n {{ .Release.Namespace }} get pods -l app.kubernetes.io/instance={{ .Release.Name }}

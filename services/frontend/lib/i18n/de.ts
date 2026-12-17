@@ -7398,4 +7398,25 @@ export const de = {
   "The test writes, reads and deletes a small file.":
     "Der Test schreibt, liest und löscht eine kleine Datei.",
   "Test storage": "Speicher testen",
+  "Setup code": "Setup-Code",
+  "Enter the setup code from the backend log.":
+    "Gib den Setup-Code aus dem Backend-Log ein.",
+  "The backend prints it to its log when it starts. Only whoever enters it becomes the platform administrator.":
+    "Das Backend schreibt ihn beim Start in sein Log. Nur wer ihn eingibt, wird Plattform-Administrator.",
+  "The setup code is missing or wrong. It is printed in the backend log.":
+    "Der Setup-Code fehlt oder ist falsch. Er steht im Backend-Log.",
+  "JustAI is already set up. Reload the page and sign in.":
+    "JustAI ist bereits eingerichtet. Lade die Seite neu und melde dich an.",
+  "Invitations · optional": "Einladungen · optional",
+  "Code, meetings, streams · optional": "Code, Meetings, Streams · optional",
+  "Send e-mail from JustAI": "E-Mails aus JustAI senden",
+  "Connect optional services": "Optionale Dienste anbinden",
+  "JustAI sends invitations, password resets and notifications by e-mail. Enter your mail server and send a test message.":
+    "JustAI verschickt Einladungen, Passwort-Links und Benachrichtigungen per E-Mail. Trage deinen Mailserver ein und sende eine Testnachricht.",
+  "Without e-mail, share invitation links yourself. You can set it up later in Platform admin → E-mail.":
+    "Ohne E-Mail teilst du Einladungslinks selbst. Du kannst sie später unter Plattformverwaltung → E-Mail einrichten.",
+  "Connect the helper services you run next to JustAI: the code runner for Python in chat, the meeting bot for online meetings and stream relays for livestreams behind a firewall.":
+    "Binde die Hilfsdienste an, die du neben JustAI betreibst: den Code-Runner für Python im Chat, den Meeting-Bot für Online-Meetings und Stream-Relays für Livestreams hinter einer Firewall.",
+  "Skip what you don’t run. Retention, upload limits and recording storage are under Platform admin → Transcription.":
+    "Überspringe, was du nicht betreibst. Aufbewahrung, Upload-Limits und Aufnahmespeicher findest du unter Plattformverwaltung → Transkription.",
 } as const

@@ -38,7 +38,9 @@ As a platform admin you also have the same rights as the owner in every workspac
 
 ## Checklist after installation {#checklist}
 
-1. Finish the setup wizard (first workspace, optional OIDC, first AI endpoint).
+1. Finish the setup wizard (first workspace, optional OIDC, first AI endpoint,
+   e-mail and services). Creating the first administrator needs the setup code
+   from the backend log.
 2. Decide on sign-in: add OIDC providers, restrict registration and password
    sign-in as needed. Keep the local administrator as an emergency account.
 3. Set up and test outgoing e-mail.

@@ -46,7 +46,7 @@ func validOnboardingStep(step string, installation bool) bool {
 	switch step {
 	case "welcome", "tour", "workspace", "ready":
 		return true
-	case "authentication", "endpoints":
+	case "authentication", "endpoints", "email", "services":
 		return installation
 	default:
 		return false

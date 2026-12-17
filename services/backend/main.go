@@ -62,6 +62,10 @@ func main() {
 		seedDevelopmentEndpoint(ctx, db)
 	}
 	application := server.New(cfg, db)
+	if err := application.EnsureSetupCode(ctx); err != nil {
+		slog.Error("setup code could not be created", "error", err)
+		os.Exit(1)
+	}
 	// Admin relays must be known before live sessions resume.
 	if err := application.ReloadStreamRelays(ctx); err != nil {
 		slog.Warn("stream relays from the admin settings could not be loaded", "error", err)

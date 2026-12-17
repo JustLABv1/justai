@@ -249,6 +249,7 @@ export type PlatformBanner = {
 
 export type AuthConfig = {
   setupRequired?: boolean
+  setupCodeRequired?: boolean
   oidcEnabled: boolean
   oidcLabel?: string
   oidcProviders: OIDCProviderSummary[]
