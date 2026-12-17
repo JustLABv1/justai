@@ -97,6 +97,17 @@ the import; other users link transcript speakers to existing profiles. The
 import analyses at most the first ten minutes of each speech (`max_seconds` on
 the Pyannote request) because feed durations are not always accurate.
 
+Migration 129 adds `speaker_library_settings.import_schedule` for the nightly
+import (`PUT /speaker-library/import/bundestag/schedule`, platform admins
+only): enabled, endpoint, speeches per night, hour in Europe/Berlin, and the
+admin whose account owns what it adds. Every backend instance checks every five
+minutes (`voiceImportScheduleLoop`); a night is due when its slot is later than
+both `lastStarted` and `armedAt`, so switching it on in the afternoon waits for
+the next night and a missed night is caught up. Instances claim a night with a
+conditional update of `lastStarted`, so only one starts it. A manual run in
+progress delays the nightly run instead of being interrupted. Runs that cannot
+start record `lastError`; finished runs store their summary in `lastRun`.
+
 ### Voice and name agreement
 
 Migration 127 adds `transcription_speakers.voice_score`. Recognition now keeps

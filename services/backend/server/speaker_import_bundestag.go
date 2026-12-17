@@ -192,14 +192,16 @@ func dominantVoice(turns []provider.DiarizationSegment) (provider.DiarizationSeg
 }
 
 type voiceImportRun struct {
-	Running  bool      `json:"running"`
-	Total    int       `json:"total"`
-	Done     int       `json:"done"`
-	Current  string    `json:"current,omitempty"`
-	Error    string    `json:"error,omitempty"`
-	Canceled bool      `json:"canceled,omitempty"`
-	Started  time.Time `json:"started"`
-	Finished time.Time `json:"finished,omitempty"`
+	Running  bool   `json:"running"`
+	Total    int    `json:"total"`
+	Done     int    `json:"done"`
+	Current  string `json:"current,omitempty"`
+	Error    string `json:"error,omitempty"`
+	Canceled bool   `json:"canceled,omitempty"`
+	// Scheduled runs were started by the nightly import, not by an admin.
+	Scheduled bool      `json:"scheduled,omitempty"`
+	Started   time.Time `json:"started"`
+	Finished  time.Time `json:"finished,omitempty"`
 }
 
 // The Bundestag library belongs to the platform, so one import runs at a time
@@ -301,13 +303,15 @@ func (a *App) importBundestagSpeech(ctx context.Context, user uuid.UUID, endpoin
 	case len(voice.Voiceprint) < 16 || voice.VoiceModel == "":
 		return "skipped", "no clean excerpt for a voiceprint", nil, nil
 	}
+	// The nightly run has no owner when the admin who set it up is gone.
+	owner := uuid.NullUUID{UUID: user, Valid: user != uuid.Nil}
 	details, _ := json.Marshal(speakerDetails{Role: s.Role, Organization: s.Party, Tags: "Bundestag"})
 	tx, err := a.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return "failed", err.Error(), nil, nil
 	}
 	defer tx.Rollback()
-	if _, err = tx.ExecContext(ctx, `INSERT INTO speaker_profiles(organization_id,owner_id,scope,name,details) VALUES(NULL,$1,'bundestag',$2,$3) ON CONFLICT DO NOTHING`, user, s.Name, string(details)); err != nil {
+	if _, err = tx.ExecContext(ctx, `INSERT INTO speaker_profiles(organization_id,owner_id,scope,name,details) VALUES(NULL,$1,'bundestag',$2,$3) ON CONFLICT DO NOTHING`, owner, s.Name, string(details)); err != nil {
 		return "failed", err.Error(), nil, nil
 	}
 	var id uuid.UUID
@@ -327,7 +331,7 @@ func (a *App) importBundestagSpeech(ctx context.Context, user uuid.UUID, endpoin
 		}
 	}
 	if _, err = tx.ExecContext(ctx, `INSERT INTO transcription_voiceprints(model,ciphertext,library_name,scope,owner_id,organization_id,profile_id,audio,seconds,quality)
- VALUES($1,$2,$3,'bundestag',$4,NULL,$5,$6,$7,$8)`, voice.VoiceModel, sealed, name, user, id, audio, seconds, voice.Quality); err != nil {
+ VALUES($1,$2,$3,'bundestag',$4,NULL,$5,$6,$7,$8)`, voice.VoiceModel, sealed, name, owner, id, audio, seconds, voice.Quality); err != nil {
 		return "failed", err.Error(), nil, nil
 	}
 	if err = tx.Commit(); err != nil {
@@ -378,7 +382,12 @@ func (a *App) bundestagVoiceImport(c *gin.Context) {
 			}
 			counts[status] = n
 		}
-		c.JSON(200, gin.H{"run": run, "counts": counts})
+		schedule, err := a.voiceImportSchedule(c)
+		if err != nil {
+			writeError(c, 500, err)
+			return
+		}
+		c.JSON(200, gin.H{"run": run, "counts": counts, "schedule": schedule})
 		return
 	}
 	if run.Running {
@@ -392,22 +401,28 @@ func (a *App) bundestagVoiceImport(c *gin.Context) {
 	if !decodeJSON(c, &req) {
 		return
 	}
-	if req.Limit < 1 {
-		req.Limit = 20
-	}
-	req.Limit = min(req.Limit, bundestagImportMax)
 	endpoint, err := a.providerEndpoint(c, req.EndpointID)
 	if err != nil || endpoint.ProviderType != "pyannote" {
 		writeError(c, 400, fmt.Errorf("choose a pyannote endpoint"))
 		return
 	}
-	state := &voiceImportRun{Running: true, Started: time.Now()}
+	c.JSON(202, gin.H{"run": a.startVoiceImportLocked(principal.UserID, endpoint, req.Limit, false, nil)})
+}
+
+// startVoiceImportLocked starts an import in the background; the caller holds
+// voiceImportsMu and has checked that none is running.
+func (a *App) startVoiceImportLocked(user uuid.UUID, endpoint provider.Endpoint, limit int, scheduled bool, finished func(voiceImportRun)) *voiceImportRun {
+	if limit < 1 {
+		limit = 20
+	}
+	limit = min(limit, bundestagImportMax)
+	state := &voiceImportRun{Running: true, Started: time.Now(), Scheduled: scheduled}
 	voiceImport = state
 	ctx, cancel := context.WithTimeout(context.Background(), 12*time.Hour)
 	cancelVoiceImport = cancel
 	go func() {
 		defer cancel()
-		err := a.importBundestagVoices(ctx, principal.UserID, endpoint, req.Limit, func(done, total int, current string) {
+		err := a.importBundestagVoices(ctx, user, endpoint, limit, func(done, total int, current string) {
 			voiceImportsMu.Lock()
 			state.Done, state.Total, state.Current = done, total, current
 			voiceImportsMu.Unlock()
@@ -421,9 +436,13 @@ func (a *App) bundestagVoiceImport(c *gin.Context) {
 			state.Error = err.Error()
 			slog.Warn("bundestag voice import stopped", "error", err)
 		}
+		run := *state
 		voiceImportsMu.Unlock()
+		if finished != nil {
+			finished(run)
+		}
 	}()
-	c.JSON(202, gin.H{"run": state})
+	return state
 }
 
 // voiceCalibration measures how well the stored samples of one library tell

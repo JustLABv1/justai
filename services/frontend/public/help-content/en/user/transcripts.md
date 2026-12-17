@@ -95,6 +95,12 @@ name. Speeches under 45 seconds and speeches without a clearly dominant voice
 are skipped. Each person keeps at most five samples. **Cancel** stops a running import;
 the speech being analysed is picked up again next time.
 
+With **Import every night** JustAI fetches new single speeches on its own, at
+the chosen hour (German time) and up to the chosen number. The first run is the
+night after you switch it on. If an import is running, the nightly run waits
+for it; if JustAI was down at that hour, it catches up once it is back. The
+panel shows the next run and how the last one went.
+
 Everyone else can link speakers in their transcripts to these profiles.
 Samples that come from their own transcripts stay in their own workspace.
 

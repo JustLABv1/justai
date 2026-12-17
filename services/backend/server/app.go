@@ -283,6 +283,7 @@ func (a *App) Router() *gin.Engine {
 	org.GET("/speaker-library/import/bundestag", a.platformFeature("transcription"), a.bundestagVoiceImport)
 	org.POST("/speaker-library/import/bundestag", a.platformFeature("transcription"), a.bundestagVoiceImport)
 	org.DELETE("/speaker-library/import/bundestag", a.platformFeature("transcription"), a.bundestagVoiceImport)
+	org.PUT("/speaker-library/import/bundestag/schedule", a.platformFeature("transcription"), a.bundestagImportSchedule)
 	org.GET("/speaker-library/calibration", a.platformFeature("transcription"), a.voiceCalibration)
 	org.DELETE("/speaker-library/:sample", a.platformFeature("transcription"), a.voiceDirectory)
 	org.GET("/api-tokens", a.listAPITokens)

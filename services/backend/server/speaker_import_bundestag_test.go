@@ -69,6 +69,7 @@ func TestSpeakerLibraryRoutesCoexist(t *testing.T) {
 	r.GET("/speaker-library/calibration", func(c *gin.Context) { hit = "calibration" })
 	r.DELETE("/speaker-library/import/bundestag", func(c *gin.Context) { hit = "cancel" })
 	r.POST("/speaker-library/rematch", func(c *gin.Context) { hit = "rematch" })
+	r.PUT("/speaker-library/import/bundestag/schedule", func(c *gin.Context) { hit = "schedule" })
 	for path, want := range map[string]string{"/speaker-library/import/bundestag": "import", "/speaker-library/abc/audio": "audio abc", "/speaker-library/calibration": "calibration"} {
 		hit = ""
 		r.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest("GET", path, nil))
@@ -76,7 +77,7 @@ func TestSpeakerLibraryRoutesCoexist(t *testing.T) {
 			t.Fatalf("%s → %q", path, hit)
 		}
 	}
-	for request, want := range map[[2]string]string{{"DELETE", "/speaker-library/import/bundestag"}: "cancel", {"DELETE", "/speaker-library/abc"}: "delete", {"POST", "/speaker-library/rematch"}: "rematch"} {
+	for request, want := range map[[2]string]string{{"DELETE", "/speaker-library/import/bundestag"}: "cancel", {"DELETE", "/speaker-library/abc"}: "delete", {"POST", "/speaker-library/rematch"}: "rematch", {"PUT", "/speaker-library/import/bundestag/schedule"}: "schedule"} {
 		hit = ""
 		r.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(request[0], request[1], nil))
 		if hit != want {
@@ -112,5 +113,30 @@ func TestBundestagFeedPages(t *testing.T) {
 	}
 	if got := bundestagFeedPages(10000, 500); got != 80 {
 		t.Fatalf("pages are capped, got %d", got)
+	}
+}
+
+func TestVoiceImportPlanDue(t *testing.T) {
+	at := func(day, hour, minute int) time.Time { return time.Date(2026, 12, day, hour, minute, 0, 0, berlinTime) }
+	armed := at(17, 15, 0)
+	plan := voiceImportPlan{Enabled: true, Hour: 3, ArmedAt: &armed}
+	// Switched on in the afternoon: the first run is the next night.
+	if due, next := plan.due(at(17, 16, 0)); due || !next.Equal(at(18, 3, 0)) {
+		t.Fatalf("afternoon %v %v", due, next)
+	}
+	if due, _ := plan.due(at(18, 3, 5)); !due {
+		t.Fatal("not due at night")
+	}
+	started := at(18, 3, 5)
+	plan.LastStarted = &started
+	if due, next := plan.due(at(18, 9, 0)); due || !next.Equal(at(19, 3, 0)) {
+		t.Fatalf("after the run %v %v", due, next)
+	}
+	// A backend that was down at 3 am catches up when it is back.
+	if due, _ := plan.due(at(19, 11, 0)); !due {
+		t.Fatal("missed night not caught up")
+	}
+	if slot := voiceImportSlot(at(19, 2, 0), 3); !slot.Equal(at(18, 3, 0)) {
+		t.Fatalf("slot %v", slot)
 	}
 }

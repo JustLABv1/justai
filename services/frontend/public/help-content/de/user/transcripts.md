@@ -104,6 +104,13 @@ Person werden höchstens fünf Proben gespeichert. Mit **Abbrechen** stoppst du
 einen laufenden Import; die gerade analysierte Rede kommt beim nächsten Lauf
 wieder dran.
 
+Mit **Jede Nacht importieren** holt JustAI die neuen Einzelreden automatisch,
+zur gewählten Uhrzeit (deutsche Zeit) und bis zur gewählten Anzahl. Der erste
+Lauf ist in der Nacht nach dem Einschalten. Läuft gerade ein Import, wartet der
+nächtliche Lauf, bis er fertig ist; war JustAI zur Uhrzeit nicht erreichbar,
+holt es den Lauf nach. Das Panel zeigt den nächsten Lauf und wie der letzte
+ausgegangen ist.
+
 Alle anderen können Sprecher aus ihren Transkripten mit diesen Profilen
 verknüpfen. Proben, die dabei aus einem eigenen Transkript entstehen, bleiben
 im eigenen Workspace.

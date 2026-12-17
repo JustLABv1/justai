@@ -120,6 +120,7 @@ func (m *TranscriptionManager) Start(ctx context.Context) {
 	go m.topicBoundaryLoop(ctx)
 	if m.app != nil {
 		go m.app.resumeMeetingBotWatchers(ctx)
+		go m.app.voiceImportScheduleLoop(ctx)
 	}
 	go m.notificationLoop(ctx)
 }

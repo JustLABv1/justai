@@ -6,6 +6,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"fmt"
 	"github.com/gin-gonic/gin"
 	"justai-backend/middleware"
 	"justai-backend/models"
@@ -13,6 +14,7 @@ import (
 	"os"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 	"justai-backend/provider"
@@ -64,7 +66,7 @@ func TestVoicePostgres(t *testing.T) {
 		t.Fatal(err)
 	}
 	exec(string(migration))
-	for _, name := range []string{"125_speaker_imports.sql", "126_platform_bundestag_library.sql", "127_speaker_voice_scores.sql", "128_speaker_name_sources.sql"} {
+	for _, name := range []string{"125_speaker_imports.sql", "126_platform_bundestag_library.sql", "127_speaker_voice_scores.sql", "128_speaker_name_sources.sql", "129_speaker_import_schedule.sql"} {
 		if migration, err = os.ReadFile("../database/migrations/" + name); err != nil {
 			t.Fatal(err)
 		}
@@ -443,5 +445,34 @@ func TestVoicePostgres(t *testing.T) {
 	var count int
 	if err := db.QueryRow("SELECT count(*) FROM transcription_voiceprints").Scan(&count); err != nil || count != 0 {
 		t.Fatalf("retention: %d %v", count, err)
+	}
+	// The nightly import: only platform admins plan it, and each night is
+	// claimed once however many instances check.
+	if r := callAs("PUT", "/", `{"enabled":false,"limit":50,"hour":3}`, middleware.Principal{UserID: member}, other, app.bundestagImportSchedule, nil); r.Code != 403 {
+		t.Fatalf("schedule as member %d", r.Code)
+	}
+	if r := callAs("PUT", "/", `{"enabled":false,"limit":900,"hour":3}`, middleware.Principal{UserID: admin, PlatformAdmin: true}, other, app.bundestagImportSchedule, nil); r.Code != 400 {
+		t.Fatalf("schedule limit %d", r.Code)
+	}
+	if r := callAs("PUT", "/", `{"enabled":false,"limit":80,"hour":2}`, middleware.Principal{UserID: admin, PlatformAdmin: true}, other, app.bundestagImportSchedule, nil); r.Code != 200 || !strings.Contains(r.Body.String(), `"limit":80`) {
+		t.Fatalf("schedule %d %s", r.Code, r.Body.String())
+	}
+	night := time.Date(2026, 12, 18, 2, 30, 0, 0, berlinTime)
+	if app.runScheduledVoiceImport(ctx, night) {
+		t.Fatal("a switched-off schedule ran")
+	}
+	exec(`UPDATE speaker_library_settings SET settings = settings || '{"storage":false}', import_schedule = import_schedule || $1::jsonb`, fmt.Sprintf(`{"enabled":true,"endpointId":%q,"armedAt":"2026-12-17T15:00:00Z"}`, uuid.New()))
+	if app.runScheduledVoiceImport(ctx, night.Add(-time.Hour)) {
+		t.Fatal("ran before its hour")
+	}
+	app.runScheduledVoiceImport(ctx, night)
+	var lastError, lastStarted string
+	if err := db.QueryRow(`SELECT import_schedule->>'lastError', import_schedule->>'lastStarted' FROM speaker_library_settings`).Scan(&lastError, &lastStarted); err != nil || !strings.Contains(lastError, "switched off") {
+		t.Fatalf("nightly claim %q %v", lastError, err)
+	}
+	exec(`UPDATE speaker_library_settings SET import_schedule = import_schedule || '{"lastError":"kept"}'`)
+	app.runScheduledVoiceImport(ctx, night.Add(time.Hour))
+	if err := db.QueryRow(`SELECT import_schedule->>'lastError' FROM speaker_library_settings`).Scan(&lastError); err != nil || lastError != "kept" {
+		t.Fatalf("the night ran twice: %q %v", lastError, err)
 	}
 }
