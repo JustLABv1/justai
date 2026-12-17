@@ -53,7 +53,7 @@ import type {
   TranscriptionSpeaker,
   User,
 } from "@/lib/types"
-import { api } from "@/lib/api"
+import { api, resolveAPIURL } from "@/lib/api"
 import { groupTranscriptionSegments } from "@/lib/transcription"
 import { cn } from "@/lib/utils"
 
@@ -868,6 +868,7 @@ function RecordingAudio({ recording }: { recording: TranscriptionRecording }) {
   useEffect(() => {
     let cancelled = false
     let objectURL = ""
+    if (recording.playbackUrl) return
     void api
       .getBlob(`/api/v1/transcription/recordings/${recording.id}`)
       .then((blob) => {
@@ -887,7 +888,17 @@ function RecordingAudio({ recording }: { recording: TranscriptionRecording }) {
       cancelled = true
       if (objectURL) URL.revokeObjectURL(objectURL)
     }
-  }, [recording.id, recording.completedAt])
+  }, [recording.id, recording.completedAt, recording.playbackUrl])
+
+  if (recording.playbackUrl)
+    return (
+      <audio
+        controls
+        crossOrigin="use-credentials"
+        preload="none"
+        src={resolveAPIURL(recording.playbackUrl)}
+      />
+    )
 
   if (error) return <p className="text-xs text-destructive">{t(error)}</p>
   if (!sourceURL)

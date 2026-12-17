@@ -242,3 +242,81 @@ func TestSpeakerCaptionDurablePipelineIntegration(t *testing.T) {
 		t.Fatalf("retry cleanup: %s %v", status, err)
 	}
 }
+
+// Names read in an untouched agenda item copy must survive the copy being rebuilt
+// from the sitting, which replaces the copy's speakers.
+func TestSpeakerCaptionNamesSurviveTopicCopyRebuildIntegration(t *testing.T) {
+	dsn := os.Getenv("JUSTAI_CAPTION_TEST_DATABASE_URL")
+	if dsn == "" {
+		t.Skip("dedicated caption test database is not configured")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+	db, err := database.Open(ctx, dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	if err = database.RunMigrations(ctx, db); err != nil {
+		t.Fatal(err)
+	}
+	execute := func(query string, args ...any) {
+		t.Helper()
+		if _, err := db.ExecContext(ctx, query, args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	user, org, sitting, upload, endpoint, topic := uuid.New(), uuid.New(), uuid.New(), uuid.New(), uuid.New(), uuid.New()
+	suggested, applied := uuid.New(), uuid.New()
+	execute(`INSERT INTO users(id,email,display_name) VALUES($1,$2,'Caption test')`, user, user.String()+"@test.invalid")
+	execute(`INSERT INTO organizations(id,name,slug) VALUES($1,'Caption test',$2)`, org, org.String())
+	defer db.ExecContext(context.Background(), `DELETE FROM users WHERE id=$1`, user)
+	defer db.ExecContext(context.Background(), `DELETE FROM organizations WHERE id=$1`, org)
+	execute(`INSERT INTO endpoint_settings(id,scope_type,provider_type,name,base_url,chat_model,vision_model,capabilities) VALUES($1,'global','openai-compatible','Caption test','http://127.0.0.1','test','test','{"vision":true}')`, endpoint)
+	defer db.ExecContext(context.Background(), `DELETE FROM endpoint_settings WHERE id=$1`, endpoint)
+	execute(`INSERT INTO transcription_sessions(id,user_id,organization_id,title,status,started_at) VALUES($1,$2,$3,'Sitting','completed',now())`, sitting, user, org)
+	execute(`INSERT INTO transcription_speakers(id,session_id,label) VALUES($1,$2,'SPEAKER_70'),($3,$2,'SPEAKER_71')`, suggested, sitting, applied)
+	execute(`INSERT INTO transcription_segments(session_id,speaker_id,text,start_offset_ms,end_offset_ms) VALUES($1,$2,'Erste Rede',1000,5000),($1,$3,'Zweite Rede',6000,9000)`, sitting, suggested, applied)
+	execute(`INSERT INTO transcription_topics(id,session_id,topic_key,title,status,started_offset_ms,ended_offset_ms,detected_by) VALUES($1,$2,'top-1','TOP 1','done',0,10000,'manual')`, topic, sitting)
+
+	a := New(config.Config{EncryptionKey: []byte("caption-test-key")}, db)
+	copySession, err := a.syncTopicTranscript(ctx, topic, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	copyID := func(label string) uuid.UUID {
+		t.Helper()
+		var id uuid.UUID
+		if err := db.QueryRowContext(ctx, `SELECT id FROM transcription_speakers WHERE session_id=$1 AND label=$2`, copySession, label).Scan(&id); err != nil {
+			t.Fatal(err)
+		}
+		return id
+	}
+	execute(`INSERT INTO transcription_video_uploads(id,session_id,storage_driver,storage_key,multipart_upload_id,file_name,mime_type,expected_bytes,bytes,part_size,part_count,status) VALUES($1,$2,'s3',$3,'done','source.mp4','video/mp4',100,100,5242880,1,'completed')`, upload, copySession, upload.String())
+	runID, token := uuid.New(), uuid.New()
+	execute(`INSERT INTO transcription_speaker_caption_runs(id,session_id,upload_id,endpoint_id,requested_by,organization_id,model,frame_budget,status,lease_token,lease_until) VALUES($1,$2,$3,$4,$5,$6,'test',24,'processing',$7,now()+interval '1 minute')`, runID, copySession, upload, endpoint, user, org, token)
+	results := []speakerCaptionResult{
+		{SpeakerID: copyID("SPEAKER_70"), Name: "Dr. Stefan Korbach", Confidence: .7, Evidence: "Dr. Stefan Korbach, CDU/CSU"},
+		{SpeakerID: copyID("SPEAKER_71"), Name: "Hauke Finger", Confidence: .95, Evidence: "Hauke Finger, AfD", Applied: true},
+	}
+	if err = a.finishSpeakerCaptionRun(ctx, runID, copySession, token, results); err != nil {
+		t.Fatal(err)
+	}
+
+	// The sitting is processed again: the untouched copy is rebuilt with new speakers.
+	oldSuggested := copyID("SPEAKER_70")
+	a.refreshTopicTranscripts(ctx, sitting)
+	if copyID("SPEAKER_70") == oldSuggested {
+		t.Fatal("copy was not rebuilt; the test does not cover the rebuild")
+	}
+	var suggestion, name, source string
+	if err = db.QueryRowContext(ctx, `SELECT suggested_name FROM transcription_speakers WHERE id=$1`, copyID("SPEAKER_70")).Scan(&suggestion); err != nil {
+		t.Fatal(err)
+	}
+	if err = db.QueryRowContext(ctx, `SELECT display_name,name_source FROM transcription_speakers WHERE id=$1`, copyID("SPEAKER_71")).Scan(&name, &source); err != nil {
+		t.Fatal(err)
+	}
+	if suggestion != "Dr. Stefan Korbach" || name != "Hauke Finger" || source != "ai" {
+		t.Fatalf("after rebuild: suggestion %q, name %q (%s)", suggestion, name, source)
+	}
+}

@@ -649,6 +649,7 @@ type TranscriptionInsightProgress struct {
 }
 
 type TranscriptionRecording struct {
+	PlaybackURL string     `json:"playbackUrl,omitempty"`
 	ID          uuid.UUID  `json:"id"`
 	SessionID   uuid.UUID  `json:"sessionId"`
 	SourceID    uuid.UUID  `json:"sourceId"`

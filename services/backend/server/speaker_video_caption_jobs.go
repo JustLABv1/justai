@@ -502,10 +502,10 @@ func (a *App) finishSpeakerCaptionRun(ctx context.Context, id, sessionID, token 
 	}
 	// Names read in an agenda item's transcript are no edit: while nobody has worked
 	// on the copy, it stays eligible for rebuilding from the sitting.
-	var topicID uuid.NullUUID
+	var topicID, sittingID uuid.NullUUID
 	var syncedAt sql.NullTime
 	untouchedCopy := false
-	if err = tx.QueryRowContext(ctx, `SELECT id, transcript_synced_at FROM transcription_topics WHERE transcript_session_id=$1 LIMIT 1 FOR UPDATE`, sessionID).Scan(&topicID, &syncedAt); err != nil && err != sql.ErrNoRows {
+	if err = tx.QueryRowContext(ctx, `SELECT id, session_id, transcript_synced_at FROM transcription_topics WHERE transcript_session_id=$1 LIMIT 1 FOR UPDATE`, sessionID).Scan(&topicID, &sittingID, &syncedAt); err != nil && err != sql.ErrNoRows {
 		return fmt.Errorf("could not save caption results")
 	}
 	if topicID.Valid && syncedAt.Valid {
@@ -531,6 +531,23 @@ func (a *App) finishSpeakerCaptionRun(ctx context.Context, id, sessionID, token 
 		n, _ := result.RowsAffected()
 		if n != 1 {
 			r.Applied = false
+			continue
+		}
+		// An untouched agenda item copy is rebuilt from the sitting whenever the
+		// sitting is processed again, which replaces its speakers. Names read here
+		// would be lost with them, so the sitting's voice (same label) keeps them too.
+		if sittingID.Valid {
+			sittingQuery := `UPDATE transcription_speakers p SET suggested_name=$3,suggestion_confidence=$4,suggestion_evidence=$5,updated_at=now()
+				FROM transcription_speakers c
+				WHERE c.id=$1 AND p.session_id=$2 AND p.label=c.label AND p.merged_into IS NULL AND (p.display_name='' OR p.name_source='ai')`
+			if r.Applied {
+				sittingQuery = `UPDATE transcription_speakers p SET display_name=$3,name_source='ai',suggested_name='',suggestion_confidence=$4,suggestion_evidence=$5,updated_at=now()
+					FROM transcription_speakers c
+					WHERE c.id=$1 AND p.session_id=$2 AND p.label=c.label AND p.merged_into IS NULL AND (p.display_name='' OR p.name_source='ai')`
+			}
+			if _, err := tx.ExecContext(ctx, sittingQuery, r.SpeakerID, sittingID.UUID, r.Name, r.Confidence, r.Evidence); err != nil {
+				return fmt.Errorf("could not save speaker names")
+			}
 		}
 	}
 	encoded, _ := json.Marshal(results)

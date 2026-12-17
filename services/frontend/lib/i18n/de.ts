@@ -3418,6 +3418,9 @@ export const de = {
   "No reliable name captions were found. Existing speaker names remain unchanged.":
     "Keine verlässlichen Namenseinblendungen gefunden. Bestehende Sprechernamen bleiben unverändert.",
   "Automatically applied": "Automatisch übernommen",
+  Outdated: "Veraltet",
+  "{value0} names belong to speakers that no longer exist in this recording, for example because the transcript was rebuilt. Start a new analysis to assign them.":
+    "{value0} Namen gehören zu Sprechern, die es in dieser Aufnahme nicht mehr gibt, etwa weil das Transkript neu aufgebaut wurde. Starte eine neue Analyse, um sie zuzuordnen.",
   "Conflicting captions · review before accepting":
     "Widersprüchliche Einblendungen · vor dem Übernehmen prüfen",
   "Suggestion · accept or dismiss in the speaker list":
