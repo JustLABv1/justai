@@ -68,8 +68,9 @@ func newS3Storage(cfg config.Config) (*s3Storage, error) {
 		region = "us-east-1"
 	}
 	clientTimeout := 30 * time.Minute
-	if cfg.Transcription.VideoMaxDurationHours > 0 {
-		videoTimeout := time.Duration(cfg.Transcription.VideoMaxDurationHours+2) * time.Hour
+	// Platform admins may raise the video limit up to maxVideoDurationHours.
+	if hours := max(cfg.Transcription.VideoMaxDurationHours, maxVideoDurationHours); hours > 0 {
+		videoTimeout := time.Duration(hours+2) * time.Hour
 		if videoTimeout > clientTimeout {
 			clientTimeout = videoTimeout
 		}

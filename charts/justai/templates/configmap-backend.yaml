@@ -36,7 +36,9 @@ data:
       s3_processing_endpoint: {{ .Values.config.transcription.s3ProcessingEndpoint | quote }}
       s3_region: {{ .Values.config.transcription.s3Region | quote }}
       s3_bucket: {{ .Values.config.transcription.s3Bucket | quote }}
-      audio_retention_days: {{ .Values.config.transcription.audioRetentionDays }}
+      {{- with .Values.config.transcription.audioRetentionDays }}
+      audio_retention_days: {{ . }}
+      {{- end }}
       diarization_window_seconds: {{ .Values.config.transcription.diarizationWindowSeconds }}
       diarization_overlap_seconds: {{ .Values.config.transcription.diarizationOverlapSeconds }}
       streaming_chunk_ms: {{ .Values.config.transcription.streamingChunkMs }}
@@ -46,8 +48,16 @@ data:
       video_transcription_overlap_ms: {{ .Values.config.transcription.videoTranscriptionOverlapMs }}
       video_transcription_workers: {{ .Values.config.transcription.videoTranscriptionWorkers }}
       video_transcription_worker_capacity: {{ .Values.config.transcription.videoTranscriptionWorkerCapacity }}
-      max_session_hours: {{ .Values.config.transcription.maxSessionHours }}
-      video_upload_max_bytes: {{ int64 .Values.config.transcription.videoUploadMaxBytes }}
+      {{- with .Values.config.transcription.maxSessionHours }}
+      max_session_hours: {{ . }}
+      {{- end }}
+      {{- with .Values.config.transcription.videoUploadMaxBytes }}
+      video_upload_max_bytes: {{ int64 . }}
+      {{- end }}
       video_upload_part_bytes: {{ int64 .Values.config.transcription.videoUploadPartBytes }}
-      video_max_duration_hours: {{ .Values.config.transcription.videoMaxDurationHours }}
-      live_stream_reconnect_seconds: {{ .Values.config.transcription.liveStreamReconnectSeconds }}
+      {{- with .Values.config.transcription.videoMaxDurationHours }}
+      video_max_duration_hours: {{ . }}
+      {{- end }}
+      {{- with .Values.config.transcription.liveStreamReconnectSeconds }}
+      live_stream_reconnect_seconds: {{ . }}
+      {{- end }}

@@ -90,8 +90,9 @@ func (a *App) initVideoTranscriptionUpload(c *gin.Context) {
 		writeError(c, http.StatusBadRequest, fmt.Errorf("a supported video file name is required"))
 		return
 	}
-	if request.FileBytes <= 0 || request.FileBytes > a.Config.Transcription.VideoUploadMaxBytes {
-		writeError(c, http.StatusRequestEntityTooLarge, fmt.Errorf("video files are limited to %s", formatBytes(a.Config.Transcription.VideoUploadMaxBytes)))
+	limits := a.transcriptionLimits(c)
+	if request.FileBytes <= 0 || request.FileBytes > limits.VideoUploadMaxBytes {
+		writeError(c, http.StatusRequestEntityTooLarge, fmt.Errorf("video files are limited to %s", formatBytes(limits.VideoUploadMaxBytes)))
 		return
 	}
 	mimeType := strings.TrimSpace(request.MimeType)
@@ -118,7 +119,7 @@ func (a *App) initVideoTranscriptionUpload(c *gin.Context) {
 		writeError(c, http.StatusBadGateway, fmt.Errorf("could not initialize video storage: %w", err))
 		return
 	}
-	expiresAt := time.Now().Add(time.Duration(a.Config.Transcription.AudioRetentionDays) * 24 * time.Hour)
+	expiresAt := time.Now().Add(time.Duration(limits.AudioRetentionDays) * 24 * time.Hour)
 	pipelineStartedAt := time.Now().UTC()
 	pipelineJSON, _ := json.Marshal(initialVideoPipeline(pipelineStartedAt))
 	captionJSON, _ := json.Marshal(request.CaptionOptions)

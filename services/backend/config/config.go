@@ -105,6 +105,11 @@ type TranscriptionConfig struct {
 	VideoUploadPartBytes             int64
 	VideoMaxDurationHours            int
 	LiveStreamReconnectSeconds       int
+	// Pinned names the limits set explicitly in config.yaml or the environment
+	// (audioRetentionDays, maxSessionHours, videoUploadMaxBytes,
+	// videoMaxDurationHours, liveStreamReconnectSeconds). Only the others can be
+	// changed by a platform admin.
+	Pinned map[string]bool
 }
 
 type OIDCConfig struct {
@@ -501,6 +506,14 @@ func transcriptionConfig(values fileTranscriptionConfig) TranscriptionConfig {
 	}
 	if result.StorageDriver != "s3" {
 		result.StorageDriver = "local"
+	}
+	envSet := func(key string) bool { return strings.TrimSpace(os.Getenv(key)) != "" }
+	result.Pinned = map[string]bool{
+		"audioRetentionDays":         values.AudioRetentionDays != 0,
+		"maxSessionHours":            values.MaxSessionHours != 0,
+		"videoUploadMaxBytes":        values.VideoUploadMaxBytes != 0 || envSet("JUSTAI_TRANSCRIPTION_VIDEO_UPLOAD_MAX_BYTES"),
+		"videoMaxDurationHours":      values.VideoMaxDurationHours != 0 || envSet("JUSTAI_TRANSCRIPTION_VIDEO_MAX_DURATION_HOURS"),
+		"liveStreamReconnectSeconds": values.LiveStreamReconnectSeconds != 0 || envSet("JUSTAI_TRANSCRIPTION_LIVE_STREAM_RECONNECT_SECONDS"),
 	}
 	return result
 }

@@ -329,7 +329,7 @@ func (m *TranscriptionManager) runStreamSource(ctx context.Context, sessionID, s
 				m.abortLiveStream(sessionID, sourceID, "stream was unavailable for the reconnect grace period", reconnectGraceSeconds)
 				return errTranscriptionStreamStopped
 			}
-			if err := waitTranscriptionStreamReconnect(ctx, m.Config.Transcription.LiveStreamReconnectSeconds); err != nil {
+			if err := waitTranscriptionStreamReconnect(ctx, m.limits(ctx).LiveStreamReconnectSeconds); err != nil {
 				return err
 			}
 			continue
@@ -343,7 +343,7 @@ func (m *TranscriptionManager) runStreamSource(ctx context.Context, sessionID, s
 				m.setStreamStatus(sessionID, sourceID, "failed", "livestream page could not be resolved at capture time", false)
 				return resolveErr
 			}
-			if err := waitTranscriptionStreamReconnect(ctx, m.Config.Transcription.LiveStreamReconnectSeconds); err != nil {
+			if err := waitTranscriptionStreamReconnect(ctx, m.limits(ctx).LiveStreamReconnectSeconds); err != nil {
 				return err
 			}
 			continue
@@ -382,7 +382,7 @@ func (m *TranscriptionManager) runStreamSource(ctx context.Context, sessionID, s
 			m.abortLiveStream(sessionID, sourceID, "stream did not recover within the reconnect grace period", reconnectGraceSeconds)
 			return errTranscriptionStreamStopped
 		}
-		if err := waitTranscriptionStreamReconnect(ctx, m.Config.Transcription.LiveStreamReconnectSeconds); err != nil {
+		if err := waitTranscriptionStreamReconnect(ctx, m.limits(ctx).LiveStreamReconnectSeconds); err != nil {
 			return err
 		}
 	}

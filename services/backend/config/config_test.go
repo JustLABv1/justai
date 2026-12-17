@@ -164,3 +164,25 @@ func TestParseStreamRelays(t *testing.T) {
 		}
 	}
 }
+
+func TestTranscriptionLimitsArePinnedOnlyWhenSet(t *testing.T) {
+	t.Setenv("JUSTAI_TRANSCRIPTION_VIDEO_UPLOAD_MAX_BYTES", "")
+	t.Setenv("JUSTAI_TRANSCRIPTION_VIDEO_MAX_DURATION_HOURS", "6")
+	t.Setenv("JUSTAI_TRANSCRIPTION_LIVE_STREAM_RECONNECT_SECONDS", "")
+	result := transcriptionConfig(fileTranscriptionConfig{AudioRetentionDays: 14})
+	want := map[string]bool{
+		"audioRetentionDays":         true,
+		"maxSessionHours":            false,
+		"videoUploadMaxBytes":        false,
+		"videoMaxDurationHours":      true,
+		"liveStreamReconnectSeconds": false,
+	}
+	for key, pinned := range want {
+		if result.Pinned[key] != pinned {
+			t.Errorf("%s pinned = %v, want %v", key, result.Pinned[key], pinned)
+		}
+	}
+	if result.VideoMaxDurationHours != 6 || result.AudioRetentionDays != 14 {
+		t.Fatalf("unexpected limits: %+v", result)
+	}
+}

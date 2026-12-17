@@ -147,10 +147,11 @@ func (m *TranscriptionManager) cleanupLoop(ctx context.Context) {
 }
 
 func (m *TranscriptionManager) expireSessions(ctx context.Context) {
-	if m.Config.Transcription.MaxSessionHours <= 0 {
+	maxHours := m.limits(ctx).MaxSessionHours
+	if maxHours <= 0 {
 		return
 	}
-	rows, err := m.DB.QueryContext(ctx, `UPDATE transcription_sessions SET status = 'completed', ended_at = COALESCE(ended_at, now()), join_code_hash = NULL, join_code_expires_at = NULL, updated_at = now() WHERE status IN ('waiting', 'live', 'paused') AND started_at IS NOT NULL AND started_at <= now() - ($1 * INTERVAL '1 hour') RETURNING id`, m.Config.Transcription.MaxSessionHours)
+	rows, err := m.DB.QueryContext(ctx, `UPDATE transcription_sessions SET status = 'completed', ended_at = COALESCE(ended_at, now()), join_code_hash = NULL, join_code_expires_at = NULL, updated_at = now() WHERE status IN ('waiting', 'live', 'paused') AND started_at IS NOT NULL AND started_at <= now() - ($1 * INTERVAL '1 hour') RETURNING id`, maxHours)
 	if err != nil {
 		return
 	}
@@ -563,7 +564,7 @@ func (m *TranscriptionManager) startRecording(ctx context.Context, sessionID, so
 			return models.TranscriptionRecording{}, err
 		}
 	}
-	expiresAt := time.Now().Add(time.Duration(m.Config.Transcription.AudioRetentionDays) * 24 * time.Hour)
+	expiresAt := time.Now().Add(time.Duration(m.limits(ctx).AudioRetentionDays) * 24 * time.Hour)
 	var recording models.TranscriptionRecording
 	err = m.DB.QueryRowContext(ctx, `INSERT INTO transcription_recordings (id, session_id, source_id, mime_type, storage_driver, storage_key, wrapped_key, expires_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id, session_id, source_id, mime_type, bytes, expires_at, completed_at`, recordingID, sessionID, sourceID, mimeType, driver, storageKey, wrapped, expiresAt).Scan(&recording.ID, &recording.SessionID, &recording.SourceID, &recording.MimeType, &recording.Bytes, &recording.ExpiresAt, &recording.CompletedAt)
 	return recording, err

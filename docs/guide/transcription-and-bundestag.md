@@ -11,7 +11,6 @@ transcription:
   s3_bucket: "justai-media"
   s3_access_key: "…"
   s3_secret_key: "…"
-  audio_retention_days: 30
 ```
 
 - **Video transcription requires S3.** Videos are uploaded from the browser
@@ -21,14 +20,25 @@ transcription:
 - If processing services (such as pyannote) need a different route to the
   bucket, set `s3_processing_endpoint`.
 - With several backend replicas, S3 (or a `ReadWriteMany` volume) is required.
-- Source audio is stored encrypted and deleted after `audio_retention_days`.
+- Source audio is stored encrypted and deleted after the retention period
+  (30 days by default).
 - Speaker separation with pyannote after a **live** session also needs S3
   processing storage, even when recordings normally use local storage: pyannote
   receives a signed URL to a temporary WAV assembled from the encrypted
   recordings, which is deleted afterwards.
 
-Further limits: `video_upload_max_bytes` (default 5 GiB),
-`video_max_duration_hours` (4 h), `max_session_hours` (8 h for live sessions).
+**Platform admin → Transcription** shows the storage and can test it (write,
+read, delete a small file). Storage itself is only set here, because moving it
+would leave existing recordings behind.
+
+Retention and limits are set by platform admins on the same page: how long
+recordings are kept (30 days), the longest live session (8 h), the largest video
+upload (5 GiB), the longest video (4 h, at most 12 h) and the stream reconnect
+delay (5 s). Setting `audio_retention_days`, `max_session_hours`,
+`video_upload_max_bytes`, `video_max_duration_hours` or
+`live_stream_reconnect_seconds` in the configuration (or the matching
+`JUSTAI_TRANSCRIPTION_*` variables for the last three) pins that limit; the page
+then shows it read-only.
 
 ## Workers and capacity
 
@@ -153,8 +163,9 @@ justai_livestream_events_total{event="speech_start|fallback_start|watch_missed|s
 
 Alert on `increase(justai_livestream_events_total{event="watch_missed"}[1h]) > 0`:
 a watch window ended without any speech, so a sitting was probably missed.
-Long plenary days can exceed `transcription.max_session_hours` (8 h by default,
-counted from the first start); raise it if needed.
+Long plenary days can exceed the longest live session (8 h by default, counted
+from the first start); raise it under **Platform admin → Transcription** if
+needed.
 
 How scheduling, plan following and topic detection work in detail:
 [live transcription ingress](../development/transcription-ingress.md#scheduled-capture-when-the-broadcaster-changes-its-plan).

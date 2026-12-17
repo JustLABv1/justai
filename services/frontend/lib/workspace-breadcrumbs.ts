@@ -24,6 +24,7 @@ export const adminBreadcrumbLabels: Record<AdminTab, string> = {
   authentication: "Authentication",
   email: "E-mail",
   services: "Services",
+  transcription: "Transcription",
   announcements: "Announcements",
   health: "Health",
   analytics: "Analytics",

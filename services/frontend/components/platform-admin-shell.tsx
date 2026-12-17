@@ -28,6 +28,7 @@ import {
   Wrench,
   Mail,
   Server,
+  AudioLines,
 } from "lucide-react"
 
 import { APIError, api } from "@/lib/api"
@@ -56,6 +57,7 @@ import { PlatformAnnouncementsView } from "@/components/platform-announcements-v
 import { PlatformAuthenticationView } from "@/components/platform-authentication-view"
 import { PlatformEmailView } from "@/components/platform-email-view"
 import { PlatformServicesView } from "@/components/platform-services-view"
+import { PlatformTranscriptionView } from "@/components/platform-transcription-view"
 import { Page, PageActions, PageTitle } from "@/components/ui/page"
 import { HelpLink } from "@/components/help-link"
 import {
@@ -165,6 +167,12 @@ const navGroupMessages: Array<SettingsNavGroup<AdminTab>> = [
         description: "Outgoing mail server for invitations and notifications.",
       },
       {
+        id: "transcription",
+        label: "Transcription",
+        icon: AudioLines,
+        description: "Retention, limits and recording storage.",
+      },
+      {
         id: "announcements",
         label: "Announcements",
         icon: Megaphone,
@@ -231,6 +239,7 @@ const adminHelp: Record<AdminTab, string> = {
   authentication: "admin/sign-in-and-email",
   email: "admin/sign-in-and-email",
   services: "admin/models-and-integrations",
+  transcription: "admin/transcription-operations",
   announcements: "admin/platform-controls",
   health: "admin/monitoring-and-backup",
   analytics: "admin/monitoring-and-backup",
@@ -626,6 +635,7 @@ export function PlatformAdminShell({
           )}
           {activeTab === "email" && <PlatformEmailView />}
           {activeTab === "services" && <PlatformServicesView />}
+          {activeTab === "transcription" && <PlatformTranscriptionView />}
           {activeTab === "announcements" && (
             <PlatformAnnouncementsView
               createRequest={announcementCreateRequest}

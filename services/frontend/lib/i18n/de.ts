@@ -7348,4 +7348,54 @@ export const de = {
   "{value0} of at most {value1} relays in use. Relays from the server configuration take precedence.":
     "{value0} von höchstens {value1} Relays in Verwendung. Relays aus der Serverkonfiguration haben Vorrang.",
   "Set in the server configuration": "In der Serverkonfiguration festgelegt",
+  "Retention, limits and recording storage.":
+    "Aufbewahrung, Limits und Aufnahmespeicher.",
+  "Transcription settings could not be loaded.":
+    "Die Transkriptionseinstellungen konnten nicht geladen werden.",
+  "Keep recordings": "Aufnahmen behalten",
+  "Audio and video files are deleted after this time. Transcripts are kept.":
+    "Audio- und Videodateien werden danach gelöscht. Transkripte bleiben erhalten.",
+  "Longest live session": "Längste Live-Sitzung",
+  "Live transcriptions stop automatically after this time.":
+    "Live-Transkriptionen enden danach automatisch.",
+  "Largest video upload": "Größter Video-Upload",
+  "Larger video and audio files are refused before the upload.":
+    "Größere Video- und Audiodateien werden vor dem Upload abgelehnt.",
+  "Longest video": "Längstes Video",
+  "Longer videos are not transcribed.":
+    "Längere Videos werden nicht transkribiert.",
+  "Stream reconnect delay": "Wartezeit bis zum Wiederverbinden",
+  "How long a live stream transcription waits before it reconnects after the stream drops.":
+    "So lange wartet eine Livestream-Transkription, bevor sie sich nach einem Abbruch neu verbindet.",
+  hours: "Stunden",
+  seconds: "Sekunden",
+  GiB: "GiB",
+  "{value0} is out of range.":
+    "{value0} liegt außerhalb des erlaubten Bereichs.",
+  "Enter a value between {value0} and {value1}.":
+    "Gib einen Wert zwischen {value0} und {value1} ein.",
+  "Transcription limits saved.": "Transkriptionslimits gespeichert.",
+  "Transcription limits could not be saved.":
+    "Die Transkriptionslimits konnten nicht gespeichert werden.",
+  "Retention and limits": "Aufbewahrung und Limits",
+  "Apply to every workspace. Leave a field empty to use the default.":
+    "Gelten für alle Workspaces. Lass ein Feld leer, um den Standard zu verwenden.",
+  "Set by {value0}; change it there.":
+    "Festgelegt durch {value0}; ändere es dort.",
+  "Use the default": "Standard verwenden",
+  "Changes apply to new recordings and sessions.":
+    "Änderungen gelten für neue Aufnahmen und Sitzungen.",
+  "AWS default": "AWS-Standard",
+  "Processing endpoint": "Verarbeitungs-Endpunkt",
+  Region: "Region",
+  Bucket: "Bucket",
+  "Local directory": "Lokales Verzeichnis",
+  "The storage works.": "Der Speicher funktioniert.",
+  "The storage test failed.": "Der Speichertest ist fehlgeschlagen.",
+  "Recording storage": "Aufnahmespeicher",
+  "Where audio and video files are kept. Set in the server configuration, because moving it would leave existing recordings behind.":
+    "Hier liegen Audio- und Videodateien. Er wird in der Serverkonfiguration festgelegt, weil ein Umzug die vorhandenen Aufnahmen zurücklassen würde.",
+  "The test writes, reads and deletes a small file.":
+    "Der Test schreibt, liest und löscht eine kleine Datei.",
+  "Test storage": "Speicher testen",
 } as const
