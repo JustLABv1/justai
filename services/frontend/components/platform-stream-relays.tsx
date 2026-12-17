@@ -194,23 +194,24 @@ export function PlatformStreamRelays() {
 
   return (
     <Frame>
-      <Frame.Header className="flex flex-row flex-wrap items-start justify-between gap-3">
-        <div className="flex min-w-0 flex-col gap-1">
-          <Frame.Title>{t("Stream relays")}</Frame.Title>
-          <Frame.Description>
-            {t(
-              "Record livestreams and Bundestag speeches through a relay outside your network. Sources of every relay appear when a live transcription is created."
-            )}
-          </Frame.Description>
-        </div>
-        <Button
-          disabled={!data || inUse >= data.max}
-          onClick={openNew}
-          variant="outline"
-        >
-          <Plus data-icon="inline-start" />
-          {t("Add relay")}
-        </Button>
+      <Frame.Header>
+        <Frame.Title>{t("Stream relays")}</Frame.Title>
+        <Frame.Description>
+          {t(
+            "Record livestreams and Bundestag speeches through a relay outside your network. Sources of every relay appear when a live transcription is created."
+          )}
+        </Frame.Description>
+        <Frame.Action>
+          <Button
+            disabled={!data || inUse >= data.max}
+            onClick={openNew}
+            size="sm"
+            variant="outline"
+          >
+            <Plus data-icon="inline-start" />
+            {t("Add relay")}
+          </Button>
+        </Frame.Action>
       </Frame.Header>
       <Frame.Panel>
         {!data ? (

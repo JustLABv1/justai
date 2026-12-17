@@ -197,33 +197,35 @@ function ServiceFrame({
             />
           </Frame.Actions>
         </Frame.Row>
-      </Frame.Panel>
-      <Frame.Panel className="grid gap-4 p-4 sm:grid-cols-2">
-        <Field disabled={pinned || saving}>
-          <Field.Label>{t("Address")}</Field.Label>
-          <Input
-            autoComplete="off"
-            onChange={(event) => update({ url: event.target.value })}
-            placeholder={text.placeholder}
-            type="url"
-            value={settings.url}
-          />
-        </Field>
-        <Field disabled={pinned || saving}>
-          <Field.Label>{t("Service token")}</Field.Label>
-          <Input
-            autoComplete="new-password"
-            onChange={(event) => setToken(event.target.value)}
-            placeholder={settings.tokenSet ? t("Leave blank to preserve") : ""}
-            type="password"
-            value={token}
-          />
-          <Field.Description>
-            {t(
-              "The same token the service is started with, at least 16 characters."
-            )}
-          </Field.Description>
-        </Field>
+        <div className="grid gap-4 p-4 sm:grid-cols-2">
+          <Field disabled={pinned || saving}>
+            <Field.Label>{t("Address")}</Field.Label>
+            <Input
+              autoComplete="off"
+              onChange={(event) => update({ url: event.target.value })}
+              placeholder={text.placeholder}
+              type="url"
+              value={settings.url}
+            />
+          </Field>
+          <Field disabled={pinned || saving}>
+            <Field.Label>{t("Service token")}</Field.Label>
+            <Input
+              autoComplete="new-password"
+              onChange={(event) => setToken(event.target.value)}
+              placeholder={
+                settings.tokenSet ? t("Leave blank to preserve") : ""
+              }
+              type="password"
+              value={token}
+            />
+            <Field.Description>
+              {t(
+                "The same token the service is started with, at least 16 characters."
+              )}
+            </Field.Description>
+          </Field>
+        </div>
       </Frame.Panel>
       <Frame.Footer className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 flex-wrap items-center gap-2 text-xs text-muted-foreground">

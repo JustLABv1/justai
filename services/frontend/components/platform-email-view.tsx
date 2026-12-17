@@ -184,114 +184,114 @@ export function PlatformEmailView() {
               />
             </Frame.Actions>
           </Frame.Row>
-        </Frame.Panel>
-        <Frame.Panel className="grid gap-4 p-4 sm:grid-cols-2">
-          <Field disabled={pinned || saving}>
-            <Field.Label>{t("SMTP server")}</Field.Label>
-            <Input
-              autoComplete="off"
-              onChange={(event) => update({ host: event.target.value })}
-              placeholder="smtp.example.org"
-              value={settings.host}
-            />
-          </Field>
-          <div className="grid grid-cols-[6rem_1fr] gap-3">
+          <div className="grid gap-4 p-4 sm:grid-cols-2">
             <Field disabled={pinned || saving}>
-              <Field.Label>{t("Port")}</Field.Label>
+              <Field.Label>{t("SMTP server")}</Field.Label>
               <Input
-                inputMode="numeric"
-                onChange={(event) =>
-                  update({
-                    port: Number(event.target.value.replace(/\D/g, "")) || 0,
-                  })
-                }
-                value={settings.port ? String(settings.port) : ""}
+                autoComplete="off"
+                onChange={(event) => update({ host: event.target.value })}
+                placeholder="smtp.example.org"
+                value={settings.host}
+              />
+            </Field>
+            <div className="grid grid-cols-[6rem_1fr] gap-3">
+              <Field disabled={pinned || saving}>
+                <Field.Label>{t("Port")}</Field.Label>
+                <Input
+                  inputMode="numeric"
+                  onChange={(event) =>
+                    update({
+                      port: Number(event.target.value.replace(/\D/g, "")) || 0,
+                    })
+                  }
+                  value={settings.port ? String(settings.port) : ""}
+                />
+              </Field>
+              <Field disabled={pinned || saving}>
+                <Field.Label>{t("Encryption")}</Field.Label>
+                <Select
+                  disabled={pinned || saving}
+                  onValueChange={(value) => {
+                    const security = value as EmailSettings["security"]
+                    update({
+                      security,
+                      port:
+                        security === "tls"
+                          ? 465
+                          : settings.port === 465
+                            ? 587
+                            : settings.port,
+                    })
+                  }}
+                  value={settings.security}
+                >
+                  <SelectTrigger aria-label={t("Encryption")}>
+                    <SelectValue>
+                      {t(securityLabels[settings.security])}
+                    </SelectValue>
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectGroup>
+                      {(["starttls", "tls", "none"] as const).map((value) => (
+                        <SelectItem key={value} value={value}>
+                          {t(securityLabels[value])}
+                        </SelectItem>
+                      ))}
+                    </SelectGroup>
+                  </SelectContent>
+                </Select>
+              </Field>
+            </div>
+            <Field disabled={pinned || saving}>
+              <Field.Label>{t("Username")}</Field.Label>
+              <Input
+                autoComplete="off"
+                onChange={(event) => update({ username: event.target.value })}
+                value={settings.username}
               />
             </Field>
             <Field disabled={pinned || saving}>
-              <Field.Label>{t("Encryption")}</Field.Label>
-              <Select
-                disabled={pinned || saving}
-                onValueChange={(value) => {
-                  const security = value as EmailSettings["security"]
-                  update({
-                    security,
-                    port:
-                      security === "tls"
-                        ? 465
-                        : settings.port === 465
-                          ? 587
-                          : settings.port,
-                  })
+              <Field.Label>{t("Password")}</Field.Label>
+              <Input
+                autoComplete="new-password"
+                onChange={(event) => {
+                  setPassword(event.target.value)
+                  setClearPassword(false)
                 }}
-                value={settings.security}
-              >
-                <SelectTrigger aria-label={t("Encryption")}>
-                  <SelectValue>
-                    {t(securityLabels[settings.security])}
-                  </SelectValue>
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectGroup>
-                    {(["starttls", "tls", "none"] as const).map((value) => (
-                      <SelectItem key={value} value={value}>
-                        {t(securityLabels[value])}
-                      </SelectItem>
-                    ))}
-                  </SelectGroup>
-                </SelectContent>
-              </Select>
+                placeholder={
+                  settings.passwordSet && !clearPassword
+                    ? t("Leave blank to preserve")
+                    : ""
+                }
+                type="password"
+                value={password}
+              />
+              {settings.passwordSet && !pinned ? (
+                <Field.Description>
+                  <button
+                    className="underline-offset-4 hover:underline"
+                    onClick={() => {
+                      setPassword("")
+                      setClearPassword(!clearPassword)
+                    }}
+                    type="button"
+                  >
+                    {clearPassword
+                      ? t("Keep the stored password")
+                      : t("Remove the stored password")}
+                  </button>
+                </Field.Description>
+              ) : null}
+            </Field>
+            <Field className="sm:col-span-2" disabled={pinned || saving}>
+              <Field.Label>{t("Sender")}</Field.Label>
+              <Input
+                onChange={(event) => update({ from: event.target.value })}
+                placeholder="JustAI <justai@example.org>"
+                value={settings.from}
+              />
             </Field>
           </div>
-          <Field disabled={pinned || saving}>
-            <Field.Label>{t("Username")}</Field.Label>
-            <Input
-              autoComplete="off"
-              onChange={(event) => update({ username: event.target.value })}
-              value={settings.username}
-            />
-          </Field>
-          <Field disabled={pinned || saving}>
-            <Field.Label>{t("Password")}</Field.Label>
-            <Input
-              autoComplete="new-password"
-              onChange={(event) => {
-                setPassword(event.target.value)
-                setClearPassword(false)
-              }}
-              placeholder={
-                settings.passwordSet && !clearPassword
-                  ? t("Leave blank to preserve")
-                  : ""
-              }
-              type="password"
-              value={password}
-            />
-            {settings.passwordSet && !pinned ? (
-              <Field.Description>
-                <button
-                  className="underline-offset-4 hover:underline"
-                  onClick={() => {
-                    setPassword("")
-                    setClearPassword(!clearPassword)
-                  }}
-                  type="button"
-                >
-                  {clearPassword
-                    ? t("Keep the stored password")
-                    : t("Remove the stored password")}
-                </button>
-              </Field.Description>
-            ) : null}
-          </Field>
-          <Field className="sm:col-span-2" disabled={pinned || saving}>
-            <Field.Label>{t("Sender")}</Field.Label>
-            <Input
-              onChange={(event) => update({ from: event.target.value })}
-              placeholder="JustAI <justai@example.org>"
-              value={settings.from}
-            />
-          </Field>
         </Frame.Panel>
         <Frame.Footer className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex min-w-0 flex-wrap items-center gap-2 text-xs text-muted-foreground">
