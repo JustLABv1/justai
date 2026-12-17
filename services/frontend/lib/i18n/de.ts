@@ -7288,4 +7288,14 @@ export const de = {
   "PDF, scan, photo": "PDF, Scan, Foto",
   "AI optional": "KI optional",
   "Without an AI model": "Ohne KI-Modell",
+  "Copy details": "Details kopieren",
+  "Error details": "Fehlerdetails",
+  "Recognise voices across your transcripts":
+    "Stimmen in deinen Transkripten wiedererkennen",
+  "The speaker library remembers voices: save a person once and JustAI suggests or fills in their name in later video and live transcripts. A person's History shows everything they said in transcripts you can read, and you can ask the chat about it.":
+    "Die Sprecherbibliothek merkt sich Stimmen: Lege eine Person einmal an, und JustAI schlägt ihren Namen in späteren Video- und Live-Transkripten vor oder trägt ihn ein. Die Historie einer Person zeigt alles, was sie in Transkripten gesagt hat, die du lesen kannst, und du kannst den Chat danach fragen.",
+  "Open speaker library": "Sprecherbibliothek öffnen",
+  "Speaker library for your platform": "Sprecherbibliothek für deine Plattform",
+  "Recurring voices can be recognised in transcripts with Pyannote. It is off until you turn it on in the platform controls. The Bundestag library is shared by all workspaces: import speeches from the Bundestag Mediathek once or every night, and calibrate the thresholds there.":
+    "Wiederkehrende Stimmen lassen sich mit Pyannote in Transkripten erkennen. Die Funktion ist aus, bis du sie in der Plattformsteuerung einschaltest. Die Bundestag-Bibliothek teilen sich alle Workspaces: Importiere dort Reden aus der Bundestag-Mediathek einmalig oder jede Nacht und kalibriere die Schwellen.",
 } as const

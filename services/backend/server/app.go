@@ -793,7 +793,7 @@ func (a *App) authConfig(c *gin.Context) {
 		"banners":             a.activePlatformBanners(c),
 		"controlsUnavailable": controlsUnavailable,
 		// Opt-in features the interface offers only when they are on.
-		"features": gin.H{"bundestag": settings.BundestagEnabled, "chatgpt": settings.ChatGPTEnabled, "apiAccess": settings.APIAccessEnabled},
+		"features": gin.H{"bundestag": settings.BundestagEnabled, "chatgpt": settings.ChatGPTEnabled, "apiAccess": settings.APIAccessEnabled, "speakerLibrary": a.voiceLibraryEnabled(c)},
 	})
 }
 

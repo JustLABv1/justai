@@ -259,7 +259,12 @@ export type AuthConfig = {
   controlsUnavailable?: boolean
   banners: PlatformBanner[]
   /** Opt-in features the interface offers only when they are on. */
-  features?: { bundestag?: boolean; chatgpt?: boolean; apiAccess?: boolean }
+  features?: {
+    bundestag?: boolean
+    chatgpt?: boolean
+    apiAccess?: boolean
+    speakerLibrary?: boolean
+  }
 }
 
 export type PlatformSession = {
