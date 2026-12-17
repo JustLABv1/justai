@@ -16,7 +16,7 @@ import { SectionHeading } from "@/components/section-heading"
 import { Card } from "@/components/panelui/card"
 import { HelpLink } from "@/components/help-link"
 import { Mascot } from "@/components/mascot"
-import { useCallback, useEffect, useRef, useState } from "react"
+import { useCallback, useEffect, useId, useRef, useState } from "react"
 import { BundestagImport, VoiceCalibration } from "@/components/speaker-import"
 import { useRouter, useSearchParams } from "next/navigation"
 import { Tabs } from "@/components/panelui/tabs"
@@ -75,16 +75,26 @@ function Toggle({
   onChange: (value: boolean) => void
   disabled?: boolean
 }) {
+  const id = useId()
   return (
-    <label className="flex items-center justify-between gap-4 py-2 text-sm">
-      <span>{label}</span>
-      <Switch
-        aria-label={label}
-        checked={value}
-        onCheckedChange={onChange}
-        disabled={disabled}
-      />
-    </label>
+    <Frame.Row className="gap-5 py-4">
+      <Frame.Content>
+        <Frame.Title as="p">
+          <label className="cursor-pointer" htmlFor={id}>
+            {label}
+          </label>
+        </Frame.Title>
+      </Frame.Content>
+      <Frame.Actions>
+        <Switch
+          checked={value}
+          disabled={disabled}
+          id={id}
+          onCheckedChange={onChange}
+          size="sm"
+        />
+      </Frame.Actions>
+    </Frame.Row>
   )
 }
 
@@ -182,10 +192,7 @@ export function VoiceSettings({ platform = false }: { platform?: boolean }) {
         </Frame.Description>
       </Frame.Header>
       <Frame.Panel>
-        <fieldset
-          className="space-y-1 px-4 py-3"
-          disabled={status === "Saving"}
-        >
+        <fieldset className="contents" disabled={status === "Saving"}>
           {platform ? (
             <>
               <Toggle
@@ -203,32 +210,36 @@ export function VoiceSettings({ platform = false }: { platform?: boolean }) {
                 value={p.storage}
                 onChange={(storage) => patch({ storage })}
               />
-              <div className="grid gap-3 py-3 sm:grid-cols-2">
-                {numbers.map(([key, label, min, max]) => (
-                  <label key={key} className="space-y-1 text-sm">
-                    <span>{t(label)}</span>
-                    <Input
-                      type="number"
-                      min={min}
-                      max={max}
-                      step={max === 1 ? 0.01 : 1}
-                      value={Number.isNaN(p[key]) ? "" : p[key]}
-                      onChange={(e) => patch({ [key]: e.target.valueAsNumber })}
-                    />
-                  </label>
-                ))}
+              <div className="flex flex-col gap-3 p-4">
+                <div className="grid gap-3 sm:grid-cols-2">
+                  {numbers.map(([key, label, min, max]) => (
+                    <label key={key} className="space-y-1 text-sm">
+                      <span>{t(label)}</span>
+                      <Input
+                        type="number"
+                        min={min}
+                        max={max}
+                        step={max === 1 ? 0.01 : 1}
+                        value={Number.isNaN(p[key]) ? "" : p[key]}
+                        onChange={(e) =>
+                          patch({ [key]: e.target.valueAsNumber })
+                        }
+                      />
+                    </label>
+                  ))}
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  {t(
+                    "Similarity ranges from 0.01 to 1. Automatic assignment requires at least the suggestion threshold."
+                  )}
+                </p>
               </div>
-              <p className="text-xs text-muted-foreground">
-                {t(
-                  "Similarity ranges from 0.01 to 1. Automatic assignment requires at least the suggestion threshold."
-                )}
-              </p>
-              <div className="pt-3">
+              <div className="p-4">
                 <VoiceCalibration onApply={(values) => patch(values)} />
               </div>
             </>
           ) : !p.enabled ? (
-            <p className="text-sm text-muted-foreground">
+            <p className="p-4 text-sm text-muted-foreground">
               {t("Disabled by the platform administrator.")}
             </p>
           ) : (
@@ -257,35 +268,35 @@ export function VoiceSettings({ platform = false }: { platform?: boolean }) {
               />
             </>
           )}
-          {(platform || p.enabled) && (
-            <div className="flex items-center gap-3 pt-3">
-              <Button
-                type="button"
-                size="sm"
-                disabled={invalid || status === "Saving"}
-                onClick={() => void save()}
-              >
-                {t("Save")}
-              </Button>
-              {invalid || status === "Saving" ? (
-                <span role="status" className="text-sm">
-                  {invalid
-                    ? t("Check the values and thresholds.")
-                    : t("Saving")}
-                </span>
-              ) : null}
-              <ToastFeedback
-                message={
-                  status === "Saved" || status === "Could not save settings."
-                    ? t(status)
-                    : null
-                }
-                type={status === "Saved" ? "success" : "destructive"}
-              />
-            </div>
-          )}
         </fieldset>
       </Frame.Panel>
+      {platform || p.enabled ? (
+        <Frame.Footer className="flex flex-wrap items-center justify-between gap-3">
+          <div className="min-w-0 text-xs text-muted-foreground">
+            {invalid || status === "Saving" ? (
+              <span role="status">
+                {invalid ? t("Check the values and thresholds.") : t("Saving")}
+              </span>
+            ) : null}
+            <ToastFeedback
+              message={
+                status === "Saved" || status === "Could not save settings."
+                  ? t(status)
+                  : null
+              }
+              type={status === "Saved" ? "success" : "destructive"}
+            />
+          </div>
+          <Button
+            type="button"
+            disabled={invalid || status === "Saving"}
+            loading={status === "Saving"}
+            onClick={() => void save()}
+          >
+            {t("Save")}
+          </Button>
+        </Frame.Footer>
+      ) : null}
     </Frame>
   )
 }
