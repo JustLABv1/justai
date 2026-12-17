@@ -53,6 +53,16 @@ Zusätze in Klammern wie „(SPD)“ oder „(Vizepräsidentin)“ und alternati
 aus dem Profil werden dabei berücksichtigt. Über die Karte kannst du eine
 Zuordnung bestätigen oder lösen und einen Sprecher als Profil anlegen.
 
+#### Stimme und Name abgleichen
+
+Hat die Stimmerkennung einen Sprecher erkannt, vergleicht JustAI das Ergebnis
+mit seinem Namen, egal ob dieser aus dem Plenarprotokoll, einer
+Videoeinblendung, einer Ankündigung oder von dir stammt. Gehören Stimme und
+Name zum selben Profil, gilt die Zuordnung als bestätigt und der Sprecher trägt
+**Stimme passt**. Widersprechen sie sich, erscheint **Stimme prüfen**. Die
+Profilkarte zeigt dann beide Quellen mit Ähnlichkeitswert, und du kannst den
+Namen der Stimme mit einem Klick übernehmen.
+
 #### Bundestag-Bibliothek aus der Mediathek
 
 Die Bibliothek **Bundestag** gilt für die ganze Plattform: Alle Workspaces

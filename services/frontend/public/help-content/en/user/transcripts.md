@@ -48,6 +48,15 @@ brackets such as "(SPD)" or "(Vice President)" and also checks a profile's
 aliases. From the card you can confirm or remove a link and add the speaker to
 a library.
 
+#### Voice and name check
+
+When voice recognition identified a speaker, JustAI compares the result with
+the speaker's name, whether it came from the plenary protocol, a video caption,
+an announcement or you. If voice and name belong to the same profile, the link
+counts as confirmed and the speaker shows **Voice agrees**. If they disagree,
+**Check voice** appears: the profile card shows both sources with the
+similarity score, and you can use the voice's name with one click.
+
 #### Bundestag library from the Mediathek
 
 The **Bundestag** library is shared by the whole platform: every workspace

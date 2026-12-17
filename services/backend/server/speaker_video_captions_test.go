@@ -155,7 +155,7 @@ func TestSpeakerCaptionFinishFencesCancelledWorkerAndManualRename(t *testing.T) 
 			} else {
 				// Not an agenda item transcript, and the sitting has no item transcripts.
 				mock.ExpectQuery("FROM transcription_topics WHERE transcript_session_id").WithArgs(session).WillReturnRows(sqlmock.NewRows([]string{"id", "transcript_synced_at"}))
-				mock.ExpectExec("UPDATE transcription_speakers SET display_name=.*AND merged_into IS NULL AND \\(display_name='' OR name_source='ai'\\)").WithArgs(speaker, session, "Anna", .92, "proof").WillReturnResult(sqlmock.NewResult(0, 0))
+				mock.ExpectExec("UPDATE transcription_speakers SET profile_id=CASE WHEN display_name=\\$3 THEN profile_id END,display_name=.*AND merged_into IS NULL AND \\(display_name='' OR name_source='ai'\\)").WithArgs(speaker, session, "Anna", .92, "proof").WillReturnResult(sqlmock.NewResult(0, 0))
 				mock.ExpectExec("UPDATE transcription_speaker_caption_runs SET status='completed'").WithArgs(id, token, sqlmock.AnyArg()).WillReturnResult(sqlmock.NewResult(0, 1))
 				mock.ExpectCommit()
 				mock.ExpectQuery("SELECT EXISTS \\(SELECT 1 FROM transcription_topics WHERE session_id").WithArgs(session).WillReturnRows(sqlmock.NewRows([]string{"exists"}).AddRow(false))

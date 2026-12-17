@@ -331,7 +331,7 @@ func (a *App) nameSpeakersFromProtocol(ctx context.Context, sessionID uuid.UUID,
 	named := 0
 	for speaker, protocolSpeaker := range speakerNamesFromVotes(alignment.Votes) {
 		name := p.Speakers[protocolSpeaker].displayName()
-		result, err := a.DB.ExecContext(ctx, `UPDATE transcription_speakers SET display_name = $3, name_source = 'ai', suggested_name = '', suggestion_evidence = $4, updated_at = now()
+		result, err := a.DB.ExecContext(ctx, `UPDATE transcription_speakers SET profile_id = CASE WHEN display_name = $3 THEN profile_id END, display_name = $3, name_source = 'ai', suggested_name = '', suggestion_evidence = $4, updated_at = now()
 			WHERE id = $1 AND session_id = $2 AND name_source IN ('', 'ai') AND display_name IS DISTINCT FROM $3`, speaker, sessionID, name, evidence)
 		if err != nil {
 			return named, err
@@ -340,7 +340,8 @@ func (a *App) nameSpeakersFromProtocol(ctx context.Context, sessionID uuid.UUID,
 			named++
 		}
 	}
-	return named, nil
+	// A recognized voice that agrees with the protocol confirms the profile.
+	return named, a.confirmVoiceAgreement(ctx, sessionID)
 }
 
 // ---- background ----

@@ -61,7 +61,7 @@ func TestVoicePostgres(t *testing.T) {
 		t.Fatal(err)
 	}
 	exec(string(migration))
-	for _, name := range []string{"125_speaker_imports.sql", "126_platform_bundestag_library.sql"} {
+	for _, name := range []string{"125_speaker_imports.sql", "126_platform_bundestag_library.sql", "127_speaker_voice_scores.sql"} {
 		if migration, err = os.ReadFile("../database/migrations/" + name); err != nil {
 			t.Fatal(err)
 		}
@@ -107,7 +107,7 @@ func TestVoicePostgres(t *testing.T) {
 		automatic bool
 		want      string
 		hint      bool
-	}{{user, true, "Ada", false}, {user, false, "", true}, {uuid.New(), true, "", false}} {
+	}{{user, true, "Ada", true}, {user, false, "", true}, {uuid.New(), true, "", false}} {
 		id := newVoice(tc.owner, false, tc.automatic)
 		var name string
 		var hint, stored bool
@@ -316,6 +316,27 @@ func TestVoicePostgres(t *testing.T) {
 	}
 	if r := callAs("POST", "/", `{"scope":"bundestag","profileId":"`+speakers[0].Profile.ID.String()+`"}`, middleware.Principal{UserID: member}, other, app.linkSpeakerProfile, mdbParams); r.Code != 200 {
 		t.Fatalf("bundestag link %d %s", r.Code, r.Body.String())
+	}
+	// A recognized voice confirms the profile a name from another source points
+	// to; a voice that disagrees is only reported, for review.
+	var ramelowSample uuid.UUID
+	if err = db.QueryRow("SELECT speaker_id FROM transcription_voiceprints WHERE organization_id IS NULL AND scope='bundestag' LIMIT 1").Scan(&ramelowSample); err != nil {
+		t.Fatal(err)
+	}
+	agree, disagree := uuid.New(), uuid.New()
+	exec(`UPDATE transcription_sessions SET voice_options='{"scope":"bundestag","recognize":true,"review":true}' WHERE id=$1`, plenary)
+	exec(`INSERT INTO transcription_speakers(id,session_id,display_name,voice_match,voice_score) VALUES($1,$3,'Bodo Ramelow (Die Linke)',$4,0.91),($2,$3,'Julia Klöckner',$4,0.88)`, agree, disagree, plenary, ramelowSample)
+	if err = app.confirmVoiceAgreement(ctx, plenary); err != nil {
+		t.Fatal(err)
+	}
+	var agreed, disputed bool
+	if err = db.QueryRow("SELECT (SELECT profile_id IS NOT NULL FROM transcription_speakers WHERE id=$1),(SELECT profile_id IS NOT NULL FROM transcription_speakers WHERE id=$2)", agree, disagree).Scan(&agreed, &disputed); err != nil || !agreed || disputed {
+		t.Fatalf("voice agreement %v %v %v", agreed, disputed, err)
+	}
+	voices := []models.TranscriptionSpeaker{{ID: agree, DisplayName: "Bodo Ramelow (Die Linke)"}, {ID: disagree, DisplayName: "Julia Klöckner"}}
+	app.addVoiceHints(ctx, map[string]any{"speakers": voices}, plenary, uuid.New())
+	if voices[1].Voice == nil || voices[1].Voice.Name != "Bodo Ramelow" || voices[1].Voice.Score != 0.88 || voices[1].VoiceHint != "" {
+		t.Fatalf("voice for review %+v hint %q", voices[1].Voice, voices[1].VoiceHint)
 	}
 	exec("UPDATE transcription_voiceprints SET created_at=now()-interval '366 days'")
 	(&TranscriptionManager{DB: db}).expireVoices(ctx)

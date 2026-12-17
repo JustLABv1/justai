@@ -5,6 +5,7 @@ import { ScrollArea } from "@/components/panelui/scroll-area"
 import {
   SpeakerCardContext,
   SpeakerProfileCard,
+  VoiceCheckBadge,
   type SpeakerCardContextValue,
 } from "@/components/speaker-profile-card"
 import {
@@ -2630,6 +2631,13 @@ export function TranscriptWorkspace({
             speaker.id === speakerId ? { ...speaker, profile } : speaker
           ),
         })),
+      onSpeakerChange: (speakerId, change) =>
+        updateSnapshot((current) => ({
+          ...current,
+          speakers: current.speakers.map((speaker) =>
+            speaker.id === speakerId ? { ...speaker, ...change } : speaker
+          ),
+        })),
       onShowContributions: setSpeakerFilter,
     }),
     [snapshot.session.id, readOnly, speakerSummaries, updateSnapshot]
@@ -3909,6 +3917,9 @@ export function TranscriptWorkspace({
                                                 {t("Suggested")}
                                               </Badge>
                                             ) : null}
+                                            <VoiceCheckBadge
+                                              speaker={summary.speaker}
+                                            />
                                           </div>
 
                                           <p className="mt-1 text-[11px] text-muted-foreground">

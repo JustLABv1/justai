@@ -54,7 +54,7 @@ func (a *App) addSpeakerProfiles(ctx context.Context, snapshot map[string]any, s
  UNION ALL
  SELECT v.id,v.scope,lower(btrim(a)),1 FROM visible v, regexp_split_to_table(COALESCE(v.details->>'aliases',''),'[,;]') a WHERE btrim(a)<>''
 ), speakers AS (
- SELECT s.id,s.profile_id,lower(btrim(regexp_replace(s.display_name,'\s*\([^()]*\)\s*$',''))) AS key
+ SELECT s.id,s.profile_id,`+speakerNameKey+` AS key
  FROM transcription_speakers s WHERE s.session_id=$1
 )
 SELECT s.id,COALESCE(c.id,m.id),COALESCE(c.scope,m.scope),c.id IS NOT NULL

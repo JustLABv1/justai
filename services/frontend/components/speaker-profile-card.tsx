@@ -4,6 +4,7 @@ import Link from "next/link"
 import { createContext, useContext, useEffect, useState } from "react"
 import {
   ArrowUpRight,
+  AudioLines,
   BadgeCheck,
   Filter,
   Link2,
@@ -15,6 +16,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover"
+import { Badge } from "@/components/panelui/badge"
 import { Button } from "@/components/panelui/button"
 import { Spinner } from "@/components/panelui/spinner"
 import { useTranslations } from "@/components/locale-provider"
@@ -34,6 +36,10 @@ export type SpeakerCardContextValue = {
   readOnly: boolean
   stats: Map<string, { count: number; speakingMs: number }>
   onProfileChange: (speakerId: string, profile?: SpeakerProfileRef) => void
+  onSpeakerChange: (
+    speakerId: string,
+    change: Partial<TranscriptionSpeaker>
+  ) => void
   onShowContributions: (speakerId: string) => void
 }
 export const SpeakerCardContext = createContext<SpeakerCardContextValue | null>(
@@ -55,10 +61,60 @@ export function splitSpeakerName(value: string) {
     : { name: match[1], role: "", party: extra }
 }
 
+/**
+ * Whether the recognized voice agrees with the speaker's name, which may come
+ * from the protocol, a video caption, an announcement or a person: they agree
+ * when both point to the same library profile.
+ */
+export function voiceCheck(
+  speaker: TranscriptionSpeaker
+): "agrees" | "conflict" | undefined {
+  if (!speaker.voice || !speaker.displayName?.trim()) return undefined
+  return speaker.profile?.id === speaker.voice.profileId ? "agrees" : "conflict"
+}
+
 function duration(ms: number) {
   const total = Math.round(ms / 1000)
   const minutes = Math.floor(total / 60)
   return minutes ? `${minutes} min ${total % 60} s` : `${total} s`
+}
+
+/** A compact mark for speaker lists; the card explains it. */
+export function VoiceCheckBadge({
+  speaker,
+}: {
+  speaker: TranscriptionSpeaker
+}) {
+  const { locale } = useTranslations()
+  const l = (de: string, en: string) => (locale.startsWith("de") ? de : en)
+  const check = voiceCheck(speaker)
+  if (!check || !speaker.voice) return null
+  const score = speaker.voice.score.toFixed(2)
+  return check === "agrees" ? (
+    <Badge
+      className="shrink-0 text-[9px]"
+      size="sm"
+      variant="success"
+      title={l(
+        `Stimme erkannt als ${speaker.voice.name} (${score})`,
+        `Voice recognized as ${speaker.voice.name} (${score})`
+      )}
+    >
+      <AudioLines className="size-2.5" /> {l("Stimme passt", "Voice agrees")}
+    </Badge>
+  ) : (
+    <Badge
+      className="shrink-0 text-[9px]"
+      size="sm"
+      variant="warning"
+      title={l(
+        `Die Stimme passt eher zu ${speaker.voice.name} (${score})`,
+        `The voice sounds like ${speaker.voice.name} (${score})`
+      )}
+    >
+      <AudioLines className="size-2.5" /> {l("Stimme prüfen", "Check voice")}
+    </Badge>
+  )
 }
 
 export function SpeakerProfileCard({
@@ -169,6 +225,41 @@ function CardBody({
   }
   const link = (body: object) =>
     run(() => api.post<SpeakerProfileRef>(path, body))
+  const check = voiceCheck(speaker)
+  const voice = speaker.voice
+  // Take the voice's name and confirm its profile in one step.
+  const adoptVoice = async () => {
+    if (!voice) return
+    setBusy(true)
+    try {
+      await api.patch(
+        `/api/v1/transcription/sessions/${context.sessionId}/speakers/${speaker.id}`,
+        { displayName: voice.name }
+      )
+      context.onSpeakerChange(speaker.id, {
+        displayName: voice.name,
+        nameSource: "manual",
+        profile: undefined,
+      })
+      context.onProfileChange(
+        speaker.id,
+        await api.post<SpeakerProfileRef>(path, {
+          scope: voice.scope,
+          profileId: voice.profileId,
+        })
+      )
+    } catch {
+      toast.add({
+        title: l(
+          "Name konnte nicht übernommen werden",
+          "Could not apply the name"
+        ),
+        type: "destructive",
+      })
+    } finally {
+      setBusy(false)
+    }
+  }
   const parts = splitSpeakerName(name)
   const stats = context.stats.get(speaker.id)
   const loaded = profile?.key === key ? profile : undefined
@@ -219,6 +310,45 @@ function CardBody({
           )}
           {ref && <span>· {t(scopeLabel(ref.scope))}</span>}
         </p>
+        {check === "agrees" && voice && (
+          <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+            <AudioLines className="size-3.5 text-success" />
+            {l(
+              `Die Stimme bestätigt den Namen (Ähnlichkeit ${voice.score.toFixed(2)}).`,
+              `The voice confirms the name (similarity ${voice.score.toFixed(2)}).`
+            )}
+          </p>
+        )}
+        {check === "conflict" && voice && (
+          <div className="flex flex-col gap-2 rounded-lg border border-warning/40 bg-warning/10 p-3 text-xs">
+            <p className="flex items-start gap-1.5">
+              <AudioLines className="mt-0.5 size-3.5 shrink-0 text-warning" />
+              <span>
+                {l(
+                  `Die Stimme passt eher zu ${voice.name} (Ähnlichkeit ${voice.score.toFixed(2)}).`,
+                  `The voice sounds like ${voice.name} (similarity ${voice.score.toFixed(2)}).`
+                )}
+              </span>
+            </p>
+            <p className="text-muted-foreground">
+              {l("Name stammt aus", "Name from")}:{" "}
+              {speaker.nameSource === "manual"
+                ? l("manueller Eingabe", "manual entry")
+                : speaker.suggestionEvidence ||
+                  l("automatischer Erkennung", "automatic naming")}
+            </p>
+            {!context.readOnly && (
+              <Button
+                size="sm"
+                variant="secondary"
+                disabled={busy}
+                onClick={() => void adoptVoice()}
+              >
+                {l(`${voice.name} übernehmen`, `Use ${voice.name}`)}
+              </Button>
+            )}
+          </div>
+        )}
         {ref && !loaded && !failed && <Spinner />}
         {failed && (
           <p className="text-xs text-destructive">

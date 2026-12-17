@@ -96,3 +96,17 @@ Only platform admins create, edit, merge or delete Bundestag profiles and run
 the import; other users link transcript speakers to existing profiles. The
 import analyses at most the first ten minutes of each speech (`max_seconds` on
 the Pyannote request) because feed durations are not always accurate.
+
+### Voice and name agreement
+
+Migration 127 adds `transcription_speakers.voice_score`. Recognition now keeps
+the best library match (`voice_match`, `voice_score`) for every speaker, also
+when the name was applied automatically or comes from elsewhere. Whenever a
+name or a voice arrives (voice prints, protocol link, caption analysis, AI
+identification), `confirmVoiceAgreement` sets the speaker's `profile_id` if the
+matched sample's profile name or alias equals the speaker name without a
+trailing "(…)". Disagreements are not written: snapshots carry `voice`
+(profile, name, score; personal matches only for the owner) and the UI marks
+the speaker for review. Automatic renames clear a confirmed profile whose name
+no longer matches, as manual renames already did. Topic transcripts copy the
+match and the confirmed profile.

@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"fmt"
 	"math"
@@ -47,7 +48,7 @@ func (a *App) storeSpeakerPrints(ctx context.Context, sid uuid.UUID, p voicePoli
 		if _, err = tx.ExecContext(ctx, "DELETE FROM transcription_voiceprints WHERE source_id=$1 AND profile_id IS NULL", id); err != nil {
 			return err
 		}
-		if _, err = tx.ExecContext(ctx, "UPDATE transcription_speakers SET voice_match=NULL WHERE id=$1 AND voice_match IS NOT NULL", id); err != nil {
+		if _, err = tx.ExecContext(ctx, "UPDATE transcription_speakers SET voice_match=NULL,voice_score=NULL WHERE id=$1 AND (voice_match IS NOT NULL OR voice_score IS NOT NULL)", id); err != nil {
 			return err
 		}
 		t := vectors[label]
@@ -57,7 +58,10 @@ func (a *App) storeSpeakerPrints(ctx context.Context, sid uuid.UUID, p voicePoli
 		if p.Options.Recognize {
 			hit, score := library.best(voiceSample{ID: id, model: t.VoiceModel, vector: t.Voiceprint}, p.Platform.Suggest)
 			if hit.Name != "" {
-				if p.Options.Auto && score >= p.Platform.Automatic {
+				// The match is kept even when a name comes from elsewhere, so
+				// both can be compared (see confirmVoiceAgreement).
+				_, err = tx.ExecContext(ctx, "UPDATE transcription_speakers SET voice_match=$2,voice_score=$3 WHERE id=$1", id, hit.ID, score)
+				if err == nil && p.Options.Auto && score >= p.Platform.Automatic {
 					_, err = tx.ExecContext(ctx, `WITH assigned AS (
  UPDATE transcription_speakers SET display_name=$2,name_source='ai',updated_at=now(),
   profile_id=(SELECT profile_id FROM transcription_voiceprints WHERE speaker_id=$3)
@@ -65,8 +69,6 @@ func (a *App) storeSpeakerPrints(ctx context.Context, sid uuid.UUID, p voicePoli
  INSERT INTO speaker_profile_links(profile_id,session_id)
  SELECT v.profile_id,assigned.session_id FROM transcription_voiceprints v CROSS JOIN assigned
  WHERE v.speaker_id=$3 AND v.profile_id IS NOT NULL ON CONFLICT DO NOTHING`, id, hit.Name, hit.ID)
-				} else if p.Options.Review {
-					_, err = tx.ExecContext(ctx, "UPDATE transcription_speakers SET voice_match=$2 WHERE id=$1", id, hit.ID)
 				}
 				if err != nil {
 					return err
@@ -96,7 +98,30 @@ func (a *App) storeSpeakerPrints(ctx context.Context, sid uuid.UUID, p voicePoli
 			return err
 		}
 	}
-	return tx.Commit()
+	if err = tx.Commit(); err != nil {
+		return err
+	}
+	return a.confirmVoiceAgreement(ctx, sid)
+}
+
+// speakerNameKey is the SQL expression for a speaker name without a trailing
+// "(Party)" or "(Role)", as profile names and aliases are compared.
+const speakerNameKey = `lower(btrim(regexp_replace(s.display_name,'\s*\([^()]*\)\s*$','')))`
+
+// confirmVoiceAgreement confirms the library profile of every speaker whose
+// recognized voice belongs to the profile its name points to, whichever came
+// first: the voice, or a name from the protocol, captions or a person.
+// Disagreements are left for review (see addVoiceHints).
+func (a *App) confirmVoiceAgreement(ctx context.Context, sid uuid.UUID) error {
+	_, err := a.DB.ExecContext(ctx, `WITH confirmed AS (
+ UPDATE transcription_speakers s SET profile_id=p.id
+ FROM transcription_voiceprints v JOIN speaker_profiles p ON p.id=v.profile_id
+ WHERE s.session_id=$1 AND s.profile_id IS NULL AND s.merged_into IS NULL AND v.speaker_id=s.voice_match AND NOT p.demo
+ AND `+speakerNameKey+` IN (SELECT lower(btrim(p.name)) UNION ALL
+  SELECT lower(btrim(a)) FROM regexp_split_to_table(COALESCE(p.details->>'aliases',''),'[,;]') a WHERE btrim(a)<>'')
+ RETURNING s.session_id,p.id)
+INSERT INTO speaker_profile_links(profile_id,session_id) SELECT id,session_id FROM confirmed ON CONFLICT DO NOTHING`, sid)
+	return err
 }
 
 func voiceSimilarity(x, y []float64) float64 {
@@ -285,26 +310,41 @@ func (a *App) addVoiceHints(ctx context.Context, snapshot map[string]any, sid, u
 	if len(speakers) == 0 {
 		return
 	}
-	if !policy.Options.Review {
-		return
-	}
-	rows, err := a.DB.QueryContext(ctx, `SELECT s.id,v.library_name FROM transcription_speakers s JOIN transcription_voiceprints v ON v.speaker_id=s.voice_match JOIN transcription_sessions t ON t.id=s.session_id WHERE s.session_id=$1 AND t.user_id=$2 AND v.scope=$3`, sid, user, policy.Options.Scope)
+	// Personal matches are the owner's; shared ones every reader may see.
+	rows, err := a.DB.QueryContext(ctx, `SELECT s.id,v.library_name,t.user_id=$2,p.id,p.name,COALESCE(s.voice_score,0)
+ FROM transcription_speakers s JOIN transcription_voiceprints v ON v.speaker_id=s.voice_match JOIN transcription_sessions t ON t.id=s.session_id
+ LEFT JOIN speaker_profiles p ON p.id=v.profile_id AND NOT p.demo
+ WHERE s.session_id=$1 AND (t.user_id=$2 OR v.scope<>'personal') AND v.scope=$3`, sid, user, policy.Options.Scope)
 	if err != nil {
 		return
 	}
 	defer rows.Close()
 	hints := map[uuid.UUID]string{}
+	voices := map[uuid.UUID]*models.SpeakerVoiceRef{}
 	for rows.Next() {
 		var id uuid.UUID
 		var name string
-		if rows.Scan(&id, &name) != nil {
+		var owner bool
+		var profile uuid.NullUUID
+		var profileName sql.NullString
+		var score float64
+		if rows.Scan(&id, &name, &owner, &profile, &profileName, &score) != nil {
 			return
 		}
-		hints[id] = name
+		if owner && policy.Options.Review {
+			hints[id] = name
+		}
+		if profile.Valid {
+			voices[id] = &models.SpeakerVoiceRef{ProfileID: profile.UUID, Name: profileName.String, Scope: policy.Options.Scope, Score: math.Round(score*100) / 100}
+		}
+	}
+	if rows.Err() != nil {
+		return
 	}
 	for i, s := range speakers {
 		if s.DisplayName == "" && s.SuggestedName == "" {
 			speakers[i].VoiceHint = hints[s.ID]
 		}
+		speakers[i].Voice = voices[s.ID]
 	}
 }

@@ -1059,6 +1059,8 @@ export type TranscriptionSpeaker = {
   suggestionEvidence?: string
   /** The library profile this speaker resolves to for the viewer. */
   profile?: { id: string; scope: string; confirmed: boolean }
+  /** The library profile the speaker's voice was recognized as. */
+  voice?: { profileId: string; name: string; scope: string; score: number }
 }
 
 export type TranscriptionSegment = {

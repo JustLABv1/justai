@@ -19,6 +19,7 @@ const exports: {
     role: string
     party: string
   }
+  voiceCheck: (speaker: object) => string | undefined
 } = {} as never
 new Function("exports", js)(exports)
 
@@ -42,4 +43,35 @@ test("speaker names split into name and party or role", () => {
     exports.splitSpeakerName("Britta Haßelmann (BÜNDNIS 90/DIE GRÜNEN)").party,
     "BÜNDNIS 90/DIE GRÜNEN"
   )
+})
+
+test("a recognized voice agrees when it is the profile the name points to", () => {
+  const voice = {
+    profileId: "p1",
+    name: "Bodo Ramelow",
+    scope: "bundestag",
+    score: 0.91,
+  }
+  assert.equal(
+    exports.voiceCheck({
+      displayName: "Bodo Ramelow (Die Linke)",
+      profile: { id: "p1" },
+      voice,
+    }),
+    "agrees"
+  )
+  assert.equal(
+    exports.voiceCheck({
+      displayName: "Julia Klöckner",
+      profile: { id: "p2" },
+      voice,
+    }),
+    "conflict"
+  )
+  assert.equal(
+    exports.voiceCheck({ displayName: "Unbekannt", voice }),
+    "conflict"
+  )
+  assert.equal(exports.voiceCheck({ displayName: "", voice }), undefined)
+  assert.equal(exports.voiceCheck({ displayName: "Bodo Ramelow" }), undefined)
 })
