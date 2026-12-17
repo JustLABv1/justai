@@ -14,6 +14,7 @@ import {
 } from "lucide-react"
 
 import { AdminView } from "@/components/admin-view"
+import { VoiceSettings } from "@/components/voice-controls"
 import { EndpointsView } from "@/components/endpoints-view"
 import { GitIntegrationView } from "@/components/git-integration-view"
 import { MattermostIntegrationView } from "@/components/mattermost-integration-view"
@@ -107,7 +108,9 @@ export function SettingsShell({
     lifecycle: {
       eyebrow: t("Management"),
       title: t("Management"),
-      description: t("Archive, leave, or permanently remove this workspace."),
+      description: t(
+        "Set up the speaker library, or archive, leave, or permanently remove this workspace."
+      ),
     },
     workspace: {
       eyebrow: t("Workspace summary"),
@@ -263,6 +266,13 @@ export function SettingsShell({
         }))}
       >
         <div key={integrationTab ? "mcp" : activeTab} className="min-w-0">
+          {activeTab === "lifecycle" &&
+          activeOrganization &&
+          managesWorkspace ? (
+            <div className="mb-6">
+              <VoiceSettings key={activeOrganization.id} />
+            </div>
+          ) : null}
           {activeTab === "workspace" ||
           activeTab === "members" ||
           activeTab === "lifecycle" ? (
@@ -298,7 +308,11 @@ export function SettingsShell({
             <Tabs
               className="mb-5"
               onValueChange={(value) => {
-                if (value === "mcp" || value === "git" || value === "mattermost")
+                if (
+                  value === "mcp" ||
+                  value === "git" ||
+                  value === "mattermost"
+                )
                   onTabChange(value)
               }}
               value={activeTab}
