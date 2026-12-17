@@ -365,8 +365,12 @@ func (a *App) identifyTranscriptionSpeakers(c *gin.Context) {
 	}
 
 	for _, resolved := range resolveSpeakerIdentifications(items, speakers, participants, autoApply) {
+		if err := recordSpeakerSource(c, a.DB, resolved.SpeakerID, speakerSourceAnnouncement, resolved.Name, resolved.Confidence, resolved.Evidence); err != nil {
+			writeError(c, http.StatusInternalServerError, err)
+			return
+		}
 		if resolved.Apply {
-			if _, err := a.DB.ExecContext(c, `UPDATE transcription_speakers SET display_name = $3, name_source = 'ai', suggested_name = '', suggestion_confidence = $4, suggestion_evidence = $5, updated_at = now() WHERE id = $1 AND session_id = $2`, resolved.SpeakerID, sessionID, resolved.Name, resolved.Confidence, resolved.Evidence); err != nil {
+			if _, err := a.DB.ExecContext(c, `UPDATE transcription_speakers SET profile_id = CASE WHEN display_name = $3 THEN profile_id END, display_name = $3, name_source = 'ai', suggested_name = '', suggestion_confidence = $4, suggestion_evidence = $5, updated_at = now() WHERE id = $1 AND session_id = $2`, resolved.SpeakerID, sessionID, resolved.Name, resolved.Confidence, resolved.Evidence); err != nil {
 				writeError(c, http.StatusInternalServerError, err)
 				return
 			}
@@ -377,6 +381,10 @@ func (a *App) identifyTranscriptionSpeakers(c *gin.Context) {
 			writeError(c, http.StatusInternalServerError, err)
 			return
 		}
+	}
+	if err := a.confirmVoiceAgreement(c, sessionID); err != nil {
+		writeError(c, http.StatusInternalServerError, err)
+		return
 	}
 	updated, err := loadTranscriptionSpeakers(c, a.DB, sessionID)
 	if err != nil {

@@ -103,8 +103,8 @@ func (a *App) syncTopicTranscript(ctx context.Context, topicID uuid.UUID, refres
 	}
 	copySession := copyID.UUID
 	if !copyID.Valid {
-		err = tx.QueryRowContext(ctx, `INSERT INTO transcription_sessions (user_id, organization_id, title, status, transcription_endpoint_id, diarization_endpoint_id, grammar_endpoint_id, transcription_model, diarization_model, grammar_model, language, record_audio, polish_status, participants, started_at, ended_at)
-			SELECT user_id, organization_id, $2, 'completed', transcription_endpoint_id, diarization_endpoint_id, grammar_endpoint_id, transcription_model, diarization_model, grammar_model, language, FALSE, 'not_requested', participants,
+		err = tx.QueryRowContext(ctx, `INSERT INTO transcription_sessions (user_id, organization_id, title, status, transcription_endpoint_id, diarization_endpoint_id, grammar_endpoint_id, transcription_model, diarization_model, grammar_model, language, record_audio, polish_status, participants, voice_options, started_at, ended_at)
+			SELECT user_id, organization_id, $2, 'completed', transcription_endpoint_id, diarization_endpoint_id, grammar_endpoint_id, transcription_model, diarization_model, grammar_model, language, FALSE, 'not_requested', participants, voice_options,
 				started_at + make_interval(secs => $3::bigint / 1000.0),
 				started_at + make_interval(secs => COALESCE($4::bigint, $3::bigint) / 1000.0)
 			FROM transcription_sessions WHERE id = $1 RETURNING id`,
@@ -129,7 +129,7 @@ func (a *App) syncTopicTranscript(ctx context.Context, topicID uuid.UUID, refres
 
 	// The lines of the topic, the same ones the topic's own transcript shows.
 	const inRange = `s.session_id = $1 AND s.canonical AND s.start_offset_ms >= $2 AND ($3::bigint IS NULL OR s.start_offset_ms < $3) AND ($4::uuid IS NULL OR s.source_id IS NULL OR s.source_id = $4)`
-	rows, err := tx.QueryContext(ctx, `SELECT id, label, display_name, color, name_source, suggested_name, suggestion_confidence, suggestion_evidence FROM transcription_speakers
+	rows, err := tx.QueryContext(ctx, `SELECT id, label, display_name, color, name_source, suggested_name, suggestion_confidence, suggestion_evidence, voice_match, voice_score, profile_id FROM transcription_speakers
 		WHERE session_id = $1 AND merged_into IS NULL AND id IN (
 			SELECT COALESCE(sp.merged_into, sp.id) FROM transcription_segments s JOIN transcription_speakers sp ON sp.id = s.speaker_id WHERE `+inRange+`)
 		ORDER BY created_at`, parentID, start.Int64, end, sourceID)
@@ -140,11 +140,15 @@ func (a *App) syncTopicTranscript(ctx context.Context, topicID uuid.UUID, refres
 		id                                                  uuid.UUID
 		label, name, color, nameSource, suggested, evidence string
 		confidence                                          float64
+		// The recognized voice and confirmed profile describe the same person
+		// in the copy.
+		voice, profile uuid.NullUUID
+		score          sql.NullFloat64
 	}
 	var speakers []speaker
 	for rows.Next() {
 		var s speaker
-		if err := rows.Scan(&s.id, &s.label, &s.name, &s.color, &s.nameSource, &s.suggested, &s.confidence, &s.evidence); err != nil {
+		if err := rows.Scan(&s.id, &s.label, &s.name, &s.color, &s.nameSource, &s.suggested, &s.confidence, &s.evidence, &s.voice, &s.score, &s.profile); err != nil {
 			rows.Close()
 			return uuid.Nil, err
 		}
@@ -158,12 +162,17 @@ func (a *App) syncTopicTranscript(ctx context.Context, topicID uuid.UUID, refres
 	newIDs := make([]string, 0, len(speakers))
 	for _, s := range speakers {
 		var id uuid.UUID
-		if err := tx.QueryRowContext(ctx, `INSERT INTO transcription_speakers (session_id, label, display_name, color, name_source, suggested_name, suggestion_confidence, suggestion_evidence) VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`,
-			copySession, s.label, s.name, s.color, s.nameSource, s.suggested, s.confidence, s.evidence).Scan(&id); err != nil {
+		if err := tx.QueryRowContext(ctx, `INSERT INTO transcription_speakers (session_id, label, display_name, color, name_source, suggested_name, suggestion_confidence, suggestion_evidence, voice_match, voice_score, profile_id) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING id`,
+			copySession, s.label, s.name, s.color, s.nameSource, s.suggested, s.confidence, s.evidence, s.voice, s.score, s.profile).Scan(&id); err != nil {
 			return uuid.Nil, err
 		}
 		oldIDs = append(oldIDs, s.id.String())
 		newIDs = append(newIDs, id.String())
+	}
+	if _, err := tx.ExecContext(ctx, `INSERT INTO transcription_speaker_sources(speaker_id,source,name,confidence,evidence,updated_at)
+		SELECT map.new_id,c.source,c.name,c.confidence,c.evidence,c.updated_at FROM transcription_speaker_sources c
+		JOIN unnest($1::uuid[], $2::uuid[]) AS map(old_id, new_id) ON map.old_id = c.speaker_id`, pq.Array(oldIDs), pq.Array(newIDs)); err != nil {
+		return uuid.Nil, err
 	}
 
 	if _, err := tx.ExecContext(ctx, `INSERT INTO transcription_segments (session_id, source_id, speaker_id, text, raw_text, polished_text, edited_text, start_offset_ms, end_offset_ms, confidence, signal_quality, canonical)

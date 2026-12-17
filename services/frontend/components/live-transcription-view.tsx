@@ -1,4 +1,6 @@
 "use client"
+import { useVoiceOptions } from "@/components/voice-controls"
+import { SpeakerLibrary } from "@/components/speaker-library"
 import { ToastFeedback } from "@/components/toast-feedback"
 import { usePathname, useRouter } from "next/navigation"
 import { TranscriptionDeleteButton } from "@/components/transcription-delete-button"
@@ -312,6 +314,7 @@ export function LiveTranscriptionView({
   )
 
   const { t, locale } = useTranslations()
+  const voice = useVoiceOptions()
   // A Bundestag sitting opens in the Bundestag area and leads back there.
   const inBundestag = (usePathname() ?? "").startsWith("/bundestag")
   const backHref = inBundestag ? "/bundestag" : "/live-transcription"
@@ -1887,6 +1890,13 @@ export function LiveTranscriptionView({
         recordAudio: recordAudio || Boolean(selectedDiarizationEndpoint),
         private: !shareWithWorkspace,
         transcriptionEndpointId: effectiveSelectedEndpoint,
+        voiceOptions: diarizationEndpoints.some(
+          (endpoint) =>
+            endpoint.id === selectedDiarizationEndpoint &&
+            endpoint.providerType === "pyannote"
+        )
+          ? voice.options
+          : undefined,
         diarizationEndpointId: selectedDiarizationEndpoint || undefined,
         grammarEndpointId: effectiveGrammarEndpoint || undefined,
         captionOptions: captionsForSession ?? undefined,
@@ -3337,6 +3347,11 @@ export function LiveTranscriptionView({
                         />
                       </Frame.Actions>
                     </Frame.Row>
+                    {diarizationEndpoints.some(
+                      (endpoint) =>
+                        endpoint.id === selectedDiarizationEndpoint &&
+                        endpoint.providerType === "pyannote"
+                    ) && voice.controls}
 
                     {selectedWizardSource === "stream" ? (
                       <Frame.Row>
@@ -4088,6 +4103,15 @@ export function LiveTranscriptionView({
                   value={workspaceSpeakerName}
                 />
               </Field>
+              {snapshot && workspaceSpeaker && (
+                <SpeakerLibrary
+                  key={workspaceSpeaker.id}
+                  sessionId={snapshot.session.id}
+                  speakerId={workspaceSpeaker.id}
+                  name={workspaceSpeakerName}
+                  onSelect={setWorkspaceSpeakerName}
+                />
+              )}
             </FieldGroup>
           </DialogBody>
           <DialogFooter>

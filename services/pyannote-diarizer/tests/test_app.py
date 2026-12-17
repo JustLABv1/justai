@@ -161,6 +161,25 @@ class PipelineTests(unittest.TestCase):
             self.assertEqual([(t.speaker, t.start, t.end) for t in turns], [("SPEAKER_02", 1.235, 2.346)])
             self.assertEqual(monitor.phase, "inference:embeddings")
 
+    def test_voiceprints_follow_label_order_and_are_opt_in(self):
+        track = types.SimpleNamespace(start=0, end=1)
+        annotation = types.SimpleNamespace(
+            labels=lambda: ["A", "B"],
+            itertracks=lambda **kw: [(track, None, label) for label in ("B", "A", "B")],
+        )
+        output = types.SimpleNamespace(
+            speaker_diarization=annotation,
+            speaker_embeddings=torch.tensor([[1., 0.], [0., 1.]]),
+        )
+        with tempfile.TemporaryDirectory() as directory, patch.object(app, "PIPELINE", return_value=output):
+            path = Path(directory) / "audio.wav"
+            write_wav(path, b"\0\0" * 16000)
+            request = app.DiarizeRequest(media_url="https://media.example.com/video")
+            self.assertTrue(all(t.voiceprint is None for t in app.run_diarization(path, request)))
+            request.include_voiceprints = True
+            turns = app.run_diarization(path, request)
+            self.assertEqual([t.voiceprint for t in turns], [[0., 1.], [1., 0.], None])
+
     def test_memory_is_released_after_every_job_even_a_failed_one(self):
         annotation = types.SimpleNamespace(itertracks=lambda **kw: [])
         request = app.DiarizeRequest(media_url="https://media.example.com/video")
@@ -225,6 +244,18 @@ class PipelineTests(unittest.TestCase):
         self.assertIsNone(stats["cgroup_limit_mib"])
         self.assertGreater(stats["process_peak_rss_mib"], 0)
 
+    def test_extraction_stops_after_max_seconds(self):
+        with tempfile.TemporaryDirectory() as directory:
+            source, destination = Path(directory, "source.wav"), Path(directory, "audio.wav")
+            with wave.open(str(source), "wb") as output:
+                output.setnchannels(1)
+                output.setsampwidth(2)
+                output.setframerate(16000)
+                output.writeframes(b"\x00\x00" * 16000 * 3)
+            app.extract_audio(source, destination, 1)
+            with wave.open(str(destination)) as result:
+                self.assertAlmostEqual(result.getnframes() / result.getframerate(), 1, delta=0.05)
+
     def test_extraction_and_inference_do_not_overlap_between_requests(self):
         started = threading.Event()
         release = threading.Event()
@@ -246,7 +277,7 @@ class PipelineTests(unittest.TestCase):
         def download(url, destination):
             destination.write_bytes(b"source")
 
-        def extract(source, destination):
+        def extract(source, destination, max_seconds=None):
             events.append("extract")
             destination.write_bytes(b"wav")
 

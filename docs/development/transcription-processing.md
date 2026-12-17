@@ -52,3 +52,93 @@ deleted after processing. A reclaimed attempt removes previous temporary objects
 for the session. Other diarization providers use bounded audio windows. Sources
 are labelled separately to avoid merging unrelated source-local speaker IDs.
 Original transcript text and timestamps are retained.
+
+## Speaker library
+
+Migrations 122 and 123 and the updated Pyannote service enable the database-backed
+controls in Platform controls → Speaker library. The platform default is off.
+Workspace administration can restrict personal libraries, enable workspace
+and Bundestag libraries, and delegate shared sample management. Settings
+apply without a restart. Disabling a library stops matching and enrollment.
+The minute-based retention job continues to delete expired samples.
+
+Recording options default to no matching and no storage. A matching-only
+job discards its centroids after comparison. Review hints reference existing
+samples. Automatic assignments become transcript names visible to readers.
+Storage retains encrypted centroids and up to 12 seconds of encrypted audio
+per qualifying speaker. Explicit enrollment links a sample to a profile.
+Profile metadata is plaintext. Confirmed samples survive source deletion,
+subject to retention. Shared scopes expose named samples to workspace members,
+while links and source titles are restricted to the transcript owner.
+Sample uploads are decoded by FFmpeg and sent as WAV to the selected Pyannote
+endpoint. This requires the updated service. Playback uses authenticated
+requests. Demo profiles have no recognition vectors and are excluded from matching.
+Quality checks screen for overlapping turns, clipping, low signal and elevated
+noise floor. They cannot guarantee speaker purity or identity.
+
+The default minimum is eight seconds. Matching compares cosine similarity
+within the selected workspace, scope and model, restricting personal samples
+to their owner. Default thresholds are 0.70 for review and 0.90 for automatic
+assignment with a minimum lead of 0.08 over the next distinct name. These
+are similarity scores, not probabilities. Validate using representative
+recordings before enabling automatic assignments.
+
+### Platform-wide Bundestag library
+
+Since migration 126 the Bundestag scope is platform data: its profiles have
+`organization_id NULL` (enforced by `speaker_profiles_platform`) and samples
+imported from the Bundestag Mediathek have no workspace either. Every workspace
+with shared libraries enabled reads the same profiles and imported samples, so
+each speech is downloaded, analysed and stored once (`speaker_imports` is keyed
+by source and media id). Samples a workspace enrolls from its own transcripts
+keep that workspace's `organization_id` and are only matched and listed there.
+Only platform admins create, edit, merge or delete Bundestag profiles and run
+the import; other users link transcript speakers to existing profiles. The
+import analyses at most the first ten minutes of each speech (`max_seconds` on
+the Pyannote request) because feed durations are not always accurate.
+
+Migration 129 adds `speaker_library_settings.import_schedule` for the nightly
+import (`PUT /speaker-library/import/bundestag/schedule`, platform admins
+only): enabled, endpoint, speeches per night, hour in Europe/Berlin, and the
+admin whose account owns what it adds. Every backend instance checks every five
+minutes (`voiceImportScheduleLoop`); a night is due when its slot is later than
+both `lastStarted` and `armedAt`, so switching it on in the afternoon waits for
+the next night and a missed night is caught up. Instances claim a night with a
+conditional update of `lastStarted`, so only one starts it. A manual run in
+progress delays the nightly run instead of being interrupted. Runs that cannot
+start record `lastError`; finished runs store their summary in `lastRun`.
+
+### Voice and name agreement
+
+Migration 127 adds `transcription_speakers.voice_score`. Recognition now keeps
+the best library match (`voice_match`, `voice_score`) for every speaker, also
+when the name was applied automatically or comes from elsewhere. Whenever a
+name or a voice arrives (voice prints, protocol link, caption analysis, AI
+identification), `confirmVoiceAgreement` sets the speaker's `profile_id` if the
+matched sample's profile name or alias equals the speaker name without a
+trailing "(…)". Disagreements are not written: snapshots carry `voice`
+(profile, name, score; personal matches only for the owner) and the UI marks
+the speaker for review. Automatic renames clear a confirmed profile whose name
+no longer matches, as manual renames already did. Topic transcripts copy the
+match and the confirmed profile.
+
+### Name sources, agreed samples and history
+
+Migration 128 adds `transcription_speaker_sources`: the protocol link, caption
+analysis and AI identification each upsert the name they found per speaker,
+whether or not it was applied; topic transcripts copy them. Snapshots carry
+them as `sources`.
+
+`enrollAgreedSamples` runs after every agreement check: a pending sample
+(`profile_id IS NULL`, quality `good`) of a speaker whose confirmed profile is
+both the voice match and the protocol source's name joins that profile, at most
+`speakerAgreedSampleCap` (10) per profile and workspace, longest samples first.
+
+`GET /speaker-profiles/:profile/history` (and the `speaker_archive_search` chat
+tool, offered while the speaker library is on) collect a person's
+contributions: runs of consecutive lines of speakers linked to the profile or,
+unlinked, named like it, in transcripts the viewer can read. Topic transcripts
+and protocols linked with a readable recording are skipped so a sitting counts
+once. `POST /transcription/sessions/:id/voices/rematch` and
+`POST /speaker-library/rematch` (the user's 200 newest transcripts with stored
+samples) match stored samples against the current library.

@@ -120,6 +120,7 @@ func (m *TranscriptionManager) Start(ctx context.Context) {
 	go m.topicBoundaryLoop(ctx)
 	if m.app != nil {
 		go m.app.resumeMeetingBotWatchers(ctx)
+		go m.app.voiceImportScheduleLoop(ctx)
 	}
 	go m.notificationLoop(ctx)
 }
@@ -135,6 +136,7 @@ func (m *TranscriptionManager) cleanupLoop(ctx context.Context) {
 			if m.app != nil {
 				m.app.markWorkerHeartbeat("transcription")
 			}
+			m.expireVoices(ctx)
 			m.expireRecordings(ctx)
 			m.expireVideoUploads(ctx)
 			m.expireSessions(ctx)

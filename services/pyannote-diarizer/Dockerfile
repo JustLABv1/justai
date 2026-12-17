@@ -164,7 +164,10 @@ RUN python -m venv "$VIRTUAL_ENV" \
     && pip install --index-url "${TORCH_INDEX_URL}" \
       "torch==${TORCH_VERSION}" \
       "torchaudio==${TORCH_VERSION}" \
+    # Keep the CPU build: unpinned, a dependency such as torchcodec pulls a
+    # newer CUDA torch from PyPI over it.
     && pip install -r requirements.txt \
+      "torch==${TORCH_VERSION}" "torchaudio==${TORCH_VERSION}" \
     && pip install --upgrade \
       "setuptools==${SETUPTOOLS_VERSION}" \
       "wheel==0.46.2" \

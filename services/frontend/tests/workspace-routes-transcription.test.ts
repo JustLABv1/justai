@@ -61,3 +61,12 @@ test("a Bundestag sitting has its own address in the Bundestag area", () => {
   assert.equal(isKnownWorkspaceRoute("/bundestag"), true)
   assert.equal(isKnownWorkspaceRoute(`/bundestag/${id}/more`), false)
 })
+
+test("speaker library has a standalone capture route", () => {
+  assert.equal(workspacePath("speaker-library"), "/speaker-library")
+  assert.equal(isKnownWorkspaceRoute("/speaker-library"), true)
+  assert.equal(
+    parseWorkspaceRoute("/speaker-library", new URLSearchParams()).view,
+    "speaker-library"
+  )
+})

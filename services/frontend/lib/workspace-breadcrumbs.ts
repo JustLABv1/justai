@@ -45,6 +45,11 @@ const pages: Record<ViewId, { label: string; href: string; group?: string }> = {
     href: "/video-transcription",
     group: "Capture",
   },
+  "speaker-library": {
+    label: "Speaker library",
+    href: "/speaker-library",
+    group: "Capture",
+  },
   bundestag: { label: "Bundestag", href: "/bundestag", group: "Capture" },
   prompts: { label: "Prompts", href: "/prompts", group: "Create" },
   tools: { label: "Tools", href: "/tools", group: "Create" },
