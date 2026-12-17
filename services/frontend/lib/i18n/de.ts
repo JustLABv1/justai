@@ -7300,4 +7300,21 @@ export const de = {
   "Speaker library for your platform": "Sprecherbibliothek für deine Plattform",
   "Recurring voices can be recognised in transcripts with Pyannote. It is off until you turn it on in the platform controls. The Bundestag library is shared by all workspaces: import speeches from the Bundestag Mediathek once or every night, and calibrate the thresholds there.":
     "Wiederkehrende Stimmen lassen sich mit Pyannote in Transkripten erkennen. Die Funktion ist aus, bis du sie in der Plattformsteuerung einschaltest. Die Bundestag-Bibliothek teilen sich alle Workspaces: Importiere dort Reden aus der Bundestag-Mediathek einmalig oder jede Nacht und kalibriere die Schwellen.",
+  "Code runner": "Code Runner",
+  "Code runner and meeting bot connections.":
+    "Verbindungen zu Code Runner und Meeting-Bot.",
+  "Runs Python for the run_code chat tool in an isolated sandbox. Without it, the tool is not offered.":
+    "Führt Python für das Chat-Tool run_code in einer isolierten Sandbox aus. Ohne ihn wird das Tool nicht angeboten.",
+  "Joins online meetings automatically and sends their audio to live transcription. Without it, meetings can only be recorded by sharing a tab.":
+    "Tritt Online-Meetings automatisch bei und schickt ihren Ton an die Live-Transkription. Ohne ihn lassen sich Meetings nur über eine geteilte Registerkarte aufnehmen.",
+  "Service token": "Dienst-Token",
+  "Services could not be loaded.": "Die Dienste konnten nicht geladen werden.",
+  "Set by the server configuration (config.yaml or {value0}). Change it there; it takes precedence over this page.":
+    "Von der Serverkonfiguration festgelegt (config.yaml oder {value0}). Ändere es dort; die Konfiguration hat Vorrang vor dieser Seite.",
+  "The same token the service is started with, at least 16 characters.":
+    "Dasselbe Token, mit dem der Dienst gestartet wird, mindestens 16 Zeichen.",
+  "Use this service": "Diesen Dienst verwenden",
+  "{value0} could not be saved.": "{value0} konnte nicht gespeichert werden.",
+  "{value0} is reachable.": "{value0} ist erreichbar.",
+  "{value0} saved.": "{value0} gespeichert.",
 } as const

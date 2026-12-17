@@ -322,7 +322,7 @@ func (a *App) createTranscriptionBotSource(c *gin.Context) {
 	}
 	if request.Join {
 		switch {
-		case !a.meetingBotEnabled():
+		case !a.meetingBotEnabled(c):
 			writeError(c, http.StatusBadRequest, fmt.Errorf("automatic joining is not configured on this server"))
 			return
 		case !meetingBotPlatforms[platform]:

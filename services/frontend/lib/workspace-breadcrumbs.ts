@@ -23,6 +23,7 @@ export const adminBreadcrumbLabels: Record<AdminTab, string> = {
   controls: "Platform controls",
   authentication: "Authentication",
   email: "E-mail",
+  services: "Services",
   announcements: "Announcements",
   health: "Health",
   analytics: "Analytics",

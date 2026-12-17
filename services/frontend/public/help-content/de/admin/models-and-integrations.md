@@ -44,12 +44,24 @@ Workspaces:
 - OAuth nutzt einen PKCE-Ablauf, der im Backend erzeugt wird. Die
   Callback-Adresse konfigurierst du mit `mcp_oauth_redirect_url`.
 
-## Code-Ausführung
+## Dienste
 
-Das Chat-Tool zum Ausführen von Python-Code nutzt einen isolierten
-Code-Runner-Dienst. Er ist aus, solange `code_runner.url` leer ist. Einrichtung:
-[`services/code-runner`](https://github.com/JustLABv1/justai/blob/main/services/code-runner/README.md) bzw. das
-Compose-Overlay `compose.code-runner.yaml`.
+Unter **Plattformverwaltung → Dienste** verbindest du JustAI mit seinen
+Hilfsdiensten: Adresse und Dienst-Token eintragen, einschalten, speichern und mit
+**Verbindung testen** prüfen. Das Token wird verschlüsselt gespeichert und nicht
+wieder angezeigt.
+
+- **Code Runner:** Das Chat-Tool zum Ausführen von Python-Code nutzt einen
+  isolierten Code-Runner-Dienst. Ohne ihn wird das Tool nicht angeboten.
+  Einrichtung:
+  [`services/code-runner`](https://github.com/JustLABv1/justai/blob/main/services/code-runner/README.md)
+  bzw. das Compose-Overlay `compose.code-runner.yaml`.
+- **Meeting-Bot:** Tritt Online-Meetings automatisch bei und schickt ihren Ton an
+  die Live-Transkription.
+
+Steht ein Dienst in der Serverkonfiguration (`code_runner` bzw.
+`JUSTAI_CODE_RUNNER_*`, `JUSTAI_MEETING_BOT_*`), hat sie Vorrang. Die Seite zeigt
+ihn dann nur an.
 
 ## URL-Abrufe
 

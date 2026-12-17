@@ -27,6 +27,7 @@ import {
   UsersRound,
   Wrench,
   Mail,
+  Server,
 } from "lucide-react"
 
 import { APIError, api } from "@/lib/api"
@@ -54,6 +55,7 @@ import { EndpointsView } from "@/components/endpoints-view"
 import { PlatformAnnouncementsView } from "@/components/platform-announcements-view"
 import { PlatformAuthenticationView } from "@/components/platform-authentication-view"
 import { PlatformEmailView } from "@/components/platform-email-view"
+import { PlatformServicesView } from "@/components/platform-services-view"
 import { Page, PageActions, PageTitle } from "@/components/ui/page"
 import { HelpLink } from "@/components/help-link"
 import {
@@ -139,6 +141,12 @@ const navGroupMessages: Array<SettingsNavGroup<AdminTab>> = [
         icon: Wrench,
         description: "Tool servers available to every workspace.",
       },
+      {
+        id: "services",
+        label: "Services",
+        icon: Server,
+        description: "Code runner and meeting bot connections.",
+      },
     ],
   },
   {
@@ -222,6 +230,7 @@ const adminHelp: Record<AdminTab, string> = {
   controls: "admin/platform-controls",
   authentication: "admin/sign-in-and-email",
   email: "admin/sign-in-and-email",
+  services: "admin/models-and-integrations",
   announcements: "admin/platform-controls",
   health: "admin/monitoring-and-backup",
   analytics: "admin/monitoring-and-backup",
@@ -616,6 +625,7 @@ export function PlatformAdminShell({
             />
           )}
           {activeTab === "email" && <PlatformEmailView />}
+          {activeTab === "services" && <PlatformServicesView />}
           {activeTab === "announcements" && (
             <PlatformAnnouncementsView
               createRequest={announcementCreateRequest}

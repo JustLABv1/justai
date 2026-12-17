@@ -57,6 +57,7 @@ export function parseJustAIAction(value: unknown) {
       "controls",
       "authentication",
       "email",
+      "services",
       "announcements",
       "health",
       "analytics",
