@@ -8,6 +8,8 @@ speaker turns, so it does not need to embed Python or a GPU runtime.
 from __future__ import annotations
 
 import ctypes
+import base64
+import io
 import ctypes.util
 import gc
 import hmac
@@ -227,7 +229,12 @@ app = FastAPI(title="JustAI pyannote diarizer", version="1.0.0")
 
 
 class DiarizeRequest(BaseModel):
-    media_url: AnyHttpUrl
+    include_voiceprints: bool = False
+    media_url: AnyHttpUrl | None = None
+    sample_wav: str | None = Field(default=None, max_length=26000000)
+    include_clips: bool = False
+    # Analyse only the start of long media, e.g. for a voice sample.
+    max_seconds: float | None = Field(default=None, gt=0, le=86400)
     model: str | None = None
     language: str | None = None
     num_speakers: int | None = Field(default=None, ge=1, le=128)
@@ -236,6 +243,9 @@ class DiarizeRequest(BaseModel):
 
 
 class DiarizationTurn(BaseModel):
+    voiceprint: list[float] | None = None
+    clip: str | None = None
+    quality: str | None = None
     speaker: str
     start: float
     end: float
@@ -493,7 +503,7 @@ def download_source(url: str, destination: Path) -> None:
         ) from error
 
 
-def extract_audio(source: Path, destination: Path) -> None:
+def extract_audio(source: Path, destination: Path, max_seconds: float | None = None) -> None:
     command = [
         "ffmpeg",
         "-hide_banner",
@@ -518,6 +528,7 @@ def extract_audio(source: Path, destination: Path) -> None:
         "pcm_s16le",
         "-f",
         "wav",
+        *(["-t", f"{max_seconds:.3f}"] if max_seconds else []),
         str(destination),
     ]
     try:
@@ -701,7 +712,63 @@ def run_diarization(
                 end=round(end, 3),
             )
         )
+    # Pyannote orders cluster centroids like Annotation.labels(). Send each
+    # once, attached to its first turn so source-specific relabeling is safe.
+    embeddings = getattr(result, "speaker_embeddings", None)
+    if request.include_voiceprints and embeddings is not None:
+        labels = annotation.labels()
+        if len(labels) == len(embeddings):
+            pending = dict(zip(map(str, labels), embeddings))
+            for segment in turns:
+                vector = pending.pop(segment.speaker, None)
+                if vector is not None and all(math.isfinite(x) for x in vector):
+                    segment.voiceprint = vector.tolist()
     return turns
+
+
+def attach_samples(path: Path, turns: list[DiarizationTurn]) -> None:
+    """Choose one clean, non-overlapping excerpt per cluster, up to 12 s."""
+    ordered = sorted(turns, key=lambda t: t.start)
+    candidates: dict[str, list[DiarizationTurn]] = {}
+    last_end = 0.0
+    for index, turn in enumerate(ordered):
+        next_start = ordered[index + 1].start if index + 1 < len(ordered) else math.inf
+        if turn.start >= last_end and turn.end <= next_start and turn.end - turn.start >= 1.5:
+            candidates.setdefault(turn.speaker, []).append(turn)
+        last_end = max(last_end, turn.end)
+
+    with wave.open(str(path), "rb") as wav:
+        rate = wav.getframerate()
+        for target in turns:
+            if target.voiceprint is None:
+                continue
+            target.quality = "rejected"
+            choices = sorted(candidates.get(target.speaker, []), key=lambda t: t.start - t.end)
+            for turn in choices[:5]:
+                start = int(turn.start * rate)
+                if start >= wav.getnframes():
+                    continue
+                wav.setpos(start)
+                pcm = wav.readframes(min(rate * 12, int(turn.end * rate) - start))
+                if len(pcm) < rate * 3:
+                    continue
+                signal = torch.frombuffer(bytearray(pcm), dtype=torch.int16).float() / 32768
+                rms = signal.square().mean().sqrt().item()
+                if rms < 0.005 or (signal.abs() > 0.995).float().mean().item() > 0.01:
+                    continue
+                # A rough noise floor from quiet 40 ms frames, not a calibrated SNR.
+                levels = signal.unfold(0, rate // 25, rate // 25).square().mean(1).sqrt()
+                if torch.quantile(levels, 0.1).item() > 0.65 * rms:
+                    continue
+                buf = io.BytesIO()
+                with wave.open(buf, "wb") as clip:
+                    clip.setparams((1, 2, rate, 0, "NONE", "NONE"))
+                    clip.writeframes(pcm)
+                target.clip = base64.b64encode(buf.getvalue()).decode("ascii")
+                target.quality = "good" if len(pcm) >= rate * 10 else "short"
+                break
+            if target.quality == "rejected":
+                target.voiceprint = None
 
 
 @app.get("/healthz")
@@ -713,7 +780,7 @@ def healthz() -> dict[str, str | bool]:
     }
 
 
-@app.post("/v1/diarize", response_model=DiarizeResponse)
+@app.post("/v1/diarize", response_model=DiarizeResponse, response_model_exclude_none=True)
 def diarize(request: DiarizeRequest, http_request: Request) -> DiarizeResponse:
     require_service_token(http_request)
     if request.model and request.model != MODEL_ID:
@@ -725,12 +792,23 @@ def diarize(request: DiarizeRequest, http_request: Request) -> DiarizeResponse:
         directory_path = Path(directory)
         source_path = directory_path / "source.media"
         audio_path = directory_path / "audio.wav"
-        download_source(str(request.media_url), source_path)
+        if request.sample_wav and request.media_url is None:
+            try:
+                raw = base64.b64decode(request.sample_wav, validate=True)
+                if raw[:4] != b"RIFF" or raw[8:12] != b"WAVE":
+                    raise ValueError()
+                source_path.write_bytes(raw)
+            except ValueError as exc:
+                raise HTTPException(status_code=422, detail="Invalid WAV sample") from exc
+        elif request.media_url and not request.sample_wav:
+            download_source(str(request.media_url), source_path)
+        else:
+            raise HTTPException(status_code=422, detail="Choose one audio source")
         # Downloads stream to disk before waiting, so signed URLs need not stay
         # valid throughout another long-running inference. Serialize FFmpeg too:
         # a second multi-hour extraction must not compete for the same RAM.
         with PIPELINE_LOCK, MemoryMonitor() as monitor:
-            extract_audio(source_path, audio_path)
+            extract_audio(source_path, audio_path, request.max_seconds)
             source_path.unlink()
             duration = validate_audio(audio_path)
             logger.info(
@@ -742,6 +820,8 @@ def diarize(request: DiarizeRequest, http_request: Request) -> DiarizeResponse:
             )
             try:
                 segments = run_diarization(audio_path, request, monitor)
+                if request.include_clips and request.include_voiceprints:
+                    attach_samples(audio_path, segments)
             except HTTPException:
                 raise
             except Exception as error:

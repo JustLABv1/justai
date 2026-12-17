@@ -281,7 +281,8 @@ func (m *TranscriptionManager) diarizeWAVFile(ctx context.Context, id uuid.UUID,
 			defer cancel()
 			_ = storage.delete(cleanup, key)
 		}()
-		turns, err = provider.DiarizeMediaURL(ctx, endpoint, storage.presignProcessingURL(http.MethodGet, key, nil, videoProcessingURLLifetime), language)
+		voiceOptions := m.app.sessionVoicePolicy(ctx, id).Options
+		turns, err = provider.DiarizeMediaWithVoices(ctx, endpoint, storage.presignProcessingURL(http.MethodGet, key, nil, videoProcessingURLLifetime), language, voiceOptions.active(), voiceOptions.Save)
 		if err != nil {
 			return nil, err
 		}
@@ -558,8 +559,9 @@ func (a *App) configureLiveProcessing(c *gin.Context) {
 		return
 	}
 	var request struct {
-		DiarizationEndpoint string `json:"diarizationEndpointId"`
-		GrammarEndpoint     string `json:"grammarEndpointId"`
+		VoiceOptions        *voiceOptions `json:"voiceOptions"`
+		DiarizationEndpoint string        `json:"diarizationEndpointId"`
+		GrammarEndpoint     string        `json:"grammarEndpointId"`
 		// Captions reads speaker names from the picture of a TV capture after speaker
 		// separation; null turns it off.
 		Captions *videoCaptionOptions `json:"captionOptions"`
@@ -606,6 +608,17 @@ func (a *App) configureLiveProcessing(c *gin.Context) {
 			return
 		}
 	}
+	var voiceJSON []byte
+	if request.VoiceOptions != nil {
+		data, valid := a.validateVoiceOptions(c, org, diarizationID, *request.VoiceOptions)
+		if !valid {
+			return
+		}
+		if len(data) == 0 {
+			data = []byte("{}")
+		}
+		voiceJSON = data
+	}
 	tx, err := a.DB.BeginTx(c, nil)
 	if err != nil {
 		writeError(c, 500, err)
@@ -621,6 +634,12 @@ func (a *App) configureLiveProcessing(c *gin.Context) {
 	if n == 0 {
 		writeError(c, 409, fmt.Errorf("processing settings can only be changed before capture starts"))
 		return
+	}
+	if voiceJSON != nil {
+		if _, err = tx.ExecContext(c, "UPDATE transcription_sessions SET voice_options=$2 WHERE id=$1", id, string(voiceJSON)); err != nil {
+			writeError(c, 500, err)
+			return
+		}
 	}
 	if diarizationID != uuid.Nil || grammarID != uuid.Nil {
 		_, err = tx.ExecContext(c, `INSERT INTO transcription_live_processing(session_id,diarization_status,polish_status) VALUES($1,CASE WHEN $2 THEN 'queued' ELSE 'skipped' END,CASE WHEN $3 THEN 'queued' ELSE 'skipped' END) ON CONFLICT(session_id) DO UPDATE SET status='queued',stage='recording',diarization_status=EXCLUDED.diarization_status,polish_status=EXCLUDED.polish_status,error_message='',updated_at=now()`, id, diarizationID != uuid.Nil, grammarID != uuid.Nil)
@@ -640,5 +659,7 @@ func (a *App) configureLiveProcessing(c *gin.Context) {
 		writeError(c, 500, err)
 		return
 	}
+	a.addVoiceHints(c, snapshot, id, principal.UserID)
+	a.addSpeakerProfiles(c, snapshot, id, principal.UserID)
 	c.JSON(200, snapshot)
 }

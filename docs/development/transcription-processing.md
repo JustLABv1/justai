@@ -52,3 +52,47 @@ deleted after processing. A reclaimed attempt removes previous temporary objects
 for the session. Other diarization providers use bounded audio windows. Sources
 are labelled separately to avoid merging unrelated source-local speaker IDs.
 Original transcript text and timestamps are retained.
+
+## Speaker library
+
+Migrations 122 and 123 and the updated Pyannote service enable the database-backed
+controls in Platform controls → Speaker library. The platform default is off.
+Workspace administration can restrict personal libraries, enable workspace
+and Bundestag libraries, and delegate shared sample management. Settings
+apply without a restart. Disabling a library stops matching and enrollment.
+The minute-based retention job continues to delete expired samples.
+
+Recording options default to no matching and no storage. A matching-only
+job discards its centroids after comparison. Review hints reference existing
+samples. Automatic assignments become transcript names visible to readers.
+Storage retains encrypted centroids and up to 12 seconds of encrypted audio
+per qualifying speaker. Explicit enrollment links a sample to a profile.
+Profile metadata is plaintext. Confirmed samples survive source deletion,
+subject to retention. Shared scopes expose named samples to workspace members,
+while links and source titles are restricted to the transcript owner.
+Sample uploads are decoded by FFmpeg and sent as WAV to the selected Pyannote
+endpoint. This requires the updated service. Playback uses authenticated
+requests. Demo profiles have no recognition vectors and are excluded from matching.
+Quality checks screen for overlapping turns, clipping, low signal and elevated
+noise floor. They cannot guarantee speaker purity or identity.
+
+The default minimum is eight seconds. Matching compares cosine similarity
+within the selected workspace, scope and model, restricting personal samples
+to their owner. Default thresholds are 0.70 for review and 0.90 for automatic
+assignment with a minimum lead of 0.08 over the next distinct name. These
+are similarity scores, not probabilities. Validate using representative
+recordings before enabling automatic assignments.
+
+### Platform-wide Bundestag library
+
+Since migration 126 the Bundestag scope is platform data: its profiles have
+`organization_id NULL` (enforced by `speaker_profiles_platform`) and samples
+imported from the Bundestag Mediathek have no workspace either. Every workspace
+with shared libraries enabled reads the same profiles and imported samples, so
+each speech is downloaded, analysed and stored once (`speaker_imports` is keyed
+by source and media id). Samples a workspace enrolls from its own transcripts
+keep that workspace's `organization_id` and are only matched and listed there.
+Only platform admins create, edit, merge or delete Bundestag profiles and run
+the import; other users link transcript speakers to existing profiles. The
+import analyses at most the first ten minutes of each speech (`max_seconds` on
+the Pyannote request) because feed durations are not always accurate.

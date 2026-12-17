@@ -103,8 +103,8 @@ func (a *App) syncTopicTranscript(ctx context.Context, topicID uuid.UUID, refres
 	}
 	copySession := copyID.UUID
 	if !copyID.Valid {
-		err = tx.QueryRowContext(ctx, `INSERT INTO transcription_sessions (user_id, organization_id, title, status, transcription_endpoint_id, diarization_endpoint_id, grammar_endpoint_id, transcription_model, diarization_model, grammar_model, language, record_audio, polish_status, participants, started_at, ended_at)
-			SELECT user_id, organization_id, $2, 'completed', transcription_endpoint_id, diarization_endpoint_id, grammar_endpoint_id, transcription_model, diarization_model, grammar_model, language, FALSE, 'not_requested', participants,
+		err = tx.QueryRowContext(ctx, `INSERT INTO transcription_sessions (user_id, organization_id, title, status, transcription_endpoint_id, diarization_endpoint_id, grammar_endpoint_id, transcription_model, diarization_model, grammar_model, language, record_audio, polish_status, participants, voice_options, started_at, ended_at)
+			SELECT user_id, organization_id, $2, 'completed', transcription_endpoint_id, diarization_endpoint_id, grammar_endpoint_id, transcription_model, diarization_model, grammar_model, language, FALSE, 'not_requested', participants, voice_options,
 				started_at + make_interval(secs => $3::bigint / 1000.0),
 				started_at + make_interval(secs => COALESCE($4::bigint, $3::bigint) / 1000.0)
 			FROM transcription_sessions WHERE id = $1 RETURNING id`,

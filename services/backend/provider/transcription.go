@@ -409,10 +409,14 @@ func dialRealtime(ctx context.Context, endpoint Endpoint, model string) (*websoc
 }
 
 type DiarizationSegment struct {
-	Speaker string  `json:"speaker"`
-	Text    string  `json:"text"`
-	Start   float64 `json:"start"`
-	End     float64 `json:"end"`
+	Clip       []byte    `json:"clip,omitempty"`
+	Quality    string    `json:"quality,omitempty"`
+	Voiceprint []float64 `json:"voiceprint,omitempty"`
+	VoiceModel string    `json:"-"`
+	Speaker    string    `json:"speaker"`
+	Text       string    `json:"text"`
+	Start      float64   `json:"start"`
+	End        float64   `json:"end"`
 }
 
 // DiarizeMediaURL runs a whole-file diarization request against providers
@@ -421,6 +425,15 @@ type DiarizationSegment struct {
 // endpoint, and its speaker labels must be generated consistently for the
 // complete recording rather than independently for rolling windows.
 func DiarizeMediaURL(ctx context.Context, endpoint Endpoint, mediaURL, language string) ([]DiarizationSegment, error) {
+	return DiarizeMediaWithVoices(ctx, endpoint, mediaURL, language, false, false)
+}
+func DiarizeMediaWithVoices(ctx context.Context, endpoint Endpoint, mediaURL, language string, includeVoiceprints, includeClips bool) ([]DiarizationSegment, error) {
+	return DiarizeMediaExcerpt(ctx, endpoint, mediaURL, language, includeVoiceprints, includeClips, 0)
+}
+
+// DiarizeMediaExcerpt diarizes only the first maxSeconds of the media when
+// maxSeconds is positive, which bounds the work for recordings of unknown length.
+func DiarizeMediaExcerpt(ctx context.Context, endpoint Endpoint, mediaURL, language string, includeVoiceprints, includeClips bool, maxSeconds float64) ([]DiarizationSegment, error) {
 	if endpoint.ProviderType != "pyannote" {
 		return nil, fmt.Errorf("provider %s does not expose whole-file diarization", endpoint.ProviderType)
 	}
@@ -429,6 +442,15 @@ func DiarizeMediaURL(ctx context.Context, endpoint Endpoint, mediaURL, language 
 	}
 	payload := map[string]any{
 		"media_url": mediaURL,
+	}
+	if maxSeconds > 0 {
+		payload["max_seconds"] = maxSeconds
+	}
+	if includeVoiceprints {
+		payload["include_voiceprints"] = true
+		if includeClips {
+			payload["include_clips"] = true
+		}
 	}
 	if model := strings.TrimSpace(endpoint.DiarizationModel); model != "" {
 		payload["model"] = model
@@ -450,6 +472,12 @@ func DiarizeMediaURL(ctx context.Context, endpoint Endpoint, mediaURL, language 
 		// another backend adapter.
 		payload["language"] = language
 	}
+	return requestVoiceDiarization(ctx, endpoint, payload)
+}
+func DiarizeVoiceSample(ctx context.Context, endpoint Endpoint, wav []byte) ([]DiarizationSegment, error) {
+	return requestVoiceDiarization(ctx, endpoint, map[string]any{"sample_wav": wav, "include_voiceprints": true, "include_clips": true})
+}
+func requestVoiceDiarization(ctx context.Context, endpoint Endpoint, payload map[string]any) ([]DiarizationSegment, error) {
 	body, err := json.Marshal(payload)
 	if err != nil {
 		return nil, err
@@ -471,10 +499,14 @@ func DiarizeMediaURL(ctx context.Context, endpoint Endpoint, mediaURL, language 
 		return nil, responseError(response)
 	}
 	var result struct {
+		Model    string               `json:"model"`
 		Segments []DiarizationSegment `json:"segments"`
 	}
 	if err := json.NewDecoder(response.Body).Decode(&result); err != nil {
 		return nil, fmt.Errorf("pyannote returned invalid diarization JSON: %w", err)
+	}
+	for i := range result.Segments {
+		result.Segments[i].VoiceModel = result.Model
 	}
 	return result.Segments, nil
 }

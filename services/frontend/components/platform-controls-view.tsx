@@ -1,4 +1,5 @@
 "use client"
+import { VoiceSettings } from "@/components/voice-controls"
 import { useTranslations } from "@/components/locale-provider"
 import { Button } from "@/components/panelui/button"
 import { Field } from "@/components/panelui/field"
@@ -180,6 +181,7 @@ export function PlatformControlsView({
           </Frame.Panel>
         </Frame>
       ))}
+      <VoiceSettings platform />
       <Frame>
         <Frame.Header>
           <Frame.Title>{t("Maintenance mode")}</Frame.Title>

@@ -1,5 +1,6 @@
 "use client"
 
+import { VoiceDirectory } from "@/components/voice-controls"
 import { useTranslations } from "@/components/locale-provider"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
@@ -1332,6 +1333,7 @@ export function Workspace({
               "workspace-view-enter min-h-0 w-full flex-1",
               activeView === "transcription" ||
                 activeView === "video-transcription" ||
+                activeView === "speaker-library" ||
                 (activeView === "tools" &&
                   (route.targetId === "redaction" ||
                     route.targetId === "pseudonymize" ||
@@ -1445,6 +1447,17 @@ export function Workspace({
                 sessionId={activeSessionId}
               />
             ) : null}
+            {activeView === "speaker-library" &&
+              (disabledFeatures.transcription ? (
+                <FeatureDisabledPanel label={t("Speaker library")} />
+              ) : (
+                <VoiceDirectory
+                  endpoints={endpoints}
+                  key={activeOrganizationId}
+                  onLive={handleNewTranscriptionSession}
+                  onVideo={handleNewVideoTranscription}
+                />
+              ))}
             {activeView === "video-transcription" &&
               sessionViewMatches &&
               (disabledFeatures.transcription ? (

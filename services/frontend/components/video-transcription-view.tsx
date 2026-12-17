@@ -1,4 +1,6 @@
 "use client"
+import { useVoiceOptions } from "@/components/voice-controls"
+import { SpeakerLibrary } from "@/components/speaker-library"
 import { Menu } from "@/components/panelui/menu"
 import { MoreHorizontal, Trash2 } from "lucide-react"
 import { useRouter } from "next/navigation"
@@ -203,6 +205,7 @@ export function VideoTranscriptionView({
   onCreateSessionRequestHandled?: () => void
 }) {
   const { t } = useTranslations()
+  const voice = useVoiceOptions()
 
   const [snapshotState, setSnapshot] = useState<VideoSnapshot | null>(null)
   // The rendered workspace is guarded below; this non-null view keeps the
@@ -704,6 +707,10 @@ export function VideoTranscriptionView({
         private: !shareWithWorkspace,
         transcriptionEndpointId: effectiveSelectedEndpoint,
         transcriptionModel: transcriptionModel || undefined,
+        voiceOptions:
+          selectedDiarizationEndpointItem?.providerType === "pyannote"
+            ? voice.options
+            : undefined,
         diarizationEndpointId: effectiveDiarizationEndpoint || undefined,
         diarizationModel:
           effectiveDiarizationEndpoint && diarizationModel
@@ -2288,6 +2295,8 @@ export function VideoTranscriptionView({
                       />
                     </Frame.Actions>
                   </Frame.Row>
+                  {selectedDiarizationEndpointItem?.providerType ===
+                    "pyannote" && voice.controls}
                   <Frame.Row render={<label />}>
                     <Frame.Content>
                       <Frame.Title as="p">
@@ -2783,6 +2792,15 @@ export function VideoTranscriptionView({
                   value={speakerName}
                 />
               </Field>
+              {snapshot && speakerToRename && (
+                <SpeakerLibrary
+                  key={speakerToRename.id}
+                  sessionId={snapshot.session.id}
+                  speakerId={speakerToRename.id}
+                  name={speakerName}
+                  onSelect={setSpeakerName}
+                />
+              )}
             </FieldGroup>
           </DialogBody>
           <DialogFooter>

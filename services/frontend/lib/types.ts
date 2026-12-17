@@ -5,6 +5,7 @@ export type ViewId =
   | "chat"
   | "transcription"
   | "video-transcription"
+  | "speaker-library"
   | "bundestag"
   | "endpoints"
   | "knowledge"
@@ -1046,6 +1047,7 @@ export type StreamPlanSession = {
 }
 
 export type TranscriptionSpeaker = {
+  voiceHint?: string
   id: string
   sessionId: string
   label: string
@@ -1055,6 +1057,8 @@ export type TranscriptionSpeaker = {
   suggestedName?: string
   suggestionConfidence?: number
   suggestionEvidence?: string
+  /** The library profile this speaker resolves to for the viewer. */
+  profile?: { id: string; scope: string; confirmed: boolean }
 }
 
 export type TranscriptionSegment = {

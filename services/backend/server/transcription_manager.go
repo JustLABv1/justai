@@ -135,6 +135,7 @@ func (m *TranscriptionManager) cleanupLoop(ctx context.Context) {
 			if m.app != nil {
 				m.app.markWorkerHeartbeat("transcription")
 			}
+			m.expireVoices(ctx)
 			m.expireRecordings(ctx)
 			m.expireVideoUploads(ctx)
 			m.expireSessions(ctx)

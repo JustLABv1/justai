@@ -545,6 +545,7 @@ type TranscriptionBotSource struct {
 }
 
 type TranscriptionSpeaker struct {
+	VoiceHint   string    `json:"voiceHint,omitempty"`
 	ID          uuid.UUID `json:"id"`
 	SessionID   uuid.UUID `json:"sessionId"`
 	Label       string    `json:"label"`
@@ -556,6 +557,15 @@ type TranscriptionSpeaker struct {
 	SuggestedName        string  `json:"suggestedName,omitempty"`
 	SuggestionConfidence float64 `json:"suggestionConfidence,omitempty"`
 	SuggestionEvidence   string  `json:"suggestionEvidence,omitempty"`
+	// Profile is the speaker library entry this speaker resolves to for the
+	// viewer: confirmed by someone, or matched by name.
+	Profile *SpeakerProfileRef `json:"profile,omitempty"`
+}
+
+type SpeakerProfileRef struct {
+	ID        uuid.UUID `json:"id"`
+	Scope     string    `json:"scope"`
+	Confirmed bool      `json:"confirmed"`
 }
 
 type TranscriptionSegment struct {

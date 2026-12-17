@@ -264,7 +264,7 @@ func (a *App) chatRenameSpeaker(ctx context.Context, sessionID uuid.UUID, args m
 		return nil, fmt.Errorf("no single speaker is called %q; speakers: %s", ref, strings.Join(known, ", "))
 	}
 	speaker := matches[0]
-	if _, err := a.DB.ExecContext(ctx, `UPDATE transcription_speakers SET display_name = $3, name_source = 'manual', suggested_name = '', suggestion_confidence = 0, suggestion_evidence = '', updated_at = now() WHERE id = $1 AND session_id = $2`, speaker.ID, sessionID, name); err != nil {
+	if _, err := a.DB.ExecContext(ctx, `UPDATE transcription_speakers SET profile_id = CASE WHEN display_name = $3 THEN profile_id END, display_name = $3, name_source = 'manual', suggested_name = '', suggestion_confidence = 0, suggestion_evidence = '', updated_at = now() WHERE id = $1 AND session_id = $2`, speaker.ID, sessionID, name); err != nil {
 		return nil, err
 	}
 	a.Live.broadcast(sessionID, "transcription.speaker", ginData{"speakerId": speaker.ID, "displayName": name})

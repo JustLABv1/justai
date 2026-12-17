@@ -12,6 +12,62 @@ transcript and in every export.
 If the separation is off, repeat it with **Separate speakers again**. The
 current speakers and their names are removed; edited text stays.
 
+### Speaker library
+
+Platform admins enable the speaker library in **Platform controls**.
+Workspace admins can allow personal and shared libraries and delegate
+management of shared samples in workspace administration.
+
+Choose Pyannote and a library when creating a video or live recording.
+**Recognize known speakers** compares voices after recording. Review
+suggestions or automatically apply clear matches. People with access to
+the transcript can see applied names.
+
+**Store new voiceprints** separately saves encrypted profiles for every
+voice with enough speech. Verify the voice under **Rename speaker** and
+explicitly save the sample under a name. Named shared samples become
+visible in the workspace.
+
+Open **Speaker library** and select **New speaker** to add a photo, organization,
+role, aliases, tags and notes. Play a sample, record a voice or upload audio
+from the profile. Use a clean recording of one person. Audio is sent to the
+selected Pyannote endpoint for analysis.
+
+When naming a speaker in a transcript, select an existing profile and explicitly
+confirm the sample to add it. The voiceprint and up to twelve seconds of preview
+audio are encrypted. Confirmed samples survive source deletion and expire after
+the configured retention period. Deleting a sample leaves assigned names intact.
+
+Use **Manage profile** to move, merge or delete profiles. A merge keeps the
+target profile's details. Shared libraries expose profile details and confirmed
+samples to members. Only your own transcripts appear in the links.
+
+Select a speaker's name in a transcript to open their profile card. JustAI
+matches speakers through a confirmed link or by name. It ignores additions in
+brackets such as "(SPD)" or "(Vice President)" and also checks a profile's
+aliases. From the card you can confirm or remove a link and add the speaker to
+a library.
+
+#### Bundestag library from the Mediathek
+
+The **Bundestag** library is shared by the whole platform: every workspace
+sees the same profiles and imported samples, and each speech is stored once.
+Platform admins can **Import speeches** and add or edit people. JustAI loads up
+to 20 new single speeches from the Bundestag Mediathek, has Pyannote analyse
+their first ten minutes, and stores the announced speaker's voice under their
+name. Speeches under 45 seconds and speeches without a clearly dominant voice
+are skipped. Each person keeps at most five samples.
+
+Everyone else can link speakers in their transcripts to these profiles.
+Samples that come from their own transcripts stay in their own workspace.
+
+Platform admins find **Calibration** under **Platform controls → Speaker
+library**. It matches every Bundestag sample against all others, shows how
+often the right person would be recognized, and proposes thresholds for
+suggestions and automatic assignment. It proposes values once there are
+samples from 10 people and 30 samples in total. Applied values take effect once
+saved.
+
 ## Summarising {#summary}
 
 Click **Generate summary**. The summary contains an overview, **Chapters** with

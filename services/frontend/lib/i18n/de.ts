@@ -1683,6 +1683,8 @@ export const de = {
   "diarization service": "Sprechertrennungsdienst",
   "model endpoint": "Modell-Endpunkt",
   "Clear filters": "Filter zurücksetzen",
+  "The Bundestag library is shared by all workspaces and maintained by platform admins. You can link transcript speakers to its profiles.":
+    "Die Bundestag-Bibliothek gilt für alle Workspaces und wird von Plattformadmins gepflegt. Du kannst Sprecher aus Transkripten mit ihren Profilen verknüpfen.",
   "Connect and manage the MCP servers JustAI can use in your everyday work.":
     "Verbinde und verwalte die MCP-Server, die JustAI bei deiner täglichen Arbeit verwenden kann.",
   "Speaker separation": "Sprechertrennung",
@@ -1881,6 +1883,65 @@ export const de = {
   "Copy room link": "Raumlink kopieren",
   "New code": "Neuer Code",
   "Copy room code": "Raumcode kopieren",
+  "Newest first": "Neueste zuerst",
+  "By name": "Nach Name",
+  "Choose Pyannote and enable voiceprint storage when creating a recording. Name speakers in the transcript.":
+    "Wähle beim Erstellen einer Aufnahme Pyannote aus und aktiviere „Neue Stimmprofile speichern“. Die Namen vergibst du anschließend im Transkript.",
+  "No voiceprints yet": "Noch keine Stimmprofile",
+  "No speakers found": "Keine Sprecher gefunden",
+  "Manage voiceprints for future recordings.":
+    "Verwalte Stimmprofile für die Sprechererkennung in künftigen Aufnahmen.",
+  "New speaker": "Sprecher anlegen",
+  "Select existing speaker": "Vorhandenen Sprecher auswählen",
+  "Speaker library": "Sprecherbibliothek",
+  "Speaker library unavailable.": "Sprecherbibliothek nicht verfügbar.",
+  "Voice match": "Stimmvorschlag",
+  "Enable speaker library": "Sprecherbibliothek aktivieren",
+  "Configure voice matching for all workspaces. Shortening retention also removes older samples.":
+    "Stimmabgleich für alle Workspaces konfigurieren. Eine kürzere Aufbewahrungsfrist löscht auch bereits vorhandene ältere Proben.",
+  "Only explicitly named samples are shared. Shared libraries stay within this workspace.":
+    "Nur ausdrücklich benannte Proben werden innerhalb dieses Workspaces geteilt.",
+  "Minimum speech duration (seconds)": "Mindestsprechdauer in Sekunden",
+  "Suggestion threshold": "Schwellenwert für Vorschläge",
+  "Automatic assignment threshold": "Schwellenwert für automatische Zuordnung",
+  "Retention (days)": "Aufbewahrungsdauer in Tagen",
+  "Similarity ranges from 0.01 to 1. Automatic assignment requires at least the suggestion threshold.":
+    "Die Ähnlichkeit liegt zwischen 0,01 und 1. Der Wert für automatische Zuordnung muss mindestens so hoch sein wie der für Vorschläge.",
+  "Allow voice recognition": "Stimmerkennung erlauben",
+  "Allow new voiceprints": "Speicherung neuer Stimmprofile erlauben",
+  "Personal libraries": "Persönliche Bibliotheken",
+  "Shared workspace and Bundestag libraries":
+    "Gemeinsame Workspace- und Bundestagsbibliotheken",
+  "Let members manage shared samples":
+    "Mitglieder dürfen gemeinsame Proben verwalten",
+  "Disabled by the platform administrator.":
+    "In der Plattformverwaltung deaktiviert.",
+  "Check the values and thresholds.": "Bitte Werte und Schwellenwerte prüfen.",
+  "Could not save settings.": "Einstellungen konnten nicht gespeichert werden.",
+  Saving: "Wird gespeichert",
+  Saved: "Gespeichert",
+  "Recognize known speakers": "Bekannte Sprecher erkennen",
+  "Automatically assign clear matches":
+    "Eindeutige Treffer automatisch zuordnen",
+  "Show suggestions for review": "Vorschläge zur Prüfung anzeigen",
+  "Store new voiceprints": "Neue Stimmprofile speichern",
+  "Stores encrypted profiles of all qualifying speakers. Add names later in the transcript.":
+    "Für alle Stimmen mit ausreichender Redezeit wird ein verschlüsseltes Profil gespeichert. Namen kannst du später im Transkript ergänzen.",
+  "Speaker libraries are disabled for this workspace.":
+    "Für diesen Workspace sind keine Sprecherbibliotheken freigeschaltet.",
+  "Search speakers": "Sprecher suchen",
+  "Enable storage during transcription, then name a sample using Rename speaker.":
+    "Aktiviere beim Erstellen der Aufnahme die Speicherung und benenne die Probe im Transkript unter „Sprecher umbenennen“.",
+  "Unnamed speaker": "Unbenannter Sprecher",
+  "Sample saved": "Probe gespeichert",
+  "Saving adds the name to the selected library immediately.":
+    "Speichern fügt den Namen sofort zur ausgewählten Bibliothek hinzu.",
+  "No new sample available.": "Keine neue Stimmprobe verfügbar.",
+  "Manage saved voices": "Gespeicherte Stimmen verwalten",
+  "Save voiceprint under this name": "Stimme unter diesem Namen speichern",
+  "Saved samples": "Gespeicherte Proben",
+  "Permanently delete this voiceprint?":
+    "Dieses Stimmprofil endgültig löschen?",
   "Rename speaker": "Sprecher umbenennen",
   "This name is used throughout the finished transcript and its exports.":
     "Dieser Name wird im gesamten fertigen Transkript und seinen Exporten verwendet.",
