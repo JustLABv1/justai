@@ -16,7 +16,9 @@ current speakers and their names are removed; edited text stays.
 
 Platform admins enable the speaker library in **Platform controls**.
 Workspace admins can allow personal and shared libraries and delegate
-management of shared samples in workspace administration.
+management of shared samples under **Workspace settings → Management**.
+The Bundestag library appears only when **Shared workspace and Bundestag
+libraries** is switched on there.
 
 Choose Pyannote and a library when creating a video or live recording.
 **Recognize known speakers** compares voices after recording. Review

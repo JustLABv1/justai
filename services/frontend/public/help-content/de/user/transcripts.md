@@ -17,7 +17,9 @@ bearbeiteter Text bleibt erhalten.
 
 Die Plattformverwaltung aktiviert die Sprecherbibliothek unter **Plattformsteuerung**.
 Workspace-Admins können persönliche und gemeinsame Bibliotheken sowie die
-Verwaltung gemeinsamer Proben in der Workspace-Verwaltung freigeben.
+Verwaltung gemeinsamer Proben unter **Workspace-Einstellungen → Verwaltung** freigeben. Die
+Bundestag-Bibliothek erscheint nur, wenn dort **Gemeinsame Workspace- und
+Bundestagsbibliotheken** eingeschaltet ist.
 
 Wähle für eine Video- oder Live-Aufnahme Pyannote und die gewünschte Bibliothek.
 **Bekannte Sprecher erkennen** vergleicht Stimmen nach der Aufnahme. Du kannst

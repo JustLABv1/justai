@@ -3957,6 +3957,8 @@ export const de = {
   "MCP servers enabled": "Aktive MCP-Server",
   "Successful runs": "Erfolgreiche Ausführungen",
   "Workspace lifecycle": "Workspace-Lebenszyklus",
+  "Set up the speaker library, or archive, leave, or permanently remove this workspace.":
+    "Richte die Sprecherbibliothek ein oder archiviere, verlasse oder lösche diesen Workspace.",
   "Archive, leave, or permanently remove this workspace.":
     "Archiviere, verlasse oder entferne diesen Workspace endgültig.",
   "Archiving hides the workspace without deleting its content. Permanent deletion cannot be undone.":

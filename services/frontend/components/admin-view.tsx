@@ -1,5 +1,4 @@
 "use client"
-import { VoiceSettings } from "@/components/voice-controls"
 import { ToastFeedback } from "@/components/toast-feedback"
 
 import { Spinner } from "@/components/panelui/spinner"
@@ -378,10 +377,7 @@ export function AdminView({
 
       {organizationId &&
       (organizationRole === "owner" || organizationRole === "admin") ? (
-        <>
-          <VoiceSettings key={organizationId} />
-          <AdminTranscriptionSupport organizationId={organizationId} />
-        </>
+        <AdminTranscriptionSupport organizationId={organizationId} />
       ) : null}
       <Card>
         <CardHeader>
