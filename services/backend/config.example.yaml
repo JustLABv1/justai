@@ -55,6 +55,8 @@ stream_relay:
 # Additional relays (up to 8 in total), each with its own token, for separate
 # trust groups. The source picker lists the sources of every relay. Environment:
 # JUSTAI_STREAM_RELAYS="name=https://host|/path/to/token_file,..." adds more.
+# Platform admins can add further relays under Platform admin → Services; the
+# relays configured here come first and win over one with the same host.
 stream_relays: []
   # - name: "Berlin relay"
   #   url: "https://relay-berlin.example.org"

@@ -298,6 +298,13 @@ For Helm use `backend.streamRelays` (see the chart README). `stream_relay` (sing
 overridable by `JUSTAI_STREAM_RELAY_*`) still works and is listed first. The picker lists every relay's sources (prefixed with the relay name when
 there are several) and notes any relay it could not reach.
 
+Platform admins can also add relays in the frontend under **Platform admin → Services**
+with their address and token; the token is stored encrypted with the backend's
+encryption key. Those come after the configured relays and count towards the same
+limit of eight. A relay whose host is already in the configuration is ignored, so the
+configuration always wins. Changes apply at once on the replica that saved them and
+within a minute on the others.
+
 ## Operation and security boundaries
 
 - Sources are shared across authorized backend users of this deployment. A token

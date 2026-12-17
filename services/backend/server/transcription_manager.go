@@ -121,6 +121,7 @@ func (m *TranscriptionManager) Start(ctx context.Context) {
 	if m.app != nil {
 		go m.app.resumeMeetingBotWatchers(ctx)
 		go m.app.voiceImportScheduleLoop(ctx)
+		go m.app.streamRelayRefreshLoop(ctx)
 	}
 	go m.notificationLoop(ctx)
 }

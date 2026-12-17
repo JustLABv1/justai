@@ -13,6 +13,7 @@ import { Spinner } from "@/components/panelui/spinner"
 import { Switch } from "@/components/panelui/switch"
 import { api } from "@/lib/api"
 import { notifyError, notifySuccess } from "@/lib/feedback"
+import { PlatformStreamRelays } from "@/components/platform-stream-relays"
 
 export type ServiceName = "code_runner" | "meeting_bot"
 
@@ -92,6 +93,7 @@ export function PlatformServicesView() {
           }
         />
       ))}
+      <PlatformStreamRelays />
     </div>
   )
 }

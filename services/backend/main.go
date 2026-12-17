@@ -62,6 +62,10 @@ func main() {
 		seedDevelopmentEndpoint(ctx, db)
 	}
 	application := server.New(cfg, db)
+	// Admin relays must be known before live sessions resume.
+	if err := application.ReloadStreamRelays(ctx); err != nil {
+		slog.Warn("stream relays from the admin settings could not be loaded", "error", err)
+	}
 	if err := application.ImportLegacyOIDCProvider(ctx); err != nil {
 		slog.Error("import legacy OIDC provider failed", "error", err)
 		os.Exit(1)

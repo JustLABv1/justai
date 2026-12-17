@@ -56,8 +56,31 @@ func Configure(first Endpoint, more []Endpoint) error {
 	return nil
 }
 
-// endpoints returns the configured relays, applying environment overrides to the primary one.
+// endpoints returns the relays in use: the configured ones, then those set up in
+// the frontend whose host is not configured already, at most maxEndpoints.
 func endpoints() []Endpoint {
+	out := configuredEndpoints()
+	settingsMu.RLock()
+	more := managed
+	settingsMu.RUnlock()
+	seen := map[string]bool{}
+	for _, e := range out {
+		seen[e.Host()] = true
+	}
+	for _, e := range more {
+		if len(out) >= maxEndpoints {
+			break
+		}
+		if host := e.Host(); host != "" && !seen[host] {
+			seen[host] = true
+			out = append(out, e)
+		}
+	}
+	return out
+}
+
+// configuredEndpoints returns the configured relays, applying environment overrides to the primary one.
+func configuredEndpoints() []Endpoint {
 	settingsMu.RLock()
 	first, more := primary, extra
 	settingsMu.RUnlock()
