@@ -250,9 +250,11 @@ export function Onboarding() {
     )
 
   return (
-    <main className="flex min-h-0 w-full flex-1 overflow-y-auto bg-background p-4 sm:p-8">
-      <div className="m-auto grid w-full max-w-6xl overflow-hidden rounded-3xl border border-border bg-card shadow-xl shadow-black/5 md:min-h-[42rem] md:grid-cols-[16rem_minmax(0,1fr)]">
-        <aside className="flex flex-col gap-7 bg-muted/50 p-6 md:p-7">
+    <main className="flex min-h-0 w-full flex-1 overflow-y-auto bg-background p-4 sm:p-8 md:overflow-hidden">
+      {/* From md up the card fits the window: the step list and the step's
+          content scroll inside it and the buttons stay in view. */}
+      <div className="m-auto grid w-full max-w-6xl overflow-hidden rounded-3xl border border-border bg-card shadow-xl shadow-black/5 md:h-full md:max-h-[52rem] md:grid-cols-[16rem_minmax(0,1fr)] md:grid-rows-[minmax(0,1fr)]">
+        <aside className="flex flex-col gap-6 bg-muted/50 p-6 md:min-h-0 md:overflow-y-auto md:p-7">
           <div
             className="flex justify-center md:justify-start"
             role="img"
@@ -282,7 +284,7 @@ export function Onboarding() {
               if (next < index) void navigate(next)
             }}
             aria-label={t("Setup steps")}
-            className="hidden md:flex"
+            className="hidden md:flex [&_[data-slot=steps-separator]]:h-3"
           >
             {steps.map((step, position) => (
               <Steps.Item
@@ -311,7 +313,7 @@ export function Onboarding() {
                                 : step.id === "email"
                                   ? "Invitations · optional"
                                   : step.id === "services"
-                                    ? "Code, meetings, streams · optional"
+                                    ? "Helper services · optional"
                                     : "Check and launch"
                     )}
                   </Steps.Description>
@@ -331,8 +333,8 @@ export function Onboarding() {
             </p>
           </div>
         </aside>
-        <section className="flex min-w-0 flex-col gap-6 p-6 sm:p-9 lg:p-12">
-          <div className="min-w-0 flex-1">
+        <section className="flex min-w-0 flex-col gap-6 p-6 sm:p-9 md:min-h-0 lg:p-12">
+          <div className="min-w-0 flex-1 md:-mx-2 md:min-h-0 md:overflow-y-auto md:px-2">
             <div className="mb-6 flex flex-col gap-3">
               <p className="text-xs text-muted-foreground">
                 {t("Step")} {index + 1} {t("of")} {steps.length}

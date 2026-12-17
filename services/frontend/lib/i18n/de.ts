@@ -7408,7 +7408,7 @@ export const de = {
   "JustAI is already set up. Reload the page and sign in.":
     "JustAI ist bereits eingerichtet. Lade die Seite neu und melde dich an.",
   "Invitations · optional": "Einladungen · optional",
-  "Code, meetings, streams · optional": "Code, Meetings, Streams · optional",
+  "Helper services · optional": "Hilfsdienste · optional",
   "Send e-mail from JustAI": "E-Mails aus JustAI senden",
   "Connect optional services": "Optionale Dienste anbinden",
   "JustAI sends invitations, password resets and notifications by e-mail. Enter your mail server and send a test message.":
