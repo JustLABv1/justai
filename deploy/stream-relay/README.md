@@ -99,6 +99,36 @@ RELAY_FRAMES=true
   skips segments; a source without video simply has no images.
 - Metric: `relay_upstream_frames_total{source}`.
 
+### Bundestag speeches for the speaker library
+
+The speaker library's Bundestag import analyses the single speeches of the
+Bundestag Mediathek. They are MP3 files on `https://cldf-od.r53.cdn.tv1.eu/`. If
+Pyannote cannot download them there, let the relay fetch them:
+
+```sh
+RELAY_MEDIA=mediathek=https://cldf-od.r53.cdn.tv1.eu/
+```
+
+(or `"media": {"mediathek": "https://cldf-od.r53.cdn.tv1.eu/"}` in `sources.json`).
+For `GET /v1/media?url=<MP3 URL>&seconds=600` the relay downloads the MP3, decodes
+its first `seconds` (1–900, default 600) and answers with one finished WAV file
+(16 kHz mono, about 19 MB for ten minutes) with an explicit `Content-Length`. JustAI
+tries every configured relay and sends the WAV to Pyannote itself, so Pyannote
+needs no access to the CDN and `pyannote.allowedMediaOrigins` stays as it is. A URL
+outside every prefix answers 404, and JustAI then lets Pyannote download it directly.
+
+- Only URLs below a configured prefix are fetched: HTTPS on port 443, no
+  credentials, query, fragment or `..` segments, and no redirects. Prefixes must
+  end in `/`; at most four.
+- Two media at a time; a third request gets `503` with `Retry-After: 30`. The
+  import retries such a speech on its next run.
+- A media response may take a few minutes (download, decoding, ten minutes of
+  audio through your proxy); the relay extends its write timeout for it.
+- The speech list itself (`webtv.bundestag.de`) is still read by the backend.
+- Media alone is enough: with `RELAY_MEDIA` and no sources file, the relay serves
+  no live sources.
+- Metric: `relay_media_failures_total`; requests count as endpoint `media`.
+
 ### Build the image yourself
 
 Only needed for unreleased changes or air-gapped hosts. From the repository root:

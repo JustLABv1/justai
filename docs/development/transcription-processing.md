@@ -97,6 +97,14 @@ the import; other users link transcript speakers to existing profiles. The
 import analyses at most the first ten minutes of each speech (`max_seconds` on
 the Pyannote request) because feed durations are not always accurate.
 
+Installations that cannot reach the Mediathek CDN fetch speeches through a stream
+relay with media prefixes (`RELAY_MEDIA`, see `deploy/stream-relay/README.md`).
+`diarizeBundestagSpeech` asks every configured relay with
+`streamrelay.FetchMedia`; a relay answers `GET /v1/media?url=…&seconds=600` with
+the decoded start of the MP3 as one WAV file, which goes to Pyannote as
+`sample_wav` (within its 26 MB base64 limit). A 404 from every relay means none
+offers the URL, and Pyannote downloads it directly with `max_seconds` as before.
+
 Migration 129 adds `speaker_library_settings.import_schedule` for the nightly
 import (`PUT /speaker-library/import/bundestag/schedule`, platform admins
 only): enabled, endpoint, speeches per night, hour in Europe/Berlin, and the

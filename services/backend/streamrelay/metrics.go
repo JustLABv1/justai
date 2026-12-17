@@ -82,6 +82,7 @@ func (m *metrics) observe(name string, v float64, labels ...string) {
 
 var help = map[string][2]string{
 	"relay_http_requests_total":                      {"counter", "HTTP requests by source, endpoint and status code."},
+	"relay_media_failures_total":                     {"counter", "Recorded media that could not be fetched or decoded."},
 	"relay_http_response_bytes_total":                {"counter", "Response body bytes by source."},
 	"relay_http_request_duration_seconds":            {"histogram", "HTTP request duration by endpoint."},
 	"relay_http_inflight_requests":                   {"gauge", "Requests currently being served."},

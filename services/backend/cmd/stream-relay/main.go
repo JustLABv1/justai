@@ -61,11 +61,14 @@ func main() {
 		}
 	}
 	var cfg streamrelay.Config
+	media := os.Getenv("RELAY_MEDIA")
 	if raw := os.Getenv("RELAY_SOURCES"); raw != "" {
 		var err error
 		if cfg, err = streamrelay.ParseSources(raw); err != nil {
 			log.Fatal(err)
 		}
+	} else if _, statErr := os.Stat(*config); statErr != nil && media != "" {
+		// A relay for recorded media only needs no live sources.
 	} else {
 		body, err := os.ReadFile(*config)
 		if err != nil {
@@ -74,6 +77,13 @@ func main() {
 		if err = json.Unmarshal(body, &cfg); err != nil {
 			log.Fatal("invalid source configuration")
 		}
+	}
+	if media != "" {
+		parsed, err := streamrelay.ParseMedia(media)
+		if err != nil {
+			log.Fatal(err)
+		}
+		cfg.Media = parsed
 	}
 	if *segmentSeconds != 0 {
 		cfg.SegmentSeconds = *segmentSeconds

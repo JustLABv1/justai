@@ -1,6 +1,9 @@
 package server
 
 import (
+	"context"
+	"encoding/json"
+	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
@@ -138,5 +141,45 @@ func TestVoiceImportPlanDue(t *testing.T) {
 	}
 	if slot := voiceImportSlot(at(19, 2, 0), 3); !slot.Equal(at(18, 3, 0)) {
 		t.Fatalf("slot %v", slot)
+	}
+}
+
+func TestBundestagSpeechThroughStreamRelay(t *testing.T) {
+	var payloads []map[string]any
+	pyannote := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var payload map[string]any
+		_ = json.NewDecoder(r.Body).Decode(&payload)
+		payloads = append(payloads, payload)
+		_, _ = w.Write([]byte(`{"segments":[]}`))
+	}))
+	defer pyannote.Close()
+	endpoint := provider.Endpoint{ProviderType: "pyannote", BaseURL: pyannote.URL, AllowPrivate: true}
+	original := fetchRelayMedia
+	defer func() { fetchRelayMedia = original }()
+	wav := append([]byte("RIFF\x00\x00\x00\x00WAVE"), make([]byte, 64)...)
+	offered := true
+	fetchRelayMedia = func(_ context.Context, mediaURL string, seconds int) ([]byte, bool, error) {
+		if seconds != 600 || mediaURL != "https://cdn.example/ondemand/speech.mp3" {
+			t.Errorf("asked for %s, %d s", mediaURL, seconds)
+		}
+		if !offered {
+			return nil, false, nil
+		}
+		return wav, true, nil
+	}
+	a := &App{}
+	if _, err := a.diarizeBundestagSpeech(context.Background(), endpoint, "https://cdn.example/ondemand/speech.mp3"); err != nil {
+		t.Fatal(err)
+	}
+	// Through the relay, Pyannote gets the audio and never the CDN URL.
+	if p := payloads[0]; p["sample_wav"] == nil || p["media_url"] != nil || p["include_voiceprints"] != true {
+		t.Fatalf("relayed payload %v", p)
+	}
+	offered = false
+	if _, err := a.diarizeBundestagSpeech(context.Background(), endpoint, "https://cdn.example/ondemand/speech.mp3"); err != nil {
+		t.Fatal(err)
+	}
+	if p := payloads[1]; p["media_url"] != "https://cdn.example/ondemand/speech.mp3" || p["max_seconds"] != float64(600) || p["sample_wav"] != nil {
+		t.Fatalf("direct payload %v", p)
 	}
 }

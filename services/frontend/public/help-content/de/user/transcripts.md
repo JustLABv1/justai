@@ -104,6 +104,11 @@ Person werden höchstens fünf Proben gespeichert. Mit **Abbrechen** stoppst du
 einen laufenden Import; die gerade analysierte Rede kommt beim nächsten Lauf
 wieder dran.
 
+Erreicht deine Installation die Mediathek nicht direkt, holt ein Stream Relay
+die Reden: Ist dort eine Mediathek-Quelle eingerichtet, lädt das Relay jede Rede
+und schickt JustAI ihre ersten zehn Minuten. Die Liste der Reden liest JustAI
+weiter selbst bei `webtv.bundestag.de`.
+
 Mit **Jede Nacht importieren** holt JustAI die neuen Einzelreden automatisch,
 zur gewählten Uhrzeit (deutsche Zeit) und bis zur gewählten Anzahl. Der erste
 Lauf ist in der Nacht nach dem Einschalten. Läuft gerade ein Import, wartet der
