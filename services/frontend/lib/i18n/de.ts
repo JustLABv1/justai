@@ -7288,4 +7288,6 @@ export const de = {
   "PDF, scan, photo": "PDF, Scan, Foto",
   "AI optional": "KI optional",
   "Without an AI model": "Ohne KI-Modell",
+  "Copy details": "Details kopieren",
+  "Error details": "Fehlerdetails",
 } as const

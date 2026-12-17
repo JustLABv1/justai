@@ -1,4 +1,5 @@
 import type { AuthConfig } from "@/lib/types"
+import { rememberRequestError } from "./error-details.ts"
 
 const configuredApiUrl = process.env.NEXT_PUBLIC_API_URL
 
@@ -34,11 +35,17 @@ export class APIError extends Error {
   code?: string
   requestId?: string
   details?: unknown
+  path?: string
 
   constructor(
     message: string,
     status: number,
-    options: { code?: string; requestId?: string; details?: unknown } = {}
+    options: {
+      code?: string
+      requestId?: string
+      details?: unknown
+      path?: string
+    } = {}
   ) {
     super(message)
     this.name = "APIError"
@@ -46,6 +53,17 @@ export class APIError extends Error {
     this.code = options.code
     this.requestId = options.requestId
     this.details = options.details
+    this.path = options.path
+    // A notification about this error can then show all of it.
+    if (options.code !== "request_aborted") {
+      rememberRequestError({
+        message,
+        status,
+        ...options,
+        path: options.path?.split("?")[0],
+        at: Date.now(),
+      })
+    }
   }
 }
 
@@ -100,10 +118,12 @@ async function request<T>(path: string, init?: APIRequestInit): Promise<T> {
       }
       throw new APIError("The request timed out. Please try again.", 408, {
         code: "request_timeout",
+        path,
       })
     }
     throw new APIError("JustAI could not reach the backend.", 0, {
       code: "network_error",
+      path,
     })
   }
   try {
@@ -142,7 +162,12 @@ async function request<T>(path: string, init?: APIRequestInit): Promise<T> {
         // Keep the HTTP status text when the backend did not return JSON.
       }
       announceMaintenance(code)
-      throw new APIError(message, response.status, { code, requestId, details })
+      throw new APIError(message, response.status, {
+        code,
+        requestId,
+        details,
+        path,
+      })
     }
     if (response.status === 204) {
       return undefined as T
@@ -156,7 +181,7 @@ async function request<T>(path: string, init?: APIRequestInit): Promise<T> {
       throw new APIError(
         "The server returned an unexpected response. Check the reverse proxy configuration.",
         response.status,
-        { code: "invalid_response" }
+        { code: "invalid_response", path }
       )
     }
   } finally {
@@ -236,7 +261,12 @@ async function requestBlob(
         // Keep the HTTP status text when the backend did not return JSON.
       }
       announceMaintenance(code)
-      throw new APIError(message, response.status, { code, requestId, details })
+      throw new APIError(message, response.status, {
+        code,
+        requestId,
+        details,
+        path,
+      })
     }
     // Keep the timeout alive while the response body is being consumed. A
     // server that sends headers and then stalls must not leave a download
@@ -252,10 +282,12 @@ async function requestBlob(
       }
       throw new APIError("The request timed out. Please try again.", 408, {
         code: "request_timeout",
+        path,
       })
     }
     throw new APIError("JustAI could not reach the backend.", 0, {
       code: "network_error",
+      path,
     })
   } finally {
     globalThis.clearTimeout(timeout)

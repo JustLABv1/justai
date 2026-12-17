@@ -116,8 +116,8 @@ const toastVariants = tv({
       'not-data-expanded:data-behind:opacity-0',
     ],
     mark: 'mt-[0.3125rem] grid size-2.5 shrink-0 grid-cols-2 grid-rows-2 gap-px text-(--toast-color)',
-    body: 'flex min-w-0 flex-1 flex-col gap-1',
-    title: 'text-sm font-medium leading-5 text-foreground',
+    body: 'flex min-w-0 flex-1 flex-col gap-1 [overflow-wrap:anywhere]',
+    title: 'overflow-hidden text-sm font-medium leading-5 text-foreground',
     description: 'text-[0.8125rem] leading-5 text-muted-foreground',
     action: [
       'inline-flex h-7 shrink-0 cursor-pointer items-center rounded-md border bg-background px-2.5 text-xs font-medium text-foreground shadow-xs outline-none',
@@ -280,8 +280,11 @@ function ToastItem({
               )}
             </BaseToast.Description>
           ) : null}
+          {/* Under the text, so the dithering title never runs into it. */}
+          {toast.actionProps ? (
+            <BaseToast.Action data-slot="toast-action" className={slots.action({ className: 'mt-1.5 self-start' })} />
+          ) : null}
         </div>
-        {toast.actionProps ? <BaseToast.Action data-slot="toast-action" className={slots.action()} /> : null}
         <BaseToast.Close data-slot="toast-close" aria-label="Dismiss" className={slots.close()}>
           <svg viewBox="0 0 16 16" aria-hidden="true" fill="none" className="size-3.5">
             <path d="M4.5 4.5l7 7m0-7l-7 7" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" />
