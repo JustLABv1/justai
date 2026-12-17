@@ -39,12 +39,22 @@ same safety rules apply as in workspaces:
 - OAuth uses a PKCE flow generated in the backend. The callback address is set
   with `mcp_oauth_redirect_url`.
 
-## Running code
+## Services
 
-The chat tool for running Python code uses an isolated code runner service. It is
-off while `code_runner.url` is empty. Setup:
-[`services/code-runner`](https://github.com/JustLABv1/justai/blob/main/services/code-runner/README.md)
-or the Compose overlay `compose.code-runner.yaml`.
+Under **Platform admin → Services** you connect JustAI to its helper services:
+enter the address and service token, turn the service on, save, and check it with
+**Test connection**. The token is stored encrypted and never shown again.
+
+- **Code runner:** The chat tool for running Python code uses an isolated code
+  runner service. Without it, the tool is not offered. Setup:
+  [`services/code-runner`](https://github.com/JustLABv1/justai/blob/main/services/code-runner/README.md)
+  or the Compose overlay `compose.code-runner.yaml`.
+- **Meeting bot:** Joins online meetings automatically and sends their audio to
+  live transcription.
+
+If a service is set in the server configuration (`code_runner` or
+`JUSTAI_CODE_RUNNER_*`, `JUSTAI_MEETING_BOT_*`), that takes precedence and the page
+only shows it.
 
 ## URL fetching
 

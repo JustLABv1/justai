@@ -74,7 +74,7 @@ name, available chat models).
 | `public_url` / `JUSTAI_PUBLIC_URL` | The address where people open JustAI; used for links in e-mails and push notifications. |
 | `frontend_origins` | Allowed browser origins. |
 | `allow_private_targets` | Allows URL fetches (knowledge, MCP) to private/loopback addresses. Default `false`. |
-| `code_runner.url` / `.token` | Enables the code execution tool in the chat. |
+| `code_runner.url` / `.token` | Enables the code execution tool in the chat. Can also be set under Platform admin → Services. |
 | `transcription.*` | Storage, workers and limits of transcription, see [Transcription and Bundestag](transcription-and-bundestag.md). |
 | `stream_relay`, `stream_relays` | Livestream relays, see the same guide. |
 | `smtp.*` | E-mail delivery; alternatively configured in the UI under **Platform admin → E-mail** (in-app help: *Sign-in and e-mail*). |

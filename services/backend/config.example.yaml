@@ -34,8 +34,10 @@ repository_max_files: 200
 # backup_staging_path: /app/data/backup-staging
 
 # Optional isolated service that runs Python for the run_code chat tool. Leave
-# the url empty to keep the tool off. Environment variables JUSTAI_CODE_RUNNER_URL
-# and JUSTAI_CODE_RUNNER_TOKEN take precedence. See services/code-runner/README.md.
+# the url empty to keep the tool off, or connect it under Platform admin → Services
+# instead. A url here (or JUSTAI_CODE_RUNNER_URL / JUSTAI_CODE_RUNNER_TOKEN, which
+# take precedence) pins it, and the admin page shows it read-only.
+# See services/code-runner/README.md.
 code_runner:
   url: ""
   token: ""

@@ -9,7 +9,6 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
-	"strings"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -63,18 +62,19 @@ type meetingBotStatus struct {
 	Reason string `json:"reason"`
 }
 
-func (a *App) meetingBotEnabled() bool {
-	return strings.TrimSpace(a.Config.MeetingBot.URL) != ""
+func (a *App) meetingBotEnabled(ctx context.Context) bool {
+	return a.effectiveService(ctx, serviceMeetingBot).URL != ""
 }
 
 // meetingBotAvailability: GET /transcription/meeting-bot tells the UI whether bots can
 // join meetings automatically on this server.
 func (a *App) meetingBotAvailability(c *gin.Context) {
 	platforms := []string{}
-	if a.meetingBotEnabled() {
+	available := a.meetingBotEnabled(c)
+	if available {
 		platforms = []string{"cisco-meeting-server", "generic"}
 	}
-	c.JSON(http.StatusOK, gin.H{"available": a.meetingBotEnabled(), "platforms": platforms})
+	c.JSON(http.StatusOK, gin.H{"available": available, "platforms": platforms})
 }
 
 func (a *App) meetingBotRequest(ctx context.Context, method, path string, body any) (int, []byte, error) {
@@ -86,11 +86,15 @@ func (a *App) meetingBotRequest(ctx context.Context, method, path string, body a
 		}
 		reader = bytes.NewReader(encoded)
 	}
-	request, err := http.NewRequestWithContext(ctx, method, strings.TrimRight(a.Config.MeetingBot.URL, "/")+path, reader)
+	bot := a.effectiveService(ctx, serviceMeetingBot)
+	if bot.URL == "" {
+		return 0, nil, fmt.Errorf("automatic joining is not configured on this server")
+	}
+	request, err := http.NewRequestWithContext(ctx, method, bot.URL+path, reader)
 	if err != nil {
 		return 0, nil, err
 	}
-	request.Header.Set("Authorization", "Bearer "+a.Config.MeetingBot.Token)
+	request.Header.Set("Authorization", "Bearer "+bot.Token)
 	if body != nil {
 		request.Header.Set("Content-Type", "application/json")
 	}
@@ -156,7 +160,7 @@ func (a *App) meetingBotStatus(ctx context.Context, sourceID uuid.UUID) (meeting
 
 // stopMeetingBot tells the bot to leave. A bot that has already gone is fine.
 func (a *App) stopMeetingBot(ctx context.Context, sourceID uuid.UUID) {
-	if !a.meetingBotEnabled() {
+	if !a.meetingBotEnabled(ctx) {
 		return
 	}
 	status, payload, err := a.meetingBotRequest(ctx, http.MethodDelete, "/v1/bots/"+sourceID.String(), nil)
@@ -167,11 +171,11 @@ func (a *App) stopMeetingBot(ctx context.Context, sourceID uuid.UUID) {
 
 // stopMeetingBotsOfSession makes every automatically joined bot of a session leave.
 func (a *App) stopMeetingBotsOfSession(sessionID uuid.UUID) {
-	if !a.meetingBotEnabled() {
-		return
-	}
 	ctx, cancel := context.WithTimeout(context.Background(), meetingBotRequestTimeout)
 	defer cancel()
+	if !a.meetingBotEnabled(ctx) {
+		return
+	}
 	rows, err := a.DB.QueryContext(ctx, `SELECT bot.source_id FROM transcription_bot_sources bot JOIN transcription_sources source ON source.id = bot.source_id
 		WHERE source.session_id = $1 AND bot.join_status IN ('starting', 'connecting', 'joining', 'in_call')`, sessionID)
 	if err != nil {
@@ -266,7 +270,7 @@ func (a *App) finishMeetingBotSource(sessionID, sourceID uuid.UUID, reason strin
 
 // resumeMeetingBotWatchers follows bots again after a backend restart.
 func (a *App) resumeMeetingBotWatchers(ctx context.Context) {
-	if !a.meetingBotEnabled() {
+	if !a.meetingBotEnabled(ctx) {
 		return
 	}
 	rows, err := a.DB.QueryContext(ctx, `SELECT source.session_id, bot.source_id, bot.join_status FROM transcription_bot_sources bot JOIN transcription_sources source ON source.id = bot.source_id

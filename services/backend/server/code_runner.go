@@ -67,10 +67,10 @@ var codeRunnerClient = &http.Client{
 	},
 }
 
-// codeRunnerEnabled reports whether the isolated runner service is configured.
+// codeRunnerEnabled reports whether the isolated runner service is connected.
 // Without it the run_code tool is simply not offered.
-func (a *App) codeRunnerEnabled() bool {
-	return strings.TrimSpace(a.Config.CodeRunner.URL) != ""
+func (a *App) codeRunnerEnabled(ctx context.Context) bool {
+	return a.effectiveService(ctx, serviceCodeRunner).URL != ""
 }
 
 func codeRunnerToolDefinition() provider.ToolDefinition {
@@ -106,7 +106,7 @@ func (a *App) builtInToolDiscovery(ctx context.Context) voiceToolDiscovery {
 			discovery.Bindings[definition.Name] = voiceToolBinding{ToolName: definition.Name, Builtin: true, Definition: definition}
 		}
 	}
-	if !a.codeRunnerEnabled() {
+	if !a.codeRunnerEnabled(ctx) {
 		return discovery
 	}
 	definition := codeRunnerToolDefinition()
@@ -130,7 +130,7 @@ func clipRunes(value string, limit int) (string, bool) {
 // runCodeForChat sends one program to the isolated runner and stores what it
 // produced. The runner is untrusted for file contents: types are re-checked.
 func (a *App) runCodeForChat(ctx context.Context, userID, organizationID uuid.UUID, arguments map[string]any) (json.RawMessage, error) {
-	if !a.codeRunnerEnabled() {
+	if !a.codeRunnerEnabled(ctx) {
 		return nil, fmt.Errorf("code execution is not available on this server")
 	}
 	language := strings.ToLower(strings.TrimSpace(stringToolArgument(arguments, "language")))
@@ -202,12 +202,16 @@ func (a *App) callCodeRunner(ctx context.Context, payload map[string]any) (*code
 	if err != nil {
 		return nil, err
 	}
-	request, err := http.NewRequestWithContext(ctx, http.MethodPost, strings.TrimRight(a.Config.CodeRunner.URL, "/")+"/v1/run", bytes.NewReader(body))
+	runner := a.effectiveService(ctx, serviceCodeRunner)
+	if runner.URL == "" {
+		return nil, fmt.Errorf("code execution is not available on this server")
+	}
+	request, err := http.NewRequestWithContext(ctx, http.MethodPost, runner.URL+"/v1/run", bytes.NewReader(body))
 	if err != nil {
 		return nil, err
 	}
 	request.Header.Set("Content-Type", "application/json")
-	request.Header.Set("Authorization", "Bearer "+a.Config.CodeRunner.Token)
+	request.Header.Set("Authorization", "Bearer "+runner.Token)
 
 	httpResponse, err := codeRunnerClient.Do(request)
 	if err != nil {

@@ -33,6 +33,7 @@ test("admin breadcrumbs cover every admin tab", () => {
     mcp: "MCP",
     controls: "Platform controls",
     authentication: "Authentication",
+    services: "Services",
     announcements: "Announcements",
     health: "Health",
     analytics: "Analytics",
