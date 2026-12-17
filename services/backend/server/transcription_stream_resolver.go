@@ -244,6 +244,13 @@ type relaySourceCache struct {
 
 var streamRelaySourceCache = &relaySourceCache{}
 
+// reset drops the cached list, for example after the relays changed.
+func (rc *relaySourceCache) reset() {
+	rc.Lock()
+	rc.at, rc.list = time.Time{}, streamrelay.SourceList{}
+	rc.Unlock()
+}
+
 // Status changes quickly (on-demand relays), so keep the cache short.
 func (rc *relaySourceCache) get(ctx context.Context) (streamrelay.SourceList, error) {
 	rc.Lock()

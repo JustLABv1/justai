@@ -145,7 +145,7 @@ const navGroupMessages: Array<SettingsNavGroup<AdminTab>> = [
         id: "services",
         label: "Services",
         icon: Server,
-        description: "Code runner and meeting bot connections.",
+        description: "Code runner, meeting bot and stream relay connections.",
       },
     ],
   },

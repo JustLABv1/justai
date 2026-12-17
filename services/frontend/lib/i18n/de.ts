@@ -7301,8 +7301,8 @@ export const de = {
   "Recurring voices can be recognised in transcripts with Pyannote. It is off until you turn it on in the platform controls. The Bundestag library is shared by all workspaces: import speeches from the Bundestag Mediathek once or every night, and calibrate the thresholds there.":
     "Wiederkehrende Stimmen lassen sich mit Pyannote in Transkripten erkennen. Die Funktion ist aus, bis du sie in der Plattformsteuerung einschaltest. Die Bundestag-Bibliothek teilen sich alle Workspaces: Importiere dort Reden aus der Bundestag-Mediathek einmalig oder jede Nacht und kalibriere die Schwellen.",
   "Code runner": "Code Runner",
-  "Code runner and meeting bot connections.":
-    "Verbindungen zu Code Runner und Meeting-Bot.",
+  "Code runner, meeting bot and stream relay connections.":
+    "Verbindungen zu Code Runner, Meeting-Bot und Stream Relays.",
   "Runs Python for the run_code chat tool in an isolated sandbox. Without it, the tool is not offered.":
     "Führt Python für das Chat-Tool run_code in einer isolierten Sandbox aus. Ohne ihn wird das Tool nicht angeboten.",
   "Joins online meetings automatically and sends their audio to live transcription. Without it, meetings can only be recorded by sharing a tab.":
@@ -7317,4 +7317,35 @@ export const de = {
   "{value0} could not be saved.": "{value0} konnte nicht gespeichert werden.",
   "{value0} is reachable.": "{value0} ist erreichbar.",
   "{value0} saved.": "{value0} gespeichert.",
+  "Add relay": "Relay hinzufügen",
+  "Add stream relay": "Stream Relay hinzufügen",
+  "At least 32 characters. It is stored encrypted.":
+    "Mindestens 32 Zeichen. Es wird verschlüsselt gespeichert.",
+  "Delete relay": "Relay löschen",
+  "Edit stream relay": "Stream Relay bearbeiten",
+  "Live transcriptions that record from this relay stop receiving audio.":
+    "Live-Transkriptionen, die über dieses Relay aufnehmen, erhalten dann keinen Ton mehr.",
+  "No stream relay is set up.": "Es ist kein Stream Relay eingerichtet.",
+  "Record livestreams and Bundestag speeches through a relay outside your network. Sources of every relay appear when a live transcription is created.":
+    "Nimm Livestreams und Bundestagsreden über ein Relay außerhalb deines Netzes auf. Die Quellen aller Relays erscheinen beim Anlegen einer Live-Transkription.",
+  "Relay token": "Relay-Token",
+  "Server configuration": "Serverkonfiguration",
+  "Shown in the source picker": "Wird in der Quellenauswahl angezeigt",
+  "Stream relay deleted.": "Stream Relay gelöscht.",
+  "Stream relay saved.": "Stream Relay gespeichert.",
+  "Stream relays": "Stream Relays",
+  "Stream relays could not be loaded.":
+    "Die Stream Relays konnten nicht geladen werden.",
+  "The stream relay could not be deleted.":
+    "Das Stream Relay konnte nicht gelöscht werden.",
+  "The stream relay could not be saved.":
+    "Das Stream Relay konnte nicht gespeichert werden.",
+  "Use the relay's HTTPS address without a path and the token it was started with.":
+    "Gib die HTTPS-Adresse des Relays ohne Pfad und das Token an, mit dem es gestartet wurde.",
+  "Use this relay": "Dieses Relay verwenden",
+  "{value0} is reachable and offers {value1} sources.":
+    "{value0} ist erreichbar und bietet {value1} Quellen an.",
+  "{value0} of at most {value1} relays in use. Relays from the server configuration take precedence.":
+    "{value0} von höchstens {value1} Relays in Verwendung. Relays aus der Serverkonfiguration haben Vorrang.",
+  "Set in the server configuration": "In der Serverkonfiguration festgelegt",
 } as const

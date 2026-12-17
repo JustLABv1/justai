@@ -51,6 +51,11 @@ enter the address and service token, turn the service on, save, and check it wit
   or the Compose overlay `compose.code-runner.yaml`.
 - **Meeting bot:** Joins online meetings automatically and sends their audio to
   live transcription.
+- **Stream relays:** Record livestreams and Bundestag speeches outside your
+  network. **Add relay** takes a name, the HTTPS address and the token. At most
+  eight relays are used at once; relays from the server configuration
+  (`stream_relay`, `stream_relays`, `JUSTAI_STREAM_RELAY*`) count first and are only
+  listed. A relay with the same address as a configured one is ignored.
 
 If a service is set in the server configuration (`code_runner` or
 `JUSTAI_CODE_RUNNER_*`, `JUSTAI_MEETING_BOT_*`), that takes precedence and the page

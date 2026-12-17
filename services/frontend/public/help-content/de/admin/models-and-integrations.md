@@ -58,6 +58,12 @@ wieder angezeigt.
   bzw. das Compose-Overlay `compose.code-runner.yaml`.
 - **Meeting-Bot:** Tritt Online-Meetings automatisch bei und schickt ihren Ton an
   die Live-Transkription.
+- **Stream Relays:** Nehmen Livestreams und Bundestagsreden außerhalb deines Netzes
+  auf. Mit **Relay hinzufügen** trägst du Name, HTTPS-Adresse und Token ein. Es
+  können höchstens acht Relays gleichzeitig verwendet werden; Relays aus der
+  Serverkonfiguration (`stream_relay`, `stream_relays`, `JUSTAI_STREAM_RELAY*`)
+  zählen zuerst und werden nur angezeigt. Ein Relay mit derselben Adresse wie eines
+  aus der Konfiguration wird ignoriert.
 
 Steht ein Dienst in der Serverkonfiguration (`code_runner` bzw.
 `JUSTAI_CODE_RUNNER_*`, `JUSTAI_MEETING_BOT_*`), hat sie Vorrang. Die Seite zeigt
