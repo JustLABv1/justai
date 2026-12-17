@@ -29,16 +29,17 @@ import (
 )
 
 type transcriptionSessionRequest struct {
-	Title                 string `json:"title"`
-	Kind                  string `json:"kind"`
-	TranscriptionEndpoint string `json:"transcriptionEndpointId"`
-	DiarizationEndpoint   string `json:"diarizationEndpointId"`
-	GrammarEndpoint       string `json:"grammarEndpointId"`
-	TranscriptionModel    string `json:"transcriptionModel"`
-	DiarizationModel      string `json:"diarizationModel"`
-	GrammarModel          string `json:"grammarModel"`
-	Language              string `json:"language"`
-	RecordAudio           bool   `json:"recordAudio"`
+	VoiceOptions          voiceOptions `json:"voiceOptions"`
+	Title                 string       `json:"title"`
+	Kind                  string       `json:"kind"`
+	TranscriptionEndpoint string       `json:"transcriptionEndpointId"`
+	DiarizationEndpoint   string       `json:"diarizationEndpointId"`
+	GrammarEndpoint       string       `json:"grammarEndpointId"`
+	TranscriptionModel    string       `json:"transcriptionModel"`
+	DiarizationModel      string       `json:"diarizationModel"`
+	GrammarModel          string       `json:"grammarModel"`
+	Language              string       `json:"language"`
+	RecordAudio           bool         `json:"recordAudio"`
 	// Private keeps a new transcription from being shared with the workspace.
 	Private bool `json:"private"`
 	// CaptionOptions reads speaker names from the picture of a TV capture after
@@ -231,6 +232,10 @@ func (a *App) createTranscriptionSession(c *gin.Context) {
 	var transcriptionEndpointID, diarizationEndpointID, grammarEndpointID uuid.NullUUID
 	var transcriptionModel, diarizationModel, grammarModel string
 	var polishStatus string
+	voiceJSON, valid := a.validateVoiceOptions(c, organizationID, diarizationEndpoint, request.VoiceOptions)
+	if !valid {
+		return
+	}
 	transaction, err := a.DB.BeginTx(c, nil)
 	if err != nil {
 		writeError(c, http.StatusInternalServerError, err)
@@ -244,6 +249,12 @@ func (a *App) createTranscriptionSession(c *gin.Context) {
 	if err != nil {
 		writeError(c, http.StatusInternalServerError, err)
 		return
+	}
+	if voiceJSON != nil {
+		if _, err := transaction.ExecContext(c, "UPDATE transcription_sessions SET voice_options=$2 WHERE id=$1", item.ID, string(voiceJSON)); err != nil {
+			writeError(c, 500, err)
+			return
+		}
 	}
 	if captionJSON != nil {
 		if _, err := transaction.ExecContext(c, `UPDATE transcription_sessions SET caption_options = $2 WHERE id = $1`, item.ID, captionJSON); err != nil {
@@ -793,7 +804,7 @@ func (a *App) renameTranscriptionSpeaker(c *gin.Context) {
 		writeError(c, http.StatusBadRequest, fmt.Errorf("display name is required"))
 		return
 	}
-	result, err := a.DB.ExecContext(c, `UPDATE transcription_speakers SET display_name = $3, name_source = 'manual', suggested_name = '', suggestion_confidence = 0, suggestion_evidence = '', updated_at = now() WHERE id = $1 AND session_id = $2`, speakerID, sessionID, displayName)
+	result, err := a.DB.ExecContext(c, `UPDATE transcription_speakers SET profile_id = CASE WHEN display_name = $3 THEN profile_id END, display_name = $3, name_source = 'manual', suggested_name = '', suggestion_confidence = 0, suggestion_evidence = '', updated_at = now() WHERE id = $1 AND session_id = $2`, speakerID, sessionID, displayName)
 	if err != nil {
 		writeError(c, http.StatusInternalServerError, err)
 		return

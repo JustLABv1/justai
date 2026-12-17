@@ -67,6 +67,10 @@ func (a *App) addViewerAccess(ctx context.Context, snapshot map[string]any, sess
 		return err
 	}
 	snapshot["access"] = role
+	a.addSpeakerProfiles(ctx, snapshot, sessionID, userID)
+	// Hints and personal matches stay with the owner (see addVoiceHints).
+	a.addVoiceHints(ctx, snapshot, sessionID, userID)
+	a.addSpeakerSources(ctx, snapshot, sessionID)
 	if role != accessOwner {
 		var owner string
 		if err := a.DB.QueryRowContext(ctx, `SELECT COALESCE(NULLIF(u.display_name, ''), u.email) FROM transcription_sessions s JOIN users u ON u.id = s.user_id WHERE s.id = $1`, sessionID).Scan(&owner); err != nil {

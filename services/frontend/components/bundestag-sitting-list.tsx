@@ -79,6 +79,22 @@ export function BundestagSittingList({
   }
   const versionLabel = (item: VideoTranscriptionLibraryItem) =>
     isProtocolSession(item) ? t("Plenary protocol") : t("Live recording")
+  // One badge per kind of version. It links to that version when the sitting
+  // has several and the kind is unambiguous; two captures fold out instead.
+  const versionLinks = (versions: VideoTranscriptionLibraryItem[]) =>
+    versions
+      .map(versionLabel)
+      .filter((label, index, all) => all.indexOf(label) === index)
+      .map((label) => {
+        const matching = versions.filter((item) => versionLabel(item) === label)
+        return {
+          label,
+          item:
+            versions.length > 1 && matching.length === 1
+              ? matching[0]
+              : undefined,
+        }
+      })
 
   return (
     <div className="flex flex-col gap-6">
@@ -188,17 +204,37 @@ export function BundestagSittingList({
                           </span>
                         </div>
                         <p className="mt-1 flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-muted-foreground">
-                          {versions
-                            .map(versionLabel)
-                            .filter(
-                              (label, index, all) =>
-                                all.indexOf(label) === index
-                            )
-                            .map((label) => (
+                          {versionLinks(versions).map(({ label, item }) =>
+                            item ? (
+                              // Each version opens directly; the row itself
+                              // opens the primary one.
+                              <Badge
+                                className="relative z-10 outline-none hover:bg-secondary/70 hover:text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+                                key={label}
+                                render={
+                                  <Link
+                                    aria-label={t("Open {value0}", {
+                                      value0: label,
+                                    })}
+                                    href={workspacePath(
+                                      "bundestag",
+                                      null,
+                                      item.id
+                                    )}
+                                    prefetch={false}
+                                  />
+                                }
+                                size="sm"
+                                variant="secondary"
+                              >
+                                {label}
+                              </Badge>
+                            ) : (
                               <Badge key={label} size="sm" variant="secondary">
                                 {label}
                               </Badge>
-                            ))}
+                            )
+                          )}
                           {meta.map((part) => (
                             <Fragment key={part}>
                               <span aria-hidden="true">·</span>

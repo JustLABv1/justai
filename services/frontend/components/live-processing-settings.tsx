@@ -1,4 +1,5 @@
 "use client"
+import { useVoiceOptions } from "./voice-controls"
 import { useTranslations } from "@/components/locale-provider"
 import { useState } from "react"
 import { Button } from "@/components/ui/button"
@@ -54,6 +55,11 @@ export function LiveProcessingSettings({
   const [diarization, setDiarization] = useState(
     snapshot.session.diarizationEndpointId || "none"
   )
+  const voice = useVoiceOptions(snapshot.voiceOptions)
+  const pyannote = diarizationEndpoints.some(
+    (endpoint) =>
+      endpoint.id === diarization && endpoint.providerType === "pyannote"
+  )
   const [grammar, setGrammar] = useState(
     snapshot.session.grammarEndpointId || "none"
   )
@@ -69,6 +75,11 @@ export function LiveProcessingSettings({
       const next = await api.put<LiveTranscriptionSnapshot>(
         `/api/v1/transcription/sessions/${snapshot.session.id}/processing`,
         {
+          voiceOptions: voice.ready
+            ? pyannote
+              ? (voice.options ?? {})
+              : {}
+            : undefined,
           diarizationEndpointId: diarization === "none" ? "" : diarization,
           grammarEndpointId: grammar === "none" ? "" : grammar,
           // Names are read from the voices that speaker separation finds.
@@ -90,6 +101,7 @@ export function LiveProcessingSettings({
       onOpenChange={(value) => {
         if (!busy) {
           setOpen(value)
+          voice.reset()
           setDiarization(snapshot.session.diarizationEndpointId || "none")
           setGrammar(snapshot.session.grammarEndpointId || "none")
           setCaptions(snapshot.captionOptions ?? null)
@@ -164,6 +176,7 @@ export function LiveProcessingSettings({
               </Field>
             )
           })}
+          {pyannote && voice.controls}
           {diarization !== "none" ? (
             <VideoCaptionSettings
               description={t(

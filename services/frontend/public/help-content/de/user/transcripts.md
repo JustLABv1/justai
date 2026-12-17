@@ -13,6 +13,115 @@ Passt die Trennung nicht, kannst du sie mit **Sprecher neu erkennen**
 wiederholen. Dabei gehen die bisherigen Sprecher und ihre Namen verloren;
 bearbeiteter Text bleibt erhalten.
 
+### Sprecherbibliothek
+
+Die Plattformverwaltung aktiviert die Sprecherbibliothek unter **Plattformsteuerung**.
+Workspace-Admins können persönliche und gemeinsame Bibliotheken sowie die
+Verwaltung gemeinsamer Proben in der Workspace-Verwaltung freigeben.
+
+Wähle für eine Video- oder Live-Aufnahme Pyannote und die gewünschte Bibliothek.
+**Bekannte Sprecher erkennen** vergleicht Stimmen nach der Aufnahme. Du kannst
+Vorschläge prüfen oder eindeutige Treffer automatisch als Namen ins Transkript
+übernehmen. Diese Namen sehen auch Personen, mit denen du das Transkript teilst.
+
+**Neue Stimmprofile speichern** legt unabhängig davon verschlüsselte Profile
+für alle Stimmen mit ausreichender Redezeit an. Prüfe eine Stimme unter
+**Sprecher umbenennen** und speichere sie ausdrücklich unter einem Namen.
+In gemeinsamen Bibliotheken wird die benannte Probe im Workspace sichtbar.
+
+Öffne **Sprecherbibliothek** und wähle **Sprecher anlegen**. Du kannst Bild,
+Organisation, Funktion, alternative Namen, Tags und Notizen hinterlegen.
+Im Profil kannst du Hörproben abspielen, eine Audiodatei hochladen oder eine
+Stimme aufnehmen. Die Audiodatei wird an den ausgewählten Pyannote-Endpunkt
+gesendet. Verwende eine ruhige Aufnahme mit genau einer Stimme.
+
+Beim Benennen im Transkript kannst du ein vorhandenes Profil auswählen und
+eine weitere Probe ausdrücklich bestätigen. Gespeichert werden das verschlüsselte
+Stimmprofil und bei geeigneter Aufnahme eine verschlüsselte Hörprobe von bis
+zu zwölf Sekunden. Bestätigte Proben bleiben beim Löschen des Transkripts
+erhalten. Sie laufen nach der eingestellten Frist ab. Das Löschen einer Probe
+ändert bereits vergebene Namen nicht.
+
+Unter **Profil verwalten** kannst du Profile verschieben, zusammenführen und
+löschen. Beim Zusammenführen bleiben die Angaben des Zielprofils erhalten.
+In gemeinsamen Bibliotheken können Mitglieder Profilangaben und bestätigte
+Hörproben sehen. Verweise auf Transkripte siehst du nur für eigene Aufnahmen.
+
+Ein Klick auf einen Sprechernamen im Transkript öffnet seine Profilkarte.
+JustAI ordnet Sprecher über eine bestätigte Verknüpfung oder über den Namen zu.
+Zusätze in Klammern wie „(SPD)“ oder „(Vizepräsidentin)“ und alternative Namen
+aus dem Profil werden dabei berücksichtigt. Über die Karte kannst du eine
+Zuordnung bestätigen oder lösen und einen Sprecher als Profil anlegen.
+
+#### Stimme und Name abgleichen
+
+Hat die Stimmerkennung einen Sprecher erkannt, vergleicht JustAI das Ergebnis
+mit seinem Namen, egal ob dieser aus dem Plenarprotokoll, einer
+Videoeinblendung, einer Ankündigung oder von dir stammt. Gehören Stimme und
+Name zum selben Profil, gilt die Zuordnung als bestätigt und der Sprecher trägt
+**Stimme passt**. Widersprechen sie sich, erscheint **Stimme prüfen**. Die
+Profilkarte zeigt dann beide Quellen mit Ähnlichkeitswert, und du kannst den
+Namen der Stimme mit einem Klick übernehmen.
+
+Unter **Quellen** zeigt die Profilkarte außerdem jeden Namen, den Protokoll,
+Einblendung oder Ankündigung einem Sprecher gegeben haben, auch wenn ein anderer
+Name gilt. Stimmen alle überein, trägt der Sprecher **Quellen einig**, sonst
+**Quellen prüfen**. Jeden Namen kannst du direkt übernehmen.
+
+Stimmen Stimme und Plenarprotokoll überein und wurde die Stimmprobe gespeichert,
+nimmt JustAI die Probe automatisch in das Profil auf. Das geschieht nur bei guter
+Qualität und mit höchstens zehn solchen Proben pro Person und Workspace. So
+erkennt die Bibliothek Personen mit jeder Sitzung zuverlässiger.
+
+Mit **Transkripte abgleichen** in der Sprecherbibliothek oder dem
+Stimmen-Symbol in der Sprecherliste eines Transkripts vergleichst du gespeicherte
+Stimmen erneut mit der Bibliothek, etwa nachdem neue Personen hinzugekommen sind.
+
+#### Historie einer Person
+
+Der Reiter **Historie** im Profil zeigt alle Redebeiträge der Person in
+Transkripten, die du lesen kannst: Anzahl, Transkripte, Redezeit und Wörter,
+die Redezeit pro Monat und die Themen, zu denen sie gesprochen hat. Mit der
+Suche findest du, was sie zu einem Stichwort gesagt hat. Ein Klick auf einen
+Beitrag öffnet das Transkript an dieser Stelle. Ein Sprecher zählt zur Person,
+wenn er mit dem Profil verknüpft ist oder ihr Name oder Alias passt. Sitzungen
+zählen nur einmal, auch wenn es ein Themen-Transkript oder ein verknüpftes
+Plenarprotokoll dazu gibt.
+
+Im Chat kannst du nach dem Redearchiv einer Person fragen, etwa „Was hat Bodo
+Ramelow zur Rente gesagt?“. JustAI sucht dann in ihren Redebeiträgen.
+
+#### Bundestag-Bibliothek aus der Mediathek
+
+Die Bibliothek **Bundestag** gilt für die ganze Plattform: Alle Workspaces
+sehen dieselben Profile und importierten Proben, gespeichert wird jede Rede nur
+einmal. Plattform-Admins können **Reden importieren** und Personen anlegen oder
+bearbeiten. JustAI lädt dafür neue Einzelreden aus der Mediathek des
+Bundestages, wahlweise 20 bis 500 pro Lauf, lässt die ersten zehn Minuten von Pyannote analysieren und
+speichert die Stimme des angekündigten Redners unter seinem Namen. Reden unter
+45 Sekunden und Reden ohne klar überwiegende Stimme werden übersprungen. Pro
+Person werden höchstens fünf Proben gespeichert. Mit **Abbrechen** stoppst du
+einen laufenden Import; die gerade analysierte Rede kommt beim nächsten Lauf
+wieder dran.
+
+Mit **Jede Nacht importieren** holt JustAI die neuen Einzelreden automatisch,
+zur gewählten Uhrzeit (deutsche Zeit) und bis zur gewählten Anzahl. Der erste
+Lauf ist in der Nacht nach dem Einschalten. Läuft gerade ein Import, wartet der
+nächtliche Lauf, bis er fertig ist; war JustAI zur Uhrzeit nicht erreichbar,
+holt es den Lauf nach. Das Panel zeigt den nächsten Lauf und wie der letzte
+ausgegangen ist.
+
+Alle anderen können Sprecher aus ihren Transkripten mit diesen Profilen
+verknüpfen. Proben, die dabei aus einem eigenen Transkript entstehen, bleiben
+im eigenen Workspace.
+
+Plattform-Admins finden unter **Plattformsteuerung → Sprecherbibliothek** die
+**Kalibrierung**. Sie vergleicht jede Bundestag-Probe mit allen anderen, zeigt,
+wie oft die richtige Person erkannt würde, und schlägt Schwellenwerte für
+Vorschläge und automatische Zuordnung vor. Einen Vorschlag gibt es erst ab
+Proben von 10 Personen und 30 Proben insgesamt. Übernommene Werte gelten erst
+nach dem Speichern.
+
 ## Zusammenfassen {#summary}
 
 Klicke auf **Zusammenfassung erstellen**. Die Zusammenfassung enthält einen

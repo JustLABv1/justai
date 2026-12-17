@@ -88,6 +88,7 @@ export type TopicSpeakerState = {
 }
 
 export type LiveTranscriptionSnapshot = {
+  voiceOptions?: import("./voice-controls").Options
   /** How the sitting follows its agenda; absent before the server knew the setting. */
   topicDetection?: TopicDetectionMode
   /** Until when a workspace admin works on it under support access. */

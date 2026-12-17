@@ -142,7 +142,8 @@ func (m *TranscriptionManager) diarizeVideoWithPyannote(ctx context.Context, upl
 	if err := m.updateVideoProgress(ctx, uploadID, 88, "diarizing", ""); err != nil {
 		return err
 	}
-	turns, err := provider.DiarizeMediaURL(ctx, endpoint, videoURL, language)
+	voiceOptions := m.app.sessionVoicePolicy(ctx, sessionID).Options
+	turns, err := provider.DiarizeMediaWithVoices(ctx, endpoint, videoURL, language, voiceOptions.active(), voiceOptions.Save)
 	if err != nil {
 		if skipErr := m.ensureVideoUploadActive(ctx, uploadID); errors.Is(skipErr, errVideoTranscriptionSkipDiarization) {
 			return skipErr
@@ -241,6 +242,9 @@ func (m *TranscriptionManager) applyVideoDiarizationTurns(ctx context.Context, s
 			return err
 		}
 		m.broadcast(sessionID, "transcription.segment.updated", ginData{"segmentId": segment.ID, "speakerId": speakerID})
+	}
+	if policy := m.app.sessionVoicePolicy(ctx, sessionID); policy.Options.active() {
+		return m.app.storeSpeakerPrints(ctx, sessionID, policy, speakerIDs, turns)
 	}
 	return nil
 }
