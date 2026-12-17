@@ -861,9 +861,10 @@ func (m *TranscriptionManager) transcribeVideo(ctx context.Context, jobID, uploa
 		if probeErr != nil {
 			return probeErr
 		}
-		maxDuration := time.Duration(m.Config.Transcription.VideoMaxDurationHours) * time.Hour
+		maxHours := m.limits(ctx).VideoMaxDurationHours
+		maxDuration := time.Duration(maxHours) * time.Hour
 		if maxDuration > 0 && time.Duration(duration*float64(time.Second)) > maxDuration {
-			return fmt.Errorf("%w: video duration exceeds the %d-hour limit", errVideoTranscriptionPermanent, m.Config.Transcription.VideoMaxDurationHours)
+			return fmt.Errorf("%w: video duration exceeds the %d-hour limit", errVideoTranscriptionPermanent, maxHours)
 		}
 		durationMs = int64(duration * 1000)
 		if _, err := m.DB.ExecContext(jobCtx, `UPDATE transcription_video_uploads SET duration_ms = $2, updated_at = now() WHERE id = $1`, uploadID, durationMs); err != nil {

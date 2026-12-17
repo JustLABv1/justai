@@ -20,6 +20,28 @@ as "No speaker separation endpoint is configured."
 
 > Video transcription requires S3 storage. Without it, uploads fail.
 
+## Retention, limits and storage {#limits}
+
+**Platform admin → Transcription** sets for every workspace:
+
+| Setting | Default |
+| --- | --- |
+| **Keep recordings**: audio and video files are deleted after this time; transcripts stay | 30 days |
+| **Longest live session**: live transcriptions stop after this time | 8 hours |
+| **Largest video upload** | 5 GiB |
+| **Longest video** (at most 12 hours) | 4 hours |
+| **Stream reconnect delay** after a live stream drops | 5 seconds |
+
+Leave a field empty to use the default. Changes apply to new recordings and
+sessions; with several backend replicas they take effect within 30 seconds. A
+limit set in the server configuration is shown with **Server configuration**
+and can only be changed there.
+
+**Recording storage** shows where audio and video files are kept (a local
+directory or S3). It is set in the server configuration, because moving it would
+leave existing recordings behind. **Test storage** writes, reads and deletes a
+small file; if it fails, the backend log has the details.
+
 ## Monitoring workers {#workers}
 
 **Platform admin → Health** shows under **Transcription workers**:

@@ -63,13 +63,15 @@ config:
     s3ProcessingEndpoint: ""
     s3Region: us-east-1
     s3Bucket: ""
-    # Limits and retention.
-    audioRetentionDays: 30
-    maxSessionHours: 8
-    videoUploadMaxBytes: 5368709120
+    # Retention and limits. Platform admins set these under Platform admin →
+    # Transcription; a value here takes precedence and is shown read-only
+    # there. Defaults: 30 days, 8 hours, 5 GiB, 4 hours, 5 seconds.
+    audioRetentionDays: null
+    maxSessionHours: null
+    videoUploadMaxBytes: null
+    videoMaxDurationHours: null
+    liveStreamReconnectSeconds: null
     videoUploadPartBytes: 16777216
-    videoMaxDurationHours: 4
-    liveStreamReconnectSeconds: 5
     # Tuning. The defaults suit most installations.
     streamingChunkMs: 2500
     streamingOverlapMs: 500

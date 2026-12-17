@@ -74,6 +74,7 @@ const adminTabs: AdminTab[] = [
   "authentication",
   "email",
   "services",
+  "transcription",
   "announcements",
   "health",
   "analytics",

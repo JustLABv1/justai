@@ -30,8 +30,10 @@ type App struct {
 	DB              *sql.DB
 	Tokens          *auth.TokenManager
 	Secrets         *security.SecretBox
-	RAG             *rag.Worker
-	Live            *TranscriptionManager
+	// limits caches the transcription limits in use (see transcription_settings.go).
+	limits limitsCache
+	RAG    *rag.Worker
+	Live   *TranscriptionManager
 	// AgentWorker owns durable workflow execution and scheduling. Keeping the
 	// engine on App lets HTTP handlers, chat delegation, and the lifecycle all
 	// share the same leases, snapshots, and executor adapters.
@@ -218,6 +220,9 @@ func (a *App) Router() *gin.Engine {
 	protected.PUT("/admin/services/:service", a.putPlatformService)
 	protected.POST("/admin/services/:service/test", a.testPlatformService)
 	protected.GET("/admin/stream-relays", a.getPlatformStreamRelays)
+	protected.GET("/admin/transcription", a.getPlatformTranscriptionSettings)
+	protected.PUT("/admin/transcription", a.putPlatformTranscriptionSettings)
+	protected.POST("/admin/transcription/storage/test", a.testTranscriptionStorage)
 	protected.POST("/admin/stream-relays", a.createPlatformStreamRelay)
 	protected.PUT("/admin/stream-relays/:id", a.updatePlatformStreamRelay)
 	protected.DELETE("/admin/stream-relays/:id", a.deletePlatformStreamRelay)

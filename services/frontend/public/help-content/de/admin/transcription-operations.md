@@ -21,6 +21,29 @@ Hinweise wie „Kein Endpunkt für Sprechertrennung konfiguriert“.
 > Video-Transkription setzt S3-Speicher voraus. Ist er nicht eingerichtet,
 > schlagen Uploads fehl.
 
+## Aufbewahrung, Limits und Speicher {#limits}
+
+Unter **Plattformverwaltung → Transkription** legst du für alle Workspaces fest:
+
+| Einstellung | Standard |
+| --- | --- |
+| **Aufnahmen behalten**: Audio- und Videodateien werden danach gelöscht, Transkripte bleiben | 30 Tage |
+| **Längste Live-Sitzung**: Live-Transkriptionen enden danach automatisch | 8 Stunden |
+| **Größter Video-Upload** | 5 GiB |
+| **Längstes Video** (höchstens 12 Stunden) | 4 Stunden |
+| **Wartezeit bis zum Wiederverbinden**, wenn ein Livestream abbricht | 5 Sekunden |
+
+Lass ein Feld leer, um den Standard zu verwenden. Änderungen gelten für neue
+Aufnahmen und Sitzungen; bei mehreren Backend-Replikaten greifen sie innerhalb
+von 30 Sekunden. Ein Limit aus der Server-Konfiguration ist mit
+**Serverkonfiguration** markiert und lässt sich nur dort ändern.
+
+**Aufnahmespeicher** zeigt, wo Audio- und Videodateien liegen (lokales
+Verzeichnis oder S3). Er wird in der Server-Konfiguration festgelegt, weil ein
+Umzug die vorhandenen Aufnahmen zurücklassen würde. **Speicher testen** schreibt,
+liest und löscht eine kleine Datei; schlägt das fehl, steht der Grund im
+Backend-Log.
+
 ## Worker überwachen {#workers}
 
 Unter **Plattformverwaltung → Zustand** zeigt **Transkriptions-Worker**:

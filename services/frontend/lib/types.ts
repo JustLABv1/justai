@@ -42,6 +42,7 @@ export type AdminTab =
   | "authentication"
   | "email"
   | "services"
+  | "transcription"
   | "announcements"
   | "health"
   | "analytics"

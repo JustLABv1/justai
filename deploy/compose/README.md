@@ -58,10 +58,11 @@ browsers (an internal Docker hostname is not sufficient). If worker containers
 need a different route to the same bucket, set
 `JUSTAI_TRANSCRIPTION_S3_PROCESSING_ENDPOINT`; it is used only for signed media
 URLs sent to processing services such as pyannote. The backend defaults to a
-5 GiB upload limit and a four-hour duration limit; override
+5 GiB upload limit and a four-hour duration limit; platform admins change them
+under **Platform admin → Transcription**. Setting
 `JUSTAI_TRANSCRIPTION_VIDEO_UPLOAD_MAX_BYTES` or
-`JUSTAI_TRANSCRIPTION_VIDEO_UPLOAD_PART_BYTES` or
-`JUSTAI_TRANSCRIPTION_VIDEO_MAX_DURATION_HOURS` when needed.
+`JUSTAI_TRANSCRIPTION_VIDEO_MAX_DURATION_HOURS` pins a limit, and
+`JUSTAI_TRANSCRIPTION_VIDEO_UPLOAD_PART_BYTES` sets the upload part size.
 
 ## Self-hosted pyannote diarization
 
