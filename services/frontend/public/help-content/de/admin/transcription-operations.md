@@ -83,5 +83,6 @@ auf.
 | Transkription startet nicht | Ist **Transkription** in der Plattformsteuerung aktiv? Gibt es einen funktionierenden Transkriptions-Endpunkt (**Testen**)? |
 | Video hängt in der Warteschlange | Auslastung unter **Zustand → Transkriptions-Worker**. |
 | Sprechertrennung schlägt fehl | Sprechertrennungs-Endpunkt testen; bei langen Videos braucht pyannote viel Speicher. |
+| Live-Transkript hat Lücken oder Wiederholungen | Zustand der Quelle unter **Dienste → Stream Relays**. Steht dort **Instabil**, das Relay aktualisieren oder die Quelle prüfen. |
 | Bundestag-Karte fehlt | Ist ein Stream-Relay mit Bundestag-Quellen angebunden und erreichbar? |
 | Tagesordnung lädt nicht | Ausgehender Zugriff des Backends auf bundestag.de. |

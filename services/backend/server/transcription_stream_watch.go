@@ -61,6 +61,23 @@ func (m *TranscriptionManager) setStreamAlert(sessionID, sourceID uuid.UUID, kin
 	}
 }
 
+const unstableStreamAlert = "The stream was unstable during this capture. The transcript can have gaps or repetitions."
+
+// noteUnstableStream warns once per capture. The note stays after the stream has
+// recovered, since what was recorded until then keeps its errors, but it never
+// replaces another note.
+func (m *TranscriptionManager) noteUnstableStream(sessionID, sourceID uuid.UUID) {
+	result, err := m.DB.Exec(`UPDATE transcription_stream_sources SET alert = $2, alerted_at = now(), updated_at = now() WHERE source_id = $1 AND alert = ''`, sourceID, unstableStreamAlert)
+	if err != nil {
+		return
+	}
+	if changed, _ := result.RowsAffected(); changed == 0 {
+		return
+	}
+	liveStreamEvents.inc("stream_unstable")
+	m.broadcast(sessionID, "transcription.stream", ginData{"sourceId": sourceID, "alert": unstableStreamAlert})
+}
+
 type watchState struct {
 	status     string
 	end        *time.Time
@@ -155,7 +172,7 @@ func (m *TranscriptionManager) probeForSpeech(ctx context.Context, streamURL str
 	if mediaURL != nil {
 		scheme = mediaURL.Scheme
 	}
-	decoder, err := openLivePCM(ctx, resolved.URL, scheme)
+	decoder, err := openLivePCM(ctx, resolved.URL, scheme, nil)
 	if err != nil {
 		return false, err
 	}

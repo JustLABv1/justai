@@ -279,7 +279,7 @@ func TestSourceListAndParsedNames(t *testing.T) {
 		}
 		if tc.want == 200 {
 			body := rec.Body.String()
-			if !strings.Contains(body, `{"id":"b","name":"Plenary audio","status":"offline"}`) || !strings.Contains(body, `{"id":"a","name":"a","status":"offline"}`) || strings.Contains(body, "x.example") {
+			if !strings.Contains(body, `{"id":"b","name":"Plenary audio","status":"offline","health":{"state":"ready","interruptions":0}}`) || !strings.Contains(body, `{"id":"a","name":"a","status":"offline","health":{"state":"ready","interruptions":0}}`) || strings.Contains(body, "x.example") {
 				t.Fatalf("unexpected list %s", body)
 			}
 		}

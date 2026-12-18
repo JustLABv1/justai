@@ -154,6 +154,16 @@ func (a *App) getPlatformStreamRelays(c *gin.Context) {
 	c.JSON(http.StatusOK, result)
 }
 
+// getPlatformStreamRelayHealth asks the relays in use how their sources are doing.
+func (a *App) getPlatformStreamRelayHealth(c *gin.Context) {
+	if !a.requirePlatformAdmin(c) {
+		return
+	}
+	ctx, cancel := context.WithTimeout(c.Request.Context(), 10*time.Second)
+	defer cancel()
+	c.JSON(http.StatusOK, gin.H{"relays": streamrelay.CheckHealth(ctx)})
+}
+
 type streamRelayRequest struct {
 	Name    string  `json:"name"`
 	URL     string  `json:"url"`

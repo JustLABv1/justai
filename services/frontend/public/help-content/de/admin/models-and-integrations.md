@@ -63,7 +63,10 @@ wieder angezeigt.
   können höchstens acht Relays gleichzeitig verwendet werden; Relays aus der
   Serverkonfiguration (`stream_relay`, `stream_relays`, `JUSTAI_STREAM_RELAY*`)
   zählen zuerst und werden nur angezeigt. Ein Relay mit derselben Adresse wie eines
-  aus der Konfiguration wird ignoriert.
+  aus der Konfiguration wird ignoriert. Unter jedem Relay steht der Zustand seiner
+  Quellen: **Bereit** (wird gerade nicht gebraucht), **Läuft**, **Instabil** (der Ton
+  bricht ab, wiederholt sich oder fehlt teilweise) oder **Kein Ton**. Ältere Relays
+  zeigen keinen Zustand, bis du sie aktualisierst.
 
 Steht ein Dienst in der Serverkonfiguration (`code_runner` bzw.
 `JUSTAI_CODE_RUNNER_*`, `JUSTAI_MEETING_BOT_*`), hat sie Vorrang. Die Seite zeigt

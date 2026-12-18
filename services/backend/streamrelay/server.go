@@ -62,6 +62,8 @@ type SourceInfo struct {
 	Name string `json:"name"`
 	// Status is "live" (audio flowing), "idle" (on-demand, not capturing) or "offline".
 	Status string `json:"status,omitempty"`
+	// Health is absent from relays that do not measure it yet.
+	Health *Health `json:"health,omitempty"`
 }
 type source struct {
 	sync.RWMutex
@@ -77,6 +79,12 @@ type source struct {
 	lastRequest time.Time
 	lastSegment time.Time
 	wake        chan struct{}
+
+	// For Health: when the source began to be wanted (zero while it is not), and the
+	// recent broken sessions and produced segments since then.
+	activeSince time.Time
+	interrupted []time.Time
+	produced    []time.Time
 }
 type Relay struct {
 	segmentSeconds int
@@ -136,6 +144,7 @@ func NewWithTokens(cfg Config, tokens []string) (*Relay, error) {
 	}
 	r := &Relay{segmentSeconds: segSeconds, segBytes: 32000 * segSeconds, retained: (60 + segSeconds - 1) / segSeconds, onDemand: cfg.OnDemand, frames: cfg.Frames, idle: time.Duration(idleSeconds) * time.Second, tokens: hashed, throttle: newAuthThrottle(), sources: make(map[string]*source), names: map[string]string{}, slots: make(chan struct{}, 32), metrics: newMetrics(), log: slog.Default()}
 	r.mediaSlots = make(chan struct{}, mediaConcurrency)
+	r.metrics.set("relay_segment_seconds", float64(segSeconds))
 	for id, raw := range cfg.Media {
 		prefix, err := mediaPrefix(id, raw)
 		if err != nil {
@@ -164,6 +173,10 @@ func NewWithTokens(cfg Config, tokens []string) (*Relay, error) {
 		// Export every source from the start, so idle on-demand sources are listed too.
 		r.metrics.set("relay_upstream_up", 0, "source", id)
 		r.sources[id].setWanted(!r.onDemand)
+		// Counters that exist from the start let alerts see the first increase.
+		for _, reason := range []string{"error", "eof", "decoder_crash"} {
+			r.metrics.add("relay_upstream_sessions_total", 0, "source", id, "reason", reason)
+		}
 	}
 	return r, nil
 }
@@ -311,7 +324,8 @@ func (r *Relay) serve(w *recorder, req *http.Request) {
 			if name == "" {
 				name = id
 			}
-			list = append(list, SourceInfo{ID: id, Name: name, Status: r.sources[id].status(r.onDemand)})
+			health := r.sources[id].health()
+			list = append(list, SourceInfo{ID: id, Name: name, Status: r.sources[id].status(r.onDemand), Health: &health})
 		}
 		sort.Slice(list, func(i, j int) bool { return list[i].ID < list[j].ID })
 		body, _ := json.Marshal(struct {
@@ -343,6 +357,7 @@ func (r *Relay) serve(w *recorder, req *http.Request) {
 	}
 	s.RLock()
 	manifest := s.manifest
+	manifest.Unstable = s.healthLocked(time.Now()).State == HealthUnstable
 	var segment, frame []byte
 	// Copy the reference while locked; stored segments and frames are immutable.
 	if len(parts) == 3 {
@@ -400,12 +415,16 @@ func (r *Relay) runSource(ctx context.Context, s *source, raw string) {
 		if r.onDemand {
 			if !s.demanded(r.idle) {
 				s.setWanted(false) // e.g. a failing capture nobody requests any more
+				s.Lock()
+				s.deactivateLocked()
+				s.Unlock()
 			}
 			if !s.waitDemand(ctx, r.idle) {
 				return
 			}
 			s.setWanted(true)
 		}
+		s.activate(time.Now())
 		capCtx, cancel := context.WithCancel(ctx)
 		var idled atomic.Bool
 		if r.onDemand {
@@ -429,6 +448,7 @@ func (r *Relay) runSource(ctx context.Context, s *source, raw string) {
 			s.idleStopped(r.log, began, segs0)
 			continue
 		}
+		s.noteInterruption(time.Now())
 		s.sessionEnded(r.log, err, began, segs0)
 		select {
 		case <-ctx.Done():
@@ -521,6 +541,7 @@ func (s *source) idleStopped(log *slog.Logger, began time.Time, segs0 uint64) {
 	// for a segment of the next one.
 	s.frames = make(map[uint64][]byte)
 	s.lastSegment = time.Time{}
+	s.deactivateLocked()
 	s.Unlock()
 }
 
@@ -734,6 +755,7 @@ func (s *source) append(pcm []byte) {
 	s.metrics.set("relay_upstream_latest_sequence", float64(seq), "source", s.id)
 	s.metrics.set("relay_upstream_last_segment_timestamp_seconds", float64(now.Unix()), "source", s.id)
 	s.lastSegment = now
+	s.produced = append(since(s.produced, now.Add(-speedWindow)), now)
 	s.segments[seq] = pcm
 	keep := uint64(s.retained)
 	if keep == 0 {

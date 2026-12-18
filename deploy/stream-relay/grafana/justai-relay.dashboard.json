@@ -28,7 +28,7 @@
   "fiscalYearStartMonth": 0,
   "weekStart": "",
   "schemaVersion": 41,
-  "version": 1,
+  "version": 2,
   "links": [
     {
       "title": "Relay docs",
@@ -1027,10 +1027,10 @@
       }
     },
     {
-      "id": 14,
+      "id": 26,
       "type": "timeseries",
-      "title": "Upstream session endings",
-      "description": "Why upstream capture sessions ended: eof (stream closed), rejected (not MP3/HLS audio, redirect, or unsupported HLS such as encryption), stale (HLS playlist stopped advancing), restarted (HLS playlist restarted), idle_timeout (no data for 20s), idle_stop (on-demand source no longer requested; expected), error (anything else).",
+      "title": "Audio speed",
+      "description": "Audio produced per elapsed time, over 5 minutes. 1.0 is right; above 1.25 the source repeats audio, below 0.8 audio is missing. The first minutes of an on-demand capture read high because it starts with a short backlog. Needs a relay that exports relay_segment_seconds.",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -1038,6 +1038,173 @@
       "gridPos": {
         "x": 0,
         "y": 20,
+        "w": 12,
+        "h": 7
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "sum by (job, instance, source) (rate(relay_upstream_segments_total{job=~\"$job\", instance=~\"$instance\", source=~\"$source\"}[5m])) * on (job, instance) group_left () relay_segment_seconds{job=~\"$job\", instance=~\"$instance\"}",
+          "legendFormat": "{{source}}",
+          "refId": "A",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 1,
+            "fillOpacity": 12,
+            "gradientMode": "opacity",
+            "showPoints": "never",
+            "spanNulls": false,
+            "axisPlacement": "auto",
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            },
+            "thresholdsStyle": {
+              "mode": "dashed"
+            },
+            "barAlignment": 0
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 0.8
+              },
+              {
+                "color": "red",
+                "value": 1.25
+              }
+            ]
+          },
+          "min": 0,
+          "decimals": 2,
+          "max": 2
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 27,
+      "type": "bargauge",
+      "title": "Interruptions, last 10 minutes",
+      "description": "Upstream sessions that broke off, without the normal end of on-demand captures. One is normal for a live source; from 3 on transcripts can have gaps or repetitions (RelaySourceInterrupted alert).",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 20,
+        "w": 12,
+        "h": 7
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "sum by (source) (increase(relay_upstream_sessions_total{job=~\"$job\", instance=~\"$instance\", source=~\"$source\", reason!=\"idle_stop\"}[10m]))",
+          "legendFormat": "{{source}}",
+          "refId": "A",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "max": 10,
+          "decimals": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 1
+              },
+              {
+                "color": "red",
+                "value": 3
+              }
+            ]
+          },
+          "color": {
+            "mode": "thresholds"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "displayMode": "gradient",
+        "orientation": "horizontal",
+        "valueMode": "color",
+        "namePlacement": "top",
+        "showUnfilled": true,
+        "minVizHeight": 16,
+        "minVizWidth": 8,
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      }
+    },
+    {
+      "id": 14,
+      "type": "timeseries",
+      "title": "Upstream session endings",
+      "description": "Why upstream capture sessions ended: eof (stream closed), rejected (not MP3/HLS audio, redirect, or unsupported HLS such as encryption), stale (HLS playlist stopped advancing), restarted (HLS playlist restarted), idle_timeout (no data for 20s), decoder_crash (FFmpeg died; update the relay image), idle_stop (on-demand source no longer requested; expected), error (anything else).",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 27,
         "w": 12,
         "h": 7
       },
@@ -1118,7 +1285,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 20,
+        "y": 27,
         "w": 12,
         "h": 7
       },
@@ -1433,7 +1600,7 @@
       "collapsed": false,
       "gridPos": {
         "x": 0,
-        "y": 27,
+        "y": 34,
         "w": 24,
         "h": 1
       },
@@ -1450,7 +1617,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 28,
+        "y": 35,
         "w": 12,
         "h": 8
       },
@@ -1608,7 +1775,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 28,
+        "y": 35,
         "w": 12,
         "h": 8
       },
@@ -1690,7 +1857,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 36,
+        "y": 43,
         "w": 12,
         "h": 8
       },
@@ -1772,7 +1939,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 36,
+        "y": 43,
         "w": 12,
         "h": 8
       },
@@ -1878,7 +2045,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 44,
+        "y": 51,
         "w": 12,
         "h": 7
       },
@@ -1960,7 +2127,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 44,
+        "y": 51,
         "w": 12,
         "h": 7
       },
@@ -2042,7 +2209,7 @@
       "collapsed": false,
       "gridPos": {
         "x": 0,
-        "y": 51,
+        "y": 58,
         "w": 24,
         "h": 1
       },
@@ -2059,7 +2226,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 52,
+        "y": 59,
         "w": 12,
         "h": 7
       },
@@ -2217,7 +2384,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 52,
+        "y": 59,
         "w": 12,
         "h": 7
       },
