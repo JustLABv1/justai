@@ -2,6 +2,7 @@ import assert from "node:assert/strict"
 import test from "node:test"
 
 import {
+  isBundestagStreamURL,
   type RelaySource,
   relayChoiceForURL,
   relayChoices,
@@ -110,4 +111,21 @@ test("the running session follows the backend's choice", () => {
     "soon"
   )
   assert.equal(runningPlanSession([later], now), undefined)
+})
+
+test("a Bundestag stream is recognized by its address, without the plan", () => {
+  for (const url of [
+    `${relay}bundestag`,
+    ` ${relay}bundestag-hk2 `,
+    "https://www.bundestag.de/mediathek/live/",
+  ])
+    assert.equal(isBundestagStreamURL(url), true, url)
+  for (const url of [
+    "",
+    "bundestag",
+    `${relay}phoenix`,
+    "https://www.bundestag.de/presse",
+    "https://example.org/bundestag",
+  ])
+    assert.equal(isBundestagStreamURL(url), false, url)
 })

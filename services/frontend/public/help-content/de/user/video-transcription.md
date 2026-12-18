@@ -40,8 +40,8 @@ Bei Videos mit eingeblendeten Namen (Bauchbinden), etwa aus dem
 Parlamentsfernsehen oder Talkshows, kann JustAI die Namen automatisch lesen. Dafür
 braucht dein Workspace einen Endpunkt mit Vision-Modell.
 
-- **Beim Upload:** Schalte **Sprecher trennen** und dann **Namen aus
-  Videoeinblendungen** ein. Wähle Modell und Bildbudget und ob **Eindeutige Namen
+- **Beim Upload:** Schalte **Sprecher trennen** und dann **Namen erkennen**
+  ein. Unter **Erweiterte Einstellungen** wählst du bei Bedarf Modell und Bildbudget und ob **Eindeutige Namen
   automatisch übernehmen** soll.
 - **Nachträglich:** Im fertigen Video unter den Sprechern **Sprechernamen aus
   Einblendungen lesen** wählen und die **Einblendungsanalyse starten**.

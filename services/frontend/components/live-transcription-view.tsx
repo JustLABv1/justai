@@ -1,5 +1,6 @@
 "use client"
 import { useVoiceOptions } from "@/components/voice-controls"
+import { SpeakerNamesRow } from "@/components/speaker-name-options"
 import { SpeakerLibrary } from "@/components/speaker-library"
 import { ToastFeedback } from "@/components/toast-feedback"
 import { usePathname, useRouter } from "next/navigation"
@@ -39,8 +40,6 @@ import { VideoTranscriptionLibrary } from "@/components/video-transcription-libr
 import { LiveProcessingSettings } from "@/components/live-processing-settings"
 import {
   captionEndpointChoices,
-  defaultCaptionOptions,
-  saveCaptionOptions,
   useStoredCaptionOptions,
   VideoCaptionSettings,
   type VideoCaptionOptions,
@@ -66,7 +65,11 @@ import {
   topicSpeakersActive,
   topicSpeakersShown,
 } from "@/components/topic-speaker-notice"
-import { relayChoices, type RelaySource } from "@/lib/bundestag-sources"
+import {
+  isBundestagStreamURL,
+  relayChoices,
+  type RelaySource,
+} from "@/lib/bundestag-sources"
 import { LiveTranscriptProcessingPanel } from "@/components/live-transcript-processing-panel"
 import { ConfirmActionDialog } from "@/components/confirm-action-dialog"
 import type { LiveTranscriptionSnapshot } from "@/components/live-transcription-orbit"
@@ -314,7 +317,6 @@ export function LiveTranscriptionView({
   )
 
   const { t, locale } = useTranslations()
-  const voice = useVoiceOptions()
   // A Bundestag sitting opens in the Bundestag area and leads back there.
   const inBundestag = (usePathname() ?? "").startsWith("/bundestag")
   const backHref = inBundestag ? "/bundestag" : "/live-transcription"
@@ -520,6 +522,14 @@ export function LiveTranscriptionView({
     }
   }, [streamURL])
   const streamPlan = checkedStreamReady ? (streamCheck?.plan ?? []) : []
+  const recordsBundestag =
+    captureMode === "external" &&
+    externalSourceType === "stream" &&
+    isBundestagStreamURL(streamURL)
+  const voice = useVoiceOptions(
+    undefined,
+    recordsBundestag ? "bundestag" : undefined
+  )
   const streamPlanLoading =
     Boolean(streamURL.trim()) && streamCheck?.url !== streamURL.trim()
   const streamScheduled = streamSchedule.when !== "now"
@@ -2443,6 +2453,26 @@ export function LiveTranscriptionView({
 
   const selectedWizardSource: SessionSourceChoice =
     captureMode === "external" ? externalSourceType : captureMode
+  const speakerNames = {
+    endpoints,
+    voice: diarizationEndpoints.some(
+      (endpoint) =>
+        endpoint.id === selectedDiarizationEndpoint &&
+        endpoint.providerType === "pyannote"
+    )
+      ? voice
+      : undefined,
+    captions:
+      selectedWizardSource === "stream"
+        ? {
+            value: captionOptions,
+            onChange: setCaptionOptions,
+            description: t(
+              "Read the speaker names shown on screen after speaker separation. Works for TV livestreams captured through a stream relay with images."
+            ),
+          }
+        : undefined,
+  }
   const selectedWizardSourceLabel =
     liveSessionSourceOptions.find(
       (option) => option.key === selectedWizardSource
@@ -2527,6 +2557,14 @@ export function LiveTranscriptionView({
       diarizationEndpoints[0]
     ) {
       setSelectedDiarizationEndpoint(diarizationEndpoints[0].id)
+    }
+    // The Bundestag has its own speaker library; only pyannote compares voices.
+    if (next === "options" && recordsBundestag && !speakerChoiceMade) {
+      const pyannote = diarizationEndpoints.find(
+        (endpoint) => endpoint.providerType === "pyannote"
+      )
+      if (pyannote && voice.options?.recognize)
+        setSelectedDiarizationEndpoint(pyannote.id)
     }
     // Name a session after when and what it captures unless it was renamed.
     if (
@@ -3324,11 +3362,11 @@ export function LiveTranscriptionView({
                         <Frame.Title as="p">
                           {t("Separate speakers")}
                         </Frame.Title>
-                        <Frame.Description>
+                        <Frame.Description className="overflow-visible! text-clip! whitespace-normal!">
                           {diarizationEndpoints.length === 0
                             ? t("No speaker separation endpoint is configured.")
                             : t(
-                                "Label who is talking. Agenda topics get their speakers shortly after each one ends, everything else after capture ends. Turns on audio recording."
+                                "Shows who is talking. Also saves the audio, encrypted."
                               )}
                         </Frame.Description>
                       </Frame.Content>
@@ -3347,63 +3385,18 @@ export function LiveTranscriptionView({
                         />
                       </Frame.Actions>
                     </Frame.Row>
-                    {diarizationEndpoints.some(
-                      (endpoint) =>
-                        endpoint.id === selectedDiarizationEndpoint &&
-                        endpoint.providerType === "pyannote"
-                    ) && voice.controls}
-
-                    {selectedWizardSource === "stream" ? (
-                      <Frame.Row>
-                        <Frame.Content>
-                          <Frame.Title as="p">
-                            {t("Names from video captions")}
-                          </Frame.Title>
-                          <Frame.Description>
-                            {!selectedDiarizationEndpoint
-                              ? t(
-                                  "Enable speaker separation to match names to voices."
-                                )
-                              : captionEndpointChoices(endpoints).length === 0
-                                ? t(
-                                    "Configure an enabled vision endpoint to use this step."
-                                  )
-                                : t(
-                                    "Read the speaker names shown on screen after speaker separation. Works for TV livestreams captured through a stream relay with images."
-                                  )}
-                          </Frame.Description>
-                        </Frame.Content>
-                        <Frame.Actions>
-                          <Switch
-                            checked={Boolean(
-                              selectedDiarizationEndpoint && captionOptions
-                            )}
-                            disabled={
-                              !selectedDiarizationEndpoint ||
-                              captionEndpointChoices(endpoints).length === 0
-                            }
-                            aria-label={t("Names from video captions")}
-                            id="session-option-captions"
-                            onCheckedChange={(on) => {
-                              const next = on
-                                ? defaultCaptionOptions(endpoints)
-                                : null
-                              setCaptionOptions(next)
-                              saveCaptionOptions(next)
-                            }}
-                          />
-                        </Frame.Actions>
-                      </Frame.Row>
+                    {selectedDiarizationEndpoint ? (
+                      <SpeakerNamesRow {...speakerNames} />
                     ) : null}
 
                     <Frame.Row>
                       <Frame.Content>
                         <Frame.Title as="p">{t("Polish grammar")}</Frame.Title>
-                        <Frame.Description>
+                        <Frame.Description className="overflow-visible! text-clip! whitespace-normal!">
                           {grammarEndpoints.length === 0
                             ? t("No chat endpoint is configured.")
                             : t(
-                                "Clean up wording when capture ends. The verbatim transcript stays available."
+                                "Makes the text easier to read. The original wording stays available."
                               )}
                         </Frame.Description>
                       </Frame.Content>
@@ -3431,33 +3424,9 @@ export function LiveTranscriptionView({
                     <Frame.Row>
                       <Frame.Content>
                         <Frame.Title as="p">
-                          {t("Record source audio")}
-                        </Frame.Title>
-                        <Frame.Description>
-                          {t(
-                            "Encrypted, source-separated tracks. Default retention: 30 days."
-                          )}
-                        </Frame.Description>
-                      </Frame.Content>
-                      <Frame.Actions>
-                        <Switch
-                          checked={
-                            recordAudio || Boolean(selectedDiarizationEndpoint)
-                          }
-                          disabled={Boolean(selectedDiarizationEndpoint)}
-                          aria-label={t("Record source audio")}
-                          id="session-option-record"
-                          onCheckedChange={setRecordAudio}
-                        />
-                      </Frame.Actions>
-                    </Frame.Row>
-
-                    <Frame.Row>
-                      <Frame.Content>
-                        <Frame.Title as="p">
                           {t("Share with the workspace")}
                         </Frame.Title>
-                        <Frame.Description>
+                        <Frame.Description className="overflow-visible! text-clip! whitespace-normal!">
                           {shareWithWorkspace
                             ? t(
                                 "Everyone in the workspace can read it. You can change this and invite others under Share."
@@ -3492,6 +3461,32 @@ export function LiveTranscriptionView({
                   </CollapsibleTrigger>
                   <CollapsibleContent>
                     <FieldGroup className="pt-4">
+                      {selectedDiarizationEndpoint ? null : (
+                        <Frame>
+                          <Frame.Panel>
+                            <Frame.Row>
+                              <Frame.Content>
+                                <Frame.Title as="p">
+                                  {t("Record source audio")}
+                                </Frame.Title>
+                                <Frame.Description className="overflow-visible! text-clip! whitespace-normal!">
+                                  {t(
+                                    "Encrypted, source-separated tracks. Default retention: 30 days."
+                                  )}
+                                </Frame.Description>
+                              </Frame.Content>
+                              <Frame.Actions>
+                                <Switch
+                                  checked={recordAudio}
+                                  aria-label={t("Record source audio")}
+                                  id="session-option-record"
+                                  onCheckedChange={setRecordAudio}
+                                />
+                              </Frame.Actions>
+                            </Frame.Row>
+                          </Frame.Panel>
+                        </Frame>
+                      )}
                       <Field>
                         <FieldLabel>{t("Transcription endpoint")}</FieldLabel>
                         <Select

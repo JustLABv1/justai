@@ -42,7 +42,9 @@ At the top right you find **Topic subscriptions** and **Record a sitting**.
 6. Keep **Follow schedule changes** on. If the Bundestag moves the sitting or
    single items, JustAI adjusts the capture window.
 7. **Options:** give the session a name, choose the language and decide whether
-   JustAI should **Separate speakers** and **Polish grammar** after capture.
+   JustAI should **Separate speakers**, **Recognize names** and **Polish
+   grammar** after capture. The first two are already on if the Bundestag
+   speaker library is available to you.
    Under **Advanced settings** you can choose another transcription endpoint.
 8. Click **Create and schedule**.
 

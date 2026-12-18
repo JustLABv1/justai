@@ -44,13 +44,16 @@ Zeiten gelten in der Zeitzone deines Browsers, im 24-Stunden-Format.
 
 - **Sitzungsname** und **Sprache** der Aufnahme.
 - **Sprecher trennen** – kennzeichnet nach der Aufnahme, wer gesprochen hat.
-  Schaltet automatisch **Quellaudio aufzeichnen** ein.
+  Dafür wird der Ton verschlüsselt gespeichert (standardmäßig 30 Tage).
+- **Namen erkennen** – benennt die Sprecher anhand bekannter Stimmen aus der
+  Sprecherbibliothek und, bei TV-Streams, anhand eingeblendeter Namen.
+  Eindeutige Treffer stehen direkt im Transkript, unsichere bleiben Vorschläge.
+  Über **Anpassen** wählst du die Sprecherbibliothek und was genutzt wird.
 - **Grammatik korrigieren** – glättet nach der Aufnahme die Formulierungen. Das
   wortgetreue Transkript bleibt erhalten.
-- **Quellaudio aufzeichnen** – speichert die Audiospuren verschlüsselt
-  (standardmäßig 30 Tage).
-- **Erweiterte Einstellungen** – Transkriptions-Endpunkt sowie Modelle für
-  Sprechertrennung und Grammatikkorrektur.
+- **Mit dem Workspace teilen** – legt fest, wer das Transkript lesen kann.
+- **Erweiterte Einstellungen** – Endpunkte und Modelle. Ohne Sprechertrennung
+  kannst du hier **Quellaudio aufzeichnen** einschalten.
 
 Ist eine Option ausgegraut, fehlt in deinem Workspace der passende Endpunkt
 (z. B. „Kein Endpunkt für Sprechertrennung konfiguriert“).

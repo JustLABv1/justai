@@ -16,7 +16,14 @@ import { SectionHeading } from "@/components/section-heading"
 import { Card } from "@/components/panelui/card"
 import { HelpLink } from "@/components/help-link"
 import { Mascot } from "@/components/mascot"
-import { useCallback, useEffect, useId, useRef, useState } from "react"
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react"
 import { BundestagImport, VoiceCalibration } from "@/components/speaker-import"
 import { useRouter, useSearchParams } from "next/navigation"
 import { Tabs } from "@/components/panelui/tabs"
@@ -25,6 +32,7 @@ import { ToastFeedback } from "@/components/toast-feedback"
 import { api } from "@/lib/api"
 import { useTranslations } from "@/components/locale-provider"
 import { Button } from "@/components/panelui/button"
+import { Select } from "@/components/panelui/select"
 import { Switch } from "@/components/panelui/switch"
 import { Frame } from "@/components/panelui/frame"
 import { Input } from "@/components/panelui/input"
@@ -344,7 +352,43 @@ function ScopePicker({
   )
 }
 
-export function useVoiceOptions(initial?: Options) {
+export function OptionRow({
+  label,
+  description,
+  children,
+}: {
+  label: string
+  description?: string
+  children: (id: string) => ReactNode
+}) {
+  const id = useId()
+  return (
+    <Frame.Row>
+      <Frame.Content>
+        <Frame.Title as="p">
+          <label className="cursor-pointer" htmlFor={id}>
+            {label}
+          </label>
+        </Frame.Title>
+        {description && (
+          <Frame.Description className="overflow-visible! text-clip! whitespace-normal!">
+            {description}
+          </Frame.Description>
+        )}
+      </Frame.Content>
+      <Frame.Actions>{children(id)}</Frame.Actions>
+    </Frame.Row>
+  )
+}
+
+export function useVoiceOptions(
+  initial?: Options,
+  /**
+   * The library made for this recording, such as the Bundestag's. Recognition
+   * with it is on until the user changes an option.
+   */
+  preferredScope?: string
+) {
   const { t } = useTranslations()
   const { policy } = usePolicy()
   const defaults: Options = {
@@ -354,23 +398,42 @@ export function useVoiceOptions(initial?: Options) {
     auto: false,
     save: false,
   }
-  const [state, set] = useState<Options>(initial ?? defaults)
-  const reset = () => set(initial ?? defaults)
-  const items = scopes(policy)
-  const scope = items.includes(state.scope) ? state.scope : items[0]
-  if (!policy || !scope)
-    return { reset, controls: null, options: undefined, ready: Boolean(policy) }
+  const [chosen, set] = useState<Options | undefined>(initial)
+  const reset = () => set(initial)
+  const all = scopes(policy)
+  const state: Options =
+    chosen ??
+    (preferredScope && all.includes(preferredScope)
+      ? { ...defaults, recognize: true, auto: true }
+      : defaults)
+  if (!policy || !all.length)
+    return {
+      reset,
+      controls: null,
+      options: undefined,
+      recognition: undefined,
+      toggle: () => undefined,
+      ready: Boolean(policy),
+    }
   const match = policy.platform.recognition && policy.workspace.recognition
-  const store =
+  const canStore = (scope: string) =>
     policy.platform.storage && (scope === "personal" || policy.manage)
   const recognize = state.recognize && match
+  // Without recognition the library is only a place to store voiceprints.
+  const storable = all.filter(canStore)
+  const items = recognize || !storable.length ? all : storable
+  const scope =
+    [state.scope, preferredScope ?? ""].find((s) => items.includes(s)) ??
+    items[0]
+  const store = canStore(scope)
   const save = state.save && store
   const options =
     recognize || save
       ? {
           scope,
           recognize,
-          review: recognize && state.review,
+          // Voices that are not assigned automatically always get a suggestion.
+          review: recognize,
           auto: recognize && state.auto,
           save,
         }
@@ -379,53 +442,94 @@ export function useVoiceOptions(initial?: Options) {
     reset,
     ready: true,
     options,
-    controls: (
-      <section className="space-y-1 rounded-xl bg-muted p-3">
-        <h3 className="pb-1 text-sm font-medium">{t("Speaker library")}</h3>
-        <ScopePicker
-          items={items}
-          value={scope}
-          onChange={(scope) => set({ ...state, scope, save: false })}
-        />
+    /** Whether known voices can be recognized, and whether they will be. */
+    recognition: match ? { on: recognize } : undefined,
+    /** Turns all of it on or off at once; clear matches are then applied. */
+    toggle: (on: boolean) =>
+      set({
+        ...state,
+        recognize: on && match,
+        auto: on || state.auto,
+        save: on && state.save,
+      }),
+    // Rows for the Frame.Panel that also holds the other processing options.
+    controls: (match || storable.length > 0) && (
+      <>
         {match && (
-          <Toggle
+          <OptionRow
             label={t("Recognize known speakers")}
-            value={recognize}
-            onChange={(recognize) => set({ ...state, recognize })}
-          />
+            description={t(
+              "Compares voices with the speaker library and suggests names."
+            )}
+          >
+            {(id) => (
+              <Switch
+                id={id}
+                checked={recognize}
+                onCheckedChange={(recognize) => set({ ...state, recognize })}
+              />
+            )}
+          </OptionRow>
         )}
         {recognize && (
-          <>
-            <Toggle
-              label={t("Automatically assign clear matches")}
-              value={state.auto}
-              onChange={(auto) =>
-                set({ ...state, auto, review: auto ? state.review : true })
-              }
-            />
-            <Toggle
-              label={t("Show suggestions for review")}
-              value={state.review}
-              disabled={!state.auto}
-              onChange={(review) => set({ ...state, review })}
-            />
-          </>
+          <OptionRow
+            label={t("Apply clear matches automatically")}
+            description={t("Uncertain matches stay suggestions.")}
+          >
+            {(id) => (
+              <Switch
+                id={id}
+                checked={state.auto}
+                onCheckedChange={(auto) => set({ ...state, auto })}
+              />
+            )}
+          </OptionRow>
         )}
         {store && (
-          <Toggle
+          <OptionRow
             label={t("Store new voiceprints")}
-            value={save}
-            onChange={(save) => set({ ...state, save })}
-          />
-        )}
-        {save && (
-          <p className="text-xs text-muted-foreground">
-            {t(
-              "Stores encrypted profiles of all qualifying speakers. Add names later in the transcript."
+            description={t(
+              "Encrypted, for every voice with enough speech. Add names later in the transcript."
             )}
-          </p>
+          >
+            {(id) => (
+              <Switch
+                id={id}
+                checked={save}
+                onCheckedChange={(save) => set({ ...state, save })}
+              />
+            )}
+          </OptionRow>
         )}
-      </section>
+        {options && items.length > 1 && (
+          <OptionRow label={t("Speaker library")}>
+            {(id) => (
+              <Select
+                items={items.map((value) => ({
+                  value,
+                  label: t(scopeLabel(value)),
+                }))}
+                value={scope}
+                onValueChange={(next) => {
+                  if (typeof next === "string")
+                    set({ ...state, scope: next, save: save && canStore(next) })
+                }}
+              >
+                <Select.Trigger id={id} size="sm">
+                  <Select.Value />
+                </Select.Trigger>
+                <Select.Content>
+                  {items.map((value) => (
+                    <Select.Item key={value} value={value}>
+                      {t(scopeLabel(value))}
+                    </Select.Item>
+                  ))}
+                </Select.Content>
+              </Select>
+            )}
+          </OptionRow>
+        )}
+      </>
     ),
   }
 }

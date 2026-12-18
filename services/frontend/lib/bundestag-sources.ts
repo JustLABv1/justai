@@ -18,6 +18,23 @@ export function isBundestagChannelSource(source: RelaySource) {
   return /^bundestag(-hk\d+)?$/i.test(source.id)
 }
 
+/**
+ * Whether a stream carries the Bundestag, mirroring the backend: its live page, or
+ * a relay source named after it. Works without the plan, which can be unavailable.
+ */
+export function isBundestagStreamURL(raw: string) {
+  let url: URL
+  try {
+    url = new URL(raw.trim())
+  } catch {
+    return false
+  }
+  const path = url.pathname.replace(/\/+$/, "").toLowerCase()
+  if (/^(www\.)?bundestag\.de$/i.test(url.hostname))
+    return path === "/mediathek/live"
+  return /\/v1\/sources\/[^/]*bundestag[^/]*$/.test(path)
+}
+
 function channelOf(source: RelaySource) {
   const match = /-hk(\d+)$/i.exec(source.id)
   return match ? Number(match[1]) : 1
