@@ -275,11 +275,14 @@ export function SpeakerNameFlow({
   speaker,
   sitting,
   busy,
+  onConfirm,
   onUse,
 }: {
   speaker: TranscriptionSpeaker
   sitting: boolean
   busy?: boolean
+  /** Keeps the name although a source disagrees; left out for readers. */
+  onConfirm?: () => void
   /** Takes a source's name for the speaker; left out for readers. */
   onUse?: (source: NameSource) => void
 }) {
@@ -300,7 +303,7 @@ export function SpeakerNameFlow({
     transcript: t("Transcript"),
     picture: t("Picture"),
     protocol: t("Plenary protocol"),
-    person: t("Entered by hand"),
+    person: t("Set by a person"),
   }
   const stateLabels: Record<NameSourceState, string> = {
     match: t("Led to the name"),
@@ -394,18 +397,38 @@ export function SpeakerNameFlow({
             {speaker.displayName?.trim() || t("No name yet")}
           </span>
           <span className="text-xs text-muted-foreground">
-            <FlowReason flow={flow} review={review} />
+            <FlowReason flow={flow} review={review} ask={Boolean(onConfirm)} />
           </span>
+          {review && onConfirm ? (
+            <Button
+              className="mt-2 self-start"
+              disabled={busy}
+              onClick={onConfirm}
+              size="sm"
+              variant="secondary"
+            >
+              <Check data-icon="inline-start" />
+              {t("Yes, the name is right")}
+            </Button>
+          ) : null}
         </div>
       </div>
     </section>
   )
 }
 
-function FlowReason({ flow, review }: { flow: NameFlow; review: boolean }) {
+function FlowReason({
+  flow,
+  review,
+  ask,
+}: {
+  flow: NameFlow
+  review: boolean
+  ask: boolean
+}) {
   const { t } = useTranslations()
   const reasons: Record<NameFlow["reason"], string> = {
-    person: t("Someone entered this name."),
+    person: t("A person set this name."),
     protocol: t("The plenary protocol settles the name."),
     agree: t("{value0} sources give the same name.", {
       value0: flow.matches,
@@ -419,7 +442,8 @@ function FlowReason({ flow, review }: { flow: NameFlow; review: boolean }) {
   return (
     <>
       {reasons[flow.reason]}
-      {review ? ` ${t("Another source disagrees. Please check.")}` : null}
+      {review ? ` ${t("Another source disagrees.")}` : null}
+      {review && ask ? ` ${t("Is the name right?")}` : null}
     </>
   )
 }

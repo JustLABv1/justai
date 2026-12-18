@@ -1840,14 +1840,16 @@ export const de = {
   "Recognize names": "Namen erkennen",
   "Only stores new voiceprints.": "Speichert nur neue Stimmprofile.",
   Picture: "Bild",
-  "Entered by hand": "Von Hand eingetragen",
+  "Set by a person": "Von einer Person festgelegt",
   "Led to the name": "Führte zum Namen",
   "Gave another name": "Nannte einen anderen Namen",
   "Not certain enough": "Nicht sicher genug",
   "How the name was found": "So kam der Name zustande",
   Use: "Übernehmen",
   "No name yet": "Noch kein Name",
-  "Someone entered this name.": "Diesen Namen hat jemand von Hand eingetragen.",
+  "A person set this name.": "Eine Person hat diesen Namen festgelegt.",
+  "Is the name right?": "Stimmt der Name?",
+  "Yes, the name is right": "Ja, der Name stimmt",
   "The plenary protocol settles the name.":
     "Das Plenarprotokoll entscheidet über den Namen.",
   "{value0} sources give the same name.":
@@ -1858,8 +1860,7 @@ export const de = {
   "No source is certain enough. Choose a name if it is right.":
     "Keine Quelle ist sicher genug. Übernimm einen Namen, wenn er stimmt.",
   "No source found a name.": "Keine Quelle hat einen Namen gefunden.",
-  "Another source disagrees. Please check.":
-    "Eine andere Quelle widerspricht. Bitte prüfen.",
+  "Another source disagrees.": "Eine andere Quelle widerspricht.",
   "From known voices, names shown on screen and what is said. Uncertain matches stay suggestions.":
     "Anhand bekannter Stimmen, eingeblendeter Namen und des Gesagten. Unsichere Treffer bleiben Vorschläge.",
   "From known voices and what is said. Uncertain matches stay suggestions.":

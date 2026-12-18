@@ -63,15 +63,16 @@ every source and the name it gave:
   up by the chair in a Bundestag sitting.
 - **Picture:** the name is shown on screen or on the lectern.
 - **Plenary protocol:** Bundestag sittings only, once it is published.
-- **Entered by hand:** someone named the speaker.
+- **Set by a person:** someone named the speaker or confirmed the name.
 
 Green sources led to the name, red ones gave a different one. Neutral ones found
 nothing or were not certain enough. **Use** takes the name from another source.
 
 JustAI decides like this: a name two sources agree on counts as certain. If a single
 source disagrees, the current name stays and the speaker shows **Check voice** or
-**Check sources**. The plenary protocol takes precedence over the other sources.
-JustAI never changes a name entered by hand. If the sources fit together, the speaker
+**Check sources**. If the name is right, select **Yes, the name is right**; if the
+other source is right, select **Use** there. JustAI then stops asking. The plenary protocol takes precedence over the other sources.
+JustAI never changes a name set by a person. If the sources fit together, the speaker
 shows **Voice agrees** or **Sources agree**.
 
 With **Recognize names** on, JustAI also looks for names in the transcript after

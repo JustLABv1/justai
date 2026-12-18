@@ -68,7 +68,8 @@ zustande** alle Quellen und welchen Namen sie genannt haben:
   Bundestagssitzung von der Sitzungsleitung aufgerufen.
 - **Bild:** Der Name ist eingeblendet oder steht am Pult.
 - **Plenarprotokoll:** nur bei Bundestagssitzungen, sobald es veröffentlicht ist.
-- **Von Hand eingetragen:** Jemand hat den Sprecher benannt.
+- **Von einer Person festgelegt:** Jemand hat den Sprecher benannt oder den Namen
+  bestätigt.
 
 Grüne Quellen haben zum Namen geführt, rote nannten einen anderen. Neutrale haben
 nichts gefunden oder waren sich nicht sicher genug. Mit **Übernehmen** verwendest du
@@ -76,8 +77,10 @@ den Namen einer anderen Quelle.
 
 JustAI entscheidet so: Nennen zwei Quellen denselben Namen, gilt er als sicher.
 Widerspricht eine einzelne Quelle, bleibt der bisherige Name stehen und der Sprecher
-trägt **Stimme prüfen** oder **Quellen prüfen**. Das Plenarprotokoll hat Vorrang vor
-den anderen Quellen. Einen von Hand eingetragenen Namen ändert JustAI nie. Passen die
+trägt **Stimme prüfen** oder **Quellen prüfen**. Ist der Name richtig, klicke auf
+**Ja, der Name stimmt**; liegt die andere Quelle richtig, dort auf **Übernehmen**.
+Danach fragt JustAI nicht mehr. Das Plenarprotokoll hat Vorrang vor
+den anderen Quellen. Einen von einer Person festgelegten Namen ändert JustAI nie. Passen die
 Quellen zusammen, steht dort **Stimme passt** oder **Quellen einig**.
 
 Ist **Namen erkennen** eingeschaltet, sucht JustAI nach der Sprechertrennung auch im

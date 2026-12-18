@@ -18,13 +18,17 @@ export function splitSpeakerName(value: string) {
 /**
  * Whether the recognized voice agrees with the speaker's name, which may come
  * from the protocol, a video caption, an announcement or a person: they agree
- * when both point to the same library profile.
+ * when both point to the same library profile, or to the same name while the
+ * speaker has no profile.
  */
 export function voiceCheck(
   speaker: TranscriptionSpeaker
 ): "agrees" | "conflict" | undefined {
   if (!speaker.voice || !speaker.displayName?.trim()) return undefined
-  return speaker.profile?.id === speaker.voice.profileId ? "agrees" : "conflict"
+  const same = speaker.profile
+    ? speaker.profile.id === speaker.voice.profileId
+    : sameSpeakerName(speaker.voice.name, speaker.displayName)
+  return same ? "agrees" : "conflict"
 }
 
 /** Names compared the way the backend does: without "(Party)", any case. */
@@ -49,7 +53,8 @@ export function nameCheck(
     voice === "conflict" ||
     sources.some((s) => !sameSpeakerName(s.name, name))
   )
-    return "conflict"
+    // A person's decision settles it.
+    return speaker.nameSource === "manual" ? undefined : "conflict"
   return sources.length + (voice === "agrees" ? 1 : 0) >= 2
     ? "agrees"
     : undefined
@@ -99,14 +104,10 @@ export function speakerNameFlow(
   const judge = (
     key: NameSourceKey,
     value?: { name: string; confidence?: number; evidence?: string },
-    same = false
+    same = sameSpeakerName(value?.name ?? "", name)
   ): NameSource => {
     if (!value) return { key, state: "none" }
-    const state = !name
-      ? "open"
-      : same || sameSpeakerName(value.name, name)
-        ? "match"
-        : "mismatch"
+    const state = !name ? "open" : same ? "match" : "mismatch"
     return { key, state, ...value }
   }
   const voice = speaker.voice
@@ -120,9 +121,11 @@ export function speakerNameFlow(
     judge("picture", given.get("caption")),
   ]
   // A transcript made from the plenary protocol stores its names as fixed, like
-  // names entered by hand; the label still holds the protocol's name.
+  // names set by a person; the label still holds the protocol's name.
   const fromProtocol =
-    speaker.nameSource === "manual" && speaker.label === `Bundestag · ${name}`
+    speaker.nameSource === "manual" &&
+    !speaker.sources?.length &&
+    speaker.label === `Bundestag · ${name}`
   const protocol =
     given.get("protocol") ?? (fromProtocol ? { name } : undefined)
   if (protocol || sitting) sources.push(judge("protocol", protocol))

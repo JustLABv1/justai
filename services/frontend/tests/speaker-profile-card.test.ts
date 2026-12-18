@@ -187,3 +187,18 @@ test("names of a protocol transcript come from the protocol, not from a person",
   assert.equal("person" in original.states, false)
   assert.equal(flow({ ...speaker, displayName: "Berta" }).reason, "person")
 })
+
+test("a person's confirmation settles a disagreement", () => {
+  const speaker = {
+    displayName: "Bodo Ramelow (Die Linke)",
+    voice: { profileId: "p1", name: "Bodo Ramelow", scope: "x", score: 0.9 },
+    sources: [{ source: "caption", name: "Julia Klöckner" }],
+  }
+  // Without a linked profile the voice is compared by name.
+  assert.equal(helpers.voiceCheck(speaker), "agrees")
+  assert.equal(helpers.nameCheck({ ...speaker, nameSource: "ai" }), "conflict")
+  const confirmed = { ...speaker, nameSource: "manual" }
+  assert.equal(helpers.nameCheck(confirmed), undefined)
+  assert.equal(flow(confirmed).reason, "person")
+  assert.equal(flow(confirmed).states.picture, "mismatch")
+})

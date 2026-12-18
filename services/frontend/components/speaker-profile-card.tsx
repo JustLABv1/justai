@@ -67,7 +67,7 @@ export function VoiceCheckBadge({
   const l = (de: string, en: string) => (locale.startsWith("de") ? de : en)
   const voice = voiceCheck(speaker)
   const names = nameCheck(speaker)
-  if (!voice && !names) return null
+  if (!names && voice !== "agrees") return null
   const title = [
     ...(speaker.voice
       ? [
@@ -244,6 +244,30 @@ function CardBody({
       setBusy(false)
     }
   }
+  // Keep the name although a source disagrees. Saving it as a person's choice
+  // ends the question and protects it from later sources.
+  const confirmName = async () => {
+    const displayName = speaker.displayName?.trim()
+    if (!displayName) return
+    setBusy(true)
+    try {
+      await api.patch(
+        `/api/v1/transcription/sessions/${context.sessionId}/speakers/${speaker.id}`,
+        { displayName }
+      )
+      context.onSpeakerChange(speaker.id, { nameSource: "manual" })
+    } catch {
+      toast.add({
+        title: l(
+          "Name konnte nicht bestätigt werden",
+          "Could not confirm the name"
+        ),
+        type: "destructive",
+      })
+    } finally {
+      setBusy(false)
+    }
+  }
   // Take the voice's name and confirm its profile in one step.
   const adoptVoice = async () => {
     if (!voice) return
@@ -331,6 +355,7 @@ function CardBody({
           speaker={speaker}
           sitting={context.sitting}
           busy={busy}
+          onConfirm={context.readOnly ? undefined : () => void confirmName()}
           onUse={
             context.readOnly
               ? undefined
