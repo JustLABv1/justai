@@ -32,6 +32,7 @@ const (
 	liveFanoutBroadcast    = "broadcast"
 	liveFanoutCloseSession = "close_session"
 	liveFanoutCloseSource  = "close_source"
+	liveFanoutCancelWork   = "cancel_work"
 )
 
 type liveFanoutEvent struct {
@@ -99,6 +100,8 @@ func (m *TranscriptionManager) deliverLive(event liveFanoutEvent) {
 		m.closeSessionClients(event.SessionID)
 	case liveFanoutCloseSource:
 		m.closeSourceClients(event.SessionID, event.SourceID)
+	case liveFanoutCancelWork:
+		m.cancelSessionWork(event.SessionID)
 	}
 }
 

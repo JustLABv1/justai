@@ -381,7 +381,9 @@ func (a *App) startSpeakerCaptionWorker(ctx context.Context) {
 	}()
 }
 func (a *App) processSpeakerCaptionRun(root context.Context, r speakerCaptionRun, token uuid.UUID) {
-	ctx, cancel := context.WithTimeout(root, time.Duration(r.FrameBudget)*65*time.Second+time.Minute)
+	workCtx, stopWork := a.Live.sessionWorkContext(root, r.SessionID)
+	defer stopWork()
+	ctx, cancel := context.WithTimeout(workCtx, time.Duration(r.FrameBudget)*65*time.Second+time.Minute)
 	defer cancel()
 	done := make(chan struct{})
 	defer close(done)

@@ -79,6 +79,7 @@ const adminTabs: AdminTab[] = [
   "health",
   "analytics",
   "audit",
+  "storage",
   "backup",
   "api-tokens",
 ]

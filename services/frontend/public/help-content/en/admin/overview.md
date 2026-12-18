@@ -14,7 +14,7 @@ variables, stream relay, pyannote, scaling) are described in the
 | **Monitoring** | Overview, Health, Analytics, Audit | [Monitoring and backup](/help/admin/monitoring-and-backup) |
 | **People & access** | Users, Workspaces, Authentication | [Users and workspaces](/help/admin/users-and-workspaces), [Sign-in and e-mail](/help/admin/sign-in-and-email) |
 | **AI & integrations** | Endpoints, MCP | [AI models and integrations](/help/admin/models-and-integrations) |
-| **Platform** | Platform controls, E-mail, Announcements, Backup | [Platform controls](/help/admin/platform-controls), [Monitoring and backup](/help/admin/monitoring-and-backup) |
+| **Platform** | Platform controls, E-mail, Announcements, Storage, Backup | [Platform controls](/help/admin/platform-controls), [Monitoring and backup](/help/admin/monitoring-and-backup) |
 
 Transcription workers, speaker separation and Bundestag streams are covered in
 [Running transcription](/help/admin/transcription-operations).

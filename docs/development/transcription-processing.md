@@ -53,6 +53,26 @@ for the session. Other diarization providers use bounded audio windows. Sources
 are labelled separately to avoid merging unrelated source-local speaker IDs.
 Original transcript text and timestamps are retained.
 
+## Deleting during processing
+
+A transcription can be deleted in any state. `deleteSession` removes the rows
+first (retrying if it deadlocks with a worker), then cancels the running video,
+live and caption work on every replica, then removes recordings and the uploaded
+video from storage. Files that cannot be removed are logged with their key and found again by the
+storage check.
+
+### Files nothing refers to
+
+`storage_usage.go` lists the local directory and the S3 bucket once a day and
+matches every file with `transcription_recordings` and
+`transcription_video_uploads`. Only keys JustAI itself writes are recognised
+(`classifyStorageKey`); add new prefixes there. A recognised file without a row
+counts as orphaned 24 hours after it was written. Nothing is removed until a
+platform admin starts the cleanup, which looks up each row again first. The
+result is kept in `storage_usage`, which also makes sure one instance works at a
+time. With local storage on several replicas, each run sees only the directory
+of the replica it runs on.
+
 ## Speaker library
 
 Migrations 122 and 123 and the updated Pyannote service enable the database-backed

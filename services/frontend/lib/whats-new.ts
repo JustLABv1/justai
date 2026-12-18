@@ -29,6 +29,16 @@ export type WhatsNewEntry = {
 
 export const whatsNewEntries: WhatsNewEntry[] = [
   {
+    id: "2026-12-storage-admin",
+    publishedAt: "2026-12-18",
+    title: "See and clean up your storage",
+    summary:
+      "The new Storage page shows how much space recordings, videos and the database take up, per workspace too. It finds files left behind by deleted transcriptions and removes them when you say so.",
+    audience: "admin",
+    action: { label: "Open storage", href: "/admin?tab=storage" },
+    helpArticle: "admin/monitoring-and-backup",
+  },
+  {
     id: "2026-12-speaker-library",
     publishedAt: "2026-12-17",
     title: "Recognise voices across your transcripts",

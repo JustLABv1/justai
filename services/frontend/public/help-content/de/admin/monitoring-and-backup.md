@@ -13,6 +13,26 @@ Prüfe **Zustand**, wenn Benutzer über hängende Transkriptionen oder
 Agenten-Läufe berichten: Ein Worker ohne aktuellen Heartbeat oder eine volle
 Warteschlange zeigt die Ursache meist direkt.
 
+## Speicher
+
+**Plattformverwaltung → Speicher** zeigt, was Platz belegt: Aufnahmen, Videos
+und temporäre Dateien, die Datenbank nach Bereichen, die Workspaces mit den
+meisten Dateien und bei einem lokalen Verzeichnis den freien Platz auf dem
+Datenträger. Die Prüfung wiederholt sich täglich; **Jetzt prüfen** startet sie
+sofort.
+
+**Dateien ohne Transkription** bleiben übrig, wenn eine Transkription, ein
+Benutzer oder ein Workspace gelöscht wurde, die Dateien aber nicht.
+**Aufräumen** löscht sie endgültig. JustAI macht das nie von selbst und lässt
+unberührt:
+
+- Dateien der letzten 24 Stunden, da sie noch in Gebrauch sein können,
+- Dateien, die es nicht angelegt hat (*Nicht von JustAI angelegt*).
+
+**Vor dem Aufräumen:** Nutzt eine andere JustAI-Installation denselben Bucket
+oder dasselbe Verzeichnis, sehen auch deren Dateien hier wie Reste aus. Räume
+dann nicht auf.
+
 ## Backup
 
 Unter **Plattformverwaltung → Backup** sicherst du die gesamte Instanz als ein

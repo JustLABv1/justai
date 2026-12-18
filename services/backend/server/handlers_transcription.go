@@ -414,28 +414,7 @@ func (a *App) deleteTranscriptionSession(c *gin.Context) {
 		writeError(c, http.StatusNotFound, err)
 		return
 	}
-	// Read recording ids before touching object storage, then close the query
-	// before issuing more database work. Keeping rows open while deleting files
-	// can exhaust the small production pool when a session has many recordings.
-	var recordingIDs []uuid.UUID
-	if rows, queryErr := a.DB.QueryContext(c, `SELECT id FROM transcription_recordings WHERE session_id = $1`, id); queryErr == nil {
-		for rows.Next() {
-			var recordingID uuid.UUID
-			if rows.Scan(&recordingID) == nil {
-				recordingIDs = append(recordingIDs, recordingID)
-			}
-		}
-		_ = rows.Close()
-	}
-	for _, recordingID := range recordingIDs {
-		_ = a.Live.deleteRecording(c, recordingID)
-	}
-	a.Live.clearPCMForSession(id)
-	// Stop active capture/viewer sockets before deleting the session. This
-	// prevents a late audio frame from recreating state after cleanup.
-	a.Live.closeSession(id)
-	_, err = a.DB.ExecContext(c, `DELETE FROM transcription_sessions WHERE id = $1 AND user_id = $2 AND organization_id = $3`, id, principal.UserID, organizationID)
-	if err != nil {
+	if err := a.Live.deleteSession(c, id); err != nil {
 		writeError(c, http.StatusInternalServerError, err)
 		return
 	}

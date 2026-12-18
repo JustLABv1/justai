@@ -69,9 +69,11 @@ func (m *TranscriptionManager) liveProcessingLoop(ctx context.Context) {
 		if err != nil {
 			continue
 		}
-		workCtx, cancel := context.WithTimeout(ctx, 30*time.Minute)
+		sessionCtx, stopWork := m.sessionWorkContext(ctx, id)
+		workCtx, cancel := context.WithTimeout(sessionCtx, 30*time.Minute)
 		err = m.processLiveTranscript(workCtx, id)
 		cancel()
+		stopWork()
 		if ctx.Err() != nil {
 			_, _ = m.DB.Exec(`UPDATE transcription_live_processing SET status='queued',lease_until=NULL,updated_at=now() WHERE session_id=$1`, id)
 			return

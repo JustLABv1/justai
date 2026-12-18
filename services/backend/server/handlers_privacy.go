@@ -151,32 +151,10 @@ func (a *App) cleanupPrivacyData(ctx context.Context, userID, organizationID uui
 		}
 		_ = rows.Close()
 		for _, sessionID := range sessionIDs {
-			if a.Live != nil {
-				recordings, recordingErr := a.DB.QueryContext(ctx, `SELECT id FROM transcription_recordings WHERE session_id = $1`, sessionID)
-				if recordingErr != nil {
-					return result, recordingErr
-				}
-				var recordingIDs []uuid.UUID
-				for recordings.Next() {
-					var recordingID uuid.UUID
-					if scanErr := recordings.Scan(&recordingID); scanErr != nil {
-						_ = recordings.Close()
-						return result, scanErr
-					}
-					recordingIDs = append(recordingIDs, recordingID)
-				}
-				_ = recordings.Close()
-				for _, recordingID := range recordingIDs {
-					if err := a.Live.deleteRecording(ctx, recordingID); err != nil {
-						return result, err
-					}
-				}
+			if err := a.Live.deleteSession(ctx, sessionID); err != nil {
+				return result, err
 			}
-			deleted, deleteErr := a.DB.ExecContext(ctx, `DELETE FROM transcription_sessions WHERE id = $1 AND user_id = $2 AND organization_id = $3`, sessionID, userID, organizationID)
-			if deleteErr != nil {
-				return result, deleteErr
-			}
-			result.Transcripts += rowsAffected(deleted)
+			result.Transcripts++
 		}
 	}
 	return result, nil
