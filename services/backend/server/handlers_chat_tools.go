@@ -119,6 +119,9 @@ func (a *App) executeBuiltInChatTool(ctx context.Context, userID, organizationID
 	if isBundestagChatTool(toolName) {
 		return a.bundestagChatTool(ctx, userID, organizationID, toolName, arguments)
 	}
+	if toolName == "speaker_library_search" {
+		return a.speakerLibraryTool(ctx, userID, organizationID, arguments)
+	}
 	if isSpeakerArchiveTool(toolName) {
 		return a.speakerArchiveTool(ctx, userID, organizationID, arguments)
 	}

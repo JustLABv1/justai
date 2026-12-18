@@ -280,6 +280,8 @@ const toolLabelsMessages: Record<string, string> = {
   notify_user: "Send notification",
   update_transcription_topics: "Change topic selection",
   rename_transcription_speaker: "Name speaker",
+  speaker_library_search: "Search speaker library",
+  speaker_archive_search: "Search speeches",
   correct_transcript: "Correct transcript",
   correct_transcription_topic: "Correct agenda item",
   bundestag_upcoming_sittings: "Coming Bundestag sittings",
@@ -379,6 +381,8 @@ function toolCategory(
       "cancel_reminder",
       "update_transcription_topics",
       "rename_transcription_speaker",
+      "speaker_library_search",
+      "speaker_archive_search",
       "correct_transcript",
     ].includes(toolName)
   )
