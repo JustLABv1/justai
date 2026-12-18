@@ -23,6 +23,7 @@ import (
 	"strings"
 	"sync"
 	"sync/atomic"
+	"syscall"
 	"time"
 )
 
@@ -631,6 +632,14 @@ func captureWithClient(ctx context.Context, raw string, emit func([]byte), frame
 	}
 }
 
+var errDecoderCrashed = errors.New("FFmpeg crashed while decoding")
+
+// signaled reports whether a signal such as a segmentation fault ended the process.
+func signaled(exit *exec.ExitError) bool {
+	status, ok := exit.Sys().(syscall.WaitStatus)
+	return ok && status.Signaled()
+}
+
 // decodePCM feeds audio bytes of one container format into FFmpeg via stdin.
 // FFmpeg only ever reads the pipe: it cannot open networks, playlists or files.
 func decodePCM(ctx context.Context, format string, feed func(context.Context, io.Writer) error, emit func([]byte), segBytes int) error {
@@ -648,18 +657,25 @@ func decodePCM(ctx context.Context, format string, feed func(context.Context, io
 	if err = cmd.Start(); err != nil {
 		return err
 	}
+	wait := sync.OnceValue(cmd.Wait)
 	feedErr := make(chan error, 1)
 	go func() { feedErr <- feed(ctx, input); _ = input.Close() }()
 	defer func() {
 		cancel()
 		_ = input.Close()
 		_ = output.Close()
-		_ = cmd.Wait()
+		_ = wait()
 		<-feedErr
 	}()
 	for {
 		buf := make([]byte, segBytes)
 		if _, err = io.ReadFull(output, buf); err != nil {
+			// A crashed decoder also breaks the feeder's pipe, so look at it first:
+			// otherwise it would pass for a source that merely ended.
+			var exit *exec.ExitError
+			if ctx.Err() == nil && errors.As(wait(), &exit) && signaled(exit) {
+				return errDecoderCrashed
+			}
 			// Prefer the feeder's reason (e.g. a stale playlist) over FFmpeg's EOF.
 			select {
 			case fe := <-feedErr:
@@ -688,6 +704,8 @@ func (s *source) sessionEnded(log *slog.Logger, err error, began time.Time, segs
 	switch {
 	case errors.Is(err, errBadUpstream), errors.Is(err, errHLSUnsupported):
 		reason = "rejected"
+	case errors.Is(err, errDecoderCrashed):
+		reason = "decoder_crash"
 	case errors.Is(err, errHLSStale):
 		reason = "stale"
 	case errors.Is(err, errHLSRestarted):
