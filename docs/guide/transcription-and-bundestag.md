@@ -158,7 +158,7 @@ and are counted in the backend's `/metrics`:
 
 ```text
 justai_livestream_watching
-justai_livestream_events_total{event="speech_start|fallback_start|watch_missed|silence_stop|plan_changed|plan_missing|plan_fetch_failed|stream_unreachable"}
+justai_livestream_events_total{event="speech_start|fallback_start|watch_missed|silence_stop|plan_changed|plan_missing|plan_fetch_failed|stream_unreachable|stream_unstable"}
 ```
 
 Alert on `increase(justai_livestream_events_total{event="watch_missed"}[1h]) > 0`:

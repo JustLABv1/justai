@@ -79,5 +79,6 @@ source.
 | Transcription does not start | Is **Transcription** on in the platform controls? Is there a working transcription endpoint (**Test**)? |
 | Video stuck in the queue | Utilization under **Health → Transcription workers**. |
 | Speaker separation fails | Test the speaker separation endpoint; pyannote needs a lot of memory for long videos. |
+| Live transcript has gaps or repetitions | The state of the source under **Services → Stream relays**. If it says **Unstable**, update the relay or check the source. |
 | Bundestag card missing | Is a stream relay with Bundestag sources connected and reachable? |
 | Agenda does not load | The backend's outbound access to bundestag.de. |

@@ -7354,6 +7354,21 @@ export const de = {
     "{value0} ist erreichbar und bietet {value1} Quellen an.",
   "{value0} of at most {value1} relays in use. Relays from the server configuration take precedence.":
     "{value0} von höchstens {value1} Relays in Verwendung. Relays aus der Serverkonfiguration haben Vorrang.",
+  "The stream was unstable during this capture. The transcript can have gaps or repetitions.":
+    "Der Stream war während dieser Aufnahme instabil. Das Transkript kann Lücken oder Wiederholungen haben.",
+  "The relay cannot be reached right now.":
+    "Das Relay ist gerade nicht erreichbar.",
+  "Update this relay to see how its sources are doing.":
+    "Aktualisiere dieses Relay, um den Zustand seiner Quellen zu sehen.",
+  Starting: "Startet",
+  "On air": "Läuft",
+  Unstable: "Instabil",
+  "No audio": "Kein Ton",
+  "Audio repeats": "Ton wiederholt sich",
+  "Audio is missing": "Ton fehlt",
+  "1 interruption in 10 minutes": "1 Abbruch in 10 Minuten",
+  "{value0} interruptions in 10 minutes": "{value0} Abbrüche in 10 Minuten",
+  "Last audio {value0}": "Letzter Ton {value0}",
   "Set in the server configuration": "In der Serverkonfiguration festgelegt",
   "Retention, limits and recording storage.":
     "Aufbewahrung, Limits und Aufnahmespeicher.",

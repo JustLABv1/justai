@@ -1,0 +1,85 @@
+rule_files: [justai-relay.rules.yaml]
+evaluation_interval: 30s
+tests:
+  - name: healthy capture stays quiet
+    interval: 30s
+    input_series:
+      - {series: 'relay_segment_seconds{job="relay",instance="a"}', values: '5x60'}
+      - {series: 'relay_upstream_wanted{job="relay",instance="a",source="tv"}', values: '1x60'}
+      - {series: 'relay_upstream_up{job="relay",instance="a",source="tv"}', values: '1x60'}
+      - {series: 'relay_upstream_last_segment_timestamp_seconds{job="relay",instance="a",source="tv"}', values: '0+30x60'}
+      - {series: 'relay_upstream_segments_total{job="relay",instance="a",source="tv"}', values: '0+6x60'}
+      - {series: 'relay_upstream_sessions_total{job="relay",instance="a",source="tv",reason="error"}', values: '0x20 1x40'}
+      - {series: 'relay_upstream_sessions_total{job="relay",instance="a",source="tv",reason="decoder_crash"}', values: '0x60'}
+      - {series: 'relay_upstream_sessions_total{job="relay",instance="a",source="tv",reason="idle_stop"}', values: '0+1x60'}
+    alert_rule_test:
+      - {eval_time: 25m, alertname: RelayDecoderCrash, exp_alerts: []}
+      - {eval_time: 12m, alertname: RelaySourceInterrupted, exp_alerts: []}
+      - {eval_time: 25m, alertname: RelayAudioSpeed, exp_alerts: []}
+      - {eval_time: 25m, alertname: RelayUpstreamStale, exp_alerts: []}
+      - {eval_time: 25m, alertname: RelaySourceDown, exp_alerts: []}
+
+  - name: decoder crashes after every segment, as on 18 December 2026
+    interval: 30s
+    input_series:
+      - {series: 'relay_segment_seconds{job="relay",instance="a"}', values: '5x60'}
+      - {series: 'relay_upstream_wanted{job="relay",instance="a",source="tv"}', values: '1x60'}
+      - {series: 'relay_upstream_segments_total{job="relay",instance="a",source="tv"}', values: '0+9x60'}
+      - {series: 'relay_upstream_sessions_total{job="relay",instance="a",source="tv",reason="decoder_crash"}', values: '0+9x60'}
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: RelayDecoderCrash
+        exp_alerts:
+          - exp_labels: {severity: critical, job: relay, instance: a, source: tv, reason: decoder_crash}
+            exp_annotations:
+              summary: "FFmpeg crashes while decoding tv"
+              description: "The relay reconnects after each crash, so transcripts repeat or miss audio. Update the relay image."
+      - eval_time: 20m
+        alertname: RelaySourceInterrupted
+        exp_alerts:
+          - exp_labels: {severity: warning, job: relay, instance: a, source: tv}
+            exp_annotations:
+              summary: "tv keeps breaking off"
+              description: "180 interruptions in 10 minutes. Transcripts can have gaps or repetitions."
+      - eval_time: 20m
+        alertname: RelayAudioSpeed
+        exp_alerts:
+          - exp_labels: {severity: warning, job: relay, instance: a, source: tv}
+            exp_annotations:
+              summary: "tv delivers audio at 1.50x speed"
+              description: "1.0 is right. More means repeated audio, less means missing audio."
+
+  - name: idle on-demand source stays quiet
+    interval: 30s
+    input_series:
+      - {series: 'relay_segment_seconds{job="relay",instance="a"}', values: '5x60'}
+      - {series: 'relay_upstream_wanted{job="relay",instance="a",source="tv"}', values: '0x60'}
+      - {series: 'relay_upstream_up{job="relay",instance="a",source="tv"}', values: '0x60'}
+      - {series: 'relay_upstream_last_segment_timestamp_seconds{job="relay",instance="a",source="tv"}', values: '0x60'}
+      - {series: 'relay_upstream_segments_total{job="relay",instance="a",source="tv"}', values: '0x60'}
+    alert_rule_test:
+      - {eval_time: 25m, alertname: RelayAudioSpeed, exp_alerts: []}
+      - {eval_time: 25m, alertname: RelayUpstreamStale, exp_alerts: []}
+      - {eval_time: 25m, alertname: RelaySourceDown, exp_alerts: []}
+
+  - name: needed source delivers nothing
+    interval: 30s
+    input_series:
+      - {series: 'relay_upstream_wanted{job="relay",instance="a",source="tv"}', values: '1x60'}
+      - {series: 'relay_upstream_up{job="relay",instance="a",source="tv"}', values: '0x60'}
+      - {series: 'relay_upstream_last_segment_timestamp_seconds{job="relay",instance="a",source="tv"}', values: '0x60'}
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: RelaySourceDown
+        exp_alerts:
+          - exp_labels: {severity: critical, job: relay, instance: a, source: tv}
+            exp_annotations:
+              summary: "tv is needed but offline"
+              description: "The relay cannot get audio from the source."
+      - eval_time: 10m
+        alertname: RelayUpstreamStale
+        exp_alerts:
+          - exp_labels: {severity: critical, job: relay, instance: a, source: tv}
+            exp_annotations:
+              summary: "tv delivers no audio"
+              description: "A capture needs this source, but the last audio is 10m 0s old."

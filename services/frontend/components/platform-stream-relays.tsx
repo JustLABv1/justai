@@ -14,6 +14,10 @@ import { Menu } from "@/components/panelui/menu"
 import { Sheet } from "@/components/panelui/sheet"
 import { Spinner } from "@/components/panelui/spinner"
 import { Switch } from "@/components/panelui/switch"
+import {
+  StreamRelaySources,
+  useStreamRelayHealth,
+} from "@/components/stream-relay-sources"
 import { api } from "@/lib/api"
 import { notifyError, notifySuccess } from "@/lib/feedback"
 
@@ -63,6 +67,7 @@ export function PlatformStreamRelays() {
   const [testingId, setTestingId] = useState("")
   const [removeTarget, setRemoveTarget] = useState<StreamRelay | null>(null)
   const [removing, setRemoving] = useState(false)
+  const healthOf = useStreamRelayHealth(data)
 
   useEffect(() => {
     let cancelled = false
@@ -231,8 +236,9 @@ export function PlatformStreamRelays() {
                   <Frame.Description title={relay.url}>
                     {relay.url}
                   </Frame.Description>
+                  <StreamRelaySources relay={healthOf(relay.url)} />
                 </Frame.Content>
-                <Frame.Actions>
+                <Frame.Actions className="self-start">
                   <Badge variant="outline">{t("Server configuration")}</Badge>
                 </Frame.Actions>
               </Frame.Row>
@@ -277,6 +283,9 @@ export function PlatformStreamRelays() {
                     <p className="mt-1 text-xs break-words text-destructive">
                       {relay.lastError}
                     </p>
+                  ) : null}
+                  {relay.enabled && !relay.shadowed ? (
+                    <StreamRelaySources relay={healthOf(relay.url)} />
                   ) : null}
                 </Frame.Content>
                 <Frame.Actions className="self-start">
