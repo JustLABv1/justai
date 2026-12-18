@@ -352,7 +352,7 @@ function ScopePicker({
   )
 }
 
-function OptionRow({
+export function OptionRow({
   label,
   description,
   children,
@@ -381,7 +381,11 @@ function OptionRow({
   )
 }
 
-export function useVoiceOptions(initial?: Options) {
+export function useVoiceOptions(
+  initial?: Options,
+  /** The library that fits the recording, used until the user picks one. */
+  preferredScope?: string
+) {
   const { t } = useTranslations()
   const { policy } = usePolicy()
   const defaults: Options = {
@@ -395,7 +399,13 @@ export function useVoiceOptions(initial?: Options) {
   const reset = () => set(initial ?? defaults)
   const all = scopes(policy)
   if (!policy || !all.length)
-    return { reset, controls: null, options: undefined, ready: Boolean(policy) }
+    return {
+      reset,
+      controls: null,
+      options: undefined,
+      recognition: undefined,
+      ready: Boolean(policy),
+    }
   const match = policy.platform.recognition && policy.workspace.recognition
   const canStore = (scope: string) =>
     policy.platform.storage && (scope === "personal" || policy.manage)
@@ -403,7 +413,9 @@ export function useVoiceOptions(initial?: Options) {
   // Without recognition the library is only a place to store voiceprints.
   const storable = all.filter(canStore)
   const items = recognize || !storable.length ? all : storable
-  const scope = items.includes(state.scope) ? state.scope : items[0]
+  const scope =
+    [state.scope, preferredScope ?? ""].find((s) => items.includes(s)) ??
+    items[0]
   const store = canStore(scope)
   const save = state.save && store
   const options =
@@ -421,6 +433,14 @@ export function useVoiceOptions(initial?: Options) {
     reset,
     ready: true,
     options,
+    /** Simple on/off for recognition; clear matches are then applied. */
+    recognition: match
+      ? {
+          on: recognize,
+          set: (on: boolean) =>
+            set({ ...state, recognize: on, auto: on || state.auto }),
+        }
+      : undefined,
     // Rows for the Frame.Panel that also holds the other processing options.
     controls: (match || storable.length > 0) && (
       <>

@@ -59,7 +59,6 @@ export const de = {
     "Die ausgewählten Transkriptionen und ihre Aufnahmen werden dauerhaft gelöscht.",
   "The transcription could not be deleted.":
     "Die Transkription konnte nicht gelöscht werden.",
-  "Polish grammar (optional)": "Grammatik korrigieren (optional)",
   "Skip grammar polish": "Grammatikkorrektur überspringen",
   "Grammar polish could not be skipped.":
     "Die Grammatikkorrektur konnte nicht übersprungen werden.",
@@ -1832,12 +1831,20 @@ export const de = {
   "Separate speakers": "Sprecher trennen",
   "No speaker separation endpoint is configured.":
     "Kein Endpunkt für Sprechertrennung konfiguriert.",
-  "Label who is talking. Agenda topics get their speakers shortly after each one ends, everything else after capture ends. Turns on audio recording.":
-    "Kennzeichnet, wer spricht. Themen der Tagesordnung bekommen ihre Sprecher kurz nach ihrem Ende, alles andere nach der Aufnahme. Aktiviert die Audioaufzeichnung.",
   "Polish grammar": "Grammatik korrigieren",
+  "Makes the text easier to read. The original wording stays available.":
+    "Macht den Text besser lesbar. Der genaue Wortlaut bleibt erhalten.",
+  "Shows who is talking.": "Zeigt, wer gerade spricht.",
+  "Shows who is talking. Also saves the audio, encrypted.":
+    "Zeigt, wer gerade spricht. Dafür wird der Ton verschlüsselt gespeichert.",
+  "Recognize names": "Namen erkennen",
+  "From known voices and names shown on screen. Uncertain matches stay suggestions.":
+    "Anhand bekannter Stimmen und eingeblendeter Namen. Unsichere Treffer bleiben Vorschläge.",
+  "From known voices. Uncertain matches stay suggestions.":
+    "Anhand bekannter Stimmen. Unsichere Treffer bleiben Vorschläge.",
+  "From names shown on screen. Uncertain matches stay suggestions.":
+    "Anhand eingeblendeter Namen. Unsichere Treffer bleiben Vorschläge.",
   "No chat endpoint is configured.": "Kein Chat-Endpunkt konfiguriert.",
-  "Clean up wording when capture ends. The verbatim transcript stays available.":
-    "Verbessert die Formulierungen nach der Aufnahme. Das wortgetreue Transkript bleibt verfügbar.",
   "Record source audio": "Quellaudio aufzeichnen",
   "Encrypted, source-separated tracks. Default retention: 30 days.":
     "Verschlüsselte, nach Quellen getrennte Spuren. Standardaufbewahrung: 30 Tage.",
@@ -2183,10 +2190,6 @@ export const de = {
   "MP4, MOV, MKV, WebM and more": "MP4, MOV, MKV, WebM und mehr",
   "The defaults work for most recordings.":
     "Die Standardeinstellungen passen für die meisten Aufnahmen.",
-  "Label who is talking in the transcript.":
-    "Kennzeichnet im Transkript, wer spricht.",
-  "Clean up punctuation and wording. The original stays available as Verbatim.":
-    "Verbessert Zeichensetzung und Formulierungen. Das Original bleibt als wortgetreues Transkript verfügbar.",
   "Choose the ASR model used for the timestamped transcript.":
     "Wähle das Spracherkennungsmodell für das Transkript mit Zeitstempeln.",
   "Keep one transcript stream": "Einen Transkriptstrom beibehalten",

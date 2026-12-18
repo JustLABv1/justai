@@ -1,5 +1,9 @@
 "use client"
 import { useVoiceOptions } from "@/components/voice-controls"
+import {
+  SpeakerNameDetails,
+  SpeakerNamesRow,
+} from "@/components/speaker-name-options"
 import { SpeakerLibrary } from "@/components/speaker-library"
 import { Menu } from "@/components/panelui/menu"
 import { MoreHorizontal, Trash2 } from "lucide-react"
@@ -13,9 +17,6 @@ import { ScrollArea } from "@/components/panelui/scroll-area"
 import { useTranslations } from "@/components/locale-provider"
 import {
   VideoCaptionSettings,
-  captionEndpointChoices,
-  defaultCaptionOptions,
-  saveCaptionOptions,
   useStoredCaptionOptions,
   type VideoCaptionOptions,
 } from "@/components/video-caption-settings"
@@ -350,6 +351,20 @@ export function VideoTranscriptionView({
   const selectedDiarizationEndpointItem = diarizationEndpoints.find(
     (endpoint) => endpoint.id === effectiveDiarizationEndpoint
   )
+  const speakerNames = {
+    endpoints,
+    voice:
+      selectedDiarizationEndpointItem?.providerType === "pyannote"
+        ? voice
+        : undefined,
+    captions: {
+      value: captionOptions,
+      onChange: setCaptionOptions,
+      description: t(
+        "Read printed names after speaker separation. This selection is remembered for future uploads."
+      ),
+    },
+  }
   const selectedGrammarEndpoint = grammarEndpoints.find(
     (endpoint) => endpoint.id === effectiveGrammarEndpoint
   )
@@ -2277,7 +2292,7 @@ export function VideoTranscriptionView({
                       <Frame.Description className="overflow-visible! text-clip! whitespace-normal!">
                         {diarizationEndpoints.length === 0
                           ? t("No speaker separation endpoint is configured.")
-                          : t("Label who is talking in the transcript.")}
+                          : t("Shows who is talking.")}
                       </Frame.Description>
                     </Frame.Content>
                     <Frame.Actions>
@@ -2295,57 +2310,17 @@ export function VideoTranscriptionView({
                       />
                     </Frame.Actions>
                   </Frame.Row>
-                  {selectedDiarizationEndpointItem?.providerType ===
-                    "pyannote" && voice.controls}
+                  {effectiveDiarizationEndpoint ? (
+                    <SpeakerNamesRow {...speakerNames} />
+                  ) : null}
                   <Frame.Row render={<label />}>
                     <Frame.Content>
-                      <Frame.Title as="p">
-                        {t("Names from video captions")}
-                      </Frame.Title>
-                      <Frame.Description className="overflow-visible! text-clip! whitespace-normal!">
-                        {!effectiveDiarizationEndpoint
-                          ? t(
-                              "Enable speaker separation to match names to voices."
-                            )
-                          : captionEndpointChoices(endpoints).length === 0
-                            ? t(
-                                "Configure an enabled vision endpoint to use this step."
-                              )
-                            : t(
-                                "Read printed names after speaker separation. This selection is remembered for future uploads."
-                              )}
-                      </Frame.Description>
-                    </Frame.Content>
-                    <Frame.Actions>
-                      <Switch
-                        aria-label={t("Names from video captions")}
-                        checked={Boolean(
-                          effectiveDiarizationEndpoint && captionOptions
-                        )}
-                        disabled={
-                          !effectiveDiarizationEndpoint ||
-                          captionEndpointChoices(endpoints).length === 0
-                        }
-                        onCheckedChange={(on) => {
-                          const next = on
-                            ? defaultCaptionOptions(endpoints)
-                            : null
-                          setCaptionOptions(next)
-                          saveCaptionOptions(next)
-                        }}
-                      />
-                    </Frame.Actions>
-                  </Frame.Row>
-                  <Frame.Row render={<label />}>
-                    <Frame.Content>
-                      <Frame.Title as="p">
-                        {t("Polish grammar (optional)")}
-                      </Frame.Title>
+                      <Frame.Title as="p">{t("Polish grammar")}</Frame.Title>
                       <Frame.Description className="overflow-visible! text-clip! whitespace-normal!">
                         {grammarEndpoints.length === 0
                           ? t("No chat endpoint is configured.")
                           : t(
-                              "Clean up punctuation and wording. The original stays available as Verbatim."
+                              "Makes the text easier to read. The original wording stays available."
                             )}
                       </Frame.Description>
                     </Frame.Content>
@@ -2402,6 +2377,9 @@ export function VideoTranscriptionView({
                     </CollapsibleTrigger>
                     <CollapsibleContent>
                       <FieldGroup className="pt-4">
+                        {effectiveDiarizationEndpoint ? (
+                          <SpeakerNameDetails {...speakerNames} />
+                        ) : null}
                         <Field>
                           <FieldLabel>{t("Transcription endpoint")}</FieldLabel>
                           <Select

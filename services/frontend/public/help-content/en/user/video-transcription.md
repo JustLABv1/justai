@@ -36,8 +36,8 @@ For videos with printed name captions, for example from parliamentary TV or talk
 shows, JustAI can read the names automatically. Your workspace needs an endpoint
 with a vision model for this.
 
-- **When uploading:** turn on **Separate speakers** and then **Names from video
-  captions**. Choose the model and image budget and whether to **Apply
+- **When uploading:** turn on **Separate speakers** and then **Recognize names**.
+  Under **Advanced settings** you can choose the model and image budget and whether to **Apply
   consistent names automatically**.
 - **Later:** in the finished video, choose **Read speaker name captions** in the
   speaker area and **Start caption analysis**.

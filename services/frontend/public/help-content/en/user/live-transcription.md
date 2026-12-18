@@ -42,14 +42,17 @@ Times are in your browser's time zone, 24-hour format.
 ### 4. Options
 
 - **Session name** and **Language** of the recording.
-- **Separate speakers** – labels who was talking after capture ends. Turns on
-  **Record source audio** automatically.
+- **Separate speakers** – labels who was talking after capture ends. The audio
+  is stored encrypted for this (30 days by default).
+- **Recognize names** – names the speakers from known voices in the speaker
+  library and, for TV streams, from names shown on screen. Clear matches go
+  straight into the transcript, uncertain ones stay suggestions.
 - **Polish grammar** – cleans up the wording after capture ends. The verbatim
   transcript stays available.
-- **Record source audio** – stores the audio tracks encrypted (30 days by
-  default).
-- **Advanced settings** – transcription endpoint and the models for speaker
-  separation and grammar polish.
+- **Share with the workspace** – sets who can read the transcript.
+- **Advanced settings** – speaker library, new voiceprints, video captions and
+  endpoints. Without speaker separation you can turn on **Record source audio**
+  here.
 
 If an option is greyed out, your workspace is missing the matching endpoint (for
 example "No speaker separation endpoint is configured.").
