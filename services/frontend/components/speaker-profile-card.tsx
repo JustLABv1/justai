@@ -11,6 +11,7 @@ import {
   Filter,
   Link2,
   Link2Off,
+  Sparkles,
   UserPlus,
 } from "lucide-react"
 import {
@@ -32,6 +33,7 @@ import { SpeakerNameFlow } from "@/components/speaker-name-flow"
 import { api } from "@/lib/api"
 import {
   nameCheck,
+  nameSuggested,
   speakerSources,
   splitSpeakerName,
   voiceCheck,
@@ -74,7 +76,8 @@ export function VoiceCheckBadge({
   const l = (de: string, en: string) => (locale.startsWith("de") ? de : en)
   const voice = voiceCheck(speaker)
   const names = nameCheck(speaker)
-  if (!names && voice !== "agrees") return null
+  const suggested = nameSuggested(speaker)
+  if (!names && voice !== "agrees" && !suggested) return null
   const title = [
     ...(speaker.voice
       ? [
@@ -85,6 +88,18 @@ export function VoiceCheckBadge({
       (s) => `${sourceLabel(s.source, l)}: ${s.name}`
     ),
   ].join(" · ")
+  if (suggested)
+    return (
+      <Badge
+        className="shrink-0 text-[9px]"
+        size="sm"
+        variant="info"
+        title={title}
+      >
+        <Sparkles className="size-2.5" />{" "}
+        {l("Namensvorschlag", "Name suggestion")}
+      </Badge>
+    )
   const Icon = voice ? AudioLines : Layers
   const conflict = names === "conflict"
   return (
@@ -291,6 +306,27 @@ function CardBody({
       setBusy(false)
     }
   }
+  // Leave the speaker without a name; what the sources gave stays visible.
+  const discardSuggestion = async () => {
+    setBusy(true)
+    try {
+      await api.delete(
+        `/api/v1/transcription/sessions/${context.sessionId}/speakers/${speaker.id}/suggestion`
+      )
+      context.onSpeakerChange(speaker.id, {
+        suggestedName: "",
+        suggestionConfidence: 0,
+        suggestionEvidence: "",
+      })
+    } catch {
+      toast.add({
+        title: t("The suggestion could not be saved."),
+        type: "destructive",
+      })
+    } finally {
+      setBusy(false)
+    }
+  }
   // Take the voice's name and confirm its profile in one step.
   const adoptVoice = async () => {
     if (!voice) return
@@ -487,6 +523,11 @@ function CardBody({
                     speakerId={speaker.id}
                   />
                 )
+          }
+          onDiscard={
+            context.readOnly || !speaker.suggestedName
+              ? undefined
+              : () => void discardSuggestion()
           }
           onConfirm={context.readOnly ? undefined : () => void confirmName()}
           onUse={

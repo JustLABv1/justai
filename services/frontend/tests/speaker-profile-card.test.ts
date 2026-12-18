@@ -2,6 +2,7 @@ import assert from "node:assert/strict"
 import test from "node:test"
 import {
   nameCheck,
+  nameSuggested,
   speakerNameFlow,
   splitSpeakerName,
   voiceCheck,
@@ -243,4 +244,17 @@ test("a suggestion next to a name is shown as the source that gave it", () => {
     "match"
   )
   assert.equal(helpers.nameCheck({ ...speaker, suggestedName: "" }), undefined)
+})
+
+test("only a speaker without a name has a suggestion waiting", () => {
+  const suggested = (speaker: object) =>
+    nameSuggested(speaker as TranscriptionSpeaker)
+  const voice = { profileId: "p", name: "Anna", scope: "x", score: 0.8 }
+  assert.equal(suggested({ suggestedName: "Anna" }), true)
+  assert.equal(suggested({ voiceHint: "Anna", voice }), true)
+  assert.equal(suggested({ voice }), false)
+  assert.equal(
+    suggested({ displayName: "Berta", suggestedName: "Anna" }),
+    false
+  )
 })

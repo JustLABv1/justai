@@ -276,6 +276,7 @@ export function SpeakerNameFlow({
   sitting,
   busy,
   onConfirm,
+  onDiscard,
   onUse,
   picture,
 }: {
@@ -284,6 +285,8 @@ export function SpeakerNameFlow({
   busy?: boolean
   /** Keeps the name although a source disagrees; left out for readers. */
   onConfirm?: () => void
+  /** Rejects the name suggested for a speaker without one. */
+  onDiscard?: () => void
   /** Takes a source's name for the speaker; left out for readers. */
   onUse?: (source: NameSource) => void
   /** Shows the picture a name was read from. */
@@ -373,7 +376,7 @@ export function SpeakerNameFlow({
                       disabled={busy}
                       onClick={() => onUse(source)}
                       size="sm"
-                      variant="ghost"
+                      variant={source.state === "open" ? "default" : "ghost"}
                     >
                       {t("Use")}
                     </Button>
@@ -388,6 +391,13 @@ export function SpeakerNameFlow({
                     role="img"
                   />
                 </div>
+                {source.key === "transcript" &&
+                source.evidence &&
+                (source.state === "open" || source.state === "mismatch") ? (
+                  <p className="line-clamp-3 text-[11px] text-muted-foreground">
+                    {source.evidence}
+                  </p>
+                ) : null}
                 {source.key === "picture" && source.name
                   ? picture?.(source)
                   : null}
@@ -422,6 +432,18 @@ export function SpeakerNameFlow({
             >
               <Check data-icon="inline-start" />
               {t("Yes, the name is right")}
+            </Button>
+          ) : null}
+          {flow.reason === "open" && onDiscard ? (
+            <Button
+              className="mt-2 self-start"
+              disabled={busy}
+              onClick={onDiscard}
+              size="sm"
+              variant="secondary"
+            >
+              <X data-icon="inline-start" />
+              {t("Dismiss suggestion")}
             </Button>
           ) : null}
         </div>

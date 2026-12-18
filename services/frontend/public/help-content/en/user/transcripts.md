@@ -73,7 +73,8 @@ source disagrees, the current name stays and the speaker shows **Check voice** o
 **Check sources**. Select it to open the card. If a name comes from the picture, the card
 also shows that picture while the recording is stored. If the name is right, select **Yes, the name is right**; if the
 other source is right, select **Use** there. JustAI then stops asking. The plenary protocol takes precedence over the other sources: JustAI does not ask about a name found there.
-JustAI never changes a name set by a person. If the sources fit together, the speaker
+JustAI never changes a name set by a person. A speaker without a name that a source has a
+name for shows **Name suggestion**: use or dismiss it in the card. If the sources fit together, the speaker
 shows **Voice agrees** or **Sources agree**.
 
 With **Recognize names** on, JustAI also looks for names in the transcript after

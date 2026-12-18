@@ -7529,5 +7529,4 @@ export const de = {
   "Name in the picture": "Name im Bild",
   "Previous picture": "Vorheriges Bild",
   "Next picture": "Nächstes Bild",
-  "In the picture at {value0}: “{value1}”": "Im Bild bei {value0}: „{value1}“",
 } as const

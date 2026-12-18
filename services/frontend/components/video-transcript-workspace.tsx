@@ -4,7 +4,6 @@ import { toast } from "@/components/ui/toast"
 import { useSearchParams } from "next/navigation"
 import { Spinner } from "@/components/panelui/spinner"
 import { ScrollArea } from "@/components/panelui/scroll-area"
-import { CaptionEvidence } from "@/components/caption-evidence"
 import {
   SpeakerCardContext,
   SpeakerProfileCard,
@@ -114,7 +113,7 @@ import {
   type SummaryTemplateDraft,
   type SummaryExportDraft,
 } from "@/lib/transcription-summary-standard"
-import { captionEvidenceText, nameCheck } from "@/lib/speaker-names"
+import { nameCheck, nameSuggested } from "@/lib/speaker-names"
 import { workflowInputNames } from "@/lib/agent-workflow-logic"
 import {
   TRANSCRIPTION_WORKFLOW_TRANSCRIPT_LIMIT,
@@ -3986,8 +3985,9 @@ export function TranscriptWorkspace({
                                                 {t("Suggested")}
                                               </Badge>
                                             ) : null}
-                                            {nameCheck(summary.speaker) ===
-                                            "conflict" ? (
+                                            {nameSuggested(summary.speaker) ||
+                                            nameCheck(summary.speaker) ===
+                                              "conflict" ? (
                                               <SpeakerProfileCard
                                                 speaker={summary.speaker}
                                                 name={name}
@@ -4016,6 +4016,7 @@ export function TranscriptWorkspace({
                                             })}
                                           </p>
                                           {summary.speaker.voiceHint &&
+                                            !summary.speaker.voice &&
                                             !summary.speaker.displayName && (
                                               <Button
                                                 type="button"
@@ -4080,63 +4081,6 @@ export function TranscriptWorkspace({
                                           </Button>
                                         </div>
                                       </div>
-                                      {summary.speaker.suggestedName &&
-                                      !summary.speaker.displayName?.trim() ? (
-                                        <div className="mt-2 flex flex-col gap-3 rounded-xl border border-primary/30 bg-primary/5 p-3">
-                                          <div className="min-w-0 text-xs">
-                                            <div className="flex min-w-0 flex-wrap items-center gap-2">
-                                              <p className="min-w-0 text-sm font-medium break-words">
-                                                {t("Maybe")}{" "}
-                                                {summary.speaker.suggestedName}
-                                              </p>
-                                              <Badge size="sm" variant="info">
-                                                {typeof summary.speaker
-                                                  .suggestionConfidence ===
-                                                  "number" &&
-                                                Number.isFinite(
-                                                  summary.speaker
-                                                    .suggestionConfidence
-                                                )
-                                                  ? `${t("Confidence")} · ${Math.round(Math.min(1, Math.max(0, summary.speaker.suggestionConfidence)) * 100)}%`
-                                                  : t("Confidence unavailable")}
-                                              </Badge>
-                                            </div>
-                                            <SuggestionEvidence
-                                              sessionId={snapshot.session.id}
-                                              speaker={summary.speaker}
-                                              readOnly={readOnly}
-                                            />
-                                          </div>
-                                          <div className="flex flex-wrap items-center gap-2">
-                                            <Button
-                                              disabled={readOnly}
-                                              onClick={() =>
-                                                void resolveSpeakerSuggestion(
-                                                  summary.speaker,
-                                                  true
-                                                )
-                                              }
-                                              size="sm"
-                                            >
-                                              <Check data-icon="inline-start" />
-                                              {t("Accept")}
-                                            </Button>
-                                            <Button
-                                              disabled={readOnly}
-                                              onClick={() =>
-                                                void resolveSpeakerSuggestion(
-                                                  summary.speaker,
-                                                  false
-                                                )
-                                              }
-                                              size="sm"
-                                              variant="ghost"
-                                            >
-                                              {t("Discard")}
-                                            </Button>
-                                          </div>
-                                        </div>
-                                      ) : null}
                                     </div>
                                   )
                                 })}
@@ -4798,42 +4742,6 @@ export function TranscriptWorkspace({
         </Dialog>
       </div>
     </SpeakerCardContext.Provider>
-  )
-}
-
-/** What a suggested name is based on, with the picture if it was read from one. */
-function SuggestionEvidence({
-  sessionId,
-  speaker,
-  readOnly,
-}: {
-  sessionId: string
-  speaker: TranscriptionSpeaker
-  readOnly: boolean
-}) {
-  const { t } = useTranslations()
-  const picture = captionEvidenceText(speaker.suggestionEvidence)
-  if (!speaker.suggestionEvidence) return null
-  return (
-    <div className="mt-1 flex flex-col gap-2">
-      <p className="line-clamp-3 text-muted-foreground">
-        {picture
-          ? t("In the picture at {value0}: “{value1}”", {
-              value0: picture.time,
-              value1: picture.caption,
-            })
-          : speaker.suggestionEvidence}
-      </p>
-      {picture && !readOnly ? (
-        <CaptionEvidence
-          key={speaker.id + speaker.suggestedName}
-          lazy
-          name={speaker.suggestedName ?? ""}
-          sessionId={sessionId}
-          speakerId={speaker.id}
-        />
-      ) : null}
-    </div>
   )
 }
 

@@ -59,6 +59,16 @@ export function speakerSources(speaker: TranscriptionSpeaker) {
   ]
 }
 
+/** Whether a speaker without a name has one waiting for a person. */
+export function nameSuggested(speaker: TranscriptionSpeaker) {
+  return (
+    !speaker.displayName?.trim() &&
+    Boolean(
+      speaker.suggestedName?.trim() || (speaker.voiceHint && speaker.voice)
+    )
+  )
+}
+
 /** Reads the evidence the server stores for a name from a picture. */
 export function captionEvidenceText(evidence?: string) {
   const match = evidence?.match(
