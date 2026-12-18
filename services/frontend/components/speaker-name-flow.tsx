@@ -354,13 +354,14 @@ export function SpeakerNameFlow({
                       ? ` · ${Math.round(source.confidence * 100)} %`
                       : ""}
                   </span>
-                  <span className="block truncate">
+                  <span className="block break-words">
                     {source.name ?? stateLabels.none}
                   </span>
                 </span>
                 {onUse &&
                 (source.state === "mismatch" || source.state === "open") ? (
                   <Button
+                    className="h-7 px-2 text-xs"
                     disabled={busy}
                     onClick={() => onUse(source)}
                     size="sm"
