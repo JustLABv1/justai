@@ -41,7 +41,7 @@ At the top right you find **Topic subscriptions** and **Record a sitting**.
      below).
 6. Keep **Follow schedule changes** on. If the Bundestag moves the sitting or
    single items, JustAI adjusts the capture window.
-7. **Options:** give the session a name, choose the language and decide whether
+7. **Options:** give the session a name, check the language (German is preset) and decide whether
    JustAI should **Separate speakers**, **Recognize names** and **Polish
    grammar** after capture. The first two are already on if the Bundestag
    speaker library is available to you.
