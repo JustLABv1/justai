@@ -16,6 +16,7 @@ import {
   BarChart3,
   Database,
   Globe2,
+  HardDrive,
   KeyRound,
   KeySquare,
   Megaphone,
@@ -50,6 +51,7 @@ import { PlatformUsersView } from "@/components/platform-users-view"
 import { PlatformAuditView } from "@/components/platform-audit-view"
 import { PlatformHealthView } from "@/components/platform-health-view"
 import { PlatformBackupView } from "@/components/platform-backup-view"
+import { PlatformStorageView } from "@/components/platform-storage-view"
 import { PlatformAdminDashboard } from "@/components/platform-admin-dashboard"
 import { MCPView } from "@/components/mcp-view"
 import { EndpointsView } from "@/components/endpoints-view"
@@ -179,6 +181,12 @@ const navGroupMessages: Array<SettingsNavGroup<AdminTab>> = [
         description: "Messages shown to people across the platform.",
       },
       {
+        id: "storage",
+        label: "Storage",
+        icon: HardDrive,
+        description: "What takes up space, and files that can be cleaned up.",
+      },
+      {
         id: "backup",
         label: "Backup",
         icon: Archive,
@@ -244,6 +252,7 @@ const adminHelp: Record<AdminTab, string> = {
   health: "admin/monitoring-and-backup",
   analytics: "admin/monitoring-and-backup",
   audit: "admin/monitoring-and-backup",
+  storage: "admin/monitoring-and-backup",
   backup: "admin/monitoring-and-backup",
   "api-tokens": "admin/platform-controls",
 }
@@ -588,14 +597,17 @@ export function PlatformAdminShell({
       <PageActions>
         <HelpLink article={adminHelp[activeTab]} />
         {pageAction}
-        <PanelButton
-          aria-label={t("Refresh admin data")}
-          onClick={() => void load()}
-          variant="outline"
-          size="sm"
-        >
-          <RefreshCw data-icon="inline-start" /> {t("Refresh")}
-        </PanelButton>
+        {/* The storage page has its own check. */}
+        {activeTab !== "storage" && (
+          <PanelButton
+            aria-label={t("Refresh admin data")}
+            onClick={() => void load()}
+            variant="outline"
+            size="sm"
+          >
+            <RefreshCw data-icon="inline-start" /> {t("Refresh")}
+          </PanelButton>
+        )}
       </PageActions>
 
       <SettingsLayout
@@ -718,6 +730,7 @@ export function PlatformAdminShell({
               />
             </div>
           )}
+          {activeTab === "storage" && <PlatformStorageView />}
           {activeTab === "backup" && <PlatformBackupView />}
           {activeTab === "api-tokens" && <PlatformAPITokensView />}
           {activeTab === "audit" && (

@@ -15,7 +15,7 @@ beschrieben.
 | **Überwachung** | Übersicht, Zustand, Analysen, Prüfprotokoll | [Überwachung und Backup](/help/admin/monitoring-and-backup) |
 | **Personen & Zugriff** | Benutzer, Workspaces, Authentifizierung | [Benutzer und Workspaces](/help/admin/users-and-workspaces), [Anmeldung und E-Mail](/help/admin/sign-in-and-email) |
 | **KI & Integrationen** | Endpunkte, MCP | [KI-Modelle und Integrationen](/help/admin/models-and-integrations) |
-| **Plattform** | Plattformsteuerung, E-Mail, Ankündigungen, Backup | [Plattformsteuerung](/help/admin/platform-controls), [Überwachung und Backup](/help/admin/monitoring-and-backup) |
+| **Plattform** | Plattformsteuerung, E-Mail, Ankündigungen, Speicher, Backup | [Plattformsteuerung](/help/admin/platform-controls), [Überwachung und Backup](/help/admin/monitoring-and-backup) |
 
 Transkriptions-Worker, Sprechertrennung und Bundestag-Streams behandelt
 [Transkription betreiben](/help/admin/transcription-operations).

@@ -667,38 +667,87 @@ func (s *s3Storage) delete(ctx context.Context, key string) error {
 	return readS3Response(response)
 }
 
-func (s *s3Storage) list(ctx context.Context, prefix string) ([]string, error) {
-	return s.listWithoutRead(ctx, prefix)
+// listObjects visits every object below a prefix, page by page.
+func (s *s3Storage) listObjects(ctx context.Context, prefix string, visit func(backupObject) error) error {
+	continuation := ""
+	for {
+		query := url.Values{"list-type": {"2"}, "max-keys": {"1000"}}
+		if prefix != "" {
+			query.Set("prefix", prefix)
+		}
+		if continuation != "" {
+			query.Set("continuation-token", continuation)
+		}
+		var page struct {
+			IsTruncated           bool   `xml:"IsTruncated"`
+			NextContinuationToken string `xml:"NextContinuationToken"`
+			Contents              []struct {
+				Key          string    `xml:"Key"`
+				Size         int64     `xml:"Size"`
+				LastModified time.Time `xml:"LastModified"`
+			} `xml:"Contents"`
+		}
+		if err := s.getXML(ctx, query, &page); err != nil {
+			return err
+		}
+		for _, item := range page.Contents {
+			if err := visit(backupObject{Key: item.Key, Size: item.Size, Modified: item.LastModified}); err != nil {
+				return err
+			}
+		}
+		if !page.IsTruncated || page.NextContinuationToken == "" {
+			return nil
+		}
+		continuation = page.NextContinuationToken
+	}
 }
 
-func (s *s3Storage) listWithoutRead(ctx context.Context, prefix string) ([]string, error) {
-	query := url.Values{"list-type": {"2"}, "prefix": {prefix}}
+type s3MultipartUpload struct {
+	Key       string    `xml:"Key"`
+	UploadID  string    `xml:"UploadId"`
+	Initiated time.Time `xml:"Initiated"`
+}
+
+func (s *s3Storage) listMultipartUploads(ctx context.Context, prefix string) ([]s3MultipartUpload, error) {
+	var uploads []s3MultipartUpload
+	query := url.Values{"uploads": {""}, "prefix": {prefix}}
+	for {
+		var page struct {
+			IsTruncated        bool                `xml:"IsTruncated"`
+			NextKeyMarker      string              `xml:"NextKeyMarker"`
+			NextUploadIDMarker string              `xml:"NextUploadIdMarker"`
+			Uploads            []s3MultipartUpload `xml:"Upload"`
+		}
+		if err := s.getXML(ctx, query, &page); err != nil {
+			return uploads, err
+		}
+		uploads = append(uploads, page.Uploads...)
+		if !page.IsTruncated || page.NextKeyMarker == "" {
+			return uploads, nil
+		}
+		query.Set("key-marker", page.NextKeyMarker)
+		query.Set("upload-id-marker", page.NextUploadIDMarker)
+	}
+}
+
+func (s *s3Storage) getXML(ctx context.Context, query url.Values, target any) error {
 	response, err := s.request(ctx, http.MethodGet, "", query, nil, "")
 	if err != nil {
-		return nil, err
+		return err
 	}
 	defer response.Body.Close()
 	if response.StatusCode >= http.StatusMultipleChoices {
-		return nil, s3ErrorFromResponse(response)
+		return s3ErrorFromResponse(response)
 	}
-	var result struct {
-		Contents []struct {
-			Key string `xml:"Key"`
-		} `xml:"Contents"`
-	}
-	if err := xml.NewDecoder(response.Body).Decode(&result); err != nil {
-		return nil, err
-	}
-	keys := make([]string, 0, len(result.Contents))
-	for _, item := range result.Contents {
-		keys = append(keys, item.Key)
-	}
-	return keys, nil
+	return xml.NewDecoder(response.Body).Decode(target)
 }
 
 func (s *s3Storage) deletePrefix(ctx context.Context, prefix string) error {
-	keys, err := s.listWithoutRead(ctx, prefix)
-	if err != nil {
+	var keys []string
+	if err := s.listObjects(ctx, prefix, func(object backupObject) error {
+		keys = append(keys, object.Key)
+		return nil
+	}); err != nil {
 		return err
 	}
 	for _, key := range keys {

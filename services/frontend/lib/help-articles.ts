@@ -205,7 +205,7 @@ export const helpArticles: HelpArticle[] = [
     id: "admin/monitoring-and-backup",
     section: "admin",
     title: "Monitoring and backup",
-    summary: "Health, analytics, audit, backup and restore.",
+    summary: "Health, analytics, audit, storage, backup and restore.",
   },
 ]
 

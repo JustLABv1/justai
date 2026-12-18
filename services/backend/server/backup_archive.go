@@ -48,6 +48,7 @@ var backupExcludedTables = []string{
 	"chatgpt_auth_flows",
 	"mcp_oauth_states",
 	"oidc_auth_states",
+	"storage_usage",
 	"stream_tickets",
 	"user_sessions",
 	"worker_heartbeats",

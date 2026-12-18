@@ -74,6 +74,10 @@ type TranscriptionManager struct {
 	videoDiarizationCancels map[uuid.UUID]videoDiarizationCancellation
 	videoDiarizationToken   uint64
 
+	// sessionWork cancels the processing this replica runs for a session.
+	sessionWorkMu sync.Mutex
+	sessionWork   map[uuid.UUID]map[*byte]context.CancelFunc
+
 	fanout atomic.Pointer[liveFanout]
 
 	// liveOffsets holds each running capture's position on its timeline (*atomic.Int64
@@ -122,8 +126,19 @@ func (m *TranscriptionManager) Start(ctx context.Context) {
 		go m.app.resumeMeetingBotWatchers(ctx)
 		go m.app.voiceImportScheduleLoop(ctx)
 		go m.app.streamRelayRefreshLoop(ctx)
+		go m.app.storageScanLoop(ctx)
 	}
 	go m.notificationLoop(ctx)
+}
+
+// backgroundContext outlives a request and ends when the server shuts down.
+func (m *TranscriptionManager) backgroundContext() context.Context {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.rootCtx != nil {
+		return m.rootCtx
+	}
+	return context.Background()
 }
 
 func (m *TranscriptionManager) cleanupLoop(ctx context.Context) {
@@ -713,19 +728,25 @@ func (m *TranscriptionManager) deleteRecording(ctx context.Context, recordingID 
 	if err := m.DB.QueryRowContext(ctx, `SELECT storage_driver, storage_key FROM transcription_recordings WHERE id = $1`, recordingID).Scan(&driver, &storageKey); err != nil {
 		return err
 	}
-	if driver == "local" {
-		_ = os.RemoveAll(filepath.Join(m.Config.Transcription.LocalStoragePath, storageKey))
-	} else if driver == "s3" {
+	if err := m.deleteRecordingFiles(ctx, driver, storageKey); err != nil {
+		return err
+	}
+	_, err := m.DB.ExecContext(ctx, `DELETE FROM transcription_recordings WHERE id = $1`, recordingID)
+	return err
+}
+
+func (m *TranscriptionManager) deleteRecordingFiles(ctx context.Context, driver, storageKey string) error {
+	switch driver {
+	case "local":
+		return os.RemoveAll(filepath.Join(m.Config.Transcription.LocalStoragePath, storageKey))
+	case "s3":
 		storage, err := newS3Storage(m.Config)
 		if err != nil {
 			return err
 		}
-		if err := storage.deletePrefix(ctx, storageKey+"/"); err != nil {
-			return err
-		}
+		return storage.deletePrefix(ctx, storageKey+"/")
 	}
-	_, err := m.DB.ExecContext(ctx, `DELETE FROM transcription_recordings WHERE id = $1`, recordingID)
-	return err
+	return nil
 }
 
 func (m *TranscriptionManager) recordingReader(ctx context.Context, recordingID uuid.UUID) (io.ReadCloser, string, error) {

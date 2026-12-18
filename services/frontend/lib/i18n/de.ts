@@ -7463,4 +7463,60 @@ export const de = {
     "Binde die Hilfsdienste an, die du neben JustAI betreibst: den Code-Runner für Python im Chat, den Meeting-Bot für Online-Meetings und Stream-Relays für Livestreams hinter einer Firewall.",
   "Skip what you don’t run. Retention, upload limits and recording storage are under Platform admin → Transcription.":
     "Überspringe, was du nicht betreibst. Aufbewahrung, Upload-Limits und Aufnahmespeicher findest du unter Plattformverwaltung → Transkription.",
+  "What takes up space, and files that can be cleaned up.":
+    "Was Platz belegt und welche Dateien aufgeräumt werden können.",
+  "Health, analytics, audit, storage, backup and restore.":
+    "Zustand, Analysen, Prüfprotokoll, Speicher, Backup und Wiederherstellung.",
+  "See and clean up your storage": "Speicher einsehen und aufräumen",
+  "The new Storage page shows how much space recordings, videos and the database take up, per workspace too. It finds files left behind by deleted transcriptions and removes them when you say so.":
+    "Die neue Seite „Speicher“ zeigt, wie viel Platz Aufnahmen, Videos und die Datenbank belegen, auch je Workspace. Sie findet Dateien, die von gelöschten Transkriptionen übrig sind, und entfernt sie, wenn du es willst.",
+  "Open storage": "Speicher öffnen",
+  "Audio recordings": "Tonaufnahmen",
+  "Uploaded videos": "Hochgeladene Videos",
+  "Temporary processing files": "Temporäre Verarbeitungsdateien",
+  "Unfinished uploads": "Abgebrochene Uploads",
+  "Not created by JustAI": "Nicht von JustAI angelegt",
+  "Generated files and templates": "Erzeugte Dateien und Vorlagen",
+  Chats: "Chats",
+  "Audit and request logs": "Prüf- und Anfrageprotokolle",
+  "Everything else": "Alles Übrige",
+  "{count} file": "{count} Datei",
+  "{count} files": "{count} Dateien",
+  "Storage information could not be loaded.":
+    "Die Speicherinformationen konnten nicht geladen werden.",
+  "The storage could not be checked.":
+    "Der Speicher konnte nicht geprüft werden.",
+  "The cleanup could not be started.":
+    "Das Aufräumen konnte nicht gestartet werden.",
+  "Removing files…": "Dateien werden entfernt…",
+  "Checking the storage…": "Speicher wird geprüft…",
+  "Checked {value0}. Repeats every day.":
+    "Geprüft: {value0}. Wiederholt sich täglich.",
+  "The last check failed. The backend log has the details.":
+    "Die letzte Prüfung ist fehlgeschlagen. Details stehen im Backend-Log.",
+  "Not all files could be listed, so the numbers are incomplete. Check the storage connection under Transcription.":
+    "Nicht alle Dateien konnten aufgelistet werden, die Zahlen sind daher unvollständig. Prüfe die Speicherverbindung unter „Transkription“.",
+  "Files without a transcription": "Dateien ohne Transkription",
+  "Stored files no longer belong to anything and can be cleaned up.":
+    "Gespeicherte Dateien gehören zu nichts mehr und können aufgeräumt werden.",
+  "They are left behind when a transcription, user or workspace was deleted but its files were not. Nothing in JustAI uses them.":
+    "Sie bleiben übrig, wenn eine Transkription, ein Benutzer oder ein Workspace gelöscht wurde, die Dateien aber nicht. JustAI verwendet sie nirgends mehr.",
+  "Nothing to clean up.": "Nichts aufzuräumen.",
+  "Size unknown": "Größe unbekannt",
+  "Show the {value0} largest": "Die {value0} größten anzeigen",
+  "Show files": "Dateien anzeigen",
+  "Last cleanup {value0}: {value1} freed.":
+    "Zuletzt aufgeräumt am {value0}: {value1} freigegeben.",
+  "{value0} could not be removed.": "{value0} konnten nicht entfernt werden.",
+  "Files from the last 24 hours are never removed, as they may still be in use.":
+    "Dateien der letzten 24 Stunden werden nie entfernt, da sie noch in Gebrauch sein können.",
+  "Clean up {value0}": "{value0} aufräumen",
+  "Clean up": "Aufräumen",
+  "{value0} of {value1} free on the disk":
+    "{value0} von {value1} auf dem Datenträger frei",
+  "Recordings and videos by workspace": "Aufnahmen und Videos je Workspace",
+  "All files without a transcription are permanently deleted. If another JustAI installation uses the same bucket or directory, its files also appear here: do not continue in that case.":
+    "Alle Dateien ohne Transkription werden endgültig gelöscht. Nutzt eine andere JustAI-Installation denselben Bucket oder dasselbe Verzeichnis, erscheinen auch deren Dateien hier: Fahre dann nicht fort.",
+  "Delete these files?": "Diese Dateien löschen?",
+  "No files stored.": "Keine Dateien gespeichert.",
 } as const

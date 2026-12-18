@@ -333,7 +333,7 @@ func (a *App) getPlatformDashboard(c *gin.Context) {
 		"settings":       settings,
 		"health":         health,
 		"usage":          analytics,
-		"attention":      platformAttentionItems(counts, settings, health, analytics.TranscriptionWorkers),
+		"attention":      append(platformAttentionItems(counts, settings, health, analytics.TranscriptionWorkers), a.storageAttention(c)...),
 		"recentActivity": activity,
 	})
 }

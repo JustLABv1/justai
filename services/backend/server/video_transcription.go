@@ -325,7 +325,9 @@ func (m *TranscriptionManager) processVideoJob(ctx context.Context) error {
 	if payloadErr != nil {
 		return m.finishVideoJob(ctx, jobID, uploadID, fmt.Errorf("%w: %v", errVideoTranscriptionPermanent, payloadErr))
 	}
-	processingErr := m.transcribeVideo(ctx, jobID, uploadID, retryFrom)
+	workCtx, stopWork := m.sessionWorkContext(ctx, sessionID)
+	processingErr := m.transcribeVideo(workCtx, jobID, uploadID, retryFrom)
+	stopWork()
 	return m.finishVideoJob(ctx, jobID, uploadID, processingErr)
 }
 
@@ -333,7 +335,10 @@ func (m *TranscriptionManager) finishVideoJob(ctx context.Context, jobID, upload
 	var uploadStatus string
 	var uploadStage string
 	var sessionID uuid.UUID
-	if err := m.DB.QueryRowContext(ctx, `SELECT status, session_id, stage FROM transcription_video_uploads WHERE id = $1`, uploadID).Scan(&uploadStatus, &sessionID, &uploadStage); err == nil && uploadStatus == "cancelled" {
+	if err := m.DB.QueryRowContext(ctx, `SELECT status, session_id, stage FROM transcription_video_uploads WHERE id = $1`, uploadID).Scan(&uploadStatus, &sessionID, &uploadStage); errors.Is(err, sql.ErrNoRows) {
+		// The transcription was deleted meanwhile; there is nothing left to update.
+		return errVideoTranscriptionCancelled
+	} else if err == nil && uploadStatus == "cancelled" {
 		if err := m.cancelVideoPipeline(ctx, uploadID); err != nil {
 			slog.Warn("could not persist cancelled video pipeline", "uploadId", uploadID, "error", err)
 		}

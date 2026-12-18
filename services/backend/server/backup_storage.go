@@ -2,25 +2,25 @@ package server
 
 import (
 	"context"
-	"encoding/xml"
 	"errors"
 	"fmt"
 	"io"
 	"io/fs"
 	"net/http"
-	"net/url"
 	"os"
 	"path"
 	"path/filepath"
 	"strings"
+	"time"
 )
 
 // backupObject is one stored file referenced by the database, such as a
 // recording part or an uploaded video. Keys are relative to the storage root
 // and always use forward slashes.
 type backupObject struct {
-	Key  string
-	Size int64
+	Key      string
+	Size     int64
+	Modified time.Time
 }
 
 // backupFileStore reads and writes the binary objects that live outside
@@ -82,6 +82,9 @@ func (s localBackupStore) List(ctx context.Context, visit func(backupObject) err
 		return nil
 	}
 	return filepath.WalkDir(s.root, func(current string, entry fs.DirEntry, err error) error {
+		if errors.Is(err, fs.ErrNotExist) {
+			return nil // removed while listing
+		}
 		if err != nil {
 			return err
 		}
@@ -98,6 +101,9 @@ func (s localBackupStore) List(ctx context.Context, visit func(backupObject) err
 			return nil
 		}
 		info, err := entry.Info()
+		if errors.Is(err, fs.ErrNotExist) {
+			return nil
+		}
 		if err != nil {
 			return err
 		}
@@ -105,7 +111,7 @@ func (s localBackupStore) List(ctx context.Context, visit func(backupObject) err
 		if err != nil {
 			return err
 		}
-		return visit(backupObject{Key: filepath.ToSlash(relative), Size: info.Size()})
+		return visit(backupObject{Key: filepath.ToSlash(relative), Size: info.Size(), Modified: info.ModTime()})
 	})
 }
 
@@ -168,47 +174,12 @@ type s3BackupStore struct {
 func (s s3BackupStore) Driver() string { return backupDriverS3 }
 
 func (s s3BackupStore) List(ctx context.Context, visit func(backupObject) error) error {
-	continuation := ""
-	for {
-		query := url.Values{"list-type": {"2"}, "max-keys": {"1000"}}
-		if continuation != "" {
-			query.Set("continuation-token", continuation)
+	return s.storage.listObjects(ctx, "", func(object backupObject) error {
+		if strings.HasSuffix(object.Key, "/") && object.Size == 0 {
+			return nil // folder placeholder created by some S3 consoles
 		}
-		response, err := s.storage.request(ctx, http.MethodGet, "", query, nil, "")
-		if err != nil {
-			return err
-		}
-		if response.StatusCode >= http.StatusMultipleChoices {
-			err := s3ErrorFromResponse(response)
-			_ = response.Body.Close()
-			return err
-		}
-		var result struct {
-			IsTruncated           bool   `xml:"IsTruncated"`
-			NextContinuationToken string `xml:"NextContinuationToken"`
-			Contents              []struct {
-				Key  string `xml:"Key"`
-				Size int64  `xml:"Size"`
-			} `xml:"Contents"`
-		}
-		decodeErr := xml.NewDecoder(response.Body).Decode(&result)
-		_ = response.Body.Close()
-		if decodeErr != nil {
-			return decodeErr
-		}
-		for _, item := range result.Contents {
-			if strings.HasSuffix(item.Key, "/") && item.Size == 0 {
-				continue // folder placeholder created by some S3 consoles
-			}
-			if err := visit(backupObject{Key: item.Key, Size: item.Size}); err != nil {
-				return err
-			}
-		}
-		if !result.IsTruncated || result.NextContinuationToken == "" {
-			return nil
-		}
-		continuation = result.NextContinuationToken
-	}
+		return visit(object)
+	})
 }
 
 func (s s3BackupStore) Open(ctx context.Context, key string) (io.ReadCloser, error) {

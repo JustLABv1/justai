@@ -12,6 +12,23 @@
 Check **Health** when users report stuck transcriptions or agent runs: a worker
 without a recent heartbeat or a full queue usually shows the cause directly.
 
+## Storage
+
+**Platform admin → Storage** shows what takes up space: recordings, videos and
+temporary files, the database by area, the workspaces with the most files and,
+for a local directory, the free space on the disk. The check repeats every day;
+**Check now** runs it right away.
+
+**Files without a transcription** are left behind when a transcription, user or
+workspace was deleted but its files were not. **Clean up** deletes them
+permanently. JustAI never does this on its own, and it leaves alone:
+
+- files from the last 24 hours, as they may still be in use,
+- files it did not create (*Not created by JustAI*).
+
+**Before cleaning up:** if another JustAI installation uses the same bucket or
+directory, its files also look like leftovers here. Do not clean up in that case.
+
 ## Backup
 
 **Platform admin → Backup** saves the whole instance as one ZIP archive.
