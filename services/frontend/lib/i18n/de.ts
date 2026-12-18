@@ -1841,12 +1841,34 @@ export const de = {
     "Zeigt, wer gerade spricht. Dafür wird der Ton verschlüsselt gespeichert.",
   "Recognize names": "Namen erkennen",
   "Only stores new voiceprints.": "Speichert nur neue Stimmprofile.",
-  "From known voices and names shown on screen. Uncertain matches stay suggestions.":
-    "Anhand bekannter Stimmen und eingeblendeter Namen. Unsichere Treffer bleiben Vorschläge.",
-  "From known voices. Uncertain matches stay suggestions.":
-    "Anhand bekannter Stimmen. Unsichere Treffer bleiben Vorschläge.",
-  "From names shown on screen. Uncertain matches stay suggestions.":
-    "Anhand eingeblendeter Namen. Unsichere Treffer bleiben Vorschläge.",
+  Picture: "Bild",
+  "Set by a person": "Von einer Person festgelegt",
+  "Led to the name": "Führte zum Namen",
+  "Gave another name": "Nannte einen anderen Namen",
+  "Not certain enough": "Nicht sicher genug",
+  "How the name was found": "So kam der Name zustande",
+  Use: "Übernehmen",
+  "No name yet": "Noch kein Name",
+  "A person set this name.": "Eine Person hat diesen Namen festgelegt.",
+  "Is the name right?": "Stimmt der Name?",
+  "Yes, the name is right": "Ja, der Name stimmt",
+  "The plenary protocol settles the name.":
+    "Das Plenarprotokoll entscheidet über den Namen.",
+  "{value0} sources give the same name.":
+    "{value0} Quellen nennen denselben Namen.",
+  "One source gave this name.": "Eine Quelle hat diesen Namen genannt.",
+  "It was not recorded where this name comes from.":
+    "Woher dieser Name kommt, wurde nicht gespeichert.",
+  "No source is certain enough. Choose a name if it is right.":
+    "Keine Quelle ist sicher genug. Übernimm einen Namen, wenn er stimmt.",
+  "No source found a name.": "Keine Quelle hat einen Namen gefunden.",
+  "Another source disagrees.": "Eine andere Quelle widerspricht.",
+  "From known voices, names shown on screen and what is said. Uncertain matches stay suggestions.":
+    "Anhand bekannter Stimmen, eingeblendeter Namen und des Gesagten. Unsichere Treffer bleiben Vorschläge.",
+  "From known voices and what is said. Uncertain matches stay suggestions.":
+    "Anhand bekannter Stimmen und des Gesagten. Unsichere Treffer bleiben Vorschläge.",
+  "From names shown on screen and what is said. Uncertain matches stay suggestions.":
+    "Anhand eingeblendeter Namen und des Gesagten. Unsichere Treffer bleiben Vorschläge.",
   "No chat endpoint is configured.": "Kein Chat-Endpunkt konfiguriert.",
   "Record source audio": "Quellaudio aufzeichnen",
   "Encrypted, source-separated tracks. Default retention: 30 days.":

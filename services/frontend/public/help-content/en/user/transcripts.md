@@ -53,19 +53,31 @@ brackets such as "(SPD)" or "(Vice President)" and also checks a profile's
 aliases. From the card you can confirm or remove a link and add the speaker to
 a library.
 
-#### Voice and name check
+#### How the name was found
 
-When voice recognition identified a speaker, JustAI compares the result with
-the speaker's name, whether it came from the plenary protocol, a video caption,
-an announcement or you. If voice and name belong to the same profile, the link
-counts as confirmed and the speaker shows **Voice agrees**. If they disagree,
-**Check voice** appears: the profile card shows both sources with the
-similarity score, and you can use the voice's name with one click.
+Select a speaker's name. Under **How the name was found**, the profile card shows
+every source and the name it gave:
 
-Under **Sources** the profile card also lists every name the protocol, a video
-caption or an announcement gave the speaker, even when another name is in use.
-If they all agree, the speaker shows **Sources agree**, otherwise **Check
-sources**. You can use any of these names directly.
+- **Speaker library:** the voice resembles a stored sample.
+- **Transcript:** someone introduces themselves, is addressed by name, or is called
+  up by the chair in a Bundestag sitting.
+- **Picture:** the name is shown on screen or on the lectern.
+- **Plenary protocol:** Bundestag sittings only, once it is published.
+- **Set by a person:** someone named the speaker or confirmed the name.
+
+Green sources led to the name, red ones gave a different one. Neutral ones found
+nothing or were not certain enough. **Use** takes the name from another source.
+
+JustAI decides like this: a name two sources agree on counts as certain. If a single
+source disagrees, the current name stays and the speaker shows **Check voice** or
+**Check sources**. If the name is right, select **Yes, the name is right**; if the
+other source is right, select **Use** there. JustAI then stops asking. The plenary protocol takes precedence over the other sources: JustAI does not ask about a name found there.
+JustAI never changes a name set by a person. If the sources fit together, the speaker
+shows **Voice agrees** or **Sources agree**.
+
+With **Recognize names** on, JustAI also looks for names in the transcript after
+separating the speakers. The text goes to your chat model for this. For Bundestag
+sittings it uses the chair's calls instead.
 
 If voice and plenary protocol agree and the voice sample was stored, JustAI adds
 the sample to the profile automatically. It only takes good samples and at most

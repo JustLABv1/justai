@@ -99,7 +99,7 @@ function notice(title: string, fail = false) {
   })
 }
 
-function accent(person?: Profile) {
+export function accent(person?: Profile) {
   const hash = Array.from(person?.id ?? "").reduce(
     (n, c) => (n * 31 + c.charCodeAt(0)) >>> 0,
     0

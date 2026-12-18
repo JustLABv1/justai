@@ -244,6 +244,15 @@ func (m *TranscriptionManager) adoptTopicSpeakers(ctx context.Context, sittingID
 				return uuid.Nil, err
 			}
 		}
+		// The sitting shows where the name comes from, too.
+		if _, err := m.DB.ExecContext(ctx, `INSERT INTO transcription_speaker_sources(speaker_id,source,name,confidence,evidence,updated_at)
+			SELECT $2,source,name,confidence,evidence,updated_at FROM transcription_speaker_sources WHERE speaker_id=$1 ON CONFLICT DO NOTHING`, copySpeakerID, id); err != nil {
+			return uuid.Nil, err
+		}
+		if _, err := m.DB.ExecContext(ctx, `UPDATE transcription_speakers s SET voice_match=c.voice_match,voice_score=c.voice_score
+			FROM transcription_speakers c WHERE c.id=$1 AND s.id=$2 AND s.voice_match IS NULL AND c.voice_match IS NOT NULL`, copySpeakerID, id); err != nil {
+			return uuid.Nil, err
+		}
 		resolved[copySpeakerID] = id
 		return id, nil
 	}

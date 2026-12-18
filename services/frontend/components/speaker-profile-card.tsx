@@ -6,7 +6,7 @@ import {
   ArrowUpRight,
   AudioLines,
   BadgeCheck,
-  Check,
+  ChevronDown,
   Layers,
   Filter,
   Link2,
@@ -20,14 +20,16 @@ import {
 } from "@/components/ui/popover"
 import { Badge } from "@/components/panelui/badge"
 import { Button } from "@/components/panelui/button"
+import { Menu } from "@/components/panelui/menu"
 import { Spinner } from "@/components/panelui/spinner"
 import { useTranslations } from "@/components/locale-provider"
 import { toast } from "@/components/ui/toast"
-import { Face, type Profile } from "@/components/speaker-profiles"
+import { accent, Face, type Profile } from "@/components/speaker-profiles"
 import { VoiceWaveform } from "@/components/voice-waveform"
-import { VoiceSelect } from "@/components/voice-select"
 import { scopeLabel, scopes, usePolicy } from "@/components/voice-controls"
+import { SpeakerNameFlow } from "@/components/speaker-name-flow"
 import { api } from "@/lib/api"
+import { nameCheck, splitSpeakerName, voiceCheck } from "@/lib/speaker-names"
 import type { TranscriptionSpeaker } from "@/lib/types"
 
 type SpeakerProfileRef = NonNullable<TranscriptionSpeaker["profile"]>
@@ -36,6 +38,8 @@ type SpeakerProfileRef = NonNullable<TranscriptionSpeaker["profile"]>
 export type SpeakerCardContextValue = {
   sessionId: string
   readOnly: boolean
+  /** A Bundestag sitting, whose names can come from the plenary protocol. */
+  sitting: boolean
   stats: Map<string, { count: number; speakingMs: number }>
   onProfileChange: (speakerId: string, profile?: SpeakerProfileRef) => void
   onSpeakerChange: (
@@ -47,61 +51,6 @@ export type SpeakerCardContextValue = {
 export const SpeakerCardContext = createContext<SpeakerCardContextValue | null>(
   null
 )
-
-const ROLE = /präsident|minister|kanzler|staatssekretär|president|chancellor/i
-
-/**
- * "Bodo Ramelow (Vizepräsident)" → name and role, "Felix Döring (SPD)" → name
- * and party. The backend matches names the same way.
- */
-export function splitSpeakerName(value: string) {
-  const match = /^(.*?)\s*\(([^()]*)\)\s*$/.exec(value.trim())
-  if (!match || !match[1]) return { name: value.trim(), role: "", party: "" }
-  const extra = match[2].trim()
-  return ROLE.test(extra)
-    ? { name: match[1], role: extra, party: "" }
-    : { name: match[1], role: "", party: extra }
-}
-
-/**
- * Whether the recognized voice agrees with the speaker's name, which may come
- * from the protocol, a video caption, an announcement or a person: they agree
- * when both point to the same library profile.
- */
-export function voiceCheck(
-  speaker: TranscriptionSpeaker
-): "agrees" | "conflict" | undefined {
-  if (!speaker.voice || !speaker.displayName?.trim()) return undefined
-  return speaker.profile?.id === speaker.voice.profileId ? "agrees" : "conflict"
-}
-
-/** Names compared the way the backend does: without "(Party)", any case. */
-export function sameSpeakerName(a: string, b: string) {
-  const key = (value: string) => splitSpeakerName(value).name.toLowerCase()
-  return key(a) !== "" && key(a) === key(b)
-}
-
-/**
- * How the speaker's name stands against every source: the recognized voice
- * and the names from the protocol, captions and announcements. "agrees" needs
- * two signals that agree with the name, "conflict" one that does not.
- */
-export function nameCheck(
-  speaker: TranscriptionSpeaker
-): "agrees" | "conflict" | undefined {
-  const name = speaker.displayName?.trim()
-  if (!name) return undefined
-  const voice = voiceCheck(speaker)
-  const sources = speaker.sources ?? []
-  if (
-    voice === "conflict" ||
-    sources.some((s) => !sameSpeakerName(s.name, name))
-  )
-    return "conflict"
-  return sources.length + (voice === "agrees" ? 1 : 0) >= 2
-    ? "agrees"
-    : undefined
-}
 
 function duration(ms: number) {
   const total = Math.round(ms / 1000)
@@ -119,7 +68,7 @@ export function VoiceCheckBadge({
   const l = (de: string, en: string) => (locale.startsWith("de") ? de : en)
   const voice = voiceCheck(speaker)
   const names = nameCheck(speaker)
-  if (!voice && !names) return null
+  if (!names && voice !== "agrees") return null
   const title = [
     ...(speaker.voice
       ? [
@@ -156,9 +105,9 @@ function sourceLabel(source: string, l: (de: string, en: string) => string) {
     case "protocol":
       return l("Plenarprotokoll", "Plenary protocol")
     case "caption":
-      return l("Videoeinblendung", "Video caption")
+      return l("Bild", "Picture")
     default:
-      return l("Ankündigung", "Announcement")
+      return l("Transkript", "Transcript")
   }
 }
 
@@ -179,7 +128,7 @@ export function SpeakerProfileCard({
       <PopoverTrigger render={children} />
       <PopoverContent
         align="start"
-        className="w-80 gap-0 overflow-hidden rounded-xl p-0 text-sm"
+        className="max-h-(--available-height) w-[min(23rem,calc(100vw-1rem))] gap-0 overflow-x-hidden overflow-y-auto rounded-xl p-0 text-sm"
       >
         {open && (
           <CardBody
@@ -212,12 +161,16 @@ function CardBody({
   const [profile, setProfile] = useState<Profile & { key: string }>()
   const [failed, setFailed] = useState(false)
   const [busy, setBusy] = useState(false)
-  const [names, setNames] = useState<{ id: string; name: string }[]>()
+  const [names, setNames] = useState<
+    { scope: string; id: string; name: string }[]
+  >([])
   const writable = scopes(policy).filter(
     (s) => s === "personal" || policy?.manage
   )
-  const [chosenScope, setScope] = useState("")
-  const scope = writable.includes(chosenScope) ? chosenScope : writable[0]
+  const addable = writable.filter(
+    (s) => s !== "bundestag" || policy?.platformAdmin
+  )
+  const linkScopes = ref || context.readOnly ? "" : writable.join(",")
   const key = ref ? ref.id + ref.scope : ""
 
   useEffect(() => {
@@ -239,20 +192,28 @@ function CardBody({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key])
   useEffect(() => {
-    if (ref || context.readOnly || !scope) return
+    if (!linkScopes) return
     let active = true
-    api
-      .get<{ id: string; name: string; demo: boolean }[]>(
-        "/api/v1/speaker-profiles?scope=" + scope
+    void Promise.all(
+      linkScopes.split(",").map((scope) =>
+        api
+          .get<{ id: string; name: string; demo: boolean }[]>(
+            "/api/v1/speaker-profiles?scope=" + scope
+          )
+          .then((value) =>
+            value
+              .filter((p) => !p.demo)
+              .map((p) => ({ scope, id: p.id, name: p.name }))
+          )
+          .catch(() => [])
       )
-      .then((value) => {
-        if (active) setNames(value.filter((p) => !p.demo))
-      })
-      .catch(() => undefined)
+    ).then((value) => {
+      if (active) setNames(value.flat())
+    })
     return () => {
       active = false
     }
-  }, [ref, context.readOnly, scope])
+  }, [linkScopes])
 
   const path = `/api/v1/transcription/sessions/${context.sessionId}/speakers/${speaker.id}/profile`
   async function run(action: () => Promise<SpeakerProfileRef | undefined>) {
@@ -270,7 +231,6 @@ function CardBody({
   }
   const link = (body: object) =>
     run(() => api.post<SpeakerProfileRef>(path, body))
-  const check = voiceCheck(speaker)
   const voice = speaker.voice
   // Take a source's name; the profile resolves by name again.
   const adoptName = async (value: string) => {
@@ -290,6 +250,30 @@ function CardBody({
         title: l(
           "Name konnte nicht übernommen werden",
           "Could not apply the name"
+        ),
+        type: "destructive",
+      })
+    } finally {
+      setBusy(false)
+    }
+  }
+  // Keep the name although a source disagrees. Saving it as a person's choice
+  // ends the question and protects it from later sources.
+  const confirmName = async () => {
+    const displayName = speaker.displayName?.trim()
+    if (!displayName) return
+    setBusy(true)
+    try {
+      await api.patch(
+        `/api/v1/transcription/sessions/${context.sessionId}/speakers/${speaker.id}`,
+        { displayName }
+      )
+      context.onSpeakerChange(speaker.id, { nameSource: "manual" })
+    } catch {
+      toast.add({
+        title: l(
+          "Name konnte nicht bestätigt werden",
+          "Could not confirm the name"
         ),
         type: "destructive",
       })
@@ -356,12 +340,29 @@ function CardBody({
         <div className="min-w-0 flex-1">
           <p className="truncate font-semibold">{loaded?.name ?? parts.name}</p>
           {role && (
-            <p className="truncate text-xs text-muted-foreground">{role}</p>
+            <p className="line-clamp-2 text-xs text-muted-foreground">{role}</p>
           )}
         </div>
+        {ref && (
+          <Button
+            size="sm"
+            variant="secondary"
+            aria-label={l("Profil öffnen", "Open profile")}
+            title={l("Profil öffnen", "Open profile")}
+            render={
+              <Link
+                href={`/speaker-library?profile=${ref.id}&scope=${ref.scope}`}
+              />
+            }
+            nativeButton={false}
+          >
+            {l("Profil", "Profile")}
+            <ArrowUpRight data-icon="inline-end" />
+          </Button>
+        )}
       </div>
       <div className="flex flex-col gap-3 px-4 pb-4">
-        <p className="flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground">
+        <div className="flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground">
           {ref ? (
             <span className="inline-flex items-center gap-1 text-foreground">
               {ref.confirmed ? (
@@ -379,92 +380,100 @@ function CardBody({
             </span>
           )}
           {ref && <span>· {t(scopeLabel(ref.scope))}</span>}
-        </p>
-        {check === "agrees" && voice && (
-          <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-            <AudioLines className="size-3.5 text-success" />
-            {l(
-              `Die Stimme bestätigt den Namen (Ähnlichkeit ${voice.score.toFixed(2)}).`,
-              `The voice confirms the name (similarity ${voice.score.toFixed(2)}).`
-            )}
-          </p>
-        )}
-        {check === "conflict" && voice && (
-          <div className="flex flex-col gap-2 rounded-lg border border-warning/40 bg-warning/10 p-3 text-xs">
-            <p className="flex items-start gap-1.5">
-              <AudioLines className="mt-0.5 size-3.5 shrink-0 text-warning" />
-              <span>
-                {l(
-                  `Die Stimme passt eher zu ${voice.name} (Ähnlichkeit ${voice.score.toFixed(2)}).`,
-                  `The voice sounds like ${voice.name} (similarity ${voice.score.toFixed(2)}).`
-                )}
-              </span>
-            </p>
-            <p className="text-muted-foreground">
-              {l("Name stammt aus", "Name from")}:{" "}
-              {speaker.nameSource === "manual"
-                ? l("manueller Eingabe", "manual entry")
-                : speaker.suggestionEvidence ||
-                  l("automatischer Erkennung", "automatic naming")}
-            </p>
-            {!context.readOnly && (
-              <Button
-                size="sm"
-                variant="secondary"
-                disabled={busy}
-                onClick={() => void adoptVoice()}
-              >
-                {l(`${voice.name} übernehmen`, `Use ${voice.name}`)}
-              </Button>
-            )}
-          </div>
-        )}
-        {!!speaker.sources?.length && (
-          <div className="flex flex-col gap-1.5">
-            <p className="text-[11px] font-medium text-muted-foreground">
-              {l("Quellen", "Sources")}
-            </p>
-            <ul className="flex flex-col gap-1">
-              {speaker.sources.map((source) => {
-                const agrees = sameSpeakerName(source.name, name)
-                return (
-                  <li
-                    key={source.source}
-                    className="flex items-center gap-2 rounded-lg bg-muted/50 px-2.5 py-1.5 text-xs"
-                    title={source.evidence || undefined}
-                  >
-                    <span className="min-w-0 flex-1">
-                      <span className="block text-[11px] text-muted-foreground">
-                        {sourceLabel(source.source, l)}
-                        {source.confidence
-                          ? ` · ${Math.round(source.confidence * 100)} %`
-                          : ""}
-                      </span>
-                      <span className="block truncate">{source.name}</span>
-                    </span>
-                    {agrees ? (
-                      <Check
-                        aria-label={l("Stimmt überein", "Agrees")}
-                        className="size-3.5 shrink-0 text-success"
-                      />
-                    ) : (
-                      !context.readOnly && (
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          disabled={busy}
-                          onClick={() => void adoptName(source.name)}
+          {!ref &&
+            !context.readOnly &&
+            (addable.length > 0 || names.length > 0) && (
+              <Menu>
+                <Menu.Trigger
+                  disabled={busy}
+                  render={
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="ml-auto h-7 gap-1 px-2 text-xs text-primary hover:not-disabled:bg-primary/10 hover:not-disabled:text-primary"
+                    />
+                  }
+                >
+                  <UserPlus className="size-3.5" />
+                  {l("Hinzufügen", "Add")}
+                  <ChevronDown className="size-3" />
+                </Menu.Trigger>
+                <Menu.Content align="end">
+                  {addable.length > 0 && (
+                    <Menu.Group>
+                      <Menu.GroupLabel>
+                        {l("Neues Profil anlegen", "Create a new profile")}
+                      </Menu.GroupLabel>
+                      {addable.map((scope) => (
+                        <Menu.Item
+                          key={scope}
+                          onClick={() =>
+                            void link({
+                              scope,
+                              name: parts.name,
+                              details: {
+                                role: parts.role,
+                                organization: parts.party,
+                              },
+                            })
+                          }
                         >
-                          {l("Übernehmen", "Use")}
-                        </Button>
-                      )
-                    )}
-                  </li>
-                )
-              })}
-            </ul>
-          </div>
-        )}
+                          {t(scopeLabel(scope))}
+                        </Menu.Item>
+                      ))}
+                    </Menu.Group>
+                  )}
+                  {addable.length > 0 && names.length > 0 && <Menu.Separator />}
+                  {names.length > 0 && (
+                    <Menu.Sub>
+                      <Menu.SubTrigger>
+                        {l("Vorhandenes Profil", "Existing profile")}
+                      </Menu.SubTrigger>
+                      <Menu.SubContent className="max-h-[min(20rem,var(--available-height))]">
+                        {writable
+                          .filter((scope) =>
+                            names.some((p) => p.scope === scope)
+                          )
+                          .map((scope) => (
+                            <Menu.Group key={scope}>
+                              <Menu.GroupLabel>
+                                {t(scopeLabel(scope))}
+                              </Menu.GroupLabel>
+                              {names
+                                .filter((p) => p.scope === scope)
+                                .map((p) => (
+                                  <Menu.Item
+                                    key={p.id}
+                                    onClick={() =>
+                                      void link({ scope, profileId: p.id })
+                                    }
+                                  >
+                                    {p.name}
+                                  </Menu.Item>
+                                ))}
+                            </Menu.Group>
+                          ))}
+                      </Menu.SubContent>
+                    </Menu.Sub>
+                  )}
+                </Menu.Content>
+              </Menu>
+            )}
+        </div>
+        <SpeakerNameFlow
+          speaker={speaker}
+          sitting={context.sitting}
+          busy={busy}
+          onConfirm={context.readOnly ? undefined : () => void confirmName()}
+          onUse={
+            context.readOnly
+              ? undefined
+              : (source) =>
+                  void (source.key === "voice"
+                    ? adoptVoice()
+                    : adoptName(source.name!))
+          }
+        />
         {ref && !loaded && !failed && <Spinner />}
         {failed && (
           <p className="text-xs text-destructive">
@@ -472,11 +481,13 @@ function CardBody({
           </p>
         )}
         {loaded && loaded.clips.length > 0 && (
-          <VoiceWaveform
-            id={loaded.clips[0]}
-            scope={ref!.scope}
-            label={loaded.name}
-          />
+          <div style={accent(loaded)}>
+            <VoiceWaveform
+              id={loaded.clips[0]}
+              scope={ref!.scope}
+              label={loaded.name}
+            />
+          </div>
         )}
         {stats && (
           <dl className="grid grid-cols-2 gap-2">
@@ -498,53 +509,12 @@ function CardBody({
             ))}
           </dl>
         )}
-        {!ref && !context.readOnly && scope && (
-          <div className="flex flex-col gap-2 border-t pt-3">
-            {writable.length > 1 && (
-              <VoiceSelect
-                label={t("Speaker library")}
-                items={writable.map((s) => ({
-                  value: s,
-                  label: t(scopeLabel(s)),
-                }))}
-                value={scope}
-                onChange={setScope}
-              />
-            )}
-            {(scope !== "bundestag" || policy?.platformAdmin) && (
-              <Button
-                size="sm"
-                disabled={busy}
-                onClick={() =>
-                  void link({
-                    scope,
-                    name: parts.name,
-                    details: { role: parts.role, organization: parts.party },
-                  })
-                }
-              >
-                <UserPlus data-icon="inline-start" />
-                {l("Zur Sprecherbibliothek hinzufügen", "Add to library")}
-              </Button>
-            )}
-            {!!names?.length && (
-              <VoiceSelect
-                label={l(
-                  "Mit vorhandenem Profil verknüpfen",
-                  "Link to an existing profile"
-                )}
-                items={names.map((p) => ({ value: p.id, label: p.name }))}
-                value=""
-                onChange={(profileId) => void link({ scope, profileId })}
-              />
-            )}
-          </div>
-        )}
       </div>
-      <div className="flex flex-wrap items-center gap-1 border-t bg-muted/30 px-2 py-2">
+      <div className="flex flex-wrap gap-2 border-t bg-muted/30 px-4 py-3">
         <Button
           size="sm"
           variant="ghost"
+          className="flex-1 bg-primary/10 px-2 text-primary hover:not-disabled:bg-primary/20 hover:not-disabled:text-primary"
           onClick={() => {
             context.onShowContributions(speaker.id)
             close()
@@ -557,6 +527,11 @@ function CardBody({
           <Button
             size="sm"
             variant="ghost"
+            className={
+              ref.confirmed
+                ? "flex-1 bg-destructive/10 px-2 text-destructive hover:not-disabled:bg-destructive/20 hover:not-disabled:text-destructive"
+                : "flex-1 bg-success/10 px-2 text-success-foreground hover:not-disabled:bg-success/20 hover:not-disabled:text-success-foreground"
+            }
             disabled={busy}
             onClick={() =>
               ref.confirmed
@@ -571,23 +546,7 @@ function CardBody({
             )}
             {ref.confirmed
               ? l("Zuordnung lösen", "Unlink")
-              : l("Bestätigen", "Confirm")}
-          </Button>
-        )}
-        {ref && (
-          <Button
-            size="sm"
-            variant="ghost"
-            className="ml-auto"
-            render={
-              <Link
-                href={`/speaker-library?profile=${ref.id}&scope=${ref.scope}`}
-              />
-            }
-            nativeButton={false}
-          >
-            {l("Profil öffnen", "Open profile")}
-            <ArrowUpRight data-icon="inline-end" />
+              : l("Profil bestätigen", "Confirm profile")}
           </Button>
         )}
       </div>

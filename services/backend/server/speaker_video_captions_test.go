@@ -149,14 +149,15 @@ func TestSpeakerCaptionFinishFencesCancelledWorkerAndManualRename(t *testing.T) 
 			a := &App{DB: db}
 			id, session, token, speaker := uuid.New(), uuid.New(), uuid.New(), uuid.New()
 			mock.ExpectBegin()
-			mock.ExpectQuery("SELECT status='processing'").WithArgs(id, token).WillReturnRows(sqlmock.NewRows([]string{"active"}).AddRow(active))
+			mock.ExpectQuery("SELECT status='processing'").WithArgs(id, token).WillReturnRows(sqlmock.NewRows([]string{"active", "auto_apply"}).AddRow(active, true))
 			if !active {
 				mock.ExpectRollback()
 			} else {
 				// Not an agenda item transcript, and the sitting has no item transcripts.
 				mock.ExpectQuery("FROM transcription_topics WHERE transcript_session_id").WithArgs(session).WillReturnRows(sqlmock.NewRows([]string{"id", "transcript_synced_at"}))
+				// Named by a person since the analysis began.
+				mock.ExpectQuery("WITH signals AS").WithArgs(speaker, "caption", "Anna", session).WillReturnRows(sqlmock.NewRows([]string{"display_name", "name_source", "same", "current", "new", "own", "protocol"}).AddRow("Berta", "manual", false, 0, 0, false, false))
 				mock.ExpectExec("INSERT INTO transcription_speaker_sources").WithArgs(speaker, "caption", "Anna", .92, "proof").WillReturnResult(sqlmock.NewResult(0, 1))
-				mock.ExpectExec("UPDATE transcription_speakers SET profile_id=CASE WHEN display_name=\\$3 THEN profile_id END,display_name=.*AND merged_into IS NULL AND \\(display_name='' OR name_source='ai'\\)").WithArgs(speaker, session, "Anna", .92, "proof").WillReturnResult(sqlmock.NewResult(0, 0))
 				mock.ExpectExec("UPDATE transcription_speaker_caption_runs SET status='completed'").WithArgs(id, token, sqlmock.AnyArg()).WillReturnResult(sqlmock.NewResult(0, 1))
 				mock.ExpectCommit()
 				mock.ExpectQuery("SELECT EXISTS \\(SELECT 1 FROM transcription_topics WHERE session_id").WithArgs(session).WillReturnRows(sqlmock.NewRows([]string{"exists"}).AddRow(false))
@@ -537,7 +538,7 @@ func TestSpeakerCaptionDiagnosticsDoNotClearExistingSuggestions(t *testing.T) {
 	app := &App{DB: db}
 	run, session, token, speaker := uuid.New(), uuid.New(), uuid.New(), uuid.New()
 	mock.ExpectBegin()
-	mock.ExpectQuery("SELECT status='processing'").WithArgs(run, token).WillReturnRows(sqlmock.NewRows([]string{"active"}).AddRow(true))
+	mock.ExpectQuery("SELECT status='processing'").WithArgs(run, token).WillReturnRows(sqlmock.NewRows([]string{"active", "auto_apply"}).AddRow(true, true))
 	mock.ExpectQuery("FROM transcription_topics WHERE transcript_session_id").WithArgs(session).WillReturnRows(sqlmock.NewRows([]string{"id", "transcript_synced_at"}))
 	// No speaker UPDATE is allowed for a diagnostic without a recognized name.
 	mock.ExpectExec("UPDATE transcription_speaker_caption_runs SET status='completed'").WithArgs(run, token, sqlmock.AnyArg()).WillReturnResult(sqlmock.NewResult(0, 1))

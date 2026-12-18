@@ -58,20 +58,34 @@ Zusätze in Klammern wie „(SPD)“ oder „(Vizepräsidentin)“ und alternati
 aus dem Profil werden dabei berücksichtigt. Über die Karte kannst du eine
 Zuordnung bestätigen oder lösen und einen Sprecher als Profil anlegen.
 
-#### Stimme und Name abgleichen
+#### So kam der Name zustande
 
-Hat die Stimmerkennung einen Sprecher erkannt, vergleicht JustAI das Ergebnis
-mit seinem Namen, egal ob dieser aus dem Plenarprotokoll, einer
-Videoeinblendung, einer Ankündigung oder von dir stammt. Gehören Stimme und
-Name zum selben Profil, gilt die Zuordnung als bestätigt und der Sprecher trägt
-**Stimme passt**. Widersprechen sie sich, erscheint **Stimme prüfen**. Die
-Profilkarte zeigt dann beide Quellen mit Ähnlichkeitswert, und du kannst den
-Namen der Stimme mit einem Klick übernehmen.
+Klicke auf einen Sprechernamen. Die Profilkarte zeigt unter **So kam der Name
+zustande** alle Quellen und welchen Namen sie genannt haben:
 
-Unter **Quellen** zeigt die Profilkarte außerdem jeden Namen, den Protokoll,
-Einblendung oder Ankündigung einem Sprecher gegeben haben, auch wenn ein anderer
-Name gilt. Stimmen alle überein, trägt der Sprecher **Quellen einig**, sonst
-**Quellen prüfen**. Jeden Namen kannst du direkt übernehmen.
+- **Sprecherbibliothek:** Die Stimme ähnelt einer gespeicherten Probe.
+- **Transkript:** Jemand stellt sich vor, wird angesprochen oder wird in einer
+  Bundestagssitzung von der Sitzungsleitung aufgerufen.
+- **Bild:** Der Name ist eingeblendet oder steht am Pult.
+- **Plenarprotokoll:** nur bei Bundestagssitzungen, sobald es veröffentlicht ist.
+- **Von einer Person festgelegt:** Jemand hat den Sprecher benannt oder den Namen
+  bestätigt.
+
+Grüne Quellen haben zum Namen geführt, rote nannten einen anderen. Neutrale haben
+nichts gefunden oder waren sich nicht sicher genug. Mit **Übernehmen** verwendest du
+den Namen einer anderen Quelle.
+
+JustAI entscheidet so: Nennen zwei Quellen denselben Namen, gilt er als sicher.
+Widerspricht eine einzelne Quelle, bleibt der bisherige Name stehen und der Sprecher
+trägt **Stimme prüfen** oder **Quellen prüfen**. Ist der Name richtig, klicke auf
+**Ja, der Name stimmt**; liegt die andere Quelle richtig, dort auf **Übernehmen**.
+Danach fragt JustAI nicht mehr. Das Plenarprotokoll hat Vorrang vor
+den anderen Quellen: Steht der Name dort, fragt JustAI nicht nach. Einen von einer Person festgelegten Namen ändert JustAI nie. Passen die
+Quellen zusammen, steht dort **Stimme passt** oder **Quellen einig**.
+
+Ist **Namen erkennen** eingeschaltet, sucht JustAI nach der Sprechertrennung auch im
+Transkript nach Namen. Dafür geht der Text an dein Chat-Modell. Bei
+Bundestagssitzungen nutzt es stattdessen die Aufrufe der Sitzungsleitung.
 
 Stimmen Stimme und Plenarprotokoll überein und wurde die Stimmprobe gespeichert,
 nimmt JustAI die Probe automatisch in das Profil auf. Das geschieht nur bei guter
