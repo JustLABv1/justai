@@ -953,6 +953,9 @@ func (m *TranscriptionManager) transcribeVideo(ctx context.Context, jobID, uploa
 				skipHandled = true
 			}
 		}
+		if !skipHandled {
+			m.nameSpeakersFromTranscript(jobCtx, record.model.SessionID)
+		}
 	}
 	if retryFrom != videoRetryStepGrammar {
 		if err := m.processVideoCaptionStep(jobCtx, uploadID, record.model.SessionID); err != nil {

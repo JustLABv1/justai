@@ -1,47 +1,45 @@
 import assert from "node:assert/strict"
-import { readFileSync } from "node:fs"
 import test from "node:test"
-import ts from "typescript"
+import {
+  nameCheck,
+  speakerNameFlow,
+  splitSpeakerName,
+  voiceCheck,
+} from "../lib/speaker-names.ts"
+import type { TranscriptionSpeaker } from "../lib/types.ts"
 
-// Load only the name helper; the card itself needs a browser.
-const source = readFileSync(
-  new URL("../components/speaker-profile-card.tsx", import.meta.url),
-  "utf8"
-)
-const start = source.indexOf("const ROLE")
-const end = source.indexOf("function duration")
-const js = ts.transpileModule(source.slice(start, end), {
-  compilerOptions: { module: ts.ModuleKind.CommonJS },
-}).outputText
-const exports: {
-  splitSpeakerName: (value: string) => {
-    name: string
-    role: string
-    party: string
+// Only the fields a test is about.
+const helpers = {
+  splitSpeakerName,
+  voiceCheck: (speaker: object) => voiceCheck(speaker as TranscriptionSpeaker),
+  nameCheck: (speaker: object) => nameCheck(speaker as TranscriptionSpeaker),
+}
+const flow = (speaker: object, sitting = false) => {
+  const result = speakerNameFlow(speaker as TranscriptionSpeaker, sitting)
+  return {
+    ...result,
+    states: Object.fromEntries(result.sources.map((s) => [s.key, s.state])),
   }
-  voiceCheck: (speaker: object) => string | undefined
-  nameCheck: (speaker: object) => string | undefined
-} = {} as never
-new Function("exports", js)(exports)
+}
 
 test("speaker names split into name and party or role", () => {
-  assert.deepEqual(exports.splitSpeakerName("Felix Döring (SPD)"), {
+  assert.deepEqual(helpers.splitSpeakerName("Felix Döring (SPD)"), {
     name: "Felix Döring",
     role: "",
     party: "SPD",
   })
-  assert.deepEqual(exports.splitSpeakerName("Bodo Ramelow (Vizepräsident)"), {
+  assert.deepEqual(helpers.splitSpeakerName("Bodo Ramelow (Vizepräsident)"), {
     name: "Bodo Ramelow",
     role: "Vizepräsident",
     party: "",
   })
-  assert.deepEqual(exports.splitSpeakerName(" Anna Beispiel "), {
+  assert.deepEqual(helpers.splitSpeakerName(" Anna Beispiel "), {
     name: "Anna Beispiel",
     role: "",
     party: "",
   })
   assert.equal(
-    exports.splitSpeakerName("Britta Haßelmann (BÜNDNIS 90/DIE GRÜNEN)").party,
+    helpers.splitSpeakerName("Britta Haßelmann (BÜNDNIS 90/DIE GRÜNEN)").party,
     "BÜNDNIS 90/DIE GRÜNEN"
   )
 })
@@ -54,7 +52,7 @@ test("a recognized voice agrees when it is the profile the name points to", () =
     score: 0.91,
   }
   assert.equal(
-    exports.voiceCheck({
+    helpers.voiceCheck({
       displayName: "Bodo Ramelow (Die Linke)",
       profile: { id: "p1" },
       voice,
@@ -62,7 +60,7 @@ test("a recognized voice agrees when it is the profile the name points to", () =
     "agrees"
   )
   assert.equal(
-    exports.voiceCheck({
+    helpers.voiceCheck({
       displayName: "Julia Klöckner",
       profile: { id: "p2" },
       voice,
@@ -70,29 +68,29 @@ test("a recognized voice agrees when it is the profile the name points to", () =
     "conflict"
   )
   assert.equal(
-    exports.voiceCheck({ displayName: "Unbekannt", voice }),
+    helpers.voiceCheck({ displayName: "Unbekannt", voice }),
     "conflict"
   )
-  assert.equal(exports.voiceCheck({ displayName: "", voice }), undefined)
-  assert.equal(exports.voiceCheck({ displayName: "Bodo Ramelow" }), undefined)
+  assert.equal(helpers.voiceCheck({ displayName: "", voice }), undefined)
+  assert.equal(helpers.voiceCheck({ displayName: "Bodo Ramelow" }), undefined)
 })
 
 test("names are checked against every source", () => {
   const protocol = { source: "protocol", name: "Bodo Ramelow (Die Linke)" }
   const caption = { source: "caption", name: "bodo ramelow" }
   assert.equal(
-    exports.nameCheck({
+    helpers.nameCheck({
       displayName: "Bodo Ramelow",
       sources: [protocol, caption],
     }),
     "agrees"
   )
   assert.equal(
-    exports.nameCheck({ displayName: "Bodo Ramelow", sources: [protocol] }),
+    helpers.nameCheck({ displayName: "Bodo Ramelow", sources: [protocol] }),
     undefined
   )
   assert.equal(
-    exports.nameCheck({
+    helpers.nameCheck({
       displayName: "Bodo Ramelow",
       sources: [protocol, { source: "announcement", name: "Julia Klöckner" }],
     }),
@@ -105,7 +103,7 @@ test("names are checked against every source", () => {
     score: 0.9,
   }
   assert.equal(
-    exports.nameCheck({
+    helpers.nameCheck({
       displayName: "Bodo Ramelow",
       profile: { id: "p1" },
       voice,
@@ -114,12 +112,70 @@ test("names are checked against every source", () => {
     "agrees"
   )
   assert.equal(
-    exports.nameCheck({
+    helpers.nameCheck({
       displayName: "Bodo Ramelow",
       profile: { id: "p2" },
       voice,
       sources: [protocol],
     }),
     "conflict"
+  )
+})
+
+test("the name flow tells what led to the name", () => {
+  const voice = {
+    profileId: "p1",
+    name: "Bodo Ramelow",
+    scope: "bundestag",
+    score: 0.9,
+  }
+  const agreed = flow({
+    displayName: "Bodo Ramelow (Die Linke)",
+    nameSource: "ai",
+    voice,
+    sources: [
+      { source: "announcement", name: "Bodo Ramelow" },
+      { source: "caption", name: "Julia Klöckner" },
+    ],
+  })
+  assert.deepEqual(agreed.states, {
+    voice: "match",
+    transcript: "match",
+    picture: "mismatch",
+  })
+  assert.equal(agreed.reason, "agree")
+  assert.equal(agreed.mismatches, 1)
+
+  const person = flow({
+    displayName: "Anna",
+    nameSource: "manual",
+    voice,
+    sources: [],
+  })
+  assert.deepEqual(person.states, {
+    voice: "mismatch",
+    transcript: "none",
+    picture: "none",
+    person: "match",
+  })
+  assert.equal(person.reason, "person")
+
+  const open = flow({
+    displayName: "",
+    sources: [{ source: "announcement", name: "Cem" }],
+  })
+  assert.equal(open.states.transcript, "open")
+  assert.equal(open.reason, "open")
+})
+
+test("the plenary protocol belongs to Bundestag sittings and decides there", () => {
+  const speaker = { displayName: "Anna", nameSource: "ai" }
+  assert.equal("protocol" in flow(speaker).states, false)
+  assert.equal(flow(speaker, true).states.protocol, "none")
+  assert.equal(flow(speaker, true).reason, "unknown")
+  assert.equal(
+    flow({ ...speaker, sources: [{ source: "protocol", name: "Anna (SPD)" }] })
+      .reason,
+    "protocol"
   )
 })

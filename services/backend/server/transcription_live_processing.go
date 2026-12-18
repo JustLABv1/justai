@@ -133,6 +133,7 @@ func (m *TranscriptionManager) processLiveTranscript(ctx context.Context, id uui
 		if nameErr := m.nameSpeakersFromAnnouncements(ctx, id); nameErr != nil {
 			slog.Warn("speakers could not be named from the announcements", "sessionId", id, "error", nameErr)
 		}
+		m.nameSpeakersFromTranscript(ctx, id)
 		if _, err = m.DB.ExecContext(ctx, `UPDATE transcription_live_processing SET diarization_status='completed',updated_at=now() WHERE session_id=$1`, id); err != nil {
 			return err
 		}

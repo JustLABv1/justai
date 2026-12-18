@@ -102,6 +102,15 @@ const speakerNameKey = `lower(btrim(regexp_replace(s.display_name,'\s*\([^()]*\)
 // first: the voice, or a name from the protocol, captions or a person.
 // Disagreements are left for review (see addVoiceHints).
 func (a *App) confirmVoiceAgreement(ctx context.Context, sid uuid.UUID) error {
+	// A suggested name the recognized voice confirms is certain enough to use.
+	if a.sessionVoicePolicy(ctx, sid).Options.Auto {
+		if _, err := a.DB.ExecContext(ctx, `UPDATE transcription_speakers s SET display_name=s.suggested_name,suggested_name='',name_source='ai',updated_at=now()
+ FROM transcription_voiceprints v LEFT JOIN speaker_profiles p ON p.id=v.profile_id
+ WHERE s.session_id=$1 AND s.merged_into IS NULL AND s.display_name='' AND s.suggested_name<>'' AND v.speaker_id=s.voice_match
+ AND `+sourceNameKey("s.suggested_name")+`=`+sourceNameKey("COALESCE(p.name,v.library_name)"), sid); err != nil {
+			return err
+		}
+	}
 	_, err := a.DB.ExecContext(ctx, `WITH confirmed AS (
  UPDATE transcription_speakers s SET profile_id=p.id
  FROM transcription_voiceprints v JOIN speaker_profiles p ON p.id=v.profile_id

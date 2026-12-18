@@ -61,13 +61,15 @@ export function SpeakerNamesRow({ voice, captions, endpoints }: Props) {
         description={
           voices && screen
             ? t(
-                "From known voices and names shown on screen. Uncertain matches stay suggestions."
+                "From known voices, names shown on screen and what is said. Uncertain matches stay suggestions."
               )
             : voices
-              ? t("From known voices. Uncertain matches stay suggestions.")
+              ? t(
+                  "From known voices and what is said. Uncertain matches stay suggestions."
+                )
               : screen
                 ? t(
-                    "From names shown on screen. Uncertain matches stay suggestions."
+                    "From names shown on screen and what is said. Uncertain matches stay suggestions."
                   )
                 : t("Only stores new voiceprints.")
         }

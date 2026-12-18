@@ -6,7 +6,6 @@ import {
   ArrowUpRight,
   AudioLines,
   BadgeCheck,
-  Check,
   Layers,
   Filter,
   Link2,
@@ -27,7 +26,9 @@ import { Face, type Profile } from "@/components/speaker-profiles"
 import { VoiceWaveform } from "@/components/voice-waveform"
 import { VoiceSelect } from "@/components/voice-select"
 import { scopeLabel, scopes, usePolicy } from "@/components/voice-controls"
+import { SpeakerNameFlow } from "@/components/speaker-name-flow"
 import { api } from "@/lib/api"
+import { nameCheck, splitSpeakerName, voiceCheck } from "@/lib/speaker-names"
 import type { TranscriptionSpeaker } from "@/lib/types"
 
 type SpeakerProfileRef = NonNullable<TranscriptionSpeaker["profile"]>
@@ -36,6 +37,8 @@ type SpeakerProfileRef = NonNullable<TranscriptionSpeaker["profile"]>
 export type SpeakerCardContextValue = {
   sessionId: string
   readOnly: boolean
+  /** A Bundestag sitting, whose names can come from the plenary protocol. */
+  sitting: boolean
   stats: Map<string, { count: number; speakingMs: number }>
   onProfileChange: (speakerId: string, profile?: SpeakerProfileRef) => void
   onSpeakerChange: (
@@ -47,61 +50,6 @@ export type SpeakerCardContextValue = {
 export const SpeakerCardContext = createContext<SpeakerCardContextValue | null>(
   null
 )
-
-const ROLE = /präsident|minister|kanzler|staatssekretär|president|chancellor/i
-
-/**
- * "Bodo Ramelow (Vizepräsident)" → name and role, "Felix Döring (SPD)" → name
- * and party. The backend matches names the same way.
- */
-export function splitSpeakerName(value: string) {
-  const match = /^(.*?)\s*\(([^()]*)\)\s*$/.exec(value.trim())
-  if (!match || !match[1]) return { name: value.trim(), role: "", party: "" }
-  const extra = match[2].trim()
-  return ROLE.test(extra)
-    ? { name: match[1], role: extra, party: "" }
-    : { name: match[1], role: "", party: extra }
-}
-
-/**
- * Whether the recognized voice agrees with the speaker's name, which may come
- * from the protocol, a video caption, an announcement or a person: they agree
- * when both point to the same library profile.
- */
-export function voiceCheck(
-  speaker: TranscriptionSpeaker
-): "agrees" | "conflict" | undefined {
-  if (!speaker.voice || !speaker.displayName?.trim()) return undefined
-  return speaker.profile?.id === speaker.voice.profileId ? "agrees" : "conflict"
-}
-
-/** Names compared the way the backend does: without "(Party)", any case. */
-export function sameSpeakerName(a: string, b: string) {
-  const key = (value: string) => splitSpeakerName(value).name.toLowerCase()
-  return key(a) !== "" && key(a) === key(b)
-}
-
-/**
- * How the speaker's name stands against every source: the recognized voice
- * and the names from the protocol, captions and announcements. "agrees" needs
- * two signals that agree with the name, "conflict" one that does not.
- */
-export function nameCheck(
-  speaker: TranscriptionSpeaker
-): "agrees" | "conflict" | undefined {
-  const name = speaker.displayName?.trim()
-  if (!name) return undefined
-  const voice = voiceCheck(speaker)
-  const sources = speaker.sources ?? []
-  if (
-    voice === "conflict" ||
-    sources.some((s) => !sameSpeakerName(s.name, name))
-  )
-    return "conflict"
-  return sources.length + (voice === "agrees" ? 1 : 0) >= 2
-    ? "agrees"
-    : undefined
-}
 
 function duration(ms: number) {
   const total = Math.round(ms / 1000)
@@ -156,9 +104,9 @@ function sourceLabel(source: string, l: (de: string, en: string) => string) {
     case "protocol":
       return l("Plenarprotokoll", "Plenary protocol")
     case "caption":
-      return l("Videoeinblendung", "Video caption")
+      return l("Bild", "Picture")
     default:
-      return l("Ankündigung", "Announcement")
+      return l("Transkript", "Transcript")
   }
 }
 
@@ -179,7 +127,7 @@ export function SpeakerProfileCard({
       <PopoverTrigger render={children} />
       <PopoverContent
         align="start"
-        className="w-80 gap-0 overflow-hidden rounded-xl p-0 text-sm"
+        className="max-h-(--available-height) w-[min(23rem,calc(100vw-1rem))] gap-0 overflow-x-hidden overflow-y-auto rounded-xl p-0 text-sm"
       >
         {open && (
           <CardBody
@@ -270,7 +218,6 @@ function CardBody({
   }
   const link = (body: object) =>
     run(() => api.post<SpeakerProfileRef>(path, body))
-  const check = voiceCheck(speaker)
   const voice = speaker.voice
   // Take a source's name; the profile resolves by name again.
   const adoptName = async (value: string) => {
@@ -380,91 +327,19 @@ function CardBody({
           )}
           {ref && <span>· {t(scopeLabel(ref.scope))}</span>}
         </p>
-        {check === "agrees" && voice && (
-          <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-            <AudioLines className="size-3.5 text-success" />
-            {l(
-              `Die Stimme bestätigt den Namen (Ähnlichkeit ${voice.score.toFixed(2)}).`,
-              `The voice confirms the name (similarity ${voice.score.toFixed(2)}).`
-            )}
-          </p>
-        )}
-        {check === "conflict" && voice && (
-          <div className="flex flex-col gap-2 rounded-lg border border-warning/40 bg-warning/10 p-3 text-xs">
-            <p className="flex items-start gap-1.5">
-              <AudioLines className="mt-0.5 size-3.5 shrink-0 text-warning" />
-              <span>
-                {l(
-                  `Die Stimme passt eher zu ${voice.name} (Ähnlichkeit ${voice.score.toFixed(2)}).`,
-                  `The voice sounds like ${voice.name} (similarity ${voice.score.toFixed(2)}).`
-                )}
-              </span>
-            </p>
-            <p className="text-muted-foreground">
-              {l("Name stammt aus", "Name from")}:{" "}
-              {speaker.nameSource === "manual"
-                ? l("manueller Eingabe", "manual entry")
-                : speaker.suggestionEvidence ||
-                  l("automatischer Erkennung", "automatic naming")}
-            </p>
-            {!context.readOnly && (
-              <Button
-                size="sm"
-                variant="secondary"
-                disabled={busy}
-                onClick={() => void adoptVoice()}
-              >
-                {l(`${voice.name} übernehmen`, `Use ${voice.name}`)}
-              </Button>
-            )}
-          </div>
-        )}
-        {!!speaker.sources?.length && (
-          <div className="flex flex-col gap-1.5">
-            <p className="text-[11px] font-medium text-muted-foreground">
-              {l("Quellen", "Sources")}
-            </p>
-            <ul className="flex flex-col gap-1">
-              {speaker.sources.map((source) => {
-                const agrees = sameSpeakerName(source.name, name)
-                return (
-                  <li
-                    key={source.source}
-                    className="flex items-center gap-2 rounded-lg bg-muted/50 px-2.5 py-1.5 text-xs"
-                    title={source.evidence || undefined}
-                  >
-                    <span className="min-w-0 flex-1">
-                      <span className="block text-[11px] text-muted-foreground">
-                        {sourceLabel(source.source, l)}
-                        {source.confidence
-                          ? ` · ${Math.round(source.confidence * 100)} %`
-                          : ""}
-                      </span>
-                      <span className="block truncate">{source.name}</span>
-                    </span>
-                    {agrees ? (
-                      <Check
-                        aria-label={l("Stimmt überein", "Agrees")}
-                        className="size-3.5 shrink-0 text-success"
-                      />
-                    ) : (
-                      !context.readOnly && (
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          disabled={busy}
-                          onClick={() => void adoptName(source.name)}
-                        >
-                          {l("Übernehmen", "Use")}
-                        </Button>
-                      )
-                    )}
-                  </li>
-                )
-              })}
-            </ul>
-          </div>
-        )}
+        <SpeakerNameFlow
+          speaker={speaker}
+          sitting={context.sitting}
+          busy={busy}
+          onUse={
+            context.readOnly
+              ? undefined
+              : (source) =>
+                  void (source.key === "voice"
+                    ? adoptVoice()
+                    : adoptName(source.name!))
+          }
+        />
         {ref && !loaded && !failed && <Spinner />}
         {failed && (
           <p className="text-xs text-destructive">

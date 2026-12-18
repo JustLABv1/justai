@@ -2661,6 +2661,11 @@ export function TranscriptWorkspace({
     () => ({
       sessionId: snapshot.session.id,
       readOnly,
+      sitting:
+        Boolean(agendaTopics?.length || lineTopics) ||
+        snapshot.speakers.some((speaker) =>
+          speaker.sources?.some((source) => source.source === "protocol")
+        ),
       stats: new Map(
         speakerSummaries.map((summary) => [
           summary.speaker.id,
@@ -2683,7 +2688,15 @@ export function TranscriptWorkspace({
         })),
       onShowContributions: setSpeakerFilter,
     }),
-    [snapshot.session.id, readOnly, speakerSummaries, updateSnapshot]
+    [
+      snapshot.session.id,
+      snapshot.speakers,
+      readOnly,
+      agendaTopics,
+      lineTopics,
+      speakerSummaries,
+      updateSnapshot,
+    ]
   )
 
   return (
