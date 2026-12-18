@@ -7,6 +7,7 @@ import { GITHUB_URL, JUSTLAB_URL } from "./links"
 const items = [
   { href: "#funktionen", label: "Funktionen" },
   { href: "#transkription", label: "Transkription" },
+  { href: "#sprecher", label: "Sprecher" },
   { href: "#architektur", label: "Architektur" },
   { href: "#self-hosting", label: "Self-Hosting" },
   { href: "#angebote", label: "Angebote" },

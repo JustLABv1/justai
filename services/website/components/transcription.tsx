@@ -8,7 +8,7 @@ import { VideoPipelineDemo } from "./video-pipeline-demo"
 
 const points = [
   { title: "Jede Quelle", text: "Mikrofon, Browser-Tab, HLS/RTMP-Livestreams, Video-Uploads oder ein Meeting-Bot, der Web-Konferenzen beitritt." },
-  { title: "Sprecher erkennen", text: "Sprechertrennung mit pyannote; Namen aus Video-Einblendungen werden optional automatisch zugeordnet." },
+  { title: "Sprecher erkennen", text: "Sprechertrennung mit pyannote; Namen kommen aus Stimme, Transkript, Video-Einblendungen oder Plenarprotokoll." },
   { title: "Bundestag-Modul", text: "Plenarsitzungen live mitschneiden, Tagesordnungspunkte abonnieren und Debatten aus den amtlichen Protokollen öffnen." },
   { title: "Weiterarbeiten", text: "Transkripte durchsuchen, zusammenfassen und mit dem Chat befragen – oder gezielt mit dem Team teilen." },
 ]
