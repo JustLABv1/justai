@@ -399,7 +399,8 @@ export function LiveTranscriptionView({
   )
   const [title, setTitle] = useState("Room session")
   const [titleEdited, setTitleEdited] = useState(false)
-  const [language, setLanguage] = useState("auto")
+  // Empty until the user picks one.
+  const [languageChoice, setLanguageChoice] = useState("")
   const botPlatformItems = useMemo(
     () =>
       [
@@ -410,14 +411,6 @@ export function LiveTranscriptionView({
         "cisco-meeting-server",
       ].map((value) => ({ value, label: botPlatformLabel(value, t) })),
     [t]
-  )
-  const languageItems = useMemo(
-    () =>
-      languageItemsFor(language).map((item) => ({
-        ...item,
-        label: t(item.label),
-      })),
-    [language, t]
   )
   const [recordAudio, setRecordAudio] = useState(false)
   // New transcriptions are shared with the workspace unless this is turned off.
@@ -529,6 +522,17 @@ export function LiveTranscriptionView({
   const voice = useVoiceOptions(
     undefined,
     recordsBundestag ? "bundestag" : undefined
+  )
+  // Short stretches of audio are easily taken for another language, so it is set
+  // where it is known.
+  const language = languageChoice || (recordsBundestag ? "de" : "auto")
+  const languageItems = useMemo(
+    () =>
+      languageItemsFor(language).map((item) => ({
+        ...item,
+        label: t(item.label),
+      })),
+    [language, t]
   )
   const streamPlanLoading =
     Boolean(streamURL.trim()) && streamCheck?.url !== streamURL.trim()
@@ -3333,7 +3337,9 @@ export function LiveTranscriptionView({
                     <FieldLabel>{t("Language")}</FieldLabel>
                     <Select
                       items={languageItems}
-                      onValueChange={(value) => setLanguage(value || "auto")}
+                      onValueChange={(value) =>
+                        setLanguageChoice(value || "auto")
+                      }
                       value={language}
                     >
                       <SelectTrigger className="w-full">
