@@ -1,9 +1,6 @@
 "use client"
 import { useVoiceOptions } from "@/components/voice-controls"
-import {
-  SpeakerNameDetails,
-  SpeakerNamesRow,
-} from "@/components/speaker-name-options"
+import { SpeakerNamesRow } from "@/components/speaker-name-options"
 import { SpeakerLibrary } from "@/components/speaker-library"
 import { ToastFeedback } from "@/components/toast-feedback"
 import { usePathname, useRouter } from "next/navigation"
@@ -3464,9 +3461,7 @@ export function LiveTranscriptionView({
                   </CollapsibleTrigger>
                   <CollapsibleContent>
                     <FieldGroup className="pt-4">
-                      {selectedDiarizationEndpoint ? (
-                        <SpeakerNameDetails {...speakerNames} />
-                      ) : (
+                      {selectedDiarizationEndpoint ? null : (
                         <Frame>
                           <Frame.Panel>
                             <Frame.Row>

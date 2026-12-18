@@ -46,13 +46,13 @@ Times are in your browser's time zone, 24-hour format.
   is stored encrypted for this (30 days by default).
 - **Recognize names** – names the speakers from known voices in the speaker
   library and, for TV streams, from names shown on screen. Clear matches go
-  straight into the transcript, uncertain ones stay suggestions.
+  straight into the transcript, uncertain ones stay suggestions. Use
+  **Adjust** to choose the speaker library and what is used.
 - **Polish grammar** – cleans up the wording after capture ends. The verbatim
   transcript stays available.
 - **Share with the workspace** – sets who can read the transcript.
-- **Advanced settings** – speaker library, new voiceprints, video captions and
-  endpoints. Without speaker separation you can turn on **Record source audio**
-  here.
+- **Advanced settings** – endpoints and models. Without speaker separation
+  you can turn on **Record source audio** here.
 
 If an option is greyed out, your workspace is missing the matching endpoint (for
 example "No speaker separation endpoint is configured.").

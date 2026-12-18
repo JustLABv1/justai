@@ -1,9 +1,6 @@
 "use client"
 import { useVoiceOptions } from "@/components/voice-controls"
-import {
-  SpeakerNameDetails,
-  SpeakerNamesRow,
-} from "@/components/speaker-name-options"
+import { SpeakerNamesRow } from "@/components/speaker-name-options"
 import { SpeakerLibrary } from "@/components/speaker-library"
 import { Menu } from "@/components/panelui/menu"
 import { MoreHorizontal, Trash2 } from "lucide-react"
@@ -2377,9 +2374,6 @@ export function VideoTranscriptionView({
                     </CollapsibleTrigger>
                     <CollapsibleContent>
                       <FieldGroup className="pt-4">
-                        {effectiveDiarizationEndpoint ? (
-                          <SpeakerNameDetails {...speakerNames} />
-                        ) : null}
                         <Field>
                           <FieldLabel>{t("Transcription endpoint")}</FieldLabel>
                           <Select

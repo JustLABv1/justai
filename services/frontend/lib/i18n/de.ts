@@ -1838,6 +1838,7 @@ export const de = {
   "Shows who is talking. Also saves the audio, encrypted.":
     "Zeigt, wer gerade spricht. Dafür wird der Ton verschlüsselt gespeichert.",
   "Recognize names": "Namen erkennen",
+  "Only stores new voiceprints.": "Speichert nur neue Stimmprofile.",
   "From known voices and names shown on screen. Uncertain matches stay suggestions.":
     "Anhand bekannter Stimmen und eingeblendeter Namen. Unsichere Treffer bleiben Vorschläge.",
   "From known voices. Uncertain matches stay suggestions.":

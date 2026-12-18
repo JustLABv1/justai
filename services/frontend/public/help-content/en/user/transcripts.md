@@ -21,7 +21,7 @@ The Bundestag library appears only when **Shared workspace and Bundestag
 libraries** is switched on there.
 
 Turn on **Separate speakers** (with Pyannote) and **Recognize names** when
-creating a video or live recording. The details are under **Advanced settings**:
+creating a video or live recording. **Adjust** opens the details:
 **Recognize known speakers** compares voices with the selected **Speaker
 library** after recording and suggests names. **Apply clear matches
 automatically** puts certain names straight into the transcript; uncertain

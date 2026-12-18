@@ -48,12 +48,12 @@ Zeiten gelten in der Zeitzone deines Browsers, im 24-Stunden-Format.
 - **Namen erkennen** – benennt die Sprecher anhand bekannter Stimmen aus der
   Sprecherbibliothek und, bei TV-Streams, anhand eingeblendeter Namen.
   Eindeutige Treffer stehen direkt im Transkript, unsichere bleiben Vorschläge.
+  Über **Anpassen** wählst du die Sprecherbibliothek und was genutzt wird.
 - **Grammatik korrigieren** – glättet nach der Aufnahme die Formulierungen. Das
   wortgetreue Transkript bleibt erhalten.
 - **Mit dem Workspace teilen** – legt fest, wer das Transkript lesen kann.
-- **Erweiterte Einstellungen** – Sprecherbibliothek, neue Stimmprofile,
-  Videoeinblendungen und Endpunkte. Ohne Sprechertrennung kannst du hier
-  **Quellaudio aufzeichnen** einschalten.
+- **Erweiterte Einstellungen** – Endpunkte und Modelle. Ohne Sprechertrennung
+  kannst du hier **Quellaudio aufzeichnen** einschalten.
 
 Ist eine Option ausgegraut, fehlt in deinem Workspace der passende Endpunkt
 (z. B. „Kein Endpunkt für Sprechertrennung konfiguriert“).

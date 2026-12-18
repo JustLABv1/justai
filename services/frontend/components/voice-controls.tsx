@@ -412,6 +412,7 @@ export function useVoiceOptions(
       controls: null,
       options: undefined,
       recognition: undefined,
+      toggle: () => undefined,
       ready: Boolean(policy),
     }
   const match = policy.platform.recognition && policy.workspace.recognition
@@ -441,14 +442,16 @@ export function useVoiceOptions(
     reset,
     ready: true,
     options,
-    /** Simple on/off for recognition; clear matches are then applied. */
-    recognition: match
-      ? {
-          on: recognize,
-          set: (on: boolean) =>
-            set({ ...state, recognize: on, auto: on || state.auto }),
-        }
-      : undefined,
+    /** Whether known voices can be recognized, and whether they will be. */
+    recognition: match ? { on: recognize } : undefined,
+    /** Turns all of it on or off at once; clear matches are then applied. */
+    toggle: (on: boolean) =>
+      set({
+        ...state,
+        recognize: on && match,
+        auto: on || state.auto,
+        save: on && state.save,
+      }),
     // Rows for the Frame.Panel that also holds the other processing options.
     controls: (match || storable.length > 0) && (
       <>

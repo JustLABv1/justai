@@ -22,8 +22,8 @@ Bundestag-Bibliothek erscheint nur, wenn dort **Gemeinsame Workspace- und
 Bundestagsbibliotheken** eingeschaltet ist.
 
 Schalte bei einer Video- oder Live-Aufnahme **Sprecher trennen** (mit Pyannote)
-und **Namen erkennen** ein. Die Einzelheiten stehen unter **Erweiterte
-Einstellungen**:
+und **Namen erkennen** ein. Die Einzelheiten öffnest du dort mit
+**Anpassen**:
 **Bekannte Sprecher erkennen** vergleicht Stimmen nach der Aufnahme mit der
 gewählten **Sprecherbibliothek** und schlägt Namen vor. Mit **Eindeutige Treffer
 automatisch übernehmen** stehen sichere Namen direkt im Transkript, unsichere
