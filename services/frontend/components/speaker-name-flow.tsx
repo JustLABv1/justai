@@ -12,7 +12,7 @@ import {
   X,
   type LucideIcon,
 } from "lucide-react"
-import { useEffect, useRef, type RefObject } from "react"
+import { useEffect, useRef, type ReactNode, type RefObject } from "react"
 import { useTranslations } from "@/components/locale-provider"
 import { Button } from "@/components/panelui/button"
 import {
@@ -276,15 +276,21 @@ export function SpeakerNameFlow({
   sitting,
   busy,
   onConfirm,
+  onDiscard,
   onUse,
+  picture,
 }: {
   speaker: TranscriptionSpeaker
   sitting: boolean
   busy?: boolean
   /** Keeps the name although a source disagrees; left out for readers. */
   onConfirm?: () => void
+  /** Rejects the name suggested for a speaker without one. */
+  onDiscard?: () => void
   /** Takes a source's name for the speaker; left out for readers. */
   onUse?: (source: NameSource) => void
+  /** Shows the picture a name was read from. */
+  picture?: (source: NameSource) => ReactNode
 }) {
   const { t } = useTranslations()
   const boxRef = useRef<HTMLDivElement>(null)
@@ -335,7 +341,7 @@ export function SpeakerNameFlow({
             return (
               <li
                 className={cn(
-                  "flex min-h-10 items-center gap-2.5 rounded-lg border px-2.5 py-1.5 text-xs",
+                  "flex min-h-10 flex-col justify-center gap-2 rounded-lg border px-2.5 py-1.5 text-xs",
                   source.state === "match" && "border-success/40 bg-success/10",
                   source.state === "mismatch" &&
                     "border-destructive/40 bg-destructive/10",
@@ -347,42 +353,54 @@ export function SpeakerNameFlow({
                 key={source.key}
                 title={source.evidence || undefined}
               >
-                <Icon
-                  aria-hidden="true"
-                  className="size-4 shrink-0 text-muted-foreground"
-                />
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[11px] text-muted-foreground">
-                    {labels[source.key]}
-                    {source.confidence
-                      ? ` · ${Math.round(source.confidence * 100)} %`
-                      : ""}
+                <div className="flex items-center gap-2.5">
+                  <Icon
+                    aria-hidden="true"
+                    className="size-4 shrink-0 text-muted-foreground"
+                  />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-[11px] text-muted-foreground">
+                      {labels[source.key]}
+                      {source.confidence
+                        ? ` · ${Math.round(source.confidence * 100)} %`
+                        : ""}
+                    </span>
+                    <span className="block break-words">
+                      {source.name ?? stateLabels.none}
+                    </span>
                   </span>
-                  <span className="block break-words">
-                    {source.name ?? stateLabels.none}
-                  </span>
-                </span>
-                {onUse &&
-                (source.state === "mismatch" || source.state === "open") ? (
-                  <Button
-                    className="h-7 px-2 text-xs"
-                    disabled={busy}
-                    onClick={() => onUse(source)}
-                    size="sm"
-                    variant="ghost"
-                  >
-                    {t("Use")}
-                  </Button>
+                  {onUse &&
+                  (source.state === "mismatch" || source.state === "open") ? (
+                    <Button
+                      className="h-7 px-2 text-xs"
+                      disabled={busy}
+                      onClick={() => onUse(source)}
+                      size="sm"
+                      variant={source.state === "open" ? "default" : "ghost"}
+                    >
+                      {t("Use")}
+                    </Button>
+                  ) : null}
+                  <Mark
+                    aria-label={stateLabels[source.state]}
+                    className={cn(
+                      "size-3.5 shrink-0 text-muted-foreground",
+                      source.state === "match" && "text-success",
+                      source.state === "mismatch" && "text-destructive"
+                    )}
+                    role="img"
+                  />
+                </div>
+                {source.key === "transcript" &&
+                source.evidence &&
+                (source.state === "open" || source.state === "mismatch") ? (
+                  <p className="line-clamp-3 text-[11px] text-muted-foreground">
+                    {source.evidence}
+                  </p>
                 ) : null}
-                <Mark
-                  aria-label={stateLabels[source.state]}
-                  className={cn(
-                    "size-3.5 shrink-0 text-muted-foreground",
-                    source.state === "match" && "text-success",
-                    source.state === "mismatch" && "text-destructive"
-                  )}
-                  role="img"
-                />
+                {source.key === "picture" && source.name
+                  ? picture?.(source)
+                  : null}
               </li>
             )
           })}
@@ -390,10 +408,10 @@ export function SpeakerNameFlow({
         <div
           className={cn(
             "relative mt-3 flex flex-col gap-0.5 rounded-lg border px-3 py-2.5",
-            flow.reason === "open" || flow.matches === 0
-              ? "border-dashed"
-              : review
-                ? "border-warning/50"
+            review
+              ? "border-warning/50"
+              : flow.matches === 0
+                ? "border-dashed"
                 : "border-success/50"
           )}
           data-flow-result
@@ -414,6 +432,18 @@ export function SpeakerNameFlow({
             >
               <Check data-icon="inline-start" />
               {t("Yes, the name is right")}
+            </Button>
+          ) : null}
+          {flow.reason === "open" && onDiscard ? (
+            <Button
+              className="mt-2 self-start"
+              disabled={busy}
+              onClick={onDiscard}
+              size="sm"
+              variant="secondary"
+            >
+              <X data-icon="inline-start" />
+              {t("Dismiss suggestion")}
             </Button>
           ) : null}
         </div>

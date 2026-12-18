@@ -178,7 +178,11 @@ func (a *App) speakerCaptionImage(c *gin.Context) {
 		writeError(c, 410, err)
 		return
 	}
-	data, err := read(c, r.Frames[index])
+	frame := r.Frames[index]
+	if c.Query("view") == "full" {
+		frame.View = "full" // what was on screen, not only the part that was read
+	}
+	data, err := read(c, frame)
 	if errors.Is(err, errNoLiveFrame) {
 		writeError(c, 410, err)
 		return
@@ -536,7 +540,7 @@ func (a *App) finishSpeakerCaptionRun(ctx context.Context, id, sessionID, token 
 		if sittingID.Valid {
 			sittingQuery := `UPDATE transcription_speakers p SET suggested_name=$3,suggestion_confidence=$4,suggestion_evidence=$5,updated_at=now()
 				FROM transcription_speakers c
-				WHERE c.id=$1 AND p.session_id=$2 AND p.label=c.label AND p.merged_into IS NULL AND (p.display_name='' OR p.name_source='ai')`
+				WHERE c.id=$1 AND p.session_id=$2 AND p.label=c.label AND p.merged_into IS NULL AND p.display_name='' AND p.name_source<>'manual'`
 			if r.Applied {
 				sittingQuery = `UPDATE transcription_speakers p SET display_name=$3,name_source='ai',suggested_name='',suggestion_confidence=$4,suggestion_evidence=$5,updated_at=now()
 					FROM transcription_speakers c

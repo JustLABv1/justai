@@ -38,6 +38,46 @@ export function sameSpeakerName(a: string, b: string) {
 }
 
 /**
+ * The names the sources gave. A suggestion made before sources were recorded
+ * counts as one, so a named speaker shows it next to the others.
+ */
+export function speakerSources(speaker: TranscriptionSpeaker) {
+  const sources = speaker.sources ?? []
+  const name = speaker.suggestedName?.trim()
+  if (!name) return sources
+  const evidence = speaker.suggestionEvidence
+  const source = captionEvidenceText(evidence) ? "caption" : "announcement"
+  if (sources.some((s) => s.source === source)) return sources
+  return [
+    ...sources,
+    {
+      source,
+      name,
+      confidence: speaker.suggestionConfidence,
+      evidence,
+    } as const,
+  ]
+}
+
+/** Whether a speaker without a name has one waiting for a person. */
+export function nameSuggested(speaker: TranscriptionSpeaker) {
+  return (
+    !speaker.displayName?.trim() &&
+    Boolean(
+      speaker.suggestedName?.trim() || (speaker.voiceHint && speaker.voice)
+    )
+  )
+}
+
+/** Reads the evidence the server stores for a name from a picture. */
+export function captionEvidenceText(evidence?: string) {
+  const match = evidence?.match(
+    /^Video caption at ([\d:]+): ([\s\S]*) \(\d+ matching images, \d+ speech turns\)$/
+  )
+  return match ? { time: match[1], caption: match[2] } : undefined
+}
+
+/**
  * How the speaker's name stands against every source: the recognized voice
  * and the names from the protocol, captions and announcements. "agrees" needs
  * two signals that agree with the name, "conflict" one that does not while
@@ -49,7 +89,7 @@ export function nameCheck(
   const name = speaker.displayName?.trim()
   if (!name) return undefined
   const voice = voiceCheck(speaker)
-  const sources = speaker.sources ?? []
+  const sources = speakerSources(speaker)
   if (
     voice === "conflict" ||
     sources.some((s) => !sameSpeakerName(s.name, name))
@@ -106,7 +146,7 @@ export function speakerNameFlow(
   sitting = false
 ): NameFlow {
   const name = speaker.displayName?.trim() ?? ""
-  const given = new Map(speaker.sources?.map((s) => [s.source, s]))
+  const given = new Map(speakerSources(speaker).map((s) => [s.source, s]))
   const judge = (
     key: NameSourceKey,
     value?: { name: string; confidence?: number; evidence?: string },

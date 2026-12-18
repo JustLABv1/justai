@@ -7521,4 +7521,12 @@ export const de = {
     "Alle Dateien ohne Transkription werden endgültig gelöscht. Nutzt eine andere JustAI-Installation denselben Bucket oder dasselbe Verzeichnis, erscheinen auch deren Dateien hier: Fahre dann nicht fort.",
   "Delete these files?": "Diese Dateien löschen?",
   "No files stored.": "Keine Dateien gespeichert.",
+  "View picture": "Bild ansehen",
+  "The picture is no longer available.": "Das Bild ist nicht mehr verfügbar.",
+  "Picture with the name caption: {value0}":
+    "Bild mit der Namenseinblendung: {value0}",
+  "Enlarge picture": "Bild vergrößern",
+  "Name in the picture": "Name im Bild",
+  "Previous picture": "Vorheriges Bild",
+  "Next picture": "Nächstes Bild",
 } as const
