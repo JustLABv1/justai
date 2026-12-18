@@ -37,6 +37,9 @@ COPY --from=openssl-builder /opt/openssl /opt/openssl
 # Build the same source-verified static FFmpeg used by the application images.
 # The final artifact contains only the two runtime binaries, not this toolchain,
 # the source trees, headers, or static archives.
+# musl gives threads a 128 KiB stack, which FFmpeg's MPEG-TS demuxer overflows after
+# a few seconds of input. The linker flag raises it to 8 MiB, the usual glibc size;
+# the MPEG-TS run at the end fails the build if it crashes again.
 RUN apk add --no-cache \
       build-base \
       curl \
@@ -80,11 +83,17 @@ RUN apk add --no-cache \
       --pkg-config-flags=--static \
       --extra-cflags=-I/opt/openssl/include \
       --extra-ldflags=-L/opt/openssl/lib \
-      --extra-ldexeflags=-static \
+      --extra-ldexeflags="-static -Wl,-z,stack-size=8388608" \
     && make -j"$(getconf _NPROCESSORS_ONLN)" \
     && make install \
     && /opt/ffmpeg/bin/ffmpeg -version \
-    && /opt/ffmpeg/bin/ffprobe -version
+    && /opt/ffmpeg/bin/ffprobe -version \
+    && /opt/ffmpeg/bin/ffmpeg -hide_banner -loglevel error \
+      -f lavfi -i testsrc2=size=640x360:rate=25 -f lavfi -i sine=sample_rate=48000 \
+      -t 20 -c:v mpeg2video -c:a aac -f mpegts /tmp/smoke.ts \
+    && /opt/ffmpeg/bin/ffmpeg -hide_banner -loglevel error \
+      -f mpegts -i pipe:0 -map 0:a:0 -f null - < /tmp/smoke.ts \
+    && rm /tmp/smoke.ts
 
 FROM scratch
 

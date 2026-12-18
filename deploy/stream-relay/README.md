@@ -385,7 +385,7 @@ scrape_configs:
 | `relay_upstream_up{source}` | 1 while audio is flowing (exported for every source from startup) |
 | `relay_upstream_wanted{source}` | 1 while the relay should capture: always without on-demand, otherwise while JustAI requests the source |
 | `relay_upstream_segments_total{source}` | Segments produced |
-| `relay_upstream_sessions_total{source,reason}` | Upstream sessions ended, by reason: `eof`, `rejected`, `stale` / `restarted` (HLS), `idle_timeout`, `idle_stop`, `error` |
+| `relay_upstream_sessions_total{source,reason}` | Upstream sessions ended, by reason: `eof`, `rejected`, `stale` / `restarted` (HLS), `idle_timeout`, `idle_stop`, `decoder_crash` (FFmpeg died; update the image), `error` |
 | `relay_upstream_last_segment_timestamp_seconds{source}` | Alert on `time() - x > 30` |
 | `relay_upstream_latest_sequence{source}` | Latest segment number |
 
