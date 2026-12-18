@@ -2,6 +2,8 @@ import assert from "node:assert/strict"
 import test from "node:test"
 import {
   advanceSeasonalFrost,
+  iceCrystals,
+  iceShards,
   pointerAboveRim,
   rimDwellMs,
   rimIntentReached,
@@ -65,4 +67,36 @@ test("the blower waits for the pointer to rest before it comes out", () => {
   assert.equal(rimIntentReached(1000 + rimDwellMs, 1000), true)
   // Crossing the strip on the way into the field is far shorter than the dwell.
   assert.equal(rimIntentReached(1100, 1000), false)
+})
+
+test("ice crystals grow from the rim and leave the middle readable", () => {
+  const needles = iceCrystals(560, 96)
+  assert.ok(needles.length > 500)
+  assert.deepEqual(needles, iceCrystals(560, 96))
+  assert.ok(needles.every(({ at }) => at > 0 && at <= 1))
+  const middle = needles.filter(
+    ({ x2, y2 }) => x2 > 160 && x2 < 400 && y2 > 40 && y2 < 56
+  )
+  assert.ok(middle.length < needles.length * 0.02)
+  assert.deepEqual(iceCrystals(0, 96), [])
+})
+
+test("the shards cover the whole card wherever the ice is hit", () => {
+  const inside = (points: [number, number][], x: number, y: number) =>
+    points.reduce((hit, [x1, y1], i) => {
+      const [x2, y2] = points[(i + 1) % points.length]
+      return y1 > y !== y2 > y && x < ((x2 - x1) * (y - y1)) / (y2 - y1) + x1
+        ? !hit
+        : hit
+    }, false)
+  for (const [hitX, hitY] of [
+    [280, 48],
+    [3, 2],
+    [556, 90],
+  ]) {
+    const shards = iceShards(560, 96, hitX, hitY)
+    for (let x = 1; x < 560; x += 9.3)
+      for (let y = 1; y < 96; y += 7.1)
+        assert.ok(shards.some((shard) => inside(shard.points, x, y)))
+  }
 })

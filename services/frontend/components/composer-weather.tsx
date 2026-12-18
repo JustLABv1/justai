@@ -528,13 +528,16 @@ export function ComposerWeather() {
               for (let offset = -3; offset <= 3; offset++) {
                 const index = bin + offset
                 if (index >= 0 && index < snow.length) {
-                  const taper = Math.min(
-                    1,
-                    index / 4,
-                    (snow.length - 1 - index) / 4
+                  const taper = Math.sin(
+                    (Math.min(1, index / 12, (snow.length - 1 - index) / 12) *
+                      Math.PI) /
+                      2
                   )
+                  // Low hills that run out at both ends, not one flat slab.
+                  const hill =
+                    6.6 + Math.sin(index * 0.21) + Math.sin(index * 0.47 + 2)
                   snow[index] = Math.min(
-                    6,
+                    hill * taper,
                     snow[index] +
                       Math.exp((-offset * offset) / 4) * 0.85 * taper
                   )
