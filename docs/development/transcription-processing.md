@@ -167,6 +167,9 @@ tool, offered while the speaker library is on) collect a person's
 contributions: runs of consecutive lines of speakers linked to the profile or,
 unlinked, named like it, in transcripts the viewer can read. Topic transcripts
 and protocols linked with a readable recording are skipped so a sitting counts
-once. `POST /transcription/sessions/:id/voices/rematch` and
+once. In chat, part of a name is enough; when it fits several people the tool
+returns them as `candidates` instead of a history. `speaker_library_search`
+lists and filters the profiles the user may read.
+`POST /transcription/sessions/:id/voices/rematch` and
 `POST /speaker-library/rematch` (the user's 200 newest transcripts with stored
 samples) match stored samples against the current library.

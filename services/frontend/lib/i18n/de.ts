@@ -5689,6 +5689,8 @@ export const de = {
   "The chat could not be opened.": "Der Chat konnte nicht geöffnet werden.",
   "Change topic selection": "Themenauswahl ändern",
   "Name speaker": "Sprecher benennen",
+  "Search speaker library": "Sprecherbibliothek durchsuchen",
+  "Search speeches": "Redebeiträge durchsuchen",
   "Correct transcript": "Transkript korrigieren",
   "Topic change detected": "Themenwechsel erkannt",
   "“{value0}” probably began at {value1}.":

@@ -418,6 +418,40 @@ func TestVoicePostgres(t *testing.T) {
 	if err != nil || !strings.Contains(string(archive), "Thüringen braucht Investitionen") || !strings.Contains(string(archive), `"library":"bundestag"`) {
 		t.Fatalf("archive tool %v %s", err, archive)
 	}
+	// Part of a name is enough while it means one person; otherwise chat asks.
+	chatTool := func(tool func(context.Context, uuid.UUID, uuid.UUID, map[string]any) (json.RawMessage, error), viewer uuid.UUID, args map[string]any) string {
+		t.Helper()
+		raw, err := tool(ctx, viewer, other, args)
+		if err != nil {
+			t.Fatalf("chat tool %v: %v", args, err)
+		}
+		return string(raw)
+	}
+	if got := chatTool(app.speakerArchiveTool, member, map[string]any{"name": "ramelow"}); !strings.Contains(got, "Thüringen braucht Investitionen") {
+		t.Fatalf("last name %s", got)
+	}
+	exec(`INSERT INTO speaker_profiles(organization_id,owner_id,scope,name,details) VALUES
+ (NULL,$1,'bundestag','Berta Ramelow-Test','{"organization":"SPD","role":"MdB","photo":"secret"}'),
+ ($2,$1,'personal','Privat Person','{"organization":"SPD"}')`, admin, other)
+	if got := chatTool(app.speakerArchiveTool, member, map[string]any{"name": "Ramelow"}); !strings.Contains(got, `"candidates"`) || !strings.Contains(got, "Bodo Ramelow") || !strings.Contains(got, "Berta Ramelow-Test") || strings.Contains(got, `"history"`) {
+		t.Fatalf("candidates %s", got)
+	}
+	if got := chatTool(app.speakerArchiveTool, member, map[string]any{"name": "Bodo Ramelow"}); !strings.Contains(got, `"history"`) {
+		t.Fatalf("exact name %s", got)
+	}
+	if got := chatTool(app.speakerArchiveTool, member, map[string]any{"name": "melow"}); strings.Contains(got, "Ramelow") {
+		t.Fatalf("matched inside a word %s", got)
+	}
+	if got := chatTool(app.speakerLibraryTool, member, map[string]any{"organization": "spd"}); !strings.Contains(got, "Berta Ramelow-Test") || strings.Contains(got, "Bodo") || strings.Contains(got, "Privat") || strings.Contains(got, "secret") {
+		t.Fatalf("library by party %s", got)
+	}
+	if got := chatTool(app.speakerLibraryTool, admin, map[string]any{"query": "person privat", "library": "personal"}); !strings.Contains(got, "Privat Person") {
+		t.Fatalf("own personal library %s", got)
+	}
+	if got := chatTool(app.speakerLibraryTool, member, map[string]any{"query": "100%"}); !strings.Contains(strings.ReplaceAll(got, " ", ""), `"total":0`) {
+		t.Fatalf("wildcard %s", got)
+	}
+	exec(`DELETE FROM speaker_profiles WHERE name IN ('Berta Ramelow-Test','Privat Person')`)
 	// Rematching an older transcript finds people added to the library later.
 	vector, _ := json.Marshal([]float64{0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0})
 	sealed, err := app.Secrets.Encrypt(string(vector))
