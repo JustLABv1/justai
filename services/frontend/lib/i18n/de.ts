@@ -883,7 +883,9 @@ export const de = {
   "Open conversation history": "Unterhaltungsverlauf öffnen",
   "Cancel response": "Antwort abbrechen",
   "Send message": "Nachricht senden",
-  Type: "Tippe",
+  Type: "Typ",
+  "Type {value0} to permanently delete this workspace and its data.":
+    "Gib {value0} ein, um diesen Workspace und seine Daten endgültig zu löschen.",
   "to mention MCPs, or": "zum Erwähnen von MCPs oder",
   "for Storage and context.": "für Speicher und Kontext.",
   Quote: "Zitieren",
@@ -3261,8 +3263,6 @@ export const de = {
   "Ownership could not be transferred.":
     "Die Inhaberschaft konnte nicht übertragen werden.",
   "Permanently delete workspace": "Workspace endgültig löschen",
-  "to permanently delete this workspace and its data.":
-    "um diesen Workspace und seine Daten endgültig zu löschen.",
   "Type workspace name to confirm":
     "Zur Bestätigung den Workspace-Namen eingeben",
   "Workspace could not be deleted.":
