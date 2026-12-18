@@ -163,7 +163,7 @@ export function MediaPlayerBar({
         className={cn(
           "shrink-0",
           sample &&
-            "size-10 bg-[var(--voice)] text-white hover:bg-[var(--voice)] hover:brightness-110"
+            "size-10 bg-[var(--voice,var(--primary))] text-white hover:bg-[var(--voice,var(--primary))] hover:brightness-110"
         )}
         onClick={toggle}
         shape="pill"
@@ -188,7 +188,7 @@ export function MediaPlayerBar({
         className={cn(
           "relative min-w-0 flex-1 cursor-pointer touch-none overflow-visible rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring",
           sample
-            ? "flex h-12 items-center text-[color:var(--voice)]"
+            ? "flex h-12 items-center text-[color:var(--voice,var(--primary))]"
             : "h-8 bg-muted"
         )}
         onKeyDown={(event) => {

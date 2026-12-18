@@ -22,7 +22,7 @@ import { Button } from "@/components/panelui/button"
 import { Spinner } from "@/components/panelui/spinner"
 import { useTranslations } from "@/components/locale-provider"
 import { toast } from "@/components/ui/toast"
-import { Face, type Profile } from "@/components/speaker-profiles"
+import { accent, Face, type Profile } from "@/components/speaker-profiles"
 import { VoiceWaveform } from "@/components/voice-waveform"
 import { VoiceSelect } from "@/components/voice-select"
 import { scopeLabel, scopes, usePolicy } from "@/components/voice-controls"
@@ -327,9 +327,26 @@ function CardBody({
         <div className="min-w-0 flex-1">
           <p className="truncate font-semibold">{loaded?.name ?? parts.name}</p>
           {role && (
-            <p className="truncate text-xs text-muted-foreground">{role}</p>
+            <p className="line-clamp-2 text-xs text-muted-foreground">{role}</p>
           )}
         </div>
+        {ref && (
+          <Button
+            size="sm"
+            variant="secondary"
+            aria-label={l("Profil öffnen", "Open profile")}
+            title={l("Profil öffnen", "Open profile")}
+            render={
+              <Link
+                href={`/speaker-library?profile=${ref.id}&scope=${ref.scope}`}
+              />
+            }
+            nativeButton={false}
+          >
+            {l("Profil", "Profile")}
+            <ArrowUpRight data-icon="inline-end" />
+          </Button>
+        )}
       </div>
       <div className="flex flex-col gap-3 px-4 pb-4">
         <p className="flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground">
@@ -372,11 +389,13 @@ function CardBody({
           </p>
         )}
         {loaded && loaded.clips.length > 0 && (
-          <VoiceWaveform
-            id={loaded.clips[0]}
-            scope={ref!.scope}
-            label={loaded.name}
-          />
+          <div style={accent(loaded)}>
+            <VoiceWaveform
+              id={loaded.clips[0]}
+              scope={ref!.scope}
+              label={loaded.name}
+            />
+          </div>
         )}
         {stats && (
           <dl className="grid grid-cols-2 gap-2">
@@ -441,10 +460,11 @@ function CardBody({
           </div>
         )}
       </div>
-      <div className="flex flex-wrap items-center gap-1 border-t bg-muted/30 px-2 py-2">
+      <div className="flex flex-wrap gap-2 border-t bg-muted/30 px-4 py-3">
         <Button
           size="sm"
           variant="ghost"
+          className="flex-1 bg-primary/10 px-2 text-primary hover:not-disabled:bg-primary/20 hover:not-disabled:text-primary"
           onClick={() => {
             context.onShowContributions(speaker.id)
             close()
@@ -457,6 +477,11 @@ function CardBody({
           <Button
             size="sm"
             variant="ghost"
+            className={
+              ref.confirmed
+                ? "flex-1 bg-destructive/10 px-2 text-destructive hover:not-disabled:bg-destructive/20 hover:not-disabled:text-destructive"
+                : "flex-1 bg-success/10 px-2 text-success-foreground hover:not-disabled:bg-success/20 hover:not-disabled:text-success-foreground"
+            }
             disabled={busy}
             onClick={() =>
               ref.confirmed
@@ -471,23 +496,7 @@ function CardBody({
             )}
             {ref.confirmed
               ? l("Zuordnung lösen", "Unlink")
-              : l("Bestätigen", "Confirm")}
-          </Button>
-        )}
-        {ref && (
-          <Button
-            size="sm"
-            variant="ghost"
-            className="ml-auto"
-            render={
-              <Link
-                href={`/speaker-library?profile=${ref.id}&scope=${ref.scope}`}
-              />
-            }
-            nativeButton={false}
-          >
-            {l("Profil öffnen", "Open profile")}
-            <ArrowUpRight data-icon="inline-end" />
+              : l("Profil bestätigen", "Confirm profile")}
           </Button>
         )}
       </div>
