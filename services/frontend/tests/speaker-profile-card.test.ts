@@ -94,6 +94,21 @@ test("names are checked against every source", () => {
       displayName: "Bodo Ramelow",
       sources: [protocol, { source: "announcement", name: "Julia Klöckner" }],
     }),
+    undefined
+  )
+  assert.equal(
+    helpers.nameCheck({
+      displayName: "Bodo Ramelow",
+      sources: [caption, { source: "announcement", name: "Julia Klöckner" }],
+    }),
+    "conflict"
+  )
+  // A protocol that names someone else does not settle the name.
+  assert.equal(
+    helpers.nameCheck({
+      displayName: "Julia Klöckner",
+      sources: [protocol, { source: "announcement", name: "Julia Klöckner" }],
+    }),
     "conflict"
   )
   const voice = {
@@ -118,7 +133,7 @@ test("names are checked against every source", () => {
       voice,
       sources: [protocol],
     }),
-    "conflict"
+    undefined
   )
 })
 

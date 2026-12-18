@@ -80,7 +80,7 @@ Widerspricht eine einzelne Quelle, bleibt der bisherige Name stehen und der Spre
 trägt **Stimme prüfen** oder **Quellen prüfen**. Ist der Name richtig, klicke auf
 **Ja, der Name stimmt**; liegt die andere Quelle richtig, dort auf **Übernehmen**.
 Danach fragt JustAI nicht mehr. Das Plenarprotokoll hat Vorrang vor
-den anderen Quellen. Einen von einer Person festgelegten Namen ändert JustAI nie. Passen die
+den anderen Quellen: Steht der Name dort, fragt JustAI nicht nach. Einen von einer Person festgelegten Namen ändert JustAI nie. Passen die
 Quellen zusammen, steht dort **Stimme passt** oder **Quellen einig**.
 
 Ist **Namen erkennen** eingeschaltet, sucht JustAI nach der Sprechertrennung auch im

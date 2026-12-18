@@ -290,7 +290,11 @@ export function SpeakerNameFlow({
   const boxRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const flow = speakerNameFlow(speaker, sitting)
-  const review = flow.mismatches > 0 && flow.reason !== "person"
+  // A person and the plenary protocol have the last word.
+  const review =
+    flow.mismatches > 0 &&
+    flow.reason !== "person" &&
+    flow.reason !== "protocol"
   useRails(
     boxRef,
     canvasRef,

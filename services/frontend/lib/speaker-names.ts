@@ -40,7 +40,8 @@ export function sameSpeakerName(a: string, b: string) {
 /**
  * How the speaker's name stands against every source: the recognized voice
  * and the names from the protocol, captions and announcements. "agrees" needs
- * two signals that agree with the name, "conflict" one that does not.
+ * two signals that agree with the name, "conflict" one that does not while
+ * neither a person nor the protocol settled the name.
  */
 export function nameCheck(
   speaker: TranscriptionSpeaker
@@ -53,8 +54,13 @@ export function nameCheck(
     voice === "conflict" ||
     sources.some((s) => !sameSpeakerName(s.name, name))
   )
-    // A person's decision settles it.
-    return speaker.nameSource === "manual" ? undefined : "conflict"
+    // A person's decision and the plenary protocol settle it.
+    return speaker.nameSource === "manual" ||
+      sources.some(
+        (s) => s.source === "protocol" && sameSpeakerName(s.name, name)
+      )
+      ? undefined
+      : "conflict"
   return sources.length + (voice === "agrees" ? 1 : 0) >= 2
     ? "agrees"
     : undefined

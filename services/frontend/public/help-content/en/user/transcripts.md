@@ -71,7 +71,7 @@ nothing or were not certain enough. **Use** takes the name from another source.
 JustAI decides like this: a name two sources agree on counts as certain. If a single
 source disagrees, the current name stays and the speaker shows **Check voice** or
 **Check sources**. If the name is right, select **Yes, the name is right**; if the
-other source is right, select **Use** there. JustAI then stops asking. The plenary protocol takes precedence over the other sources.
+other source is right, select **Use** there. JustAI then stops asking. The plenary protocol takes precedence over the other sources: JustAI does not ask about a name found there.
 JustAI never changes a name set by a person. If the sources fit together, the speaker
 shows **Voice agrees** or **Sources agree**.
 
