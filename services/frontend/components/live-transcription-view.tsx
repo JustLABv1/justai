@@ -3324,7 +3324,7 @@ export function LiveTranscriptionView({
                         <Frame.Title as="p">
                           {t("Separate speakers")}
                         </Frame.Title>
-                        <Frame.Description>
+                        <Frame.Description className="overflow-visible! text-clip! whitespace-normal!">
                           {diarizationEndpoints.length === 0
                             ? t("No speaker separation endpoint is configured.")
                             : t(
@@ -3359,7 +3359,7 @@ export function LiveTranscriptionView({
                           <Frame.Title as="p">
                             {t("Names from video captions")}
                           </Frame.Title>
-                          <Frame.Description>
+                          <Frame.Description className="overflow-visible! text-clip! whitespace-normal!">
                             {!selectedDiarizationEndpoint
                               ? t(
                                   "Enable speaker separation to match names to voices."
@@ -3399,7 +3399,7 @@ export function LiveTranscriptionView({
                     <Frame.Row>
                       <Frame.Content>
                         <Frame.Title as="p">{t("Polish grammar")}</Frame.Title>
-                        <Frame.Description>
+                        <Frame.Description className="overflow-visible! text-clip! whitespace-normal!">
                           {grammarEndpoints.length === 0
                             ? t("No chat endpoint is configured.")
                             : t(
@@ -3433,7 +3433,7 @@ export function LiveTranscriptionView({
                         <Frame.Title as="p">
                           {t("Record source audio")}
                         </Frame.Title>
-                        <Frame.Description>
+                        <Frame.Description className="overflow-visible! text-clip! whitespace-normal!">
                           {t(
                             "Encrypted, source-separated tracks. Default retention: 30 days."
                           )}
@@ -3457,7 +3457,7 @@ export function LiveTranscriptionView({
                         <Frame.Title as="p">
                           {t("Share with the workspace")}
                         </Frame.Title>
-                        <Frame.Description>
+                        <Frame.Description className="overflow-visible! text-clip! whitespace-normal!">
                           {shareWithWorkspace
                             ? t(
                                 "Everyone in the workspace can read it. You can change this and invite others under Share."

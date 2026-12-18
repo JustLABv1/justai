@@ -1931,12 +1931,15 @@ export const de = {
   Saving: "Wird gespeichert",
   Saved: "Gespeichert",
   "Recognize known speakers": "Bekannte Sprecher erkennen",
-  "Automatically assign clear matches":
-    "Eindeutige Treffer automatisch zuordnen",
-  "Show suggestions for review": "Vorschläge zur Prüfung anzeigen",
+  "Compares voices with the speaker library and suggests names.":
+    "Vergleicht Stimmen mit der Sprecherbibliothek und schlägt Namen vor.",
+  "Apply clear matches automatically":
+    "Eindeutige Treffer automatisch übernehmen",
+  "Uncertain matches stay suggestions.":
+    "Unsichere Treffer bleiben Vorschläge.",
   "Store new voiceprints": "Neue Stimmprofile speichern",
-  "Stores encrypted profiles of all qualifying speakers. Add names later in the transcript.":
-    "Für alle Stimmen mit ausreichender Redezeit wird ein verschlüsseltes Profil gespeichert. Namen kannst du später im Transkript ergänzen.",
+  "Encrypted, for every voice with enough speech. Add names later in the transcript.":
+    "Verschlüsselt, für jede Stimme mit genug Redezeit. Namen ergänzt du später im Transkript.",
   "Speaker libraries are disabled for this workspace.":
     "Für diesen Workspace sind keine Sprecherbibliotheken freigeschaltet.",
   "Search speakers": "Sprecher suchen",

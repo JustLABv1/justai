@@ -3,6 +3,7 @@ import { useVoiceOptions } from "./voice-controls"
 import { useTranslations } from "@/components/locale-provider"
 import { useState } from "react"
 import { Button } from "@/components/ui/button"
+import { Frame } from "@/components/panelui/frame"
 import {
   Dialog,
   DialogTrigger,
@@ -176,7 +177,11 @@ export function LiveProcessingSettings({
               </Field>
             )
           })}
-          {pyannote && voice.controls}
+          {pyannote && voice.controls ? (
+            <Frame>
+              <Frame.Panel>{voice.controls}</Frame.Panel>
+            </Frame>
+          ) : null}
           {diarization !== "none" ? (
             <VideoCaptionSettings
               description={t(

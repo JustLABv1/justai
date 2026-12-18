@@ -20,9 +20,11 @@ management of shared samples under **Workspace settings → Management**.
 The Bundestag library appears only when **Shared workspace and Bundestag
 libraries** is switched on there.
 
-Choose Pyannote and a library when creating a video or live recording.
-**Recognize known speakers** compares voices after recording. Review
-suggestions or automatically apply clear matches. People with access to
+Choose Pyannote when creating a video or live recording.
+**Recognize known speakers** compares voices with the selected **Speaker
+library** after recording and suggests names. **Apply clear matches
+automatically** puts certain names straight into the transcript; uncertain
+ones stay suggestions. People with access to
 the transcript can see applied names.
 
 **Store new voiceprints** separately saves encrypted profiles for every

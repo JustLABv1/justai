@@ -21,10 +21,11 @@ Verwaltung gemeinsamer Proben unter **Workspace-Einstellungen → Verwaltung** f
 Bundestag-Bibliothek erscheint nur, wenn dort **Gemeinsame Workspace- und
 Bundestagsbibliotheken** eingeschaltet ist.
 
-Wähle für eine Video- oder Live-Aufnahme Pyannote und die gewünschte Bibliothek.
-**Bekannte Sprecher erkennen** vergleicht Stimmen nach der Aufnahme. Du kannst
-Vorschläge prüfen oder eindeutige Treffer automatisch als Namen ins Transkript
-übernehmen. Diese Namen sehen auch Personen, mit denen du das Transkript teilst.
+Wähle für eine Video- oder Live-Aufnahme Pyannote.
+**Bekannte Sprecher erkennen** vergleicht Stimmen nach der Aufnahme mit der
+gewählten **Sprecherbibliothek** und schlägt Namen vor. Mit **Eindeutige Treffer
+automatisch übernehmen** stehen sichere Namen direkt im Transkript, unsichere
+bleiben Vorschläge. Übernommene Namen sehen auch Personen, mit denen du das Transkript teilst.
 
 **Neue Stimmprofile speichern** legt unabhängig davon verschlüsselte Profile
 für alle Stimmen mit ausreichender Redezeit an. Prüfe eine Stimme unter
