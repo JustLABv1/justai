@@ -222,6 +222,7 @@ func (a *App) Router() *gin.Engine {
 	protected.PUT("/admin/services/:service", a.putPlatformService)
 	protected.POST("/admin/services/:service/test", a.testPlatformService)
 	protected.GET("/admin/stream-relays", a.getPlatformStreamRelays)
+	protected.GET("/admin/stream-relays/health", a.getPlatformStreamRelayHealth)
 	protected.GET("/admin/transcription", a.getPlatformTranscriptionSettings)
 	protected.PUT("/admin/transcription", a.putPlatformTranscriptionSettings)
 	protected.POST("/admin/transcription/storage/test", a.testTranscriptionStorage)

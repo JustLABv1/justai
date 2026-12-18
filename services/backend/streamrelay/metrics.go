@@ -94,6 +94,7 @@ var help = map[string][2]string{
 	"relay_upstream_last_segment_timestamp_seconds":  {"gauge", "Unix time of the last segment per source."},
 	"relay_upstream_session_start_timestamp_seconds": {"gauge", "Unix time the current upstream session began producing audio."},
 	"relay_connections_rejected_total":               {"counter", "Connections closed at accept because a connection limit was reached, by reason."},
+	"relay_segment_seconds":                          {"gauge", "Audio seconds per segment."},
 	"relay_start_time_seconds":                       {"gauge", "Relay process start time."},
 }
 

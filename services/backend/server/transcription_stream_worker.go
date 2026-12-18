@@ -489,7 +489,7 @@ func (m *TranscriptionManager) runLiveStreamAttempt(ctx context.Context, stream 
 		eventsDone <- eventErr
 	}()
 
-	decoder, err := openLivePCM(attemptCtx, streamURL, protocol)
+	decoder, err := openLivePCM(attemptCtx, streamURL, protocol, func() { go m.noteUnstableStream(sessionID, sourceID) })
 	if err != nil {
 		stream.Close()
 		<-eventsDone
@@ -930,7 +930,10 @@ type livePCMDecoder struct {
 }
 
 func (d *livePCMDecoder) Close() { d.cancel(); _ = d.reader.Close(); _ = d.wait() }
-func openLivePCM(ctx context.Context, raw, protocol string) (*livePCMDecoder, error) {
+
+// openLivePCM opens the stream as 16 kHz PCM. onUnstable, if set, is called when a
+// relay reports that it delivers the source with gaps or repetitions.
+func openLivePCM(ctx context.Context, raw, protocol string, onUnstable func()) (*livePCMDecoder, error) {
 	ctx, cancel := context.WithCancel(ctx)
 	relay, err := streamrelay.ForSource(raw)
 	if err != nil {
@@ -938,6 +941,7 @@ func openLivePCM(ctx context.Context, raw, protocol string) (*livePCMDecoder, er
 		return nil, err
 	}
 	if relay != nil {
+		relay.OnUnstable = onUnstable
 		frames := make(chan liveFrame, 8)
 		reader := relay.OpenWithFrames(ctx, func(position int64, jpeg []byte) {
 			select {

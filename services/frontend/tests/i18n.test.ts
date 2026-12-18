@@ -115,6 +115,13 @@ test("server-written stream alerts are translated, including ones with values", 
     ),
     /Bundestagsplan/
   )
+  assert.match(
+    translateStreamAlert(
+      tDe,
+      "The stream was unstable during this capture. The transcript can have gaps or repetitions."
+    ),
+    /instabil/
+  )
   assert.equal(
     translateStreamAlert(tDe, "Something unknown"),
     "Something unknown"

@@ -497,8 +497,8 @@ func (a *App) finishSpeakerCaptionRun(ctx context.Context, id, sessionID, token 
 		return fmt.Errorf("could not save caption results")
 	}
 	defer tx.Rollback()
-	var active bool
-	err = tx.QueryRowContext(ctx, `SELECT status='processing' AND lease_token=$2 AND lease_until>now() FROM transcription_speaker_caption_runs WHERE id=$1 FOR UPDATE`, id, token).Scan(&active)
+	var active, auto bool
+	err = tx.QueryRowContext(ctx, `SELECT status='processing' AND lease_token=$2 AND lease_until>now(),auto_apply FROM transcription_speaker_caption_runs WHERE id=$1 FOR UPDATE`, id, token).Scan(&active, &auto)
 	if err != nil || !active {
 		return fmt.Errorf("analysis lease is no longer active")
 	}
@@ -522,20 +522,12 @@ func (a *App) finishSpeakerCaptionRun(ctx context.Context, id, sessionID, token 
 		if r.Name == "" {
 			continue
 		}
-		query := `UPDATE transcription_speakers SET suggested_name=$3,suggestion_confidence=$4,suggestion_evidence=$5,updated_at=now() WHERE id=$1 AND session_id=$2 AND merged_into IS NULL AND (display_name='' OR name_source='ai')`
-		if r.Applied {
-			query = `UPDATE transcription_speakers SET profile_id=CASE WHEN display_name=$3 THEN profile_id END,display_name=$3,name_source='ai',suggested_name='',suggestion_confidence=$4,suggestion_evidence=$5,updated_at=now() WHERE id=$1 AND session_id=$2 AND merged_into IS NULL AND (display_name='' OR name_source='ai')`
-		}
-		if err = recordSpeakerSource(ctx, tx, r.SpeakerID, speakerSourceCaption, r.Name, r.Confidence, r.Evidence); err != nil {
-			return fmt.Errorf("could not save speaker names")
-		}
-		result, err := tx.ExecContext(ctx, query, r.SpeakerID, sessionID, r.Name, r.Confidence, r.Evidence)
+		outcome, err := applySourceName(ctx, tx, sessionID, r.SpeakerID, speakerSourceCaption, r.Name, r.Confidence, r.Evidence, r.Applied, auto)
 		if err != nil {
 			return fmt.Errorf("could not save speaker names")
 		}
-		n, _ := result.RowsAffected()
-		if n != 1 {
-			r.Applied = false
+		r.Applied = outcome == nameApplied || outcome == nameAgrees
+		if outcome == nameKept {
 			continue
 		}
 		// An untouched agenda item copy is rebuilt from the sitting whenever the

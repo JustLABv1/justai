@@ -4,6 +4,7 @@ import { Pause, Play, Volume2, VolumeX } from "lucide-react"
 import { useEffect, useMemo, useRef, useState, type RefObject } from "react"
 import { useTranslations } from "@/components/locale-provider"
 import { Button } from "@/components/panelui/button"
+import { Tooltip } from "@/components/panelui/tooltip"
 import { Soundwave } from "./panelui/soundwave"
 import { cn } from "@/lib/utils"
 
@@ -163,7 +164,7 @@ export function MediaPlayerBar({
         className={cn(
           "shrink-0",
           sample &&
-            "size-10 bg-[var(--voice)] text-white hover:bg-[var(--voice)] hover:brightness-110"
+            "size-10 bg-[var(--voice,var(--primary))] text-white hover:bg-[var(--voice,var(--primary))] hover:brightness-110"
         )}
         onClick={toggle}
         shape="pill"
@@ -177,135 +178,142 @@ export function MediaPlayerBar({
         </span>
       )}
 
-      <div
-        aria-label={[t("Playback position"), sample?.label]
-          .filter(Boolean)
-          .join(" · ")}
-        aria-valuemax={Math.round(total / 1000)}
-        aria-valuemin={0}
-        aria-valuenow={Math.round(timeMs / 1000)}
-        aria-valuetext={`${clock(timeMs)} / ${clock(total)}`}
-        className={cn(
-          "relative min-w-0 flex-1 cursor-pointer touch-none overflow-visible rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring",
-          sample
-            ? "flex h-12 items-center text-[color:var(--voice)]"
-            : "h-8 bg-muted"
-        )}
-        onKeyDown={(event) => {
-          const moves: Record<string, number> = {
-            ArrowLeft: timeMs - step,
-            ArrowRight: timeMs + step,
-            Home: 0,
-            End: total,
-          }
-          if (event.key in moves) {
-            event.preventDefault()
-            seek(moves[event.key])
-          } else if (event.key === " " || event.key === "Enter") {
-            event.preventDefault()
-            toggle()
-          }
-        }}
-        onPointerDown={(event) => {
-          dragging.current = true
-          event.currentTarget.setPointerCapture(event.pointerId)
-          seek(at(event.clientX))
-        }}
-        onPointerLeave={() => setHoverMs(null)}
-        onPointerMove={(event) => {
-          const ms = at(event.clientX)
-          setHoverMs(ms)
-          if (dragging.current) seek(ms)
-        }}
-        onLostPointerCapture={() => {
-          dragging.current = false
-        }}
-        onPointerUp={() => {
-          dragging.current = false
-        }}
-        ref={trackRef}
-        role="slider"
-        tabIndex={0}
+      {/* The layer over the page keeps the hint from being cut off by the player's panel. */}
+      <Tooltip
+        open={hoverMs !== null}
+        trackCursorAxis="x"
+        disableHoverablePopup
       >
-        {sample ? (
-          <>
-            <Soundwave
-              aria-hidden="true"
-              variant="bars"
-              mode="static"
-              centered
-              levels={sample.levels}
-              progress={timeMs / total}
-              bars={sample.levels.length}
-              barWidth={2.5}
-              height={42}
-              className="pointer-events-none w-full"
-            />
-            {(playing || timeMs > 0) && (
-              <span
-                aria-hidden
-                className="pointer-events-none absolute inset-y-1 w-0.5 rounded-full bg-current shadow-[0_0_8px_currentColor]"
-                style={{ left: share(timeMs) }}
+        <Tooltip.Trigger
+          render={<div ref={trackRef} />}
+          closeOnClick={false}
+          aria-label={[t("Playback position"), sample?.label]
+            .filter(Boolean)
+            .join(" · ")}
+          aria-valuemax={Math.round(total / 1000)}
+          aria-valuemin={0}
+          aria-valuenow={Math.round(timeMs / 1000)}
+          aria-valuetext={`${clock(timeMs)} / ${clock(total)}`}
+          className={cn(
+            "relative min-w-0 flex-1 cursor-pointer touch-none overflow-visible rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring",
+            sample
+              ? "flex h-12 items-center text-[color:var(--voice,var(--primary))]"
+              : "h-8 bg-muted"
+          )}
+          onKeyDown={(event) => {
+            const moves: Record<string, number> = {
+              ArrowLeft: timeMs - step,
+              ArrowRight: timeMs + step,
+              Home: 0,
+              End: total,
+            }
+            if (event.key in moves) {
+              event.preventDefault()
+              seek(moves[event.key])
+            } else if (event.key === " " || event.key === "Enter") {
+              event.preventDefault()
+              toggle()
+            }
+          }}
+          onPointerDown={(event) => {
+            dragging.current = true
+            event.currentTarget.setPointerCapture(event.pointerId)
+            seek(at(event.clientX))
+          }}
+          onPointerLeave={() => setHoverMs(null)}
+          onPointerMove={(event) => {
+            const ms = at(event.clientX)
+            setHoverMs(ms)
+            if (dragging.current) seek(ms)
+          }}
+          onLostPointerCapture={() => {
+            dragging.current = false
+          }}
+          onPointerUp={() => {
+            dragging.current = false
+          }}
+          role="slider"
+          tabIndex={0}
+        >
+          {sample ? (
+            <>
+              <Soundwave
+                aria-hidden="true"
+                variant="bars"
+                mode="static"
+                centered
+                levels={sample.levels}
+                progress={timeMs / total}
+                bars={sample.levels.length}
+                barWidth={2.5}
+                height={42}
+                className="pointer-events-none w-full"
               />
-            )}
-          </>
-        ) : (
-          <span
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0 overflow-hidden rounded-md"
-          >
-            {/* Quiet stretches stay dotted, as on the processing timeline. */}
+              {(playing || timeMs > 0) && (
+                <span
+                  aria-hidden
+                  className="pointer-events-none absolute inset-y-1 w-0.5 rounded-full bg-current shadow-[0_0_8px_currentColor]"
+                  style={{ left: share(timeMs) }}
+                />
+              )}
+            </>
+          ) : (
             <span
-              className="absolute inset-0"
-              style={{
-                backgroundImage:
-                  "radial-gradient(circle, color-mix(in oklab, var(--muted-foreground) 30%, transparent) 0.6px, transparent 0.9px)",
-                backgroundSize: "4px 4px",
-              }}
-            />
-            <span
-              className="absolute inset-y-0 left-0 bg-primary/10"
-              style={{ width: share(timeMs) }}
-            />
-            {runs.map((run) => (
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 overflow-hidden rounded-md"
+            >
+              {/* Quiet stretches stay dotted, as on the processing timeline. */}
               <span
-                className="absolute inset-y-2 rounded-[3px] transition-opacity duration-300"
-                key={run.start}
+                className="absolute inset-0"
                 style={{
-                  left: share(run.start),
-                  width: `max(3px, ${share(run.end - run.start)})`,
-                  background: run.color ?? "var(--muted-foreground)",
-                  opacity:
-                    run.end <= timeMs ? 0.9 : run.start <= timeMs ? 0.7 : 0.4,
+                  backgroundImage:
+                    "radial-gradient(circle, color-mix(in oklab, var(--muted-foreground) 30%, transparent) 0.6px, transparent 0.9px)",
+                  backgroundSize: "4px 4px",
                 }}
               />
-            ))}
-            <span
-              className="absolute inset-y-1 w-0.5 -translate-x-1/2 rounded-full bg-primary"
-              style={{ left: share(timeMs) }}
-            />
-          </span>
-        )}
+              <span
+                className="absolute inset-y-0 left-0 bg-primary/10"
+                style={{ width: share(timeMs) }}
+              />
+              {runs.map((run) => (
+                <span
+                  className="absolute inset-y-2 rounded-[3px] transition-opacity duration-300"
+                  key={run.start}
+                  style={{
+                    left: share(run.start),
+                    width: `max(3px, ${share(run.end - run.start)})`,
+                    background: run.color ?? "var(--muted-foreground)",
+                    opacity:
+                      run.end <= timeMs ? 0.9 : run.start <= timeMs ? 0.7 : 0.4,
+                  }}
+                />
+              ))}
+              <span
+                className="absolute inset-y-1 w-0.5 -translate-x-1/2 rounded-full bg-primary"
+                style={{ left: share(timeMs) }}
+              />
+            </span>
+          )}
+        </Tooltip.Trigger>
         {hoverMs !== null ? (
-          <span
+          <Tooltip.Content
             aria-hidden="true"
-            className="pointer-events-none absolute bottom-full z-10 mb-2 w-max max-w-64 -translate-x-1/2 rounded-md bg-popover px-2 py-1 text-xs text-popover-foreground shadow-md"
-            style={{
-              left: `clamp(4rem, ${share(hoverMs)}, calc(100% - 4rem))`,
-            }}
+            arrow={false}
+            className="pointer-events-none"
+            variant="outline"
           >
             <span className="font-medium tabular-nums">{clock(hoverMs)}</span>
             {hovered?.speaker ? (
               <span style={{ color: hovered.color }}> · {hovered.speaker}</span>
             ) : null}
             {hovered ? (
-              <span className="mt-0.5 line-clamp-2 block text-muted-foreground">
+              <span className="mt-0.5 line-clamp-2 text-muted-foreground">
                 {hovered.text}
               </span>
             ) : null}
-          </span>
+          </Tooltip.Content>
         ) : null}
-      </div>
+      </Tooltip>
 
       <span className="w-11 shrink-0 text-xs text-muted-foreground tabular-nums">
         {clock(sample && (playing || timeMs > 0) ? timeMs : total)}

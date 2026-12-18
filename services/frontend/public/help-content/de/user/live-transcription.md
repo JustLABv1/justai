@@ -46,7 +46,7 @@ Zeiten gelten in der Zeitzone deines Browsers, im 24-Stunden-Format.
 - **Sprecher trennen** – kennzeichnet nach der Aufnahme, wer gesprochen hat.
   Dafür wird der Ton verschlüsselt gespeichert (standardmäßig 30 Tage).
 - **Namen erkennen** – benennt die Sprecher anhand bekannter Stimmen aus der
-  Sprecherbibliothek und, bei TV-Streams, anhand eingeblendeter Namen.
+  Sprecherbibliothek, des Gesagten und, bei TV-Streams, eingeblendeter Namen.
   Eindeutige Treffer stehen direkt im Transkript, unsichere bleiben Vorschläge.
   Über **Anpassen** wählst du die Sprecherbibliothek und was genutzt wird.
 - **Grammatik korrigieren** – glättet nach der Aufnahme die Formulierungen. Das

@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"sort"
@@ -295,39 +296,58 @@ func (a *App) identifyTranscriptionSpeakers(c *gin.Context) {
 	}
 	autoApply := request.AutoApply == nil || *request.AutoApply
 
-	var title string
-	var storedParticipants []byte
-	if err := a.DB.QueryRowContext(c, `SELECT title, participants FROM transcription_sessions WHERE id = $1`, sessionID).Scan(&title, &storedParticipants); err != nil {
-		writeError(c, http.StatusInternalServerError, err)
-		return
-	}
-	endpoint, status, err := a.transcriptionChatEndpoint(c, sessionID)
-	if err != nil {
+	if _, status, err := a.transcriptionChatEndpoint(c, sessionID); err != nil {
 		writeError(c, status, err)
 		return
 	}
-
-	var participants []speakerParticipant
 	if request.Participants != nil {
-		participants = normalizeSpeakerParticipants(*request.Participants)
-		encoded, _ := json.Marshal(participants)
+		encoded, _ := json.Marshal(normalizeSpeakerParticipants(*request.Participants))
 		if _, err := a.DB.ExecContext(c, `UPDATE transcription_sessions SET participants = $2, updated_at = now() WHERE id = $1`, sessionID, encoded); err != nil {
 			writeError(c, http.StatusInternalServerError, err)
 			return
 		}
-	} else {
-		_ = json.Unmarshal(storedParticipants, &participants)
 	}
+	participants, err := a.namesFromTranscript(c, sessionID, autoApply)
+	if err != nil {
+		status := http.StatusInternalServerError
+		if errors.Is(err, errNoSpeakersToIdentify) {
+			status = http.StatusBadRequest
+		} else if errors.Is(err, errSpeakerIdentificationFailed) {
+			status = http.StatusBadGateway
+		}
+		writeError(c, status, err)
+		return
+	}
+	updated, err := loadTranscriptionSpeakers(c, a.DB, sessionID)
+	if err != nil {
+		writeError(c, http.StatusInternalServerError, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"speakers": updated, "participants": participants})
+}
 
-	speakers, err := loadTranscriptionSpeakers(c, a.DB, sessionID)
-	if err != nil {
-		writeError(c, http.StatusInternalServerError, err)
-		return
+var (
+	errNoSpeakersToIdentify        = errors.New("there are no unnamed speakers with transcript text to identify")
+	errSpeakerIdentificationFailed = errors.New("speaker identification failed")
+)
+
+// namesFromTranscript asks the session's chat model who the speakers are and applies
+// or suggests the names. It returns the participant list it used.
+func (a *App) namesFromTranscript(ctx context.Context, sessionID uuid.UUID, autoApply bool) ([]speakerParticipant, error) {
+	var title string
+	var stored []byte
+	if err := a.DB.QueryRowContext(ctx, `SELECT title, participants FROM transcription_sessions WHERE id = $1`, sessionID).Scan(&title, &stored); err != nil {
+		return nil, err
 	}
-	segments, err := loadTranscriptionSegments(c, a.DB, sessionID)
+	var participants []speakerParticipant
+	_ = json.Unmarshal(stored, &participants)
+	speakers, err := loadTranscriptionSpeakers(ctx, a.DB, sessionID)
 	if err != nil {
-		writeError(c, http.StatusInternalServerError, err)
-		return
+		return nil, err
+	}
+	segments, err := loadTranscriptionSegments(ctx, a.DB, sessionID)
+	if err != nil {
+		return nil, err
 	}
 	candidates := 0
 	for _, speaker := range speakers {
@@ -337,11 +357,14 @@ func (a *App) identifyTranscriptionSpeakers(c *gin.Context) {
 	}
 	transcript := speakerTranscriptForIdentification(segments, speakers)
 	if candidates == 0 || strings.TrimSpace(transcript) == "" {
-		writeError(c, http.StatusBadRequest, fmt.Errorf("there are no unnamed speakers with transcript text to identify"))
-		return
+		return nil, errNoSpeakersToIdentify
+	}
+	endpoint, _, err := a.transcriptionChatEndpoint(ctx, sessionID)
+	if err != nil {
+		return nil, err
 	}
 
-	callContext, cancel := context.WithTimeout(c, transcriptionInsightCallTimeout)
+	callContext, cancel := context.WithTimeout(ctx, transcriptionInsightCallTimeout)
 	defer cancel()
 	var output strings.Builder
 	err = provider.StreamChat(callContext, endpoint, provider.ChatOptions{
@@ -355,43 +378,22 @@ func (a *App) identifyTranscriptionSpeakers(c *gin.Context) {
 		return nil
 	})
 	if err != nil {
-		writeError(c, http.StatusBadGateway, fmt.Errorf("speaker identification failed: %w", err))
-		return
+		return nil, fmt.Errorf("%w: %w", errSpeakerIdentificationFailed, err)
 	}
 	items, err := decodeSpeakerIdentifications(output.String())
 	if err != nil {
-		writeError(c, http.StatusBadGateway, fmt.Errorf("speaker identification failed: %w", err))
-		return
+		return nil, fmt.Errorf("%w: %w", errSpeakerIdentificationFailed, err)
 	}
-
 	for _, resolved := range resolveSpeakerIdentifications(items, speakers, participants, autoApply) {
-		if err := recordSpeakerSource(c, a.DB, resolved.SpeakerID, speakerSourceAnnouncement, resolved.Name, resolved.Confidence, resolved.Evidence); err != nil {
-			writeError(c, http.StatusInternalServerError, err)
-			return
+		outcome, err := applySourceName(ctx, a.DB, sessionID, resolved.SpeakerID, speakerSourceAnnouncement, resolved.Name, resolved.Confidence, resolved.Evidence, resolved.Apply, autoApply)
+		if err != nil {
+			return nil, err
 		}
-		if resolved.Apply {
-			if _, err := a.DB.ExecContext(c, `UPDATE transcription_speakers SET profile_id = CASE WHEN display_name = $3 THEN profile_id END, display_name = $3, name_source = 'ai', suggested_name = '', suggestion_confidence = $4, suggestion_evidence = $5, updated_at = now() WHERE id = $1 AND session_id = $2`, resolved.SpeakerID, sessionID, resolved.Name, resolved.Confidence, resolved.Evidence); err != nil {
-				writeError(c, http.StatusInternalServerError, err)
-				return
-			}
+		if outcome == nameApplied {
 			a.Live.broadcast(sessionID, "transcription.speaker", ginData{"speakerId": resolved.SpeakerID, "displayName": resolved.Name})
-			continue
-		}
-		if _, err := a.DB.ExecContext(c, `UPDATE transcription_speakers SET suggested_name = $3, suggestion_confidence = $4, suggestion_evidence = $5, updated_at = now() WHERE id = $1 AND session_id = $2`, resolved.SpeakerID, sessionID, resolved.Name, resolved.Confidence, resolved.Evidence); err != nil {
-			writeError(c, http.StatusInternalServerError, err)
-			return
 		}
 	}
-	if err := a.confirmVoiceAgreement(c, sessionID); err != nil {
-		writeError(c, http.StatusInternalServerError, err)
-		return
-	}
-	updated, err := loadTranscriptionSpeakers(c, a.DB, sessionID)
-	if err != nil {
-		writeError(c, http.StatusInternalServerError, err)
-		return
-	}
-	c.JSON(http.StatusOK, gin.H{"speakers": updated, "participants": participants})
+	return participants, a.confirmVoiceAgreement(ctx, sessionID)
 }
 
 // dismissTranscriptionSpeakerSuggestion drops a pending name suggestion.

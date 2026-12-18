@@ -883,7 +883,9 @@ export const de = {
   "Open conversation history": "Unterhaltungsverlauf öffnen",
   "Cancel response": "Antwort abbrechen",
   "Send message": "Nachricht senden",
-  Type: "Tippe",
+  Type: "Typ",
+  "Type {value0} to permanently delete this workspace and its data.":
+    "Gib {value0} ein, um diesen Workspace und seine Daten endgültig zu löschen.",
   "to mention MCPs, or": "zum Erwähnen von MCPs oder",
   "for Storage and context.": "für Speicher und Kontext.",
   Quote: "Zitieren",
@@ -1839,12 +1841,34 @@ export const de = {
     "Zeigt, wer gerade spricht. Dafür wird der Ton verschlüsselt gespeichert.",
   "Recognize names": "Namen erkennen",
   "Only stores new voiceprints.": "Speichert nur neue Stimmprofile.",
-  "From known voices and names shown on screen. Uncertain matches stay suggestions.":
-    "Anhand bekannter Stimmen und eingeblendeter Namen. Unsichere Treffer bleiben Vorschläge.",
-  "From known voices. Uncertain matches stay suggestions.":
-    "Anhand bekannter Stimmen. Unsichere Treffer bleiben Vorschläge.",
-  "From names shown on screen. Uncertain matches stay suggestions.":
-    "Anhand eingeblendeter Namen. Unsichere Treffer bleiben Vorschläge.",
+  Picture: "Bild",
+  "Set by a person": "Von einer Person festgelegt",
+  "Led to the name": "Führte zum Namen",
+  "Gave another name": "Nannte einen anderen Namen",
+  "Not certain enough": "Nicht sicher genug",
+  "How the name was found": "So kam der Name zustande",
+  Use: "Übernehmen",
+  "No name yet": "Noch kein Name",
+  "A person set this name.": "Eine Person hat diesen Namen festgelegt.",
+  "Is the name right?": "Stimmt der Name?",
+  "Yes, the name is right": "Ja, der Name stimmt",
+  "The plenary protocol settles the name.":
+    "Das Plenarprotokoll entscheidet über den Namen.",
+  "{value0} sources give the same name.":
+    "{value0} Quellen nennen denselben Namen.",
+  "One source gave this name.": "Eine Quelle hat diesen Namen genannt.",
+  "It was not recorded where this name comes from.":
+    "Woher dieser Name kommt, wurde nicht gespeichert.",
+  "No source is certain enough. Choose a name if it is right.":
+    "Keine Quelle ist sicher genug. Übernimm einen Namen, wenn er stimmt.",
+  "No source found a name.": "Keine Quelle hat einen Namen gefunden.",
+  "Another source disagrees.": "Eine andere Quelle widerspricht.",
+  "From known voices, names shown on screen and what is said. Uncertain matches stay suggestions.":
+    "Anhand bekannter Stimmen, eingeblendeter Namen und des Gesagten. Unsichere Treffer bleiben Vorschläge.",
+  "From known voices and what is said. Uncertain matches stay suggestions.":
+    "Anhand bekannter Stimmen und des Gesagten. Unsichere Treffer bleiben Vorschläge.",
+  "From names shown on screen and what is said. Uncertain matches stay suggestions.":
+    "Anhand eingeblendeter Namen und des Gesagten. Unsichere Treffer bleiben Vorschläge.",
   "No chat endpoint is configured.": "Kein Chat-Endpunkt konfiguriert.",
   "Record source audio": "Quellaudio aufzeichnen",
   "Encrypted, source-separated tracks. Default retention: 30 days.":
@@ -3239,8 +3263,6 @@ export const de = {
   "Ownership could not be transferred.":
     "Die Inhaberschaft konnte nicht übertragen werden.",
   "Permanently delete workspace": "Workspace endgültig löschen",
-  "to permanently delete this workspace and its data.":
-    "um diesen Workspace und seine Daten endgültig zu löschen.",
   "Type workspace name to confirm":
     "Zur Bestätigung den Workspace-Namen eingeben",
   "Workspace could not be deleted.":
@@ -7354,6 +7376,21 @@ export const de = {
     "{value0} ist erreichbar und bietet {value1} Quellen an.",
   "{value0} of at most {value1} relays in use. Relays from the server configuration take precedence.":
     "{value0} von höchstens {value1} Relays in Verwendung. Relays aus der Serverkonfiguration haben Vorrang.",
+  "The stream was unstable during this capture. The transcript can have gaps or repetitions.":
+    "Der Stream war während dieser Aufnahme instabil. Das Transkript kann Lücken oder Wiederholungen haben.",
+  "The relay cannot be reached right now.":
+    "Das Relay ist gerade nicht erreichbar.",
+  "Update this relay to see how its sources are doing.":
+    "Aktualisiere dieses Relay, um den Zustand seiner Quellen zu sehen.",
+  Starting: "Startet",
+  "On air": "Läuft",
+  Unstable: "Instabil",
+  "No audio": "Kein Ton",
+  "Audio repeats": "Ton wiederholt sich",
+  "Audio is missing": "Ton fehlt",
+  "1 interruption in 10 minutes": "1 Abbruch in 10 Minuten",
+  "{value0} interruptions in 10 minutes": "{value0} Abbrüche in 10 Minuten",
+  "Last audio {value0}": "Letzter Ton {value0}",
   "Set in the server configuration": "In der Serverkonfiguration festgelegt",
   "Retention, limits and recording storage.":
     "Aufbewahrung, Limits und Aufnahmespeicher.",

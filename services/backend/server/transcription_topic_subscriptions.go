@@ -232,11 +232,17 @@ func (a *App) scheduleSubscriptionCapture(ctx context.Context, sub subscriptionR
 		return uuid.Nil, err
 	}
 	defer transaction.Rollback()
+	// Subscriptions only follow the Bundestag; one copied from an older recording
+	// may still ask for detection, which fails on short stretches of audio.
+	language := sub.language
+	if language == "" || language == "auto" {
+		language = "de"
+	}
 	var sessionID uuid.UUID
 	if err := transaction.QueryRowContext(ctx, `
 		INSERT INTO transcription_sessions (user_id, organization_id, title, transcription_endpoint_id, diarization_endpoint_id, grammar_endpoint_id, transcription_model, diarization_model, grammar_model, language, record_audio, polish_status)
 		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, CASE WHEN $6::uuid IS NULL THEN 'not_requested' ELSE 'queued' END)
-		RETURNING id`, sub.userID, sub.organizationID, title, sub.transcriptionEndpoint, sub.diarizationEndpoint, sub.grammarEndpoint, sub.transcriptionModel, sub.diarizationModel, sub.grammarModel, sub.language, sub.recordAudio).Scan(&sessionID); err != nil {
+		RETURNING id`, sub.userID, sub.organizationID, title, sub.transcriptionEndpoint, sub.diarizationEndpoint, sub.grammarEndpoint, sub.transcriptionModel, sub.diarizationModel, sub.grammarModel, language, sub.recordAudio).Scan(&sessionID); err != nil {
 		return uuid.Nil, err
 	}
 	if sub.diarizationEndpoint.Valid || sub.grammarEndpoint.Valid {

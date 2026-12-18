@@ -32,7 +32,7 @@ func TestPlatformStreamRelaysIntegration(t *testing.T) {
 			http.Error(w, "unauthorized", http.StatusUnauthorized)
 			return
 		}
-		_, _ = io.WriteString(w, `{"sources":[{"id":"radio","name":"Radio","status":"live"}]}`)
+		_, _ = io.WriteString(w, `{"sources":[{"id":"radio","name":"Radio","status":"live","health":{"state":"unstable","interruptions":4}}]}`)
 	}))
 	defer relay.Close()
 	previous := http.DefaultTransport
@@ -98,6 +98,20 @@ func TestPlatformStreamRelaysIntegration(t *testing.T) {
 	}
 	if code, _, raw := call(http.MethodPost, added.ID.String(), true, nil, a.testPlatformStreamRelay); code != http.StatusOK || !strings.Contains(raw, `"sources":1`) {
 		t.Fatalf("test = %d %s", code, raw)
+	}
+	if code, _, _ := call(http.MethodGet, "", false, nil, a.getPlatformStreamRelayHealth); code != http.StatusForbidden {
+		t.Fatalf("a non-admin could read the relay health: %d", code)
+	}
+	var health struct{ Relays []streamrelay.RelayHealth }
+	_, _, raw = call(http.MethodGet, "", true, nil, a.getPlatformStreamRelayHealth)
+	if err := json.Unmarshal([]byte(raw), &health); err != nil || len(health.Relays) != 2 {
+		t.Fatalf("health = %s (%v)", raw, err)
+	}
+	if pinned := health.Relays[0]; pinned.URL != "https://pinned.example" || pinned.Reachable || pinned.Sources == nil {
+		t.Fatalf("unreachable relay = %+v", pinned)
+	}
+	if studio := health.Relays[1]; studio.URL != relay.URL || !studio.Reachable || len(studio.Sources) != 1 || studio.Sources[0].Health == nil || studio.Sources[0].Health.Interruptions != 4 {
+		t.Fatalf("reachable relay = %+v", studio)
 	}
 
 	// Editing without a token keeps it; a wrong token fails the test and is recorded.

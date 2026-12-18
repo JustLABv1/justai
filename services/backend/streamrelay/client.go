@@ -12,6 +12,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -29,6 +30,8 @@ type Manifest struct {
 	// Frames is set once the source served a still image; images are fetched per
 	// segment from /frames/<seq>.
 	Frames bool `json:"frames,omitempty"`
+	// Unstable is set while the source delivers audio with gaps or repetitions.
+	Unstable bool `json:"unstable,omitempty"`
 }
 
 func (m Manifest) segmentSeconds() int {
@@ -41,6 +44,9 @@ func (m Manifest) segmentSeconds() int {
 type Client struct {
 	URL, token, relay string
 	http              *http.Client
+	// OnUnstable, when set before opening, is called at most once per opened stream
+	// when the relay reports the source as unstable. It must not block.
+	OnUnstable func()
 }
 
 // ForSource recognizes only an operator-configured HTTPS origin and exact source path.
@@ -110,6 +116,8 @@ type Source struct {
 	URL    string `json:"url"`
 	Relay  string `json:"relay"`
 	Status string `json:"status"`
+	// Health is nil for relays that do not report it.
+	Health *Health `json:"health,omitempty"`
 }
 
 // SourceList is the result of listing every configured relay.
@@ -149,6 +157,44 @@ func ListSources(ctx context.Context) (SourceList, error) {
 	return result, nil
 }
 
+// known returns the health if its state is one this version understands.
+func (h *Health) known() *Health {
+	if h == nil {
+		return nil
+	}
+	switch h.State {
+	case HealthReady, HealthStarting, HealthRunning, HealthUnstable, HealthSilent:
+		return h
+	}
+	return nil
+}
+
+// RelayHealth is the state of one relay and its sources.
+type RelayHealth struct {
+	URL       string   `json:"url"`
+	Reachable bool     `json:"reachable"`
+	Sources   []Source `json:"sources"`
+}
+
+// CheckHealth asks every relay in use for the state of its sources. Asking does not
+// count as demand, so it never starts a capture.
+func CheckHealth(ctx context.Context) []RelayHealth {
+	eps := endpoints()
+	result := make([]RelayHealth, len(eps))
+	var wg sync.WaitGroup
+	for i, e := range eps {
+		wg.Go(func() {
+			list, err := listEndpoint(ctx, e)
+			if list == nil {
+				list = []Source{}
+			}
+			result[i] = RelayHealth{URL: e.Origin(), Reachable: err == nil, Sources: list}
+		})
+	}
+	wg.Wait()
+	return result
+}
+
 func listEndpoint(ctx context.Context, e Endpoint) ([]Source, error) {
 	b, err := e.origin()
 	if err != nil {
@@ -182,7 +228,7 @@ func listEndpoint(ctx context.Context, e Endpoint) ([]Source, error) {
 		if status != "live" && status != "idle" {
 			status = "offline"
 		}
-		out = append(out, Source{ID: s.ID, Name: name, URL: b.String() + "/v1/sources/" + s.ID, Relay: e.displayName(), Status: status})
+		out = append(out, Source{ID: s.ID, Name: name, URL: b.String() + "/v1/sources/" + s.ID, Relay: e.displayName(), Status: status, Health: s.Health.known()})
 	}
 	return out, nil
 }
@@ -247,10 +293,15 @@ func (c *Client) copy(ctx context.Context, w io.Writer, onFrame func(int64, []by
 	var next uint64
 	var written int64
 	lastAudio := time.Now()
+	unstable := false
 	for {
 		m, err := c.Manifest(ctx)
 		if err != nil {
 			return err
+		}
+		if m.Unstable && !unstable && c.OnUnstable != nil {
+			unstable = true
+			c.OnUnstable()
 		}
 		segBytes := 32000 * m.segmentSeconds()
 		if epoch == "" {

@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"log/slog"
 	"regexp"
 	"strings"
 	"sync"
@@ -309,6 +310,11 @@ func (m *TranscriptionManager) ensureParliamentSpeaker(ctx context.Context, sess
 		return uuid.Nil, err
 	}
 	if created {
+		if name != parliamentChairName {
+			if err := recordSpeakerSource(ctx, m.DB, speaker.ID, speakerSourceAnnouncement, name, 0, ""); err != nil {
+				slog.Warn("speaker announcement could not be recorded", "sessionId", sessionID, "error", err)
+			}
+		}
 		m.broadcast(sessionID, "transcription.speaker", ginData{"speakerId": speaker.ID, "displayName": speaker.DisplayName, "speaker": speaker})
 	}
 	return speaker.ID, nil
@@ -340,13 +346,34 @@ func (m *TranscriptionManager) nameSpeakersFromTurns(ctx context.Context, sessio
 	names := speakerNamesFromTurns(segments, speakerTurnLabels(segments))
 	for _, speaker := range speakers {
 		name, ok := names[speaker.ID]
-		if !ok || strings.HasPrefix(speaker.Label, parliamentSpeakerPrefix) || speaker.NameSource == "manual" || speaker.DisplayName != "" {
+		if !ok || strings.HasPrefix(speaker.Label, parliamentSpeakerPrefix) {
 			continue
 		}
-		if _, err := m.DB.ExecContext(ctx, `UPDATE transcription_speakers SET display_name = $2, name_source = 'ai', updated_at = now() WHERE id = $1 AND name_source <> 'manual'`, speaker.ID, name); err != nil {
+		if name == parliamentChairName {
+			// A role, not a person: it fills a gap but says nothing against a name.
+			if speaker.DisplayName != "" || speaker.NameSource == "manual" {
+				continue
+			}
+			if _, err := m.DB.ExecContext(ctx, `UPDATE transcription_speakers SET display_name = $2, name_source = 'ai', updated_at = now() WHERE id = $1 AND name_source <> 'manual'`, speaker.ID, name); err != nil {
+				return err
+			}
+			m.broadcast(sessionID, "transcription.speaker", ginData{"speakerId": speaker.ID, "displayName": name})
+			continue
+		}
+		// Recorded even for a voice already named, to compare.
+		outcome, err := applySourceName(ctx, m.DB, sessionID, speaker.ID, speakerSourceAnnouncement, name, 0, "", true, true)
+		if err != nil {
 			return err
 		}
+		if outcome != nameApplied {
+			continue
+		}
 		m.broadcast(sessionID, "transcription.speaker", ginData{"speakerId": speaker.ID, "displayName": name})
+	}
+	if m.app != nil {
+		if err := m.app.confirmVoiceAgreement(ctx, sessionID); err != nil {
+			return err
+		}
 	}
 	_, err = m.DB.ExecContext(ctx, `DELETE FROM transcription_speakers sp WHERE sp.session_id = $1 AND sp.label LIKE $2 AND NOT EXISTS (SELECT 1 FROM transcription_segments seg WHERE seg.speaker_id = sp.id)`, sessionID, parliamentSpeakerPrefix+"%")
 	return err

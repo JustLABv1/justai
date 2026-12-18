@@ -1,0 +1,57 @@
+# Prometheus alerting rules for the JustAI stream relay. Load them with rule_files
+# (or your ruler); the rules use only metrics the relay exports itself.
+# Check changes with: promtool test rules justai-relay.rules.test.yaml
+groups:
+  - name: justai-stream-relay
+    rules:
+      - alert: RelayDecoderCrash
+        expr: increase(relay_upstream_sessions_total{reason="decoder_crash"}[10m]) > 0
+        labels: {severity: critical}
+        annotations:
+          summary: "FFmpeg crashes while decoding {{ $labels.source }}"
+          description: "The relay reconnects after each crash, so transcripts repeat or miss audio. Update the relay image."
+
+      - alert: RelaySourceInterrupted
+        # idle_stop is the normal end of an on-demand capture.
+        expr: sum by (job, instance, source) (increase(relay_upstream_sessions_total{reason!="idle_stop"}[10m])) >= 3
+        for: 2m
+        labels: {severity: warning}
+        annotations:
+          summary: "{{ $labels.source }} keeps breaking off"
+          description: "{{ $value | printf \"%.0f\" }} interruptions in 10 minutes. Transcripts can have gaps or repetitions."
+
+      # Audio produced per elapsed time: 1 is right.
+      - record: relay:audio_speed:ratio5m
+        expr: rate(relay_upstream_segments_total[5m]) * on (job, instance) group_left () relay_segment_seconds
+
+      - alert: RelayAudioSpeed
+        # Only judged once the source has been wanted throughout, so the start and the
+        # end of an on-demand capture do not count.
+        expr: |
+          (relay:audio_speed:ratio5m > 1.25 or relay:audio_speed:ratio5m < 0.8)
+          and on (job, instance, source) (min_over_time(relay_upstream_wanted[7m]) == 1)
+          and on (job, instance, source) (relay_upstream_wanted offset 7m == 1)
+        for: 3m
+        labels: {severity: warning}
+        annotations:
+          summary: "{{ $labels.source }} delivers audio at {{ $value | printf \"%.2f\" }}x speed"
+          description: "1.0 is right. More means repeated audio, less means missing audio."
+
+      - alert: RelayUpstreamStale
+        expr: |
+          (time() - relay_upstream_last_segment_timestamp_seconds > 30)
+          and on (job, instance, source) relay_upstream_wanted == 1
+        for: 1m
+        labels: {severity: critical}
+        annotations:
+          summary: "{{ $labels.source }} delivers no audio"
+          description: "A capture needs this source, but the last audio is {{ $value | humanizeDuration }} old."
+
+      - alert: RelaySourceDown
+        # Also covers a source that has not delivered anything since the relay started.
+        expr: relay_upstream_up == 0 and on (job, instance, source) relay_upstream_wanted == 1
+        for: 3m
+        labels: {severity: critical}
+        annotations:
+          summary: "{{ $labels.source }} is needed but offline"
+          description: "The relay cannot get audio from the source."

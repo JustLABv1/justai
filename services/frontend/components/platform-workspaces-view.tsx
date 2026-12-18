@@ -521,8 +521,10 @@ export function PlatformWorkspacesView({
           <Dialog.Header>
             <Dialog.Title>{t("Permanently delete workspace")}</Dialog.Title>
             <Dialog.Description>
-              {t("Type")} {deleteCandidate?.name ?? "the workspace name"}{" "}
-              {t("to permanently delete this workspace and its data.")}
+              {t(
+                "Type {value0} to permanently delete this workspace and its data.",
+                { value0: deleteCandidate?.name ?? "" }
+              )}
             </Dialog.Description>
           </Dialog.Header>
           <Dialog.Body>

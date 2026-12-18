@@ -56,6 +56,9 @@ enter the address and service token, turn the service on, save, and check it wit
   eight relays are used at once; relays from the server configuration
   (`stream_relay`, `stream_relays`, `JUSTAI_STREAM_RELAY*`) count first and are only
   listed. A relay with the same address as a configured one is ignored.
+  Each relay lists the state of its sources: **Ready** (not needed right now),
+  **On air**, **Unstable** (the audio breaks off, repeats or is partly missing) or
+  **No audio**. Older relays show no state until you update them.
 
 If a service is set in the server configuration (`code_runner` or
 `JUSTAI_CODE_RUNNER_*`, `JUSTAI_MEETING_BOT_*`), that takes precedence and the page
