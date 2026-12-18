@@ -550,265 +550,286 @@ export function FocusWorkspaceSidebar({
         className="workspace-sidebar [&_[data-slot=sidebar-inner]]:bg-transparent! [&_[data-slot=sidebar-inner]]:shadow-none!"
         style={{ "--sidebar-width-icon": "3.5rem" } as React.CSSProperties}
       >
-        <NavRail
-          aria-label={t("Workspace")}
-          collapsed={collapsed}
-          onCollapsedChange={(next) => setOpen(!next)}
-          expandedWidth="100%"
-          collapsedWidth="100%"
-          className="min-h-0 flex-1"
+        {/* Folded, the whole rail scrolls when the window is too short for it.
+            The scroller reaches past the rail, click-through, so the tooltips
+            and history flyouts beside the icons are not clipped. */}
+        <div
+          className={cn(
+            "flex min-h-0 flex-1 flex-col",
+            collapsed &&
+              "pointer-events-none -mr-80 no-scrollbar overflow-x-hidden overflow-y-auto p-px pr-80"
+          )}
         >
-          <NavRail.Header className="pt-2">
-            <DropdownMenu>
-              <DropdownMenuTrigger
-                render={
-                  <NavRail.Item
-                    label={t("Select workspace ({value0})", {
-                      value0: activeOrganization?.name ?? t("Workspace"),
-                    })}
-                    icon={
-                      <BrandMark
-                        aria-hidden="true"
-                        className="size-6 [&_svg]:size-full!"
-                        cropped
-                      />
-                    }
-                    className={cn(
-                      "h-10! min-w-0",
-                      collapsed ? "w-full flex-none" : "flex-1"
-                    )}
-                  />
-                }
-              >
-                {activeOrganization?.name ?? t("Workspace")}
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="start" className="w-64" side="bottom">
-                <DropdownMenuGroup>
-                  <DropdownMenuLabel>{t("Workspaces")}</DropdownMenuLabel>
-                  {organizations.map((organization) => (
-                    <DropdownMenuItem
-                      key={organization.id}
-                      onClick={() => onOrganizationSelect(organization.id)}
-                    >
-                      <Bot data-icon="inline-start" />
-                      <span className="min-w-0 flex-1 truncate">
-                        {organization.name}
-                      </span>
-                      {organization.id === activeOrganization?.id && (
-                        <span className="text-xs text-muted-foreground">
-                          {t("Current")}
-                        </span>
-                      )}
-                    </DropdownMenuItem>
-                  ))}
-                </DropdownMenuGroup>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem onClick={() => onNavigate("settings")}>
-                  <Settings2 data-icon="inline-start" />
-                  {t("Manage workspaces")}
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-            <NavRail.Trigger
-              expandLabel={t("Expand sidebar")}
-              collapseLabel={t("Collapse sidebar")}
-            />
-          </NavRail.Header>
-          <NavRail.Item
-            icon={<Search />}
-            label={t("Search workspace")}
-            aria-keyshortcuts="Meta+K Control+K"
-            onClick={() => setSearchOpen(true)}
-          >
-            {t("Search…")}
-          </NavRail.Item>
-          <div
+          <NavRail
+            aria-label={t("Workspace")}
+            collapsed={collapsed}
+            onCollapsedChange={(next) => setOpen(!next)}
+            expandedWidth="100%"
+            collapsedWidth="100%"
             className={cn(
-              "min-h-0 flex-1",
               collapsed
-                ? "overflow-visible"
-                : "overflow-x-hidden overflow-y-auto"
+                ? "pointer-events-auto h-auto flex-[1_0_auto]"
+                : "min-h-0 flex-1"
             )}
           >
-            {[...new Set(navigation.map((item) => item.group))].map((group) => (
-              <NavRail.Group key={group} label={t(group)}>
-                {navigation
-                  .filter((item) => item.group === group)
-                  .map((item) => {
-                    const Icon = item.icon
-                    const active = activeView === item.id
-                    const disabled = Boolean(
-                      item.feature && disabledFeatures[item.feature]
-                    )
-                    return (
-                      <NavRail.Item
-                        key={item.id}
-                        icon={<Icon />}
-                        label={item.label}
-                        active={active}
-                        disabled={disabled}
-                        href="#"
-                        onClick={(event) => {
-                          event.preventDefault()
-                          setOpenMobile(false)
-                          navigateFromRail(item.id)
-                        }}
+            <NavRail.Header className="pt-2">
+              <DropdownMenu>
+                <DropdownMenuTrigger
+                  render={
+                    <NavRail.Item
+                      label={t("Select workspace ({value0})", {
+                        value0: activeOrganization?.name ?? t("Workspace"),
+                      })}
+                      icon={
+                        <BrandMark
+                          aria-hidden="true"
+                          className="size-6 [&_svg]:size-full!"
+                          cropped
+                        />
+                      }
+                      className={cn(
+                        "h-10! min-w-0",
+                        collapsed ? "w-full flex-none" : "flex-1"
+                      )}
+                    />
+                  }
+                >
+                  {activeOrganization?.name ?? t("Workspace")}
+                </DropdownMenuTrigger>
+                <DropdownMenuContent
+                  align="start"
+                  className="w-64"
+                  side="bottom"
+                >
+                  <DropdownMenuGroup>
+                    <DropdownMenuLabel>{t("Workspaces")}</DropdownMenuLabel>
+                    {organizations.map((organization) => (
+                      <DropdownMenuItem
+                        key={organization.id}
+                        onClick={() => onOrganizationSelect(organization.id)}
                       >
-                        {item.label}
-                        {active && historyView && (
-                          <NavRail.Sub
-                            open={historyOpen && !collapsed}
-                            onOpenChange={(open) => {
-                              if (!collapsed) onHistoryOpenChange(open)
-                            }}
-                            label={historyTitle}
-                          >
-                            {createAction && (
-                              <NavRail.Item
-                                icon={<Plus />}
-                                disabled={createAction.disabled}
-                                onClick={() => {
-                                  closeOverlays()
-                                  createAction.onClick()
-                                }}
-                              >
-                                {createAction.label}
-                              </NavRail.Item>
-                            )}
-                            {recentItems.map((entry) => (
-                              <NavRail.Item
-                                key={entry.id}
-                                active={
-                                  activeView === "chat"
-                                    ? activeConversationId === entry.id
-                                    : activeSessionId === entry.id
-                                }
-                                onClick={() => {
-                                  setOpenMobile(false)
-                                  if (activeView === "chat")
-                                    onNavigate("chat", entry.id)
-                                  else onNavigate(activeView, null, entry.id)
-                                }}
-                              >
-                                {displayTitle(entry.title)}
-                              </NavRail.Item>
-                            ))}
-                            <NavRail.Item
-                              onClick={() => {
-                                if (activeView === "chat")
-                                  setHistoryDialogOpen(true)
-                                else {
-                                  closeOverlays()
-                                  onNavigate(activeView)
-                                }
-                              }}
-                            >
-                              {t("View all…")}
-                            </NavRail.Item>
-                          </NavRail.Sub>
+                        <Bot data-icon="inline-start" />
+                        <span className="min-w-0 flex-1 truncate">
+                          {organization.name}
+                        </span>
+                        {organization.id === activeOrganization?.id && (
+                          <span className="text-xs text-muted-foreground">
+                            {t("Current")}
+                          </span>
                         )}
-                      </NavRail.Item>
-                    )
-                  })}
-              </NavRail.Group>
-            ))}
-          </div>
-          <NavRail.Footer>
-            <NotificationCenter onOpened={() => setOpenMobile(false)} />
-            <WhatsNewNavItem onOpened={() => setOpenMobile(false)} />
+                      </DropdownMenuItem>
+                    ))}
+                  </DropdownMenuGroup>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem onClick={() => onNavigate("settings")}>
+                    <Settings2 data-icon="inline-start" />
+                    {t("Manage workspaces")}
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+              <NavRail.Trigger
+                expandLabel={t("Expand sidebar")}
+                collapseLabel={t("Collapse sidebar")}
+              />
+            </NavRail.Header>
             <NavRail.Item
-              icon={<CircleHelp />}
-              active={activeView === "help"}
-              onClick={() => {
-                setOpenMobile(false)
-                onNavigate("help")
-              }}
+              icon={<Search />}
+              label={t("Search workspace")}
+              aria-keyshortcuts="Meta+K Control+K"
+              onClick={() => setSearchOpen(true)}
             >
-              {t("Help")}
+              {t("Search…")}
             </NavRail.Item>
-            <NavRail.Separator />
-            <NavRail.Item
-              icon={<Settings2 />}
-              active={activeView === "settings"}
-              onClick={() => {
-                setOpenMobile(false)
-                onNavigate("settings")
-              }}
+            <div
+              className={cn(
+                collapsed
+                  ? "flex-[1_0_auto]"
+                  : "min-h-0 flex-1 overflow-x-hidden overflow-y-auto"
+              )}
             >
-              {t("Workspace settings")}
-            </NavRail.Item>
-            {user.platformAdmin && (
+              {[...new Set(navigation.map((item) => item.group))].map(
+                (group) => (
+                  <NavRail.Group key={group} label={t(group)}>
+                    {navigation
+                      .filter((item) => item.group === group)
+                      .map((item) => {
+                        const Icon = item.icon
+                        const active = activeView === item.id
+                        const disabled = Boolean(
+                          item.feature && disabledFeatures[item.feature]
+                        )
+                        return (
+                          <NavRail.Item
+                            key={item.id}
+                            icon={<Icon />}
+                            label={item.label}
+                            active={active}
+                            disabled={disabled}
+                            href="#"
+                            onClick={(event) => {
+                              event.preventDefault()
+                              setOpenMobile(false)
+                              navigateFromRail(item.id)
+                            }}
+                          >
+                            {item.label}
+                            {active && historyView && (
+                              <NavRail.Sub
+                                open={historyOpen && !collapsed}
+                                onOpenChange={(open) => {
+                                  if (!collapsed) onHistoryOpenChange(open)
+                                }}
+                                label={historyTitle}
+                              >
+                                {createAction && (
+                                  <NavRail.Item
+                                    icon={<Plus />}
+                                    disabled={createAction.disabled}
+                                    onClick={() => {
+                                      closeOverlays()
+                                      createAction.onClick()
+                                    }}
+                                  >
+                                    {createAction.label}
+                                  </NavRail.Item>
+                                )}
+                                {recentItems.map((entry) => (
+                                  <NavRail.Item
+                                    key={entry.id}
+                                    active={
+                                      activeView === "chat"
+                                        ? activeConversationId === entry.id
+                                        : activeSessionId === entry.id
+                                    }
+                                    onClick={() => {
+                                      setOpenMobile(false)
+                                      if (activeView === "chat")
+                                        onNavigate("chat", entry.id)
+                                      else
+                                        onNavigate(activeView, null, entry.id)
+                                    }}
+                                  >
+                                    {displayTitle(entry.title)}
+                                  </NavRail.Item>
+                                ))}
+                                <NavRail.Item
+                                  onClick={() => {
+                                    if (activeView === "chat")
+                                      setHistoryDialogOpen(true)
+                                    else {
+                                      closeOverlays()
+                                      onNavigate(activeView)
+                                    }
+                                  }}
+                                >
+                                  {t("View all…")}
+                                </NavRail.Item>
+                              </NavRail.Sub>
+                            )}
+                          </NavRail.Item>
+                        )
+                      })}
+                  </NavRail.Group>
+                )
+              )}
+            </div>
+            <NavRail.Footer>
+              <NotificationCenter onOpened={() => setOpenMobile(false)} />
+              <WhatsNewNavItem onOpened={() => setOpenMobile(false)} />
               <NavRail.Item
-                icon={<ShieldCheck />}
-                active={activeView === "admin"}
+                icon={<CircleHelp />}
+                active={activeView === "help"}
                 onClick={() => {
                   setOpenMobile(false)
-                  onNavigate("admin")
+                  onNavigate("help")
                 }}
               >
-                {t("Platform admin")}
+                {t("Help")}
               </NavRail.Item>
-            )}
-            <DropdownMenu>
-              <DropdownMenuTrigger
-                render={
-                  <NavRail.Item
-                    label={t("{value0} account menu", {
-                      value0: user.displayName,
-                    })}
-                    icon={
-                      <Avatar
-                        size="sm"
-                        name={user.displayName}
-                        src={
-                          user.avatarUrl
-                            ? resolveAPIURL(
-                                versionedAvatarURL(
-                                  user.avatarUrl,
-                                  user.avatarVersion
-                                ) ?? user.avatarUrl
-                              )
-                            : undefined
-                        }
-                      />
-                    }
-                  />
-                }
+              <NavRail.Separator />
+              <NavRail.Item
+                icon={<Settings2 />}
+                active={activeView === "settings"}
+                onClick={() => {
+                  setOpenMobile(false)
+                  onNavigate("settings")
+                }}
               >
-                {user.displayName}
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-56" side="top">
-                <DropdownMenuGroup>
-                  <DropdownMenuLabel>
-                    <span className="block truncate text-xs font-medium">
-                      {user.displayName}
-                    </span>
-                    <span className="block truncate text-[11px] font-normal text-muted-foreground">
-                      {user.email}
-                    </span>
-                    {activeOrganization?.role && (
-                      <span className="mt-1 block truncate text-[11px] font-normal text-muted-foreground">
-                        {activeOrganization.name} · {activeOrganization.role}
+                {t("Workspace settings")}
+              </NavRail.Item>
+              {user.platformAdmin && (
+                <NavRail.Item
+                  icon={<ShieldCheck />}
+                  active={activeView === "admin"}
+                  onClick={() => {
+                    setOpenMobile(false)
+                    onNavigate("admin")
+                  }}
+                >
+                  {t("Platform admin")}
+                </NavRail.Item>
+              )}
+              <DropdownMenu>
+                <DropdownMenuTrigger
+                  render={
+                    <NavRail.Item
+                      label={t("{value0} account menu", {
+                        value0: user.displayName,
+                      })}
+                      icon={
+                        <Avatar
+                          size="sm"
+                          name={user.displayName}
+                          src={
+                            user.avatarUrl
+                              ? resolveAPIURL(
+                                  versionedAvatarURL(
+                                    user.avatarUrl,
+                                    user.avatarVersion
+                                  ) ?? user.avatarUrl
+                                )
+                              : undefined
+                          }
+                        />
+                      }
+                    />
+                  }
+                >
+                  {user.displayName}
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-56" side="top">
+                  <DropdownMenuGroup>
+                    <DropdownMenuLabel>
+                      <span className="block truncate text-xs font-medium">
+                        {user.displayName}
                       </span>
-                    )}
-                  </DropdownMenuLabel>
-                </DropdownMenuGroup>
-                <DropdownMenuSeparator />
-                <LanguageMenu />
-                <ThemeMenu />
-                <DropdownMenuSeparator />
-                <DropdownMenuItem onClick={() => onNavigate("profile")}>
-                  <UserRound data-icon="inline-start" />
-                  {t("Profile")}
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={onSignOut}>
-                  <LogOut data-icon="inline-start" />
-                  {t("Sign out")}
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </NavRail.Footer>
-        </NavRail>
+                      <span className="block truncate text-[11px] font-normal text-muted-foreground">
+                        {user.email}
+                      </span>
+                      {activeOrganization?.role && (
+                        <span className="mt-1 block truncate text-[11px] font-normal text-muted-foreground">
+                          {activeOrganization.name} · {activeOrganization.role}
+                        </span>
+                      )}
+                    </DropdownMenuLabel>
+                  </DropdownMenuGroup>
+                  <DropdownMenuSeparator />
+                  <LanguageMenu />
+                  <ThemeMenu />
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem onClick={() => onNavigate("profile")}>
+                    <UserRound data-icon="inline-start" />
+                    {t("Profile")}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={onSignOut}>
+                    <LogOut data-icon="inline-start" />
+                    {t("Sign out")}
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </NavRail.Footer>
+          </NavRail>
+        </div>
       </Sidebar>
 
       <Dialog
