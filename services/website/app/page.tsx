@@ -7,6 +7,7 @@ import { Nav } from "@/components/nav"
 import { Offers } from "@/components/offers"
 import { SelfHosting } from "@/components/self-hosting"
 import { Showcase } from "@/components/showcase"
+import { Speakers } from "@/components/speakers"
 import { Transcription } from "@/components/transcription"
 
 export default function Home() {
@@ -18,6 +19,7 @@ export default function Home() {
         <Showcase />
         <Features />
         <Transcription />
+        <Speakers />
         <Architecture />
         <SelfHosting />
         <Offers />

@@ -17,7 +17,9 @@ primary blue, system UI font, light and dark via `prefers-color-scheme`.
 
 `components/processing-timeline.tsx` is a port of the app's
 `ProcessingTimeline`; `video-pipeline-demo.tsx` drives it with a scripted run.
-When the app component changes, copy the drawing code over again.
+`components/speaker-name-flow.tsx` is a port of the app's `SpeakerNameFlow`;
+`speakers.tsx` shows it with invented names. When an app component changes, copy
+the drawing code over again.
 
 ## Container
 
