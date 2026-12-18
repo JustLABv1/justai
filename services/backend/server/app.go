@@ -465,6 +465,7 @@ func (a *App) Router() *gin.Engine {
 	org.GET("/transcription/sessions/:id/speaker-captions/:runId", a.platformFeature("transcription"), a.getSpeakerCaptionRun)
 	org.DELETE("/transcription/sessions/:id/speaker-captions/:runId", a.platformFeature("transcription"), a.cancelSpeakerCaptionRun)
 	org.GET("/transcription/sessions/:id/speaker-captions/:runId/frames/:frameIndex", a.platformFeature("transcription"), a.speakerCaptionImage)
+	org.GET("/transcription/sessions/:id/speakers/:speakerId/caption-evidence", a.platformFeature("transcription"), a.speakerCaptionEvidence)
 	org.DELETE("/transcription/sessions/:id/speakers/:speakerId/suggestion", a.platformFeature("transcription"), a.dismissTranscriptionSpeakerSuggestion)
 	org.GET("/transcription/sessions/:id/recordings", a.platformFeature("transcription"), a.listTranscriptionRecordings)
 	org.GET("/transcription/sessions/:id/audio/:sourceId", a.platformFeature("transcription"), a.playStreamAudio)

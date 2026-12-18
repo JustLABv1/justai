@@ -4,6 +4,7 @@ import { toast } from "@/components/ui/toast"
 import { useSearchParams } from "next/navigation"
 import { Spinner } from "@/components/panelui/spinner"
 import { ScrollArea } from "@/components/panelui/scroll-area"
+import { CaptionEvidence } from "@/components/caption-evidence"
 import {
   SpeakerCardContext,
   SpeakerProfileCard,
@@ -19,10 +20,7 @@ import {
   useTranslatedConfig,
 } from "@/components/locale-provider"
 import Link from "next/link"
-import {
-  SpeakerVideoCaptions,
-  type CaptionRun,
-} from "@/components/speaker-video-captions"
+import { SpeakerVideoCaptions } from "@/components/speaker-video-captions"
 
 import {
   Bookmark,
@@ -40,7 +38,6 @@ import {
   FileVideo,
   GitBranch,
   GitMerge,
-  ImageIcon,
   ListChecks,
   MessageSquarePlus,
   MoreHorizontal,
@@ -117,6 +114,7 @@ import {
   type SummaryTemplateDraft,
   type SummaryExportDraft,
 } from "@/lib/transcription-summary-standard"
+import { captionEvidenceText, nameCheck } from "@/lib/speaker-names"
 import { workflowInputNames } from "@/lib/agent-workflow-logic"
 import {
   TRANSCRIPTION_WORKFLOW_TRANSCRIPT_LIMIT,
@@ -999,7 +997,6 @@ export function TranscriptWorkspace({
   if (topicsPanel && !viewPicked && workspaceView === "insights") {
     setWorkspaceView("topics")
   }
-  const [captionRun, setCaptionRun] = useState<CaptionRun | null>(null)
   const [selectedCaptionImage, setSelectedCaptionImage] = useState<{
     runId: string
     index: number
@@ -3934,7 +3931,6 @@ export function TranscriptWorkspace({
                                     }))
                                   }
                                   onSeek={(offsetMs) => seekTo(offsetMs, false)}
-                                  onRunChange={setCaptionRun}
                                   selectedImage={selectedCaptionImage}
                                   onSelectImage={setSelectedCaptionImage}
                                   onResolveSuggestion={resolveSpeakerSuggestion}
@@ -3974,7 +3970,9 @@ export function TranscriptWorkspace({
                                             </SpeakerProfileCard>
 
                                             {summary.speaker.nameSource ===
-                                            "ai" ? (
+                                              "ai" &&
+                                            nameCheck(summary.speaker) !==
+                                              "conflict" ? (
                                               <Badge
                                                 className="shrink-0 text-[9px]"
                                                 title={
@@ -3988,9 +3986,26 @@ export function TranscriptWorkspace({
                                                 {t("Suggested")}
                                               </Badge>
                                             ) : null}
-                                            <VoiceCheckBadge
-                                              speaker={summary.speaker}
-                                            />
+                                            {nameCheck(summary.speaker) ===
+                                            "conflict" ? (
+                                              <SpeakerProfileCard
+                                                speaker={summary.speaker}
+                                                name={name}
+                                              >
+                                                <button
+                                                  type="button"
+                                                  className="cursor-pointer rounded-md hover:brightness-95 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none dark:hover:brightness-125"
+                                                >
+                                                  <VoiceCheckBadge
+                                                    speaker={summary.speaker}
+                                                  />
+                                                </button>
+                                              </SpeakerProfileCard>
+                                            ) : (
+                                              <VoiceCheckBadge
+                                                speaker={summary.speaker}
+                                              />
+                                            )}
                                           </div>
 
                                           <p className="mt-1 text-[11px] text-muted-foreground">
@@ -4065,7 +4080,8 @@ export function TranscriptWorkspace({
                                           </Button>
                                         </div>
                                       </div>
-                                      {summary.speaker.suggestedName ? (
+                                      {summary.speaker.suggestedName &&
+                                      !summary.speaker.displayName?.trim() ? (
                                         <div className="mt-2 flex flex-col gap-3 rounded-xl border border-primary/30 bg-primary/5 p-3">
                                           <div className="min-w-0 text-xs">
                                             <div className="flex min-w-0 flex-wrap items-center gap-2">
@@ -4085,81 +4101,11 @@ export function TranscriptWorkspace({
                                                   : t("Confidence unavailable")}
                                               </Badge>
                                             </div>
-                                            {summary.speaker
-                                              .suggestionEvidence ? (
-                                              <p className="mt-1 line-clamp-3 text-muted-foreground">
-                                                {
-                                                  summary.speaker
-                                                    .suggestionEvidence
-                                                }
-                                              </p>
-                                            ) : null}
-                                            {mediaKind === "video" &&
-                                            captionRun ? (
-                                              <div className="mt-2 flex flex-wrap gap-1">
-                                                {captionRun.results
-                                                  .filter(
-                                                    (result) =>
-                                                      result.speakerId ===
-                                                        summary.speaker.id &&
-                                                      result.name ===
-                                                        summary.speaker
-                                                          .suggestedName
-                                                  )
-                                                  .flatMap(
-                                                    (result) =>
-                                                      result.frameIndices
-                                                  )
-                                                  .filter(
-                                                    (
-                                                      index,
-                                                      position,
-                                                      indices
-                                                    ) =>
-                                                      indices.indexOf(index) ===
-                                                      position
-                                                  )
-                                                  .map((index) => {
-                                                    const frame =
-                                                      captionRun.frames[index]
-                                                    if (!frame) return null
-                                                    return (
-                                                      <Button
-                                                        key={index}
-                                                        size="sm"
-                                                        variant="secondary"
-                                                        aria-label={t(
-                                                          "Video caption at {value0}: {value1}",
-                                                          {
-                                                            value0:
-                                                              formatVideoDuration(
-                                                                frame.offsetMs
-                                                              ),
-                                                            value1:
-                                                              summary.speaker
-                                                                .suggestedName ??
-                                                              "",
-                                                          }
-                                                        )}
-                                                        onClick={() =>
-                                                          setSelectedCaptionImage(
-                                                            {
-                                                              runId:
-                                                                captionRun.id,
-                                                              index,
-                                                            }
-                                                          )
-                                                        }
-                                                      >
-                                                        <ImageIcon data-icon="inline-start" />
-                                                        {formatVideoDuration(
-                                                          frame.offsetMs
-                                                        )}
-                                                      </Button>
-                                                    )
-                                                  })}
-                                              </div>
-                                            ) : null}
+                                            <SuggestionEvidence
+                                              sessionId={snapshot.session.id}
+                                              speaker={summary.speaker}
+                                              readOnly={readOnly}
+                                            />
                                           </div>
                                           <div className="flex flex-wrap items-center gap-2">
                                             <Button
@@ -4852,6 +4798,42 @@ export function TranscriptWorkspace({
         </Dialog>
       </div>
     </SpeakerCardContext.Provider>
+  )
+}
+
+/** What a suggested name is based on, with the picture if it was read from one. */
+function SuggestionEvidence({
+  sessionId,
+  speaker,
+  readOnly,
+}: {
+  sessionId: string
+  speaker: TranscriptionSpeaker
+  readOnly: boolean
+}) {
+  const { t } = useTranslations()
+  const picture = captionEvidenceText(speaker.suggestionEvidence)
+  if (!speaker.suggestionEvidence) return null
+  return (
+    <div className="mt-1 flex flex-col gap-2">
+      <p className="line-clamp-3 text-muted-foreground">
+        {picture
+          ? t("In the picture at {value0}: “{value1}”", {
+              value0: picture.time,
+              value1: picture.caption,
+            })
+          : speaker.suggestionEvidence}
+      </p>
+      {picture && !readOnly ? (
+        <CaptionEvidence
+          key={speaker.id + speaker.suggestedName}
+          lazy
+          name={speaker.suggestedName ?? ""}
+          sessionId={sessionId}
+          speakerId={speaker.id}
+        />
+      ) : null}
+    </div>
   )
 }
 

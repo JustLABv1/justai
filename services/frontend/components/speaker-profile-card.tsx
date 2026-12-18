@@ -27,9 +27,15 @@ import { toast } from "@/components/ui/toast"
 import { accent, Face, type Profile } from "@/components/speaker-profiles"
 import { VoiceWaveform } from "@/components/voice-waveform"
 import { scopeLabel, scopes, usePolicy } from "@/components/voice-controls"
+import { CaptionEvidence } from "@/components/caption-evidence"
 import { SpeakerNameFlow } from "@/components/speaker-name-flow"
 import { api } from "@/lib/api"
-import { nameCheck, splitSpeakerName, voiceCheck } from "@/lib/speaker-names"
+import {
+  nameCheck,
+  speakerSources,
+  splitSpeakerName,
+  voiceCheck,
+} from "@/lib/speaker-names"
 import type { TranscriptionSpeaker } from "@/lib/types"
 
 type SpeakerProfileRef = NonNullable<TranscriptionSpeaker["profile"]>
@@ -75,7 +81,7 @@ export function VoiceCheckBadge({
           `${l("Stimme", "Voice")}: ${speaker.voice.name} (${speaker.voice.score.toFixed(2)})`,
         ]
       : []),
-    ...(speaker.sources ?? []).map(
+    ...speakerSources(speaker).map(
       (s) => `${sourceLabel(s.source, l)}: ${s.name}`
     ),
   ].join(" · ")
@@ -243,6 +249,7 @@ function CardBody({
       context.onSpeakerChange(speaker.id, {
         displayName: value,
         nameSource: "manual",
+        suggestedName: "",
         profile: undefined,
       })
     } catch {
@@ -268,7 +275,10 @@ function CardBody({
         `/api/v1/transcription/sessions/${context.sessionId}/speakers/${speaker.id}`,
         { displayName }
       )
-      context.onSpeakerChange(speaker.id, { nameSource: "manual" })
+      context.onSpeakerChange(speaker.id, {
+        nameSource: "manual",
+        suggestedName: "",
+      })
     } catch {
       toast.add({
         title: l(
@@ -293,6 +303,7 @@ function CardBody({
       context.onSpeakerChange(speaker.id, {
         displayName: voice.name,
         nameSource: "manual",
+        suggestedName: "",
         profile: undefined,
       })
       context.onProfileChange(
@@ -464,6 +475,19 @@ function CardBody({
           speaker={speaker}
           sitting={context.sitting}
           busy={busy}
+          picture={
+            context.readOnly
+              ? undefined
+              : (source) => (
+                  <CaptionEvidence
+                    key={speaker.id + source.name}
+                    lazy={source.state === "match"}
+                    name={source.name!}
+                    sessionId={context.sessionId}
+                    speakerId={speaker.id}
+                  />
+                )
+          }
           onConfirm={context.readOnly ? undefined : () => void confirmName()}
           onUse={
             context.readOnly

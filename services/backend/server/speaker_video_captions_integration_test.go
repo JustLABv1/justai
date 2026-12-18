@@ -11,6 +11,7 @@ import (
 	"justai-backend/middleware"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -294,7 +295,7 @@ func TestSpeakerCaptionNamesSurviveTopicCopyRebuildIntegration(t *testing.T) {
 	}
 	execute(`INSERT INTO transcription_video_uploads(id,session_id,storage_driver,storage_key,multipart_upload_id,file_name,mime_type,expected_bytes,bytes,part_size,part_count,status) VALUES($1,$2,'s3',$3,'done','source.mp4','video/mp4',100,100,5242880,1,'completed')`, upload, copySession, upload.String())
 	runID, token := uuid.New(), uuid.New()
-	execute(`INSERT INTO transcription_speaker_caption_runs(id,session_id,upload_id,endpoint_id,requested_by,organization_id,model,frame_budget,status,lease_token,lease_until) VALUES($1,$2,$3,$4,$5,$6,'test',24,'processing',$7,now()+interval '1 minute')`, runID, copySession, upload, endpoint, user, org, token)
+	execute(`INSERT INTO transcription_speaker_caption_runs(id,session_id,upload_id,endpoint_id,requested_by,organization_id,model,auto_apply,frame_budget,status,lease_token,lease_until) VALUES($1,$2,$3,$4,$5,$6,'test',true,24,'processing',$7,now()+interval '1 minute')`, runID, copySession, upload, endpoint, user, org, token)
 	results := []speakerCaptionResult{
 		{SpeakerID: copyID("SPEAKER_70"), Name: "Dr. Stefan Korbach", Confidence: .7, Evidence: "Dr. Stefan Korbach, CDU/CSU"},
 		{SpeakerID: copyID("SPEAKER_71"), Name: "Hauke Finger", Confidence: .95, Evidence: "Hauke Finger, AfD", Applied: true},
@@ -302,6 +303,10 @@ func TestSpeakerCaptionNamesSurviveTopicCopyRebuildIntegration(t *testing.T) {
 	if err = a.finishSpeakerCaptionRun(ctx, runID, copySession, token, results); err != nil {
 		t.Fatal(err)
 	}
+
+	encodedFrames, _ := json.Marshal([]speakerCaptionFrame{{SpeakerID: copyID("SPEAKER_70"), Label: "SPEAKER_70", OffsetMs: 2000}, {SpeakerID: copyID("SPEAKER_70"), Label: "SPEAKER_70", OffsetMs: 3000}})
+	encodedObservations, _ := json.Marshal([]speakerCaptionObservation{{FrameIndex: 0}, {FrameIndex: 1, Name: "Dr. Stefan Korbach", Caption: "Dr. Stefan Korbach, CDU/CSU"}})
+	execute(`UPDATE transcription_speaker_caption_runs SET frames=$2,observations=$3,results=jsonb_set(results,'{0,frameIndices}','[1]') WHERE id=$1`, runID, encodedFrames, encodedObservations)
 
 	// The sitting is processed again: the untouched copy is rebuilt with new speakers.
 	oldSuggested := copyID("SPEAKER_70")
@@ -318,5 +323,39 @@ func TestSpeakerCaptionNamesSurviveTopicCopyRebuildIntegration(t *testing.T) {
 	}
 	if suggestion != "Dr. Stefan Korbach" || name != "Hauke Finger" || source != "ai" {
 		t.Fatalf("after rebuild: suggestion %q, name %q (%s)", suggestion, name, source)
+	}
+
+	// The image stays available for the rebuilt speaker, and for the sitting's voice
+	// the name was passed on to.
+	evidence := func(viewer, session, speaker uuid.UUID, name string) (int, []captionEvidenceImage) {
+		t.Helper()
+		recorder := httptest.NewRecorder()
+		c, _ := gin.CreateTestContext(recorder)
+		c.Request = httptest.NewRequest("GET", "/?name="+url.QueryEscape(name), nil)
+		c.Params = gin.Params{{Key: "id", Value: session.String()}, {Key: "speakerId", Value: speaker.String()}}
+		c.Set(middleware.PrincipalKey, middleware.Principal{UserID: viewer})
+		c.Set(middleware.OrgIDKey, org)
+		a.speakerCaptionEvidence(c)
+		var body struct {
+			Images []captionEvidenceImage `json:"images"`
+		}
+		if recorder.Code == 200 {
+			if err := json.Unmarshal(recorder.Body.Bytes(), &body); err != nil {
+				t.Fatal(err)
+			}
+		}
+		return recorder.Code, body.Images
+	}
+	for title, at := range map[string][2]uuid.UUID{"copy": {copySession, copyID("SPEAKER_70")}, "sitting": {sitting, suggested}} {
+		code, images := evidence(user, at[0], at[1], "Dr. Stefan Korbach (CDU/CSU)")
+		if code != 200 || len(images) != 1 || images[0].RunID != runID || images[0].SessionID != copySession || images[0].FrameIndex != 1 || images[0].OffsetMs != 3000 {
+			t.Fatalf("%s evidence: %d %+v", title, code, images)
+		}
+	}
+	if _, images := evidence(user, copySession, copyID("SPEAKER_71"), "Dr. Stefan Korbach"); len(images) != 0 {
+		t.Fatalf("another voice got the image: %+v", images)
+	}
+	if code, _ := evidence(uuid.New(), copySession, copyID("SPEAKER_70"), "Dr. Stefan Korbach"); code != 404 {
+		t.Fatalf("a stranger got the evidence: %d", code)
 	}
 }

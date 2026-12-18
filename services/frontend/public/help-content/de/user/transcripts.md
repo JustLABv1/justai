@@ -77,7 +77,8 @@ den Namen einer anderen Quelle.
 
 JustAI entscheidet so: Nennen zwei Quellen denselben Namen, gilt er als sicher.
 Widerspricht eine einzelne Quelle, bleibt der bisherige Name stehen und der Sprecher
-trägt **Stimme prüfen** oder **Quellen prüfen**. Ist der Name richtig, klicke auf
+trägt **Stimme prüfen** oder **Quellen prüfen**. Ein Klick darauf öffnet die Karte. Kommt
+ein Name aus dem Bild, siehst du dort auch das Bild, solange die Aufnahme gespeichert ist. Ist der Name richtig, klicke auf
 **Ja, der Name stimmt**; liegt die andere Quelle richtig, dort auf **Übernehmen**.
 Danach fragt JustAI nicht mehr. Das Plenarprotokoll hat Vorrang vor
 den anderen Quellen: Steht der Name dort, fragt JustAI nicht nach. Einen von einer Person festgelegten Namen ändert JustAI nie. Passen die

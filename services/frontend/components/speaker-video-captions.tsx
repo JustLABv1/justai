@@ -32,7 +32,7 @@ import { Switch } from "@/components/panelui/switch"
 import { Tooltip } from "@/components/panelui/tooltip"
 import { Progress } from "@/components/ui/progress"
 
-export type CaptionRun = {
+type CaptionRun = {
   id: string
   status: "queued" | "processing" | "completed" | "failed" | "cancelled"
   frames: {
@@ -129,7 +129,6 @@ export function SpeakerVideoCaptions({
   speakers,
   onSpeakersChange,
   onSeek,
-  onRunChange,
   selectedImage,
   onSelectImage,
   onResolveSuggestion,
@@ -144,7 +143,6 @@ export function SpeakerVideoCaptions({
   speakers: TranscriptionSpeaker[]
   onSpeakersChange: (speakers: TranscriptionSpeaker[]) => void
   onSeek: (offsetMs: number) => void
-  onRunChange: (run: CaptionRun | null) => void
   selectedImage: { runId: string; index: number } | null
   onSelectImage: (image: { runId: string; index: number } | null) => void
   onResolveSuggestion: (
@@ -193,10 +191,6 @@ export function SpeakerVideoCaptions({
   const imageIndex =
     selectedImage?.runId === runId ? (selectedImage?.index ?? null) : null
   const active = run?.status === "queued" || run?.status === "processing"
-
-  useEffect(() => {
-    onRunChange(run)
-  }, [run, onRunChange])
 
   const acceptRun = useCallback(
     async (next: CaptionRun | null, signal?: AbortSignal) => {
