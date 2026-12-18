@@ -68,7 +68,11 @@ import {
   topicSpeakersActive,
   topicSpeakersShown,
 } from "@/components/topic-speaker-notice"
-import { relayChoices, type RelaySource } from "@/lib/bundestag-sources"
+import {
+  isBundestagStreamURL,
+  relayChoices,
+  type RelaySource,
+} from "@/lib/bundestag-sources"
 import { LiveTranscriptProcessingPanel } from "@/components/live-transcript-processing-panel"
 import { ConfirmActionDialog } from "@/components/confirm-action-dialog"
 import type { LiveTranscriptionSnapshot } from "@/components/live-transcription-orbit"
@@ -521,11 +525,13 @@ export function LiveTranscriptionView({
     }
   }, [streamURL])
   const streamPlan = checkedStreamReady ? (streamCheck?.plan ?? []) : []
+  const recordsBundestag =
+    captureMode === "external" &&
+    externalSourceType === "stream" &&
+    isBundestagStreamURL(streamURL)
   const voice = useVoiceOptions(
     undefined,
-    streamPlan.some((session) => session.key.startsWith("bundestag-sitzung-"))
-      ? "bundestag"
-      : undefined
+    recordsBundestag ? "bundestag" : undefined
   )
   const streamPlanLoading =
     Boolean(streamURL.trim()) && streamCheck?.url !== streamURL.trim()
@@ -2554,6 +2560,14 @@ export function LiveTranscriptionView({
       diarizationEndpoints[0]
     ) {
       setSelectedDiarizationEndpoint(diarizationEndpoints[0].id)
+    }
+    // The Bundestag has its own speaker library; only pyannote compares voices.
+    if (next === "options" && recordsBundestag && !speakerChoiceMade) {
+      const pyannote = diarizationEndpoints.find(
+        (endpoint) => endpoint.providerType === "pyannote"
+      )
+      if (pyannote && voice.options?.recognize)
+        setSelectedDiarizationEndpoint(pyannote.id)
     }
     // Name a session after when and what it captures unless it was renamed.
     if (

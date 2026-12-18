@@ -44,8 +44,9 @@ Oben rechts findest du **Themen-Abos** und **Sitzung aufzeichnen**.
 6. Lass **Terminänderungen folgen** eingeschaltet. Verschiebt der Bundestag
    die Sitzung oder einzelne Punkte, passt JustAI das Aufnahmefenster an.
 7. **Optionen:** Vergib einen Sitzungsnamen, wähle die Sprache und entscheide,
-   ob JustAI nach der Aufnahme **Sprecher trennen** und **Grammatik korrigieren**
-   soll. Unter **Erweiterte Einstellungen** kannst du einen anderen
+   ob JustAI nach der Aufnahme **Sprecher trennen**, **Namen erkennen** und
+   **Grammatik korrigieren** soll. Ist die Bundestag-Sprecherbibliothek
+   freigegeben, sind die ersten beiden schon eingeschaltet. Unter **Erweiterte Einstellungen** kannst du einen anderen
    Transkriptions-Endpunkt wählen.
 8. Klicke auf **Erstellen und planen**.
 

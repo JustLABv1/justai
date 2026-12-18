@@ -43,15 +43,19 @@ export function SpeakerNamesRow({ voice, captions, endpoints }: Props) {
       ? captions
       : undefined
   if (!library && !pictures) return null
+  const on = Boolean(library?.on || pictures?.value)
+  // Once on, name only the sources in use; one may be off in the advanced settings.
+  const voices = on ? library?.on : library
+  const screen = on ? pictures?.value : pictures
   return (
     <OptionRow
       label={t("Recognize names")}
       description={
-        library && pictures
+        voices && screen
           ? t(
               "From known voices and names shown on screen. Uncertain matches stay suggestions."
             )
-          : library
+          : voices
             ? t("From known voices. Uncertain matches stay suggestions.")
             : t(
                 "From names shown on screen. Uncertain matches stay suggestions."
@@ -61,7 +65,7 @@ export function SpeakerNamesRow({ voice, captions, endpoints }: Props) {
       {(id) => (
         <Switch
           id={id}
-          checked={Boolean(library?.on || pictures?.value)}
+          checked={on}
           onCheckedChange={(on) => {
             library?.set(on)
             if (pictures) changeCaptions(pictures, endpoints, on)

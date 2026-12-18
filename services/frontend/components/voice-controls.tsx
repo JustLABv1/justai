@@ -383,7 +383,10 @@ export function OptionRow({
 
 export function useVoiceOptions(
   initial?: Options,
-  /** The library that fits the recording, used until the user picks one. */
+  /**
+   * The library made for this recording, such as the Bundestag's. Recognition
+   * with it is on until the user changes an option.
+   */
   preferredScope?: string
 ) {
   const { t } = useTranslations()
@@ -395,9 +398,14 @@ export function useVoiceOptions(
     auto: false,
     save: false,
   }
-  const [state, set] = useState<Options>(initial ?? defaults)
-  const reset = () => set(initial ?? defaults)
+  const [chosen, set] = useState<Options | undefined>(initial)
+  const reset = () => set(initial)
   const all = scopes(policy)
+  const state: Options =
+    chosen ??
+    (preferredScope && all.includes(preferredScope)
+      ? { ...defaults, recognize: true, auto: true }
+      : defaults)
   if (!policy || !all.length)
     return {
       reset,
