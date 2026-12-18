@@ -119,9 +119,14 @@ export function speakerNameFlow(
     judge("transcript", given.get("announcement")),
     judge("picture", given.get("caption")),
   ]
-  const protocol = given.get("protocol")
+  // A transcript made from the plenary protocol stores its names as fixed, like
+  // names entered by hand; the label still holds the protocol's name.
+  const fromProtocol =
+    speaker.nameSource === "manual" && speaker.label === `Bundestag · ${name}`
+  const protocol =
+    given.get("protocol") ?? (fromProtocol ? { name } : undefined)
   if (protocol || sitting) sources.push(judge("protocol", protocol))
-  if (name && speaker.nameSource === "manual")
+  if (name && speaker.nameSource === "manual" && !fromProtocol)
     sources.push({ key: "person", state: "match", name })
 
   const matching = sources.filter((s) => s.state === "match")

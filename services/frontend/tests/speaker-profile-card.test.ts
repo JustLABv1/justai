@@ -179,3 +179,11 @@ test("the plenary protocol belongs to Bundestag sittings and decides there", () 
     "protocol"
   )
 })
+
+test("names of a protocol transcript come from the protocol, not from a person", () => {
+  const speaker = { label: "Bundestag · Anna (SPD)", nameSource: "manual" }
+  const original = flow({ ...speaker, displayName: "Anna (SPD)" })
+  assert.equal(original.reason, "protocol")
+  assert.equal("person" in original.states, false)
+  assert.equal(flow({ ...speaker, displayName: "Berta" }).reason, "person")
+})
