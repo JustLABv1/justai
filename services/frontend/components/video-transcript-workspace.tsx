@@ -3960,14 +3960,14 @@ export function TranscriptWorkspace({
                                           {speakerInitials(name)}
                                         </span>
                                         <div className="min-w-0 flex-1">
-                                          <div className="flex min-w-0 items-center gap-2">
+                                          <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
                                             <SpeakerProfileCard
                                               speaker={summary.speaker}
                                               name={name}
                                             >
                                               <button
                                                 type="button"
-                                                className="min-w-0 truncate rounded-sm text-left text-xs font-medium text-foreground hover:text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                                                className="max-w-full min-w-0 truncate rounded-sm text-left text-xs font-medium text-foreground hover:text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                                               >
                                                 {name}
                                               </button>

@@ -6,6 +6,7 @@ import {
   ArrowUpRight,
   AudioLines,
   BadgeCheck,
+  ChevronDown,
   Layers,
   Filter,
   Link2,
@@ -19,12 +20,12 @@ import {
 } from "@/components/ui/popover"
 import { Badge } from "@/components/panelui/badge"
 import { Button } from "@/components/panelui/button"
+import { Menu } from "@/components/panelui/menu"
 import { Spinner } from "@/components/panelui/spinner"
 import { useTranslations } from "@/components/locale-provider"
 import { toast } from "@/components/ui/toast"
 import { accent, Face, type Profile } from "@/components/speaker-profiles"
 import { VoiceWaveform } from "@/components/voice-waveform"
-import { VoiceSelect } from "@/components/voice-select"
 import { scopeLabel, scopes, usePolicy } from "@/components/voice-controls"
 import { SpeakerNameFlow } from "@/components/speaker-name-flow"
 import { api } from "@/lib/api"
@@ -160,12 +161,16 @@ function CardBody({
   const [profile, setProfile] = useState<Profile & { key: string }>()
   const [failed, setFailed] = useState(false)
   const [busy, setBusy] = useState(false)
-  const [names, setNames] = useState<{ id: string; name: string }[]>()
+  const [names, setNames] = useState<
+    { scope: string; id: string; name: string }[]
+  >([])
   const writable = scopes(policy).filter(
     (s) => s === "personal" || policy?.manage
   )
-  const [chosenScope, setScope] = useState("")
-  const scope = writable.includes(chosenScope) ? chosenScope : writable[0]
+  const addable = writable.filter(
+    (s) => s !== "bundestag" || policy?.platformAdmin
+  )
+  const linkScopes = ref || context.readOnly ? "" : writable.join(",")
   const key = ref ? ref.id + ref.scope : ""
 
   useEffect(() => {
@@ -187,20 +192,28 @@ function CardBody({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key])
   useEffect(() => {
-    if (ref || context.readOnly || !scope) return
+    if (!linkScopes) return
     let active = true
-    api
-      .get<{ id: string; name: string; demo: boolean }[]>(
-        "/api/v1/speaker-profiles?scope=" + scope
+    void Promise.all(
+      linkScopes.split(",").map((scope) =>
+        api
+          .get<{ id: string; name: string; demo: boolean }[]>(
+            "/api/v1/speaker-profiles?scope=" + scope
+          )
+          .then((value) =>
+            value
+              .filter((p) => !p.demo)
+              .map((p) => ({ scope, id: p.id, name: p.name }))
+          )
+          .catch(() => [])
       )
-      .then((value) => {
-        if (active) setNames(value.filter((p) => !p.demo))
-      })
-      .catch(() => undefined)
+    ).then((value) => {
+      if (active) setNames(value.flat())
+    })
     return () => {
       active = false
     }
-  }, [ref, context.readOnly, scope])
+  }, [linkScopes])
 
   const path = `/api/v1/transcription/sessions/${context.sessionId}/speakers/${speaker.id}/profile`
   async function run(action: () => Promise<SpeakerProfileRef | undefined>) {
@@ -349,7 +362,7 @@ function CardBody({
         )}
       </div>
       <div className="flex flex-col gap-3 px-4 pb-4">
-        <p className="flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground">
+        <div className="flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground">
           {ref ? (
             <span className="inline-flex items-center gap-1 text-foreground">
               {ref.confirmed ? (
@@ -367,7 +380,86 @@ function CardBody({
             </span>
           )}
           {ref && <span>· {t(scopeLabel(ref.scope))}</span>}
-        </p>
+          {!ref &&
+            !context.readOnly &&
+            (addable.length > 0 || names.length > 0) && (
+              <Menu>
+                <Menu.Trigger
+                  disabled={busy}
+                  render={
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="ml-auto h-7 gap-1 px-2 text-xs text-primary hover:not-disabled:bg-primary/10 hover:not-disabled:text-primary"
+                    />
+                  }
+                >
+                  <UserPlus className="size-3.5" />
+                  {l("Hinzufügen", "Add")}
+                  <ChevronDown className="size-3" />
+                </Menu.Trigger>
+                <Menu.Content align="end">
+                  {addable.length > 0 && (
+                    <Menu.Group>
+                      <Menu.GroupLabel>
+                        {l("Neues Profil anlegen", "Create a new profile")}
+                      </Menu.GroupLabel>
+                      {addable.map((scope) => (
+                        <Menu.Item
+                          key={scope}
+                          onClick={() =>
+                            void link({
+                              scope,
+                              name: parts.name,
+                              details: {
+                                role: parts.role,
+                                organization: parts.party,
+                              },
+                            })
+                          }
+                        >
+                          {t(scopeLabel(scope))}
+                        </Menu.Item>
+                      ))}
+                    </Menu.Group>
+                  )}
+                  {addable.length > 0 && names.length > 0 && <Menu.Separator />}
+                  {names.length > 0 && (
+                    <Menu.Sub>
+                      <Menu.SubTrigger>
+                        {l("Vorhandenes Profil", "Existing profile")}
+                      </Menu.SubTrigger>
+                      <Menu.SubContent className="max-h-[min(20rem,var(--available-height))]">
+                        {writable
+                          .filter((scope) =>
+                            names.some((p) => p.scope === scope)
+                          )
+                          .map((scope) => (
+                            <Menu.Group key={scope}>
+                              <Menu.GroupLabel>
+                                {t(scopeLabel(scope))}
+                              </Menu.GroupLabel>
+                              {names
+                                .filter((p) => p.scope === scope)
+                                .map((p) => (
+                                  <Menu.Item
+                                    key={p.id}
+                                    onClick={() =>
+                                      void link({ scope, profileId: p.id })
+                                    }
+                                  >
+                                    {p.name}
+                                  </Menu.Item>
+                                ))}
+                            </Menu.Group>
+                          ))}
+                      </Menu.SubContent>
+                    </Menu.Sub>
+                  )}
+                </Menu.Content>
+              </Menu>
+            )}
+        </div>
         <SpeakerNameFlow
           speaker={speaker}
           sitting={context.sitting}
@@ -416,48 +508,6 @@ function CardBody({
               </div>
             ))}
           </dl>
-        )}
-        {!ref && !context.readOnly && scope && (
-          <div className="flex flex-col gap-2 border-t pt-3">
-            {writable.length > 1 && (
-              <VoiceSelect
-                label={t("Speaker library")}
-                items={writable.map((s) => ({
-                  value: s,
-                  label: t(scopeLabel(s)),
-                }))}
-                value={scope}
-                onChange={setScope}
-              />
-            )}
-            {(scope !== "bundestag" || policy?.platformAdmin) && (
-              <Button
-                size="sm"
-                disabled={busy}
-                onClick={() =>
-                  void link({
-                    scope,
-                    name: parts.name,
-                    details: { role: parts.role, organization: parts.party },
-                  })
-                }
-              >
-                <UserPlus data-icon="inline-start" />
-                {l("Zur Sprecherbibliothek hinzufügen", "Add to library")}
-              </Button>
-            )}
-            {!!names?.length && (
-              <VoiceSelect
-                label={l(
-                  "Mit vorhandenem Profil verknüpfen",
-                  "Link to an existing profile"
-                )}
-                items={names.map((p) => ({ value: p.id, label: p.name }))}
-                value=""
-                onChange={(profileId) => void link({ scope, profileId })}
-              />
-            )}
-          </div>
         )}
       </div>
       <div className="flex flex-wrap gap-2 border-t bg-muted/30 px-4 py-3">
