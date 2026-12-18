@@ -1,5 +1,5 @@
 # Static marketing site: built with Next.js (output: "export"), served by nginx.
-FROM node:26.12.1-alpine3.24 AS builder
+FROM node:26.15.1-alpine3.24 AS builder
 WORKDIR /app
 RUN npm install -g pnpm
 
