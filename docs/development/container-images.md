@@ -2,7 +2,7 @@
 
 JustAI follows the JustScan/JustCD multi-stage pattern:
 
-- Frontend: official Node 26.12.1 Alpine builder; only the Node binary and
+- Frontend: official Node 26.15.1 Alpine builder; only the Node binary and
   Next.js standalone output enter a clean Alpine 3.24 runtime. No npm, Yarn or
   Node headers are inherited.
 - Backend: official Go 1.27.3 builder, CGO disabled, trimmed and stripped binary.
