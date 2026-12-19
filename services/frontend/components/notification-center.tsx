@@ -11,7 +11,7 @@ import {
   TriangleAlert,
 } from "lucide-react"
 import { useRouter } from "next/navigation"
-import { useCallback, useEffect, useRef, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 
 import { useTranslations } from "@/components/locale-provider"
 import { Button } from "@/components/panelui/button"
@@ -21,15 +21,16 @@ import { Spinner } from "@/components/panelui/spinner"
 import { api } from "@/lib/api"
 import { cn } from "@/lib/utils"
 
-type NotificationItem = {
-  id: string
-  kind: string
-  title: string
-  body: string
-  link: string
-  createdAt: string
-  readAt?: string
-}
+import {
+  createNoticeFeed,
+  noticePath,
+  problemKinds,
+  type NotificationItem,
+} from "@/lib/justy-notifications"
+import { JustyNotice } from "./justy-notice"
+import { useJustyTour } from "./justy-state"
+import { wantsNotice } from "@/lib/justy-settings"
+import { useJustySettings } from "@/lib/mascot-preference"
 
 const refreshEvery = 60_000
 
@@ -38,8 +39,10 @@ const refreshEvery = 60_000
  * user owns or was shared). E-mail and browser push are set in the profile.
  */
 export function NotificationCenter({
+  chat = false,
   onOpened,
 }: {
+  chat?: boolean
   /** Lets the sidebar close itself on mobile. */
   onOpened?: () => void
 }) {
@@ -50,22 +53,44 @@ export function NotificationCenter({
   const [unread, setUnread] = useState(0)
   const [loaded, setLoaded] = useState(false)
   const localeSent = useRef("")
+  const { enabled, notices, errors, agents, transcripts } = useJustySettings()
+  const preferences = useMemo(
+    () => ({ enabled, notices, errors, agents, transcripts }),
+    [enabled, notices, errors, agents, transcripts]
+  )
+  const disabled = !enabled || !notices
+  const { tour } = useJustyTour()
+  const [feed] = useState(createNoticeFeed)
+  const [queue, setQueue] = useState<NotificationItem[]>([])
+
+  const request = useRef(0)
 
   // State is set only in the request's callbacks, so effects may start a refresh.
-  const load = useCallback(
-    () =>
-      api
-        .get<{ items: NotificationItem[]; unread: number }>(
-          "/api/v1/notifications"
+  const load = useCallback(() => {
+    const sequence = ++request.current
+    return api
+      .get<{ items: NotificationItem[]; unread: number }>(
+        "/api/v1/notifications"
+      )
+      .then((result) => {
+        if (sequence !== request.current) return
+        const fresh = feed(result.items)
+        const pending = new Set(
+          result.items.filter((item) => !item.readAt).map((item) => item.id)
         )
-        .then((result) => {
-          setItems(result.items)
-          setUnread(result.unread)
-        })
-        .catch(() => undefined) // the next refresh tries again
-        .finally(() => setLoaded(true)),
-    []
-  )
+        setQueue((current) =>
+          disabled || open
+            ? []
+            : [...current.filter((item) => pending.has(item.id)), ...fresh]
+                .filter((item) => wantsNotice(preferences, item.kind))
+                .slice(-5)
+        )
+        setItems(result.items)
+        setUnread(result.unread)
+      })
+      .catch(() => undefined) // the next refresh tries again
+      .finally(() => setLoaded(true))
+  }, [feed, disabled, open, preferences])
 
   useEffect(() => {
     const first = window.setTimeout(() => void load(), 0)
@@ -93,8 +118,8 @@ export function NotificationCenter({
   }, [locale])
 
   const openCenter = () => {
+    setQueue([])
     setOpen(true)
-    void load()
   }
 
   const markRead = async (body: { ids: string[] } | { all: true }) => {
@@ -110,6 +135,12 @@ export function NotificationCenter({
     await api.post("/api/v1/notifications/read", body).catch(() => undefined)
   }
 
+  const visible = queue.filter((item) => wantsNotice(preferences, item.kind))
+  const current = visible[0]
+  const dismiss = useCallback(
+    () => setQueue((items) => items.filter((item) => item.id !== current?.id)),
+    [current?.id]
+  )
   const time = new Intl.DateTimeFormat(locale, {
     dateStyle: "short",
     timeStyle: "short",
@@ -117,6 +148,27 @@ export function NotificationCenter({
 
   return (
     <>
+      {current && !disabled && !open && !tour && (
+        <JustyNotice
+          chat={chat}
+          key={current.id}
+          item={current}
+          count={visible.length}
+          dismiss={dismiss}
+          onOpen={() => {
+            const item = current
+            const path = noticePath(item.link)
+            if (!path) {
+              onOpened?.()
+              openCenter()
+              return
+            }
+            dismiss()
+            void markRead({ ids: [item.id] })
+            router.push(path)
+          }}
+        />
+      )}
       <NavRail.Item
         icon={<Bell />}
         label={
@@ -182,7 +234,8 @@ export function NotificationCenter({
                         onClick={() => {
                           if (!item.readAt) void markRead({ ids: [item.id] })
                           setOpen(false)
-                          if (item.link) router.push(item.link)
+                          const path = noticePath(item.link)
+                          if (path) router.push(path)
                         }}
                         type="button"
                       >
@@ -233,20 +286,6 @@ export function NotificationCenter({
     </>
   )
 }
-
-const problemKinds = new Set([
-  "capture_aborted",
-  "stream_unreachable",
-  "watch_missed",
-  "topic_missed",
-  "topic_unrecognised",
-  "topic_uncalled",
-  "plan_missing",
-  "stream_outage",
-  "transcription_failed",
-  "processing_failed",
-  "agent_failed",
-])
 
 /** What a notification is about, with a dot while it is unread. */
 function NotificationKindIcon({

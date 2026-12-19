@@ -92,7 +92,12 @@ export function LiveTranscriptionList({
   }
 
   return (
-    <div className="flex flex-col gap-6">
+    <div
+      className="flex flex-col gap-6"
+      data-justy={
+        sessionView === "bundestag" ? "sitting-open" : "transcript-open"
+      }
+    >
       {groups.map((group) => (
         <section
           aria-labelledby={`live-group-${group.key}`}

@@ -1,5 +1,10 @@
 "use client"
 
+import { JustyAccount } from "@/lib/mascot-preference"
+import { JustyProvider } from "./justy-state"
+import { JustyCompanion } from "./justy-companion"
+import { JustyTour } from "./justy-tour"
+import { availableTours } from "@/lib/justy-tours"
 import { VoiceDirectory } from "@/components/voice-controls"
 import { useTranslations } from "@/components/locale-provider"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
@@ -88,6 +93,24 @@ type DeleteTarget =
 
 const HISTORY_OPEN_STORAGE_KEY = "justai.chat-history-open"
 
+function WorkspaceProviders({
+  user,
+  children,
+}: {
+  user: User
+  children: React.ReactNode
+}) {
+  return (
+    <JustyAccount.Provider value={user.id}>
+      <JustyProvider>
+        <WhatsNewProvider platformAdmin={Boolean(user.platformAdmin)}>
+          {children}
+        </WhatsNewProvider>
+      </JustyProvider>
+    </JustyAccount.Provider>
+  )
+}
+
 export function Workspace({
   defaultSidebarOpen = true,
 }: {
@@ -109,7 +132,8 @@ export function Workspace({
     searchParams.get("create") === "1"
 
   const bundestagEnabled = useBundestagEnabled()
-  const { loading: platformConfigLoading } = usePlatformConfig()
+  const { config: platformConfig, loading: platformConfigLoading } =
+    usePlatformConfig()
   const maintenance = useMaintenance()
   const [status, setStatus] = useState<WorkspaceStatus>("loading")
   const [loadError, setLoadError] = useState("")
@@ -1210,8 +1234,10 @@ export function Workspace({
     )
   }
 
+  const tours = availableTours(disabledFeatures, platformConfig?.features)
+
   return (
-    <WhatsNewProvider platformAdmin={Boolean(user?.platformAdmin)}>
+    <WorkspaceProviders user={user} key={user.id}>
       <SidebarProvider
         defaultOpen={defaultSidebarOpen}
         id="workspace-shell"
@@ -1352,6 +1378,7 @@ export function Workspace({
             {isKnownWorkspaceRoute(pathname ?? "/") &&
               activeView === "chat" && (
                 <ChatView
+                  introUserId={user.id}
                   displayName={user.displayName}
                   key={`chat:${activeOrganizationId ?? "none"}:${user.id}`}
                   // The picker is now fed by the canonical agent catalog. The
@@ -1563,6 +1590,7 @@ export function Workspace({
             {activeView === "help" && (
               <HelpView
                 articleId={route.targetId ?? null}
+                tours={tours}
                 audience={{
                   workspaceRole: activeOrganization?.role,
                   platformAdmin: Boolean(user?.platformAdmin),
@@ -1620,6 +1648,28 @@ export function Workspace({
             )}
           </div>
         </SidebarInset>
+        <JustyTour key={`${user.id}:${activeOrganizationId}`} tours={tours} />
+        {isKnownWorkspaceRoute(pathname ?? "/") && (
+          <JustyCompanion
+            key={[
+              user.id,
+              activeOrganizationId,
+              pathname,
+              route.settingsTab,
+              route.adminTab,
+              route.agentTab,
+            ].join(":")}
+            scope={`${activeOrganizationId ?? "none"}:${user.id}`}
+            route={route}
+            audience={{
+              workspaceRole: activeOrganization?.role,
+              platformAdmin: Boolean(user.platformAdmin),
+              bundestagEnabled,
+            }}
+            tours={tours}
+            onChat={disabledFeatures.chat ? undefined : () => navigate("chat")}
+          />
+        )}
       </SidebarProvider>
       <AlertDialog
         onOpenChange={(open) => {
@@ -1652,7 +1702,7 @@ export function Workspace({
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </WhatsNewProvider>
+    </WorkspaceProviders>
   )
 }
 

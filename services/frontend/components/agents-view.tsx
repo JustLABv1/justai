@@ -1,4 +1,5 @@
 "use client"
+import { useJustyMilestones, useJustySignal } from "./justy-state"
 
 import { ToastFeedback } from "@/components/toast-feedback"
 import { HelpLink } from "@/components/help-link"
@@ -117,6 +118,7 @@ export function AgentsView({
   onTabChange,
 }: AgentsViewProps) {
   const { t } = useTranslations()
+  const { agentCreated } = useJustyMilestones()
 
   const [connections, setConnections] = useState<AgentConnection[]>([])
   const [workflows, setWorkflows] = useState<AgentWorkflow[]>([])
@@ -147,6 +149,15 @@ export function AgentsView({
   const [discovering, setDiscovering] = useState(false)
   const [testingConnectionId, setTestingConnectionId] = useState("")
   const [updatingConnectionId, setUpdatingConnectionId] = useState("")
+  useJustySignal(
+    error
+      ? "confused"
+      : running || validating
+        ? "thinking"
+        : loading || saving || deleting
+          ? "focused"
+          : undefined
+  )
   const [validationMessage, setValidationMessage] = useState("")
   const [validationTarget, setValidationTarget] =
     useState<WorkflowValidationTarget>(null)
@@ -293,6 +304,7 @@ export function AgentsView({
         editingAgent ? "Native agent updated" : "Native agent created",
         result.agent.name
       )
+      if (!editingAgent && !agents.length) agentCreated()
       // Stay in the builder: the saved version can be tested right away.
       setEditingAgent(result.agent)
       setNativeForm(nativeFormFromAgent(result.agent))
@@ -415,6 +427,7 @@ export function AgentsView({
           throw caught
         }
         onAgentsChange([agent, ...agents])
+        if (!agents.length) agentCreated()
         setConnections((current) => [connection, ...current])
       }
       setRemoteOpen(false)
@@ -973,7 +986,7 @@ export function AgentsView({
                 <Link2 />
                 {t("Connect remote")}
               </Button>
-              <Button onClick={() => openNative()}>
+              <Button data-justy="agent-new" onClick={() => openNative()}>
                 <Plus />
                 {t("New native agent")}
               </Button>

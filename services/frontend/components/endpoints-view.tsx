@@ -1,5 +1,5 @@
 "use client"
-import { Mascot } from "@/components/mascot"
+import { JustySlot } from "@/components/mascot"
 import { ToastFeedback } from "@/components/toast-feedback"
 
 import { useTranslations } from "@/components/locale-provider"
@@ -1102,7 +1102,7 @@ function EndpointTable({
       ) : (
         <Card className="border-dashed">
           <Card.Content className="flex min-h-56 flex-col items-center justify-center gap-4 text-center">
-            <Mascot
+            <JustySlot
               mood={
                 resourceError
                   ? "confused"

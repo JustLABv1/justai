@@ -1,5 +1,6 @@
 "use client"
 
+import { Mascot } from "./mascot"
 import { SummaryProgress } from "@/components/summary-progress"
 import type { ReactNode } from "react"
 import { Check, Copy, FileText } from "lucide-react"
@@ -80,7 +81,14 @@ export function TranscriptionSummaryReadingView({
   }
   return (
     <article className="mx-auto w-full max-w-[76ch] px-2 pt-1 pb-6 text-base sm:px-3 sm:pt-1 sm:pb-8">
-      {processing ? <SummaryProgress progress={insights.progress} /> : null}
+      {processing ? (
+        <div className="flex items-center gap-4">
+          <Mascot mood="thinking" size={36} />
+          <div className="min-w-0 flex-1">
+            <SummaryProgress progress={insights.progress} />
+          </div>
+        </div>
+      ) : null}
       {!processing && insights.error ? (
         <div
           role="alert"

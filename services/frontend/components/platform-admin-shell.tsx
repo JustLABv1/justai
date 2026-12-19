@@ -1,4 +1,5 @@
 "use client"
+import { useJustySignal } from "./justy-state"
 
 import { usePlatformConfig } from "@/components/platform-config"
 import { ToastFeedback } from "@/components/toast-feedback"
@@ -313,6 +314,15 @@ export function PlatformAdminShell({
   const { refresh: refreshPlatformConfig } = usePlatformConfig()
   const [savingControl, setSavingControl] = useState<PlatformControlKey | null>(
     null
+  )
+  useJustySignal(
+    error
+      ? "confused"
+      : savingMaintenance || savingControl
+        ? "focused"
+        : query.trim()
+          ? "searching"
+          : undefined
   )
   const [endpointCreateRequest, setEndpointCreateRequest] = useState(0)
   const [mcpCreateRequest, setMcpCreateRequest] = useState(0)

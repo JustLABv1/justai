@@ -2880,6 +2880,7 @@ export function TranscriptWorkspace({
                           </Button>
                         )}
                         <Button
+                          data-justy="transcript-download"
                           aria-label={t("Download")}
                           disabled={!snapshot.segments.length}
                           onClick={() => openExport(false)}
@@ -3369,14 +3370,26 @@ export function TranscriptWorkspace({
                     </Inspector.Tab>
                   ) : null}
                   {topicsPanel ? (
-                    <Inspector.Tab label={t("Topics")} value="topics">
+                    <Inspector.Tab
+                      data-justy="transcript-topics-tab"
+                      label={t("Topics")}
+                      value="topics"
+                    >
                       <TopicIcon />
                     </Inspector.Tab>
                   ) : null}
-                  <Inspector.Tab label={t("Summary")} value="insights">
+                  <Inspector.Tab
+                    data-justy="transcript-summary-tab"
+                    label={t("Summary")}
+                    value="insights"
+                  >
                     <Sparkles />
                   </Inspector.Tab>
-                  <Inspector.Tab label={t("Speakers")} value="speakers">
+                  <Inspector.Tab
+                    data-justy="transcript-speakers-tab"
+                    label={t("Speakers")}
+                    value="speakers"
+                  >
                     <Users />
                   </Inspector.Tab>
                   <Inspector.Tab label={t("Notes")} value="notes">
@@ -3701,6 +3714,7 @@ export function TranscriptWorkspace({
                     {inspectorPage === "insights" ? (
                       <>
                         <Card
+                          data-justy="transcript-summary"
                           className={cn(
                             "min-w-0 gap-0 border-0 bg-transparent py-0 shadow-none ring-0",
                             false
@@ -3824,6 +3838,7 @@ export function TranscriptWorkspace({
                       <>
                         {speakerSummaries.length > 0 ? (
                           <Card
+                            data-justy="transcript-speakers"
                             className={cn(
                               "shrink-0 border-0 bg-transparent shadow-none ring-0",
                               false

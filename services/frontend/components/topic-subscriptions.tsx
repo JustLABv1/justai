@@ -125,6 +125,7 @@ export function TopicSubscriptionCard({ sessionId }: { sessionId: string }) {
       </div>
       <Button
         className="ml-auto"
+        data-justy="subscription-open"
         onClick={() => setOpen(true)}
         size="sm"
         variant="secondary"
@@ -149,6 +150,7 @@ export function TopicSubscribeButton({ sessionId }: { sessionId: string }) {
     <>
       <Button
         aria-label={t("Record coming sittings automatically")}
+        data-justy="subscription-open"
         onClick={() => setOpen(true)}
         size="icon-sm"
         title={t("Record coming sittings automatically")}
@@ -239,6 +241,7 @@ function TopicSubscriptionDialog({
                 <span className="font-medium">{t("Keywords")}</span>
                 <Input
                   autoFocus
+                  data-justy="subscription-keywords"
                   onChange={(event) => setKeywordText(event.target.value)}
                   placeholder={t("e.g. Digital, Haushalt, Rente")}
                   value={keywordText}
@@ -317,6 +320,7 @@ function TopicSubscriptionDialog({
                 {t("Cancel")}
               </Button>
               <Button
+                data-justy="subscription-save"
                 disabled={saving || keywords.length === 0}
                 onClick={() => void save()}
               >

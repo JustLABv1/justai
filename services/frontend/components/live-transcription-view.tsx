@@ -3019,6 +3019,7 @@ export function LiveTranscriptionView({
                 )}
                 {createStep < lastWizardStep ? (
                   <Button
+                    data-justy={`live-continue-${wizardStep}`}
                     disabled={!canContinueWizard}
                     onClick={goToNextWizardStep}
                   >
@@ -3026,6 +3027,7 @@ export function LiveTranscriptionView({
                   </Button>
                 ) : (
                   <Button
+                    data-justy="live-start"
                     disabled={starting || !effectiveSelectedEndpoint}
                     onClick={() => void createSession()}
                   >
@@ -3081,6 +3083,7 @@ export function LiveTranscriptionView({
                 </p>
               </div>
               <ChoiceCards
+                data-justy="live-source"
                 aria-label={t("Audio source")}
                 columns={2}
                 aspect="16 / 4"
@@ -3119,7 +3122,11 @@ export function LiveTranscriptionView({
               </PuAlert>
             </div>
           ) : wizardStep === "when" ? (
-            <div className="flex flex-col gap-5" key="when-step">
+            <div
+              className="flex flex-col gap-5"
+              data-justy="live-when"
+              key="when-step"
+            >
               <div>
                 <p className="text-sm font-medium">
                   {t("When and what should JustAI capture?")}
@@ -3136,7 +3143,11 @@ export function LiveTranscriptionView({
               />
             </div>
           ) : wizardStep === "setup" ? (
-            <div className="flex flex-col gap-5" key="setup-step">
+            <div
+              className="flex flex-col gap-5"
+              data-justy="live-setup"
+              key="setup-step"
+            >
               <div className="flex items-start gap-3">
                 <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
                   {selectedWizardSource === "microphone" ? (

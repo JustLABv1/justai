@@ -5,7 +5,6 @@ import Link from "next/link"
 import { motion, useReducedMotion, type Variants } from "motion/react"
 
 import { Mascot } from "@/components/mascot"
-import { useMascotDisabled } from "@/lib/mascot-preference"
 import { Button } from "@/components/panelui/button"
 import { useOptionalTranslations } from "@/components/locale-provider"
 import { API_URL } from "@/lib/api"
@@ -20,9 +19,8 @@ function copyFor(kind: ErrorPageKind, status: number | null): Copy {
   if (kind === "not-found")
     return {
       label: "Not found",
-      title: "This page wandered off",
-      description:
-        "The address may be mistyped, or the page was moved or removed. Nothing here for you to fix.",
+      title: "Page not found",
+      description: "Check the address or return to your workspace.",
     }
   if (kind === "unreachable")
     return {
@@ -95,125 +93,24 @@ const signetA =
   "M40 36H88V132C88 150.78 103.22 166 122 166H216V212H122C76.71 212 40 176.18 40 132Z"
 const signetB = "M120 52H200V132H152V98H120Z"
 
-function GhostMascot({ still }: { still: boolean }) {
-  const disabled = useMascotDisabled()
+function NotFoundScene() {
+  const still = useReducedMotion() ?? false
   return (
-    <motion.g
-      animate={still ? undefined : { y: [0, -6, 0] }}
-      transition={{ duration: 4, repeat: Infinity, ease: "easeInOut" }}
+    <div
+      className="relative my-6 flex items-center justify-center gap-[0.055em] text-[clamp(5rem,16vw,8rem)] leading-none font-semibold tracking-tight text-foreground/80 tabular-nums select-none"
+      dir="ltr"
     >
-      {disabled ? (
-        <g transform="translate(100 56) scale(0.4)" fill="currentColor">
-          <path d={signetA} />
-          <path d={signetB} />
-        </g>
-      ) : (
-        <foreignObject x="108" y="48" width="104" height="104">
-          <Mascot mood="confused" paused={still} size={104} />
-        </foreignObject>
-      )}
-    </motion.g>
-  )
-}
-
-const ORBIT_RADIUS = 74
-const ORBIT_SECONDS = 24
-
-/** Small badge icons drawn around (0, 0); they sit on the dashed ring. */
-const orbitIcons = [
-  // magnifier
-  <g
-    key="search"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2"
-    strokeLinecap="round"
-  >
-    <circle cx="-1.5" cy="-1.5" r="4.5" />
-    <path d="M2 2l4 4" />
-  </g>,
-  // question mark
-  <path
-    key="question"
-    d="M-3.5-3a3.5 3.5 0 116 2.4c-1.2 1-2.5 1.4-2.5 3M0 6.2v.1"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2"
-    strokeLinecap="round"
-  />,
-  // page with a folded corner
-  <g
-    key="page"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-  >
-    <path d="M-4.5-6.5h6l3.5 3.5v9.5h-9.5z" />
-    <path d="M1.5-6.5V-3H5" />
-  </g>,
-]
-
-function NotFoundScene({ still }: { still: boolean }) {
-  return (
-    <g className="text-primary">
-      <circle
-        cx="160"
-        cy="100"
-        r={ORBIT_RADIUS}
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.5"
-        strokeDasharray="3 9"
-        strokeLinecap="round"
-        opacity={0.45}
+      <span
+        aria-hidden
+        className="pointer-events-none absolute -inset-x-1/3 -inset-y-1/2 bg-[radial-gradient(ellipse_at_center,#6175ff1a,transparent_68%)]"
       />
-      {/* Native SVG rotation takes the pivot as an explicit point in the
-          viewBox, which CSS transform-origin on SVG groups does not. */}
-      <g>
-        {!still && (
-          <animateTransform
-            attributeName="transform"
-            type="rotate"
-            from="0 160 100"
-            to="360 160 100"
-            dur={`${ORBIT_SECONDS}s`}
-            repeatCount="indefinite"
-          />
-        )}
-        {orbitIcons.map((icon, index) => {
-          const angle = (index * 2 * Math.PI) / orbitIcons.length
-          const x = 160 + ORBIT_RADIUS * Math.sin(angle)
-          const y = 100 - ORBIT_RADIUS * Math.cos(angle)
-          return (
-            // Counter-rotate about the badge itself so it stays upright.
-            <g key={index}>
-              {!still && (
-                <animateTransform
-                  attributeName="transform"
-                  type="rotate"
-                  from={`0 ${x} ${y}`}
-                  to={`-360 ${x} ${y}`}
-                  dur={`${ORBIT_SECONDS}s`}
-                  repeatCount="indefinite"
-                />
-              )}
-              <g transform={`translate(${x} ${y})`}>
-                <circle
-                  r="13"
-                  fill="var(--background)"
-                  stroke="currentColor"
-                  strokeWidth="1.5"
-                />
-                {icon}
-              </g>
-            </g>
-          )
-        })}
-      </g>
-      <GhostMascot still={still} />
-    </g>
+      <span className="sr-only">404</span>
+      <span aria-hidden>4</span>
+      <span aria-hidden className="grid size-[0.78em] place-items-center">
+        <Mascot mood="searching" paused={still} size="100%" fallback="0" />
+      </span>
+      <span aria-hidden>4</span>
+    </div>
   )
 }
 
@@ -521,7 +418,6 @@ function Scene({ kind, checking }: { kind: ErrorPageKind; checking: boolean }) {
         animate={reduce ? undefined : { opacity: [0.7, 1, 0.7] }}
         transition={{ duration: 5, repeat: Infinity, ease: "easeInOut" }}
       />
-      {kind === "not-found" && <NotFoundScene still={reduce} />}
       {kind === "client" && <ClientScene still={reduce} />}
       {kind === "server" && <ServerScene still={reduce} />}
       {kind === "unreachable" && (
@@ -621,6 +517,7 @@ export function ErrorScreen({
 
   const code =
     status && status > 0 ? String(status) : kind === "unreachable" ? "···" : ""
+  const showJusty404 = kind === "not-found" && (!status || status === 404)
   const handleRetry = () => {
     if (kind === "unreachable") void probe()
     else onRetry?.()
@@ -641,10 +538,17 @@ export function ErrorScreen({
         className="flex w-full max-w-md flex-col items-center text-center"
       >
         <motion.div variants={rise} className="flex w-full justify-center">
-          <Scene kind={kind} checking={checking} />
+          {showJusty404 ? (
+            <NotFoundScene />
+          ) : (
+            <Scene
+              kind={kind === "not-found" ? "client" : kind}
+              checking={checking}
+            />
+          )}
         </motion.div>
 
-        {code && (
+        {!showJusty404 && code && (
           <motion.p
             variants={rise}
             className="mt-2 flex font-mono text-6xl font-semibold tracking-tight text-foreground/90 tabular-nums select-none"
@@ -668,12 +572,14 @@ export function ErrorScreen({
           </motion.p>
         )}
 
-        <motion.p
-          variants={rise}
-          className="mt-3 text-xs font-medium tracking-widest text-muted-foreground uppercase"
-        >
-          {t(copy.label)}
-        </motion.p>
+        {kind !== "not-found" && (
+          <motion.p
+            variants={rise}
+            className="mt-3 text-xs font-medium tracking-widest text-muted-foreground uppercase"
+          >
+            {t(copy.label)}
+          </motion.p>
+        )}
         <motion.h1
           variants={rise}
           className="mt-2 text-2xl font-semibold text-balance text-foreground"

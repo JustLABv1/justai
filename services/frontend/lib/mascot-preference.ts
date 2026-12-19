@@ -1,41 +1,78 @@
 "use client"
 
-import { useSyncExternalStore } from "react"
+import { createContext, useContext, useMemo, useSyncExternalStore } from "react"
+import { readSettings, type JustySettings } from "./justy-settings"
 
-const key = "justai.mascot-disabled"
-const changeEvent = "justai:mascot-preference"
-let fallbackDisabled = false
-
-function getSnapshot() {
+export const JustyAccount = createContext<string | undefined>(undefined)
+const legacy = "justai.mascot-disabled"
+const event = "justai:mascot-preference"
+const fallback = new Map<string, string>()
+function snapshot(key: string) {
+  const cached = fallback.get(key)
+  if (cached) return cached
   try {
-    return window.localStorage.getItem(key) === "true"
+    return (
+      window.localStorage.getItem(key) ??
+      (window.localStorage.getItem(legacy) === "true"
+        ? '{"enabled":false}'
+        : null)
+    )
   } catch {
-    return fallbackDisabled
+    return null
   }
 }
-
-function subscribe(onChange: () => void) {
-  function onStorage(event: StorageEvent) {
-    if (event.key === key || event.key === null) onChange()
-  }
-  window.addEventListener("storage", onStorage)
-  window.addEventListener(changeEvent, onChange)
+function subscribe(notify: () => void) {
+  window.addEventListener("storage", notify)
+  window.addEventListener(event, notify)
   return () => {
-    window.removeEventListener("storage", onStorage)
-    window.removeEventListener(changeEvent, onChange)
+    window.removeEventListener("storage", notify)
+    window.removeEventListener(event, notify)
   }
 }
 
-export function setMascotDisabled(disabled: boolean) {
-  fallbackDisabled = disabled
-  try {
-    window.localStorage.setItem(key, String(disabled))
-  } catch {
-    // Keep the preference for this page when browser storage is unavailable.
-  }
-  window.dispatchEvent(new Event(changeEvent))
+export function useJustySettings(account?: string) {
+  const current = useContext(JustyAccount)
+  const key = "justai.justy-settings:" + (account ?? current ?? "guest")
+  const raw = useSyncExternalStore(
+    subscribe,
+    () => snapshot(key),
+    () => null
+  )
+  return useMemo(() => readSettings(raw), [raw])
 }
-
+export function useUpdateJusty() {
+  const user = useContext(JustyAccount)
+  return (changes: Partial<JustySettings>) => {
+    const key = "justai.justy-settings:" + (user ?? "guest")
+    const json = JSON.stringify({ ...readSettings(snapshot(key)), ...changes })
+    try {
+      window.localStorage.setItem(key, json)
+      fallback.delete(key)
+    } catch {
+      fallback.set(key, json)
+    }
+    window.dispatchEvent(new Event(event))
+  }
+}
 export function useMascotDisabled() {
-  return useSyncExternalStore(subscribe, getSnapshot, () => false)
+  return !useJustySettings().enabled
+}
+
+// Like the mascot preference, introductions are local to this browser.
+// Keep them separate for people sharing a device.
+export function markJustyIntroduced(userId: string) {
+  try {
+    localStorage.setItem(`justai.justy-intro:${userId}`, "confirmed")
+  } catch {
+    // Storage restrictions must never block onboarding.
+  }
+}
+
+export function needsJustyIntroduction(userId: string) {
+  try {
+    // The old "1" was written before the introduction even rendered.
+    return localStorage.getItem(`justai.justy-intro:${userId}`) !== "confirmed"
+  } catch {
+    return false
+  }
 }

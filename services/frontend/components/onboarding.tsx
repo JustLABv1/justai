@@ -23,6 +23,11 @@ import type {
   User,
 } from "@/lib/types"
 import { BrandMark } from "@/components/brand-mark"
+import {
+  markJustyIntroduced,
+  useJustySettings,
+  JustyAccount,
+} from "@/lib/mascot-preference"
 import { Mascot } from "@/components/mascot"
 import { EndpointsView } from "@/components/endpoints-view"
 import { PlatformAuthenticationView } from "@/components/platform-authentication-view"
@@ -78,6 +83,8 @@ export function Onboarding() {
   const reduceMotion = useReducedMotion()
   const [state, setState] = useState<OnboardingState | null>(null)
   const [user, setUser] = useState<User | null>(null)
+  const settings = useJustySettings(user?.id)
+  const mascotDisabled = !settings.enabled
   const [organization, setOrganization] = useState<Organization | null>(null)
   const [name, setName] = useState("")
   const [endpoints, setEndpoints] = useState<Endpoint[]>([])
@@ -209,6 +216,8 @@ export function Onboarding() {
       const step = steps[next].id
       await api.put("/api/v1/onboarding", { step, complete })
       if (complete) {
+        if (user && !mascotDisabled && settings.intro)
+          markJustyIntroduced(user.id)
         router.replace(destination)
         return
       }
@@ -249,19 +258,37 @@ export function Onboarding() {
       </main>
     )
 
+  const firstName = (state.installation ? user.displayName : name)
+    .trim()
+    .split(/\s+/)[0]
+  const intro = !mascotDisabled && settings.intro && current.id === "welcome"
   return (
-    <main className="flex min-h-0 w-full flex-1 overflow-y-auto bg-background p-4 sm:p-8 md:overflow-hidden">
+    <OnboardingLayout
+      userId={user.id}
+      className="flex min-h-0 w-full flex-1 overflow-y-auto bg-background p-4 sm:p-8 md:overflow-hidden"
+    >
       {/* From md up the card fits the window: the step list and the step's
           content scroll inside it and the buttons stay in view. */}
       <div className="m-auto grid w-full max-w-6xl overflow-hidden rounded-3xl border border-border bg-card shadow-xl shadow-black/5 md:h-full md:max-h-[52rem] md:grid-cols-[16rem_minmax(0,1fr)] md:grid-rows-[minmax(0,1fr)]">
         <aside className="flex flex-col gap-6 bg-muted/50 p-6 md:min-h-0 md:overflow-y-auto md:p-7">
           <div
-            className="flex justify-center md:justify-start"
+            className={
+              intro ? "hidden" : "flex justify-center md:justify-start"
+            }
             role="img"
             aria-label="JustAI"
           >
             <Mascot
               fallback={<BrandMark cropped className="size-12" />}
+              mood={
+                current.id === "ready"
+                  ? "celebrating"
+                  : current.id === "workspace"
+                    ? "listening"
+                    : current.id === "tour"
+                      ? "default"
+                      : "thinking"
+              }
               size={64}
             />
           </div>
@@ -344,43 +371,63 @@ export function Onboarding() {
                 tabIndex={-1}
                 className="text-2xl font-semibold tracking-tight outline-none sm:text-3xl"
               >
-                {current.id === "welcome"
-                  ? state.installation
-                    ? t("Your workspace starts here.")
-                    : t("Welcome, {value0}.", { value0: user.displayName })
-                  : current.id === "tour"
-                    ? t("Here’s what JustAI can do")
-                    : current.id === "workspace"
-                      ? state.installation
-                        ? t("Make this workspace yours")
-                        : t("A space for your work")
-                      : current.id === "authentication"
-                        ? t("Choose how your team signs in")
-                        : current.id === "endpoints"
-                          ? t("Connect your first AI model")
-                          : current.id === "email"
-                            ? t("Send e-mail from JustAI")
-                            : current.id === "services"
-                              ? t("Connect optional services")
-                              : t("Ready for your first conversation")}
+                {intro
+                  ? t("Hi, I’m Justy!")
+                  : current.id === "welcome"
+                    ? state.installation
+                      ? t("Your workspace starts here.")
+                      : t("Welcome, {value0}.", { value0: user.displayName })
+                    : current.id === "tour"
+                      ? t("Here’s what JustAI can do")
+                      : current.id === "workspace"
+                        ? state.installation
+                          ? t("Make this workspace yours")
+                          : t("A space for your work")
+                        : current.id === "authentication"
+                          ? t("Choose how your team signs in")
+                          : current.id === "endpoints"
+                            ? t("Connect your first AI model")
+                            : current.id === "email"
+                              ? t("Send e-mail from JustAI")
+                              : current.id === "services"
+                                ? t("Connect optional services")
+                                : !mascotDisabled && firstName
+                                  ? t("All set, {value0}!", {
+                                      value0: firstName,
+                                    })
+                                  : t("Ready for your first conversation")}
               </h1>
             </div>
             <SetupStep current={current.id} step="welcome">
               <div className="flex flex-col gap-6">
-                <div className="mx-auto w-full max-w-md text-foreground">
-                  <WelcomeSketch
-                    label={t("JustAI and what it brings together")}
-                  />
-                </div>
-                <p className="text-sm leading-relaxed text-muted-foreground">
-                  {state.installation
-                    ? t(
-                        "Connect the essentials and you’re ready to go. We’ll guide you through each step; optional settings can wait until later."
-                      )
-                    : t(
-                        "Get to know your workspace and make sure you’re ready to start. Your administrator manages sign-in and shared AI models."
+                {intro ? (
+                  <div className="flex flex-col items-center gap-4 rounded-2xl bg-[radial-gradient(ellipse_at_35%_20%,#20d6ff26,transparent_55%),radial-gradient(ellipse_at_65%_35%,#795bff30,transparent_60%)] px-5 py-6 text-center">
+                    <Mascot size={88} />
+                    <p className="max-w-md text-sm leading-relaxed">
+                      {t(
+                        "I’ll show you around JustAI. We can develop ideas, explore documents and summarize meetings together."
                       )}
-                </p>
+                    </p>
+                  </div>
+                ) : (
+                  <>
+                    {" "}
+                    <div className="mx-auto w-full max-w-md text-foreground">
+                      <WelcomeSketch
+                        label={t("JustAI and what it brings together")}
+                      />
+                    </div>
+                    <p className="text-sm leading-relaxed text-muted-foreground">
+                      {state.installation
+                        ? t(
+                            "Connect the essentials and you’re ready to go. We’ll guide you through each step; optional settings can wait until later."
+                          )
+                        : t(
+                            "Get to know your workspace and make sure you’re ready to start. Your administrator manages sign-in and shared AI models."
+                          )}
+                    </p>
+                  </>
+                )}
                 <Frame>
                   <Frame.Panel>
                     {(state.installation
@@ -729,7 +776,7 @@ export function Onboarding() {
               >
                 {index === steps.length - 1
                   ? hasChat
-                    ? t("Open JustAI")
+                    ? t("Start my first chat")
                     : state.installation
                       ? t("Finish without AI")
                       : t("Open workspace")
@@ -746,7 +793,22 @@ export function Onboarding() {
           </footer>
         </section>
       </div>
-    </main>
+    </OnboardingLayout>
+  )
+}
+function OnboardingLayout({
+  userId,
+  className,
+  children,
+}: {
+  userId: string
+  className: string
+  children: ReactNode
+}) {
+  return (
+    <JustyAccount.Provider value={userId}>
+      <main className={className}>{children}</main>
+    </JustyAccount.Provider>
   )
 }
 

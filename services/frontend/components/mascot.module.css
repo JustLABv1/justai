@@ -1,0 +1,393 @@
+.orb {
+  position: relative;
+  margin: auto;
+  width: 100%;
+  height: 93%;
+  container-type: inline-size;
+  border-radius: 47% 53% 52% 48% / 57% 56% 44% 43%;
+  animation: float 5s ease-in-out infinite;
+}
+.glass,
+.core,
+.glass:after {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  overflow: hidden;
+}
+.glass {
+  background: linear-gradient(145deg, #818aff, #3224cd 48%, #735afa);
+}
+.core {
+  background:
+    radial-gradient(
+      ellipse 42% 23% at 39% 85%,
+      #acffff,
+      #12dfff99 60%,
+      transparent
+    ),
+    radial-gradient(ellipse at 90% 80%, #ffcffa, #935aff 27%, transparent 55%),
+    radial-gradient(at 25% 35%, #275eff, transparent 58%);
+  animation: pulse 4s infinite alternate;
+}
+.glass:after {
+  content: "";
+  box-shadow:
+    inset 0 1.15cqw 1.72cqw white,
+    inset 1.15cqw -1.72cqw 3.45cqw #fff9,
+    inset -4.6cqw -6.32cqw 9.77cqw #e6eaffbb,
+    inset 2.3cqw 5.17cqw 8.05cqw #bfcfffaa;
+  background:
+    radial-gradient(ellipse 32% 13% at 37% 9%, #fff9, transparent),
+    linear-gradient(125deg, #fff5, transparent 28%);
+}
+.face {
+  translate: var(--look-x, 0) var(--look-y, 0);
+  transition: translate 160ms ease-out;
+  position: absolute;
+  inset: 39% 0 42%;
+  display: flex;
+  justify-content: center;
+  gap: 12%;
+  animation: blink 5s infinite;
+}
+.face i {
+  width: 7.5%;
+  height: 100%;
+  border-radius: 9.2cqw;
+  background: white;
+  box-shadow:
+    0 0 4.6cqw #fff7,
+    0 0.57cqw 2.87cqw #172290;
+  transition: 0.35s;
+}
+:is([data-mood="thinking"], [data-mood="searching"]) .core {
+  animation: ponder 3.8s ease-in-out infinite;
+  scale: 1.28;
+}
+:is([data-mood="thinking"], [data-mood="searching"]) .face i {
+  animation: glance 5s ease-in-out infinite;
+}
+[data-mood="listening"] .orb {
+  transform: rotate(-10deg);
+}
+[data-mood="listening"] .core,
+[data-mood="speaking"] .core {
+  animation-duration: 0.42s;
+}
+[data-mood="speaking"] .face i {
+  animation: talk 0.45s alternate infinite;
+}
+[data-mood="speaking"] .face i + i {
+  animation-delay: -0.32s;
+}
+[data-mood="celebrating"] .face i {
+  background: none;
+  border: 2.87cqw solid white;
+  border-bottom: 0;
+  border-radius: 17.24cqw 17.24cqw 0 0;
+  height: 5.75cqw;
+  width: 8.62cqw;
+  box-shadow: none;
+}
+[data-mood="confused"] .face i {
+  transform: rotate(22deg) scaleY(0.65);
+}
+[data-mood="confused"] .face i + i {
+  transform: rotate(-22deg) scaleY(0.65);
+}
+@keyframes float {
+  50% {
+    translate: 0 -6%;
+    rotate: 3deg;
+  }
+}
+@keyframes pulse {
+  from {
+    opacity: 0.62;
+  }
+  to {
+    opacity: 1;
+    scale: 1.16;
+  }
+}
+@keyframes blink {
+  0%,
+  44%,
+  48%,
+  100% {
+    scale: 1;
+  }
+  46% {
+    scale: 1 0.06;
+  }
+}
+@keyframes ponder {
+  0%,
+  100% {
+    translate: -9% 2%;
+    opacity: 0.78;
+  }
+  50% {
+    translate: 9% -8%;
+    opacity: 1;
+  }
+}
+@keyframes glance {
+  0%,
+  12%,
+  88%,
+  100% {
+    translate: 0 0;
+  }
+  22%,
+  45% {
+    translate: 5.17cqw -4.6cqw;
+  }
+  54%,
+  76% {
+    translate: -3.45cqw -3.45cqw;
+  }
+}
+@keyframes talk {
+  to {
+    scale: 1 0.44;
+  }
+}
+
+.orb::before {
+  content: "";
+  position: absolute;
+  inset: -45%;
+  background:
+    radial-gradient(ellipse 56% 55% at 36% 63%, #19dfff45, transparent 52%),
+    radial-gradient(ellipse 56% 56% at 65% 40%, #6955ff66, transparent 58%);
+  pointer-events: none;
+}
+[data-mood="thinking"] .orb {
+  --mood-filter: hue-rotate(25deg);
+}
+[data-mood="listening"] .orb {
+  --mood-filter: hue-rotate(-48deg);
+}
+[data-mood="speaking"] .orb {
+  --mood-filter: hue-rotate(-18deg);
+}
+[data-mood="celebrating"] .orb {
+  --mood-filter: hue-rotate(-83deg);
+}
+[data-mood="confused"] .orb {
+  --mood-filter: hue-rotate(145deg);
+}
+[data-mood="sleeping"] .face {
+  animation: none;
+  scale: 1 0.13;
+}
+[data-paused="true"] .orb,
+[data-paused="true"] .orb * {
+  animation: none !important;
+  transition: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .orb,
+  .orb * {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+[data-mood="curious"] .orb {
+  transform: rotate(9deg);
+}
+[data-mood="curious"] .face i:first-child {
+  scale: 1.08 1.16;
+}
+[data-mood="curious"] .face i:last-child {
+  scale: 1 0.74;
+}
+[data-mood="sleeping"] .orb {
+  --mood-filter: saturate(0.6);
+  animation-duration: 9s;
+}
+[data-mood="focused"] .face {
+  scale: 1 0.68;
+}
+[data-mood="focused"] .core {
+  animation-duration: 1.2s;
+}
+
+.headphones {
+  position: absolute;
+  inset: -12% -6% 23%;
+  border: 5cqw solid #b6d6ff;
+  border-bottom: 0;
+  border-radius: 55cqw 55cqw 0 0;
+  box-shadow: inset 0 1cqw 2cqw #5962b5;
+}
+.headphones::before,
+.headphones::after {
+  content: "";
+  position: absolute;
+  top: 49%;
+  width: 16cqw;
+  height: 38cqw;
+  border-radius: 9cqw;
+  background: linear-gradient(115deg, #fcffff, #91c8ff 38%, #6661da 85%);
+  box-shadow:
+    inset 0 0 2cqw white,
+    0 1cqw 4cqw #10287c80;
+}
+.headphones::before {
+  left: -11cqw;
+}
+.headphones::after {
+  right: -11cqw;
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-metered="true"] .core {
+    animation: none;
+    scale: calc(0.98 + var(--justy-level) * 0.32);
+    opacity: calc(0.62 + var(--justy-level) * 0.38);
+    filter: brightness(calc(1 + var(--justy-level) * 0.7));
+    transition:
+      scale 90ms,
+      opacity 90ms,
+      filter 90ms;
+  }
+  [data-metered="true"][data-mood="speaking"] .face i {
+    animation: none;
+    scale: 1 calc(0.62 + var(--justy-level) * 0.72);
+    transition: scale 80ms;
+  }
+}
+
+.orb::before {
+  opacity: min(1, var(--justy-glow, 1));
+  scale: calc(0.72 + var(--justy-glow, 1) * 0.28);
+}
+[data-palette]:not([data-palette="original"]) .glass {
+  background: linear-gradient(
+    145deg,
+    color-mix(in srgb, var(--justy-color), white 33%),
+    color-mix(in srgb, var(--justy-color), black 26%) 48%,
+    var(--justy-color)
+  );
+}
+[data-palette]:not([data-palette="original"]) .core {
+  background:
+    radial-gradient(
+      ellipse 42% 23% at 39% 85%,
+      color-mix(in srgb, var(--justy-color), white 80%),
+      transparent
+    ),
+    radial-gradient(ellipse at 90% 80%, #fff9, transparent 55%),
+    radial-gradient(at 25% 35%, var(--justy-color), transparent 58%);
+}
+[data-palette]:not([data-palette="original"]) .orb::before {
+  background: radial-gradient(
+    ellipse closest-side,
+    color-mix(in srgb, var(--justy-color), transparent 50%),
+    transparent
+  );
+}
+[data-personality="lively"] .orb {
+  animation-duration: 3.2s;
+}
+[data-personality="lively"] .face {
+  animation-duration: 3.6s;
+}
+[data-personality="quiet"] .orb {
+  animation: none;
+}
+
+/* Moods tint the body only: a red hat stays red. */
+.orb::before,
+.glass,
+.headphones {
+  filter: var(--mood-filter, none);
+  transition: filter 0.6s;
+}
+[data-paused="true"] .orb::before {
+  transition: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .orb::before {
+    transition: none;
+  }
+}
+.outfit {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+[data-mood="dizzy"] .orb {
+  animation: sway 0.9s ease-in-out infinite alternate;
+}
+[data-mood="dizzy"] .face {
+  animation: none;
+  translate: 0 0;
+  gap: 9%;
+}
+[data-mood="dizzy"] .face i {
+  position: relative;
+  width: 17cqw;
+  height: 17cqw;
+  border: 2.4cqw solid white;
+  border-right-color: transparent;
+  background: none;
+  border-radius: 50%;
+  box-shadow: none;
+  animation: spin 0.8s linear infinite;
+}
+[data-mood="dizzy"] .face i::after {
+  content: "";
+  position: absolute;
+  inset: 1.9cqw;
+  border: 2.2cqw solid white;
+  border-left-color: transparent;
+  border-radius: 50%;
+}
+[data-mood="loved"] .face i {
+  background: none;
+  border: 2.87cqw solid white;
+  border-bottom: 0;
+  border-radius: 17.24cqw 17.24cqw 0 0;
+  height: 5.75cqw;
+  width: 8.62cqw;
+  box-shadow: none;
+}
+[data-mood="loved"] .face::before,
+[data-mood="loved"] .face::after {
+  content: "";
+  position: absolute;
+  top: 70%;
+  width: 14cqw;
+  height: 8cqw;
+  border-radius: 50%;
+  background: #ff7fb0;
+  filter: blur(1.5cqw);
+}
+[data-mood="loved"] .face::before {
+  left: 15%;
+}
+[data-mood="loved"] .face::after {
+  right: 15%;
+}
+@keyframes sway {
+  from {
+    rotate: -9deg;
+    translate: -4% 0;
+  }
+  to {
+    rotate: 9deg;
+    translate: 4% 0;
+  }
+}
+@keyframes spin {
+  to {
+    rotate: 360deg;
+  }
+}

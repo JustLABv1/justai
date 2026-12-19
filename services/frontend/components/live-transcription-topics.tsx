@@ -1242,7 +1242,8 @@ function TopicTranscriptDialog({
           ) : null}
           {topic.summaryStatus === "processing" ? (
             <p className="flex items-center gap-2 text-sm text-muted-foreground">
-              <Spinner /> {t("The summary is being written…")}
+              <Mascot size={24} mood="thinking" fallback={<Spinner />} />{" "}
+              {t("The summary is being written…")}
             </p>
           ) : null}
           {topic.summaryStatus === "failed" ? (

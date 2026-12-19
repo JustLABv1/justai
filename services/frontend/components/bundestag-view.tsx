@@ -57,7 +57,10 @@ export function BundestagView({ ownerId }: { ownerId: string }) {
           <div className="flex flex-wrap items-center gap-2">
             <HelpLink article="user/bundestag" />
             <TopicSubscriptionsButton />
-            <Button render={<Link href={recordSittingPath} />}>
+            <Button
+              data-justy="bundestag-record"
+              render={<Link href={recordSittingPath} />}
+            >
               <Mic data-icon="inline-start" /> {t("Record a sitting")}
             </Button>
           </div>

@@ -58,9 +58,9 @@ export const de = {
   "Grammar polish could not be skipped.":
     "Die Grammatikkorrektur konnte nicht übersprungen werden.",
   "Not found": "Nicht gefunden",
-  "This page wandered off": "Diese Seite ist abgewandert",
-  "The address may be mistyped, or the page was moved or removed. Nothing here for you to fix.":
-    "Die Adresse ist vielleicht falsch geschrieben, oder die Seite wurde verschoben oder entfernt. Du musst hier nichts beheben.",
+  "Page not found": "Seite nicht gefunden",
+  "Check the address or return to your workspace.":
+    "Prüfe die Adresse oder kehre zu deinem Workspace zurück.",
   "Backend unreachable": "Backend nicht erreichbar",
   "We can't reach JustAI right now": "JustAI ist gerade nicht erreichbar",
   "The server isn't answering. It may be restarting or your connection dropped. Your work is safe, and we'll reconnect on our own.":
@@ -988,8 +988,8 @@ export const de = {
   "Show seasonal backdrops and weather in the app. Saved in this browser.":
     "Jahreszeitliche Hintergründe und Wetter in der App anzeigen. Wird in diesem Browser gespeichert.",
   Mascot: "Maskottchen",
-  "Show the JustAI ghost in chat, empty states and sign-in. Saved in this browser.":
-    "Das JustAI-Gespenst im Chat, in leeren Ansichten und bei der Anmeldung anzeigen. Wird in diesem Browser gespeichert.",
+  "Show Justy in chat, empty states and sign-in. Saved in this browser.":
+    "Justy im Chat, in leeren Ansichten und bei der Anmeldung anzeigen. Wird in diesem Browser gespeichert.",
   "Recent chats": "Letzte Chats",
   "New chat": "Neuer Chat",
   "Your conversations will appear here.":
@@ -5124,6 +5124,98 @@ export const de = {
   "Choose the language used throughout JustAI.":
     "Wähle die Sprache für die gesamte JustAI-Oberfläche.",
   "Hello, {name}": "Hallo, {name}",
+  "Start my first chat": "Meinen ersten Chat starten",
+  "Hi, I’m Justy!": "Hi, ich bin Justy!",
+  "I’ll show you around JustAI. We can develop ideas, explore documents and summarize meetings together.":
+    "Ich zeige dir, wie du dich in JustAI zurechtfindest. Gemeinsam können wir Ideen entwickeln, Dokumente analysieren und Meetings zusammenfassen.",
+  "All set, {value0}!": "Alles bereit, {value0}!",
+  "Hey {name}, I’m Justy!": "Hey {name}, ich bin Justy!",
+  "Help me design an agent. Ask me about its task, tools and permissions first.":
+    "Hilf mir, einen Agenten zu entwerfen. Frag mich zuerst nach seinen Aufgaben, Werkzeugen und Berechtigungen.",
+  "Help me organize my knowledge base. Ask me what documents I work with.":
+    "Hilf mir, meine Wissensdatenbank zu strukturieren. Frag mich zuerst, mit welchen Dokumenten ich arbeite.",
+  "Help me plan a meeting transcript with decisions and action items.":
+    "Hilf mir, ein Besprechungsprotokoll mit Entscheidungen und Aufgaben vorzubereiten.",
+  "Help me turn a recording into a concise summary with timestamps.":
+    "Hilf mir, eine Aufnahme kurz und mit Zeitmarken zusammenzufassen.",
+  "Help me improve a prompt. Ask me about my goal and the desired format.":
+    "Hilf mir, einen Prompt zu verbessern. Frag mich nach meinem Ziel und dem gewünschten Format.",
+  "Help me write a reusable prompt with placeholders.":
+    "Hilf mir, einen wiederverwendbaren Prompt mit Platzhaltern zu schreiben.",
+  "Help me create a reusable document template.":
+    "Hilf mir, eine wiederverwendbare Dokumentvorlage zu erstellen.",
+  "Follow the pointer": "Mauszeiger folgen",
+  "Reduce animations": "Animationen reduzieren",
+  "Sleep after inactivity": "Schlafmodus bei Inaktivität",
+  "React to audio levels": "Auf Audiopegel reagieren",
+  "Interactive welcome": "Interaktive Begrüßung",
+  "Little surprises": "Kleine Überraschungen",
+  "Your first agent is ready!": "Dein erster Agent ist fertig!",
+  "You have seen all my tours. Now you know your way around!":
+    "Du hast alle meine Touren geschafft. Jetzt kennst du dich aus!",
+  "Agent tasks and approvals": "Agentenaufgaben und Freigaben",
+  "Error messages": "Fehlermeldungen",
+  Ocean: "Ozean",
+  Aurora: "Aurora",
+  Lavender: "Lavendel",
+  Sunset: "Sonnenuntergang",
+  "Custom color": "Eigene Farbe",
+  "Choose custom color": "Eigene Farbe wählen",
+  "Saturation and brightness": "Sättigung und Helligkeit",
+  "Pick a colour from the screen": "Farbe vom Bildschirm aufnehmen",
+  Hue: "Farbton",
+  "Color format": "Farbformat",
+  Saturation: "Sättigung",
+  Brightness: "Helligkeit",
+  "Live preview": "Live-Vorschau",
+  "Next animation": "Nächste Animation",
+  "Your transcript is ready.": "Dein Transkript ist fertig.",
+  "Enlarged preview with simulated audio.":
+    "Vergrößerte Vorschau mit simuliertem Audiopegel.",
+  Sleeping: "Schläft",
+  "Justy Studio": "Justy-Studio",
+  "Saved automatically for your account in this browser.":
+    "Wird in diesem Browser automatisch für dein Konto gespeichert.",
+  "Show Justy": "Justy anzeigen",
+  Color: "Farbe",
+  "Glow intensity": "Leuchtintensität",
+  "Floating size": "Größe des schwebenden Justy",
+  Small: "Klein",
+  Large: "Groß",
+  Position: "Position",
+  "Bottom left": "Unten links",
+  "Bottom right": "Unten rechts",
+  Personality: "Persönlichkeit",
+  Reserved: "Zurückhaltend",
+  Balanced: "Ausgeglichen",
+  Lively: "Lebendig",
+  "Justy hides when idle and appears for activities and notices.":
+    "Justy erscheint bei Aktivitäten und Hinweisen und zieht sich in Ruhephasen zurück.",
+  "More movement and a smile when you hover.":
+    "Justy bewegt sich mehr und lächelt, wenn du mit der Maus über ihn fährst.",
+  "Gentle motion and a curious glance when you hover.":
+    "Justy schwebt sanft und schaut neugierig, wenn du mit der Maus über ihn fährst.",
+  "Speech bubbles": "Sprechblasen",
+  "These settings only affect Justy. Your notification inbox stays unchanged.":
+    "Diese Einstellungen gelten nur für Justy. Alle Meldungen bleiben in der Benachrichtigungszentrale verfügbar.",
+  "Show proactive hints": "Proaktive Hinweise anzeigen",
+  "Display duration": "Anzeigedauer",
+  "Reset Justy to defaults": "Justy auf Standard zurücksetzen",
+  "Ask Justy": "Justy fragen",
+  "How do I get started with {topic} in JustAI?":
+    "Wie nutze ich in JustAI den Bereich „{topic}“?",
+  "Draft a question in a new chat": "Frage im neuen Chat vorbereiten",
+  "No matching articles.": "Keine passenden Artikel gefunden.",
+  "Meet Justy": "Justy kennenlernen",
+  "Try my animations": "Animationen ausprobieren",
+  "See how I change when we work together.":
+    "Probier aus, wie ich auf dich reagiere.",
+  "When I look up, I’m thinking through your question.":
+    "Wenn ich nach oben schaue, denke ich über deine Frage nach.",
+  "When you dictate, I glow turquoise.":
+    "Wenn du diktierst, leuchte ich türkis.",
+  "My eyes move when I read aloud.": "Beim Vorlesen bewegen sich meine Augen.",
+  "Let’s chat": "Los geht’s",
   "Hello there": "Hallo",
   "Welcome back, {name}": "Willkommen zurück, {name}",
   "What shall we work on, {name}?": "Was gehen wir heute an, {name}?",
@@ -7524,4 +7616,129 @@ export const de = {
   "Name in the picture": "Name im Bild",
   "Previous picture": "Vorheriges Bild",
   "Next picture": "Nächstes Bild",
+  "Connect an AI provider": "KI-Anbieter verbinden",
+  "Create your first agent": "Ersten Agenten erstellen",
+  Outfit: "Outfit",
+  Automatic: "Automatisch",
+  "No outfit": "Ohne Outfit",
+  Winter: "Winter",
+  Spring: "Frühling",
+  Easter: "Ostern",
+  Summer: "Sommer",
+  Autumn: "Herbst",
+  Halloween: "Halloween",
+  Christmas: "Weihnachten",
+  "New Year’s Eve": "Silvester",
+  "Seasonal effects are off, so Justy wears no outfit automatically.":
+    "Die Jahreszeiten-Effekte sind aus, deshalb trägt Justy automatisch kein Outfit.",
+  "Automatic follows the seasons and holidays. While listening, Justy wears headphones instead.":
+    "Automatisch richtet sich nach Jahreszeit und Feiertagen. Beim Zuhören trägt Justy stattdessen Kopfhörer.",
+  "Shall I show you how?": "Soll ich’s dir zeigen?",
+  "Let me show you": "Ich zeig’s dir",
+  "Let Justy show you": "Von Justy zeigen lassen",
+  "End tour": "Tour beenden",
+  "Start again": "Neu starten",
+  "Your turn: click the highlighted button.":
+    "Du bist dran: Klick auf den markierten Button.",
+  "That was the tour. Click me whenever you want to see it again.":
+    "Das war die Tour. Klick mich an, wenn du sie noch einmal sehen willst.",
+  "I can't find the next step here. It may be on another page, or not available to you.":
+    "Ich finde den nächsten Schritt hier nicht. Vielleicht ist er auf einer anderen Seite oder für dich nicht verfügbar.",
+  "One moment, I'm looking for the right spot …":
+    "Einen Moment, ich suche die richtige Stelle …",
+  "AI models live here. Click “Add endpoint” to connect a new one.":
+    "Hier findest du alle KI-Modelle. Klick auf „Endpunkt hinzufügen“, um ein neues zu verbinden.",
+  "Choose what you are connecting and which provider it comes from.":
+    "Wähle, was du verbinden möchtest und von welchem Anbieter es kommt.",
+  "Got your provider? Then continue to the connection.":
+    "Anbieter gefunden? Dann weiter zur Verbindung.",
+  "Give the connection a name and enter the access details. Keys are stored encrypted.":
+    "Gib der Verbindung einen Namen und trag die Zugangsdaten ein. Schlüssel werden verschlüsselt gespeichert.",
+  "When you continue, JustAI checks whether the provider can be reached.":
+    "Beim Weitergehen prüft JustAI, ob der Anbieter erreichbar ist.",
+  "Pick the models above, then save. After that the endpoint is ready for chats.":
+    "Wähle oben die Modelle aus und speichere. Danach kannst du den Endpunkt nutzen.",
+  "This is where your agents live. Click here to create a new one.":
+    "Hier wohnen deine Agenten. Klick hier, um einen neuen zu erstellen.",
+  "Give your agent a name that tells you what it is for.":
+    "Gib deinem Agenten einen Namen, der sagt, wofür er da ist.",
+  "Most important: describe its task, its tone and what it must not do.":
+    "Das Wichtigste: Beschreib seine Aufgabe, seinen Ton und was er nicht tun darf.",
+  "Choose the model it works with. The workspace default is a good start.":
+    "Wähle das Modell, mit dem er arbeitet. Der Workspace-Standard ist ein guter Anfang.",
+  "With a name and instructions filled in, you can create your agent here.":
+    "Sobald Name und Anweisungen ausgefüllt sind, kannst du deinen Agenten hier erstellen.",
+  "Every recording starts here. Click “New live session”.":
+    "Hier beginnt jede Aufnahme. Klick auf „Neue Live-Sitzung“.",
+  "What should I listen to? For a conversation in the room, choose the microphone.":
+    "Was soll mitgeschrieben werden? Für ein Gespräch im Raum wählst du das Mikrofon.",
+  "Continue to set up the source.": "Weiter geht’s zum Einrichten der Quelle.",
+  "Check the settings of your source. Nothing is recorded yet.":
+    "Prüf die Einstellungen deiner Quelle. Es wird noch nichts aufgenommen.",
+  "All set? Then continue.": "Alles eingestellt? Dann weiter.",
+  "Choose when to record the stream, then continue.":
+    "Wähle, wann der Stream aufgenommen wird, und geh dann weiter.",
+  "The recording only begins when you click here. The button stays locked while no transcription endpoint is available.":
+    "Erst mit diesem Klick beginnt die Aufnahme. Ohne verfügbaren Transkriptions-Endpunkt bleibt der Button gesperrt.",
+  "Get more out of a transcript": "Transkript auswerten",
+  "Record a Bundestag sitting": "Bundestagssitzung aufzeichnen",
+  "Subscribe to Bundestag topics": "Bundestag-Themen abonnieren",
+  "Add a speaker": "Sprecher hinzufügen",
+  "Your recordings live here. Click “Add recording” to upload a new one.":
+    "Hier findest du deine Aufnahmen. Klick auf „Aufnahme hinzufügen“, um eine neue hochzuladen.",
+  "Choose your video, or drop it right here.":
+    "Wähle dein Video aus oder zieh es direkt hierher.",
+  "JustAI can separate speakers and recognize their names. The defaults work for most recordings.":
+    "JustAI kann Sprecher trennen und ihre Namen erkennen. Die Voreinstellungen passen für die meisten Aufnahmen.",
+  "With a video chosen, the upload starts here. The button stays locked while no transcription endpoint is available.":
+    "Sobald ein Video gewählt ist, startest du hier den Upload. Ohne verfügbaren Transkriptions-Endpunkt bleibt der Button gesperrt.",
+  "Open a finished transcript.": "Öffne ein fertiges Transkript.",
+  "Who said what? Open the speakers here.":
+    "Wer hat was gesagt? Öffne hier die Sprecher.",
+  "Check the speakers and give them their real names. The names then appear everywhere in the transcript.":
+    "Prüf die Sprecher und gib ihnen ihre echten Namen. Sie erscheinen dann überall im Transkript.",
+  "Now open the summary.": "Öffne jetzt die Zusammenfassung.",
+  "Create a summary here or adjust the one you have. You choose what goes into it.":
+    "Erstelle hier eine Zusammenfassung oder passe die vorhandene an. Du entscheidest, was hineinkommt.",
+  "And this is where you download the transcript, with the summary if you like.":
+    "Und hier lädst du das Transkript herunter, auf Wunsch mit Zusammenfassung.",
+  "This tour needs a finished transcript. Transcribe a recording first, or choose another one from the list.":
+    "Für diese Tour brauchst du ein fertiges Transkript. Transkribiere zuerst eine Aufnahme oder wähle eine andere aus der Liste.",
+  "JustAI can follow a sitting on its own. Click “Record a sitting”.":
+    "JustAI kann eine Sitzung selbstständig aufzeichnen. Klick auf „Sitzung aufzeichnen“.",
+  "Choose the livestream as the source for a sitting.":
+    "Wähle für eine Sitzung den Livestream als Quelle.",
+  "Continue to choose the stream.": "Weiter geht’s zur Auswahl des Streams.",
+  "Pick the Bundestag stream or paste its link. JustAI checks it right away.":
+    "Wähle den Bundestag-Stream oder füge seinen Link ein. JustAI prüft ihn sofort.",
+  "Stream ready? Then continue.": "Stream bereit? Dann weiter.",
+  "Choose the Bundestag sitting. You can record all of it or tick only the topics you care about.":
+    "Wähle die Bundestagssitzung. Du kannst sie ganz aufnehmen oder nur die Themen anhaken, die dich interessieren.",
+  "Continue to the last options.": "Weiter zu den letzten Optionen.",
+  "Create the session here. JustAI records on the server, so you can close the browser.":
+    "Erstelle die Sitzung hier. JustAI nimmt auf dem Server auf, du kannst den Browser also schließen.",
+  "A subscription takes its stream and settings from a sitting. Open one you recorded from the livestream.":
+    "Ein Abo übernimmt Stream und Einstellungen einer Sitzung. Öffne eine, die du per Livestream aufgezeichnet hast.",
+  "Open the topics of the sitting.": "Öffne die Themen der Sitzung.",
+  "Here JustAI can record matching topics of coming sittings for you.":
+    "Hier kann JustAI passende Themen kommender Sitzungen für dich aufnehmen.",
+  "Enter your keywords, separated by commas. Below you see which coming topics match.":
+    "Gib deine Stichwörter mit Kommas getrennt ein. Darunter siehst du, welche kommenden Themen passen.",
+  "Subscribe here. JustAI then plans the matching recordings on its own.":
+    "Hier schließt du das Abo ab. JustAI plant passende Aufnahmen dann von selbst.",
+  "A subscription starts from a sitting that you recorded from the livestream. Record one first, or open another one.":
+    "Ein Abo legst du aus einer Sitzung an, die du per Livestream aufgezeichnet hast. Zeichne zuerst eine auf oder öffne eine andere.",
+  "The library recognizes voices in later recordings. Click “New speaker”.":
+    "Mit der Bibliothek erkennt JustAI Stimmen in späteren Aufnahmen. Klick auf „Sprecher anlegen“.",
+  "Enter the name that should appear in transcripts. The other details are optional.":
+    "Gib den Namen ein, der in Transkripten erscheinen soll. Alle weiteren Angaben sind freiwillig.",
+  "Save the profile. The voice sample comes next.":
+    "Speichere das Profil. Danach kommt die Hörprobe.",
+  "Open the profile that should get a voice sample.":
+    "Öffne das Profil, das eine Hörprobe bekommen soll.",
+  "Upload or record a clear sample with only this voice. Please ask the person for consent first.":
+    "Lade eine klare Aufnahme mit nur dieser Stimme hoch oder nimm sie auf. Hol dir vorher das Einverständnis der Person.",
+  "I can't find this here. You may not be allowed to edit this library. Your workspace admins can change that.":
+    "Das finde ich hier nicht. Vielleicht darfst du diese Bibliothek nicht bearbeiten. Deine Workspace-Admins können das ändern.",
+  "Set up a live transcription": "Live-Transkription starten",
 } as const

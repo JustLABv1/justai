@@ -2,17 +2,18 @@
 
 import { useTranslations } from "@/components/locale-provider"
 import { useEffect, useRef, useState } from "react"
-import { useAuiState } from "@assistant-ui/react"
+import { useAuiState, useVoiceState } from "@assistant-ui/react"
 
+import { DictationJusty } from "./justy-audio"
 import { BrandMark } from "@/components/brand-mark"
 import { Mascot, useIdle } from "@/components/mascot"
-import { useMascotDisabled } from "@/lib/mascot-preference"
+import { useJustySettings } from "@/lib/mascot-preference"
 import { cn } from "@/lib/utils"
 
 type ChatBrandMarkProps = {
   className?: string
   isActive?: boolean
-  /** Render the animated ghost mascot instead of the signet. */
+  /** Render the animated mascot instead of the signet. */
   mascot?: boolean
 }
 
@@ -22,16 +23,18 @@ export function ChatBrandMark({
   isActive,
   mascot: wantsMascot = false,
 }: ChatBrandMarkProps) {
-  const mascotDisabled = useMascotDisabled()
+  const settings = useJustySettings()
+  const mascotDisabled = !settings.enabled
   const mascot = wantsMascot && !mascotDisabled
   const { t } = useTranslations()
 
+  const voice = useVoiceState()
   const threadIsRunning = useAuiState((state) => state.thread.isRunning)
   const active = isActive ?? threadIsRunning
   const wasRunning = useRef(false)
   const timer = useRef<number | null>(null)
   const [celebrating, setCelebrating] = useState(false)
-  const idle = useIdle(5 * 60 * 1000, mascot && !active)
+  const idle = useIdle(5 * 60 * 1000, settings.sleep && mascot && !active)
 
   useEffect(() => {
     if (timer.current) window.clearTimeout(timer.current)
@@ -65,10 +68,14 @@ export function ChatBrandMark({
         className={cn("inline-block flex-none", className)}
         role="img"
       >
-        <Mascot
-          size="100%"
-          mood={active ? "thinking" : idle ? "sleeping" : "default"}
-        />
+        {voice?.status.type === "running" ? (
+          <DictationJusty size="100%" />
+        ) : (
+          <Mascot
+            size="100%"
+            mood={active ? "thinking" : idle ? "sleeping" : "default"}
+          />
+        )}
       </span>
     )
   }

@@ -1,6 +1,7 @@
 "use client"
+import { useJustySignal } from "./justy-state"
 import { HelpLink } from "@/components/help-link"
-import { Mascot } from "@/components/mascot"
+import { JustySlot } from "@/components/mascot"
 import { ToastFeedback } from "@/components/toast-feedback"
 
 import { Spinner } from "@/components/panelui/spinner"
@@ -450,6 +451,17 @@ export function KnowledgeWorkspace({
   const [nextCursor, setNextCursor] = useState("")
   const [totalCount, setTotalCount] = useState<number>()
   const [loadingMore, setLoadingMore] = useState(false)
+  useJustySignal(
+    error
+      ? "confused"
+      : busy || loading || loadingMore
+        ? "focused"
+        : query.trim()
+          ? "searching"
+          : notice
+            ? "celebrating"
+            : undefined
+  )
   const fileInputRef = useRef<HTMLInputElement>(null)
   const liveSources = useMemo(
     () => sources.map((source) => sourceProgressById[source.id] ?? source),
@@ -1858,7 +1870,7 @@ export function KnowledgeWorkspace({
                     ) : visibleItems.length === 0 &&
                       childSpaces.length === 0 ? (
                       <div className="flex min-h-64 flex-col items-center justify-center gap-4 rounded-[22px] border border-dashed p-8 text-center">
-                        <Mascot
+                        <JustySlot
                           mood={query ? "searching" : "default"}
                           size={64}
                         />
