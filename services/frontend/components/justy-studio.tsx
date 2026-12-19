@@ -10,6 +10,8 @@ import { ColorPicker } from "./panelui/color-picker"
 import { Frame } from "./panelui/frame"
 import { Switch } from "./panelui/switch"
 import { useJustySettings, useUpdateJusty } from "@/lib/mascot-preference"
+import type { OutfitChoice } from "@/lib/justy-outfits"
+import { useSeasonsDisabled } from "@/lib/season-preference"
 import {
   defaults,
   palettes,
@@ -33,6 +35,18 @@ const examples = [
   ["celebrating", "Success"],
   ["sleeping", "Sleeping"],
 ] as const
+const wardrobe: [OutfitChoice, string][] = [
+  ["auto", "Automatic"],
+  ["none", "No outfit"],
+  ["beanie", "Winter"],
+  ["flowers", "Spring"],
+  ["bunny", "Easter"],
+  ["strawhat", "Summer"],
+  ["scarf", "Autumn"],
+  ["witch", "Halloween"],
+  ["santa", "Christmas"],
+  ["party", "New Year’s Eve"],
+]
 const behavior = [
   ["track", "Follow the pointer"],
   ["reduced", "Reduce animations"],
@@ -209,6 +223,7 @@ function Preview() {
 
 export function JustyStudio() {
   const { t } = useTranslations()
+  const seasonsDisabled = useSeasonsDisabled()
   const p = useJustySettings()
   const save = useUpdateJusty()
   function toggle(key: ToggleKey, label: string, disabled = false) {
@@ -360,6 +375,37 @@ export function JustyStudio() {
                 </div>
               </div>
             </div>
+            <Frame.Section title={t("Outfit")}>
+              <div className="flex flex-col gap-3 p-4">
+                <div
+                  aria-label={t("Outfit")}
+                  className="grid grid-cols-2 gap-2 @sm:grid-cols-3 @lg:grid-cols-5"
+                  role="group"
+                >
+                  {wardrobe.map(([id, label]) => (
+                    <button
+                      aria-pressed={p.outfit === id}
+                      className="flex flex-col items-center gap-3 rounded-2xl border px-2 pt-8 pb-3 text-sm text-muted-foreground hover:bg-muted aria-pressed:border-primary aria-pressed:bg-primary/10 aria-pressed:text-foreground"
+                      key={id}
+                      onClick={() => save({ outfit: id })}
+                      type="button"
+                    >
+                      <Mascot outfit={id} paused size={48} />
+                      {t(label)}
+                    </button>
+                  ))}
+                </div>
+                <p className="text-xs leading-relaxed text-muted-foreground">
+                  {p.outfit === "auto" && seasonsDisabled
+                    ? t(
+                        "Seasonal effects are off, so Justy wears no outfit automatically."
+                      )
+                    : t(
+                        "Automatic follows the seasons and holidays. While listening, Justy wears headphones instead."
+                      )}
+                </p>
+              </div>
+            </Frame.Section>
             <Frame.Section title={t("Behavior")}>
               {behavior.map(([key, label]) =>
                 toggle(key, label, key === "track" && p.reduced)

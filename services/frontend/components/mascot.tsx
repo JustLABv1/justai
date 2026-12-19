@@ -1,8 +1,10 @@
 "use client"
 
 import { useCallback, useEffect, useState, type ReactNode } from "react"
+import type { OutfitChoice } from "@/lib/justy-outfits"
 import { palettes } from "@/lib/justy-settings"
 import { useMascotDisabled, useJustySettings } from "@/lib/mascot-preference"
+import { JustyOutfitLayer, useJustyOutfit } from "./justy-outfit"
 import { useJustyController, useJustySignal } from "./justy-state"
 import styles from "./mascot.module.css"
 
@@ -28,6 +30,8 @@ type MascotProps = {
   /** Size of the (square) mascot: pixels, or any CSS length. */
   size?: number | string
   className?: string
+  /** Overrides the outfit from the settings. */
+  outfit?: OutfitChoice
   /** Accessible label; omit for a purely decorative mascot. */
   label?: string
   /** Rendered instead of the mascot when the user has turned it off. */
@@ -75,8 +79,12 @@ export function Mascot({
   paused = false,
   fallback = null,
   mood = "default",
+  outfit: outfitChoice,
 }: MascotProps) {
   const settings = useJustySettings()
+  const outfit = useJustyOutfit(outfitChoice ?? settings.outfit)
+  // Too small to make out, and headphones take the place of a hat.
+  const dressed = !headphones && (typeof size !== "number" || size >= 32)
   const disabled = !settings.enabled
   const tint =
     settings.palette === "custom" ? settings.color : palettes[settings.palette]
@@ -111,6 +119,7 @@ export function Mascot({
         <span className={styles.glass}>
           <span className={styles.core} />
         </span>
+        {outfit && dressed && <JustyOutfitLayer outfit={outfit} />}
         {headphones && <span className={styles.headphones} />}
         <span className={styles.face}>
           <i />

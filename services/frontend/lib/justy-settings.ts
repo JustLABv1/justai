@@ -1,3 +1,4 @@
+import { outfits, type OutfitChoice } from "./justy-outfits.ts"
 import { problemKinds } from "./justy-notifications.ts"
 
 export const palettes = {
@@ -12,6 +13,7 @@ export type JustySettings = {
   enabled: boolean
   palette: keyof typeof palettes | "custom"
   color: string
+  outfit: OutfitChoice
   size: keyof typeof sizes
   side: "left" | "right"
   glow: number
@@ -31,6 +33,7 @@ export const defaults: JustySettings = {
   enabled: true,
   palette: "original",
   color: "#ec4899",
+  outfit: "auto",
   size: "standard",
   side: "right",
   glow: 70,
@@ -65,6 +68,8 @@ export function readSettings(raw: string | null): JustySettings {
       result.color = value.color
     if (typeof value.size === "string" && Object.hasOwn(sizes, value.size))
       result.size = value.size
+    if (["auto", "none", ...outfits].includes(value.outfit))
+      result.outfit = value.outfit
     if (value.side === "left") result.side = "left"
     if (["quiet", "balanced", "lively"].includes(value.personality))
       result.personality = value.personality
