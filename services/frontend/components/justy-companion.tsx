@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useEffectEvent, useRef, useState } from "react"
 import { createPortal } from "react-dom"
 import { motion, useReducedMotion } from "motion/react"
 import {
@@ -13,9 +13,11 @@ import {
 } from "lucide-react"
 import Link from "next/link"
 import { useTranslations } from "./locale-provider"
+import { JustyBurst } from "./justy-burst"
 import { Mascot, useIdle } from "./mascot"
 import {
   useJustyController,
+  useJustyMilestones,
   useJustyMood,
   useJustyQuestion,
   useJustySlot,
@@ -27,6 +29,7 @@ import {
   PopoverTitle,
   PopoverTrigger,
 } from "./ui/popover"
+import { createClickCounter, createPetting } from "@/lib/justy-play"
 import { sizes } from "@/lib/justy-settings"
 import { useJustySettings } from "@/lib/mascot-preference"
 import {
@@ -115,9 +118,23 @@ export function JustyCompanion({
   const [query, setQuery] = useState("")
   const [hover, setHover] = useState(false)
   const [awake, setAwake] = useState(false)
+  // Petting again restarts the moment, so each one counts.
+  const [play, setPlay] = useState<{ mood: "dizzy" | "loved"; run: number }>()
+  const [clicked] = useState(() => createClickCounter())
+  const [petted] = useState(() => createPetting())
+  const { milestone, clear } = useJustyMilestones()
   const anchor = useRef<HTMLDivElement>(null)
   // Notices and other signals come first; the offer waits until they are gone.
+  const celebrating =
+    milestone !== null &&
+    settings.surprises &&
+    settings.notices &&
+    !slot &&
+    !open &&
+    signal === "default"
   const offering =
+    !celebrating &&
+    settings.notices &&
     question?.fresh === true &&
     asked.length > 0 &&
     !slot &&
@@ -128,11 +145,28 @@ export function JustyCompanion({
     tour !== null ||
     signal === "inline" ||
     signal === "transcript" ||
-    (quiet && !slot && !open && !offering && signal === "default")
+    (quiet &&
+      !slot &&
+      !open &&
+      !offering &&
+      !celebrating &&
+      signal === "default")
   const idle = useIdle(
     120000,
-    settings.sleep && !hidden && !open && !hover && !offering
+    settings.sleep && !hidden && !open && !hover && !offering && !celebrating
   )
+  useEffect(() => {
+    if (!play) return
+    const timer = setTimeout(() => setPlay(undefined), 3000)
+    return () => clearTimeout(timer)
+  }, [play])
+  const party = celebrating && !hidden
+  const closeParty = useEffectEvent(clear)
+  useEffect(() => {
+    if (!party) return
+    const timer = setTimeout(closeParty, settings.seconds * 1000)
+    return () => clearTimeout(timer)
+  }, [party, settings.seconds])
   useEffect(() => {
     if (!awake) return
     const timer = setTimeout(() => setAwake(false), 800)
@@ -204,21 +238,23 @@ export function JustyCompanion({
     : t("How do I get started with {topic} in JustAI?", {
         topic: topics[0].title,
       })
-  const mood = awake
-    ? "celebrating"
-    : open
-      ? query.trim()
-        ? results.length || shownTours.length
-          ? "searching"
-          : "confused"
-        : "curious"
-      : signal !== "default"
-        ? signal
-        : idle
-          ? "sleeping"
-          : hover || offering
-            ? "curious"
-            : (slot?.mood ?? "default")
+  const mood = play
+    ? play.mood
+    : awake || celebrating
+      ? "celebrating"
+      : open
+        ? query.trim()
+          ? results.length || shownTours.length
+            ? "searching"
+            : "confused"
+          : "curious"
+        : signal !== "default"
+          ? signal
+          : idle
+            ? "sleeping"
+            : hover || offering
+              ? "curious"
+              : (slot?.mood ?? "default")
   const dismiss = () =>
     setQuestion(question ? { ...question, fresh: false } : null)
   const companion = (
@@ -233,6 +269,30 @@ export function JustyCompanion({
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.25 }}
     >
+      {celebrating && (
+        <motion.aside
+          aria-label="Justy"
+          className={`absolute bottom-full mb-3 flex w-max max-w-[min(18rem,calc(100vw-2rem))] items-start gap-2 rounded-3xl border bg-popover p-4 text-popover-foreground shadow-xl ${left ? "left-0 rounded-bl-md" : "right-0 rounded-br-md"}`}
+          initial={reduced ? false : { opacity: 0, scale: 0.9, y: 8 }}
+          animate={{ opacity: 1, scale: 1, y: 0 }}
+          style={{ transformOrigin: left ? "bottom left" : "bottom right" }}
+          transition={{ type: "spring", stiffness: 380, damping: 26 }}
+        >
+          <p role="status" className="flex-1 text-sm font-semibold">
+            {milestone === "agent"
+              ? t("Your first agent is ready!")
+              : t("You have seen all my tours. Now you know your way around!")}
+          </p>
+          <button
+            type="button"
+            aria-label={t("Dismiss")}
+            className="-mt-1 -mr-1 rounded-full p-1.5 text-muted-foreground hover:bg-muted"
+            onClick={clear}
+          >
+            <X size={15} />
+          </button>
+        </motion.aside>
+      )}
       {offering && (
         <motion.aside
           aria-label="Justy"
@@ -279,6 +339,7 @@ export function JustyCompanion({
       <Popover
         open={open}
         onOpenChange={(value) => {
+          if (value && play?.mood === "dizzy") return
           setOpen(value)
           setHover(false)
           if (value && !quiet) setAwake(true)
@@ -299,8 +360,28 @@ export function JustyCompanion({
             if (settings.personality === "lively") setAwake(true)
           }}
           onPointerLeave={() => setHover(false)}
+          onPointerMove={(event) => {
+            if (!settings.surprises || event.pointerType === "touch" || open)
+              return
+            if (petted(event.clientX, event.timeStamp))
+              setPlay({ mood: "loved", run: event.timeStamp })
+          }}
+          onClick={(event) => {
+            if (!settings.surprises || !clicked(event.timeStamp)) return
+            // The click that tips Justy over must not open the help again.
+            event.preventBaseUIHandler()
+            setOpen(false)
+            setQuery("")
+            setPlay({ mood: "dizzy", run: event.timeStamp })
+          }}
         >
-          <Mascot size={slot ? "100%" : size} mood={mood} companion />
+          <span className="relative inline-flex size-full items-center justify-center">
+            {play?.mood === "loved" && (
+              <JustyBurst key={play.run} kind="hearts" />
+            )}
+            {party && <JustyBurst kind="confetti" />}
+            <Mascot size={slot ? "100%" : size} mood={mood} companion />
+          </span>
         </PopoverTrigger>
         <PopoverContent
           side="top"

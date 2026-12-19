@@ -19,6 +19,8 @@ export type MascotMood =
   | "celebrating"
   | "confused"
   | "sleeping"
+  | "dizzy"
+  | "loved"
 
 type MascotProps = {
   level?: number

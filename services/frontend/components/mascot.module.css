@@ -322,3 +322,72 @@
   overflow: visible;
   pointer-events: none;
 }
+
+[data-mood="dizzy"] .orb {
+  animation: sway 0.9s ease-in-out infinite alternate;
+}
+[data-mood="dizzy"] .face {
+  animation: none;
+  translate: 0 0;
+  gap: 9%;
+}
+[data-mood="dizzy"] .face i {
+  position: relative;
+  width: 17cqw;
+  height: 17cqw;
+  border: 2.4cqw solid white;
+  border-right-color: transparent;
+  background: none;
+  border-radius: 50%;
+  box-shadow: none;
+  animation: spin 0.8s linear infinite;
+}
+[data-mood="dizzy"] .face i::after {
+  content: "";
+  position: absolute;
+  inset: 1.9cqw;
+  border: 2.2cqw solid white;
+  border-left-color: transparent;
+  border-radius: 50%;
+}
+[data-mood="loved"] .face i {
+  background: none;
+  border: 2.87cqw solid white;
+  border-bottom: 0;
+  border-radius: 17.24cqw 17.24cqw 0 0;
+  height: 5.75cqw;
+  width: 8.62cqw;
+  box-shadow: none;
+}
+[data-mood="loved"] .face::before,
+[data-mood="loved"] .face::after {
+  content: "";
+  position: absolute;
+  top: 70%;
+  width: 14cqw;
+  height: 8cqw;
+  border-radius: 50%;
+  background: #ff7fb0;
+  filter: blur(1.5cqw);
+}
+[data-mood="loved"] .face::before {
+  left: 15%;
+}
+[data-mood="loved"] .face::after {
+  right: 15%;
+}
+@keyframes sway {
+  from {
+    rotate: -9deg;
+    translate: -4% 0;
+  }
+  to {
+    rotate: 9deg;
+    translate: 4% 0;
+  }
+}
+@keyframes spin {
+  to {
+    rotate: 360deg;
+  }
+}

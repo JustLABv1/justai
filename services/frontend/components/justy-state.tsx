@@ -12,6 +12,13 @@ import {
 import type { MascotMood } from "./mascot"
 import type { JustyTour } from "@/lib/justy-tours"
 
+import { JustyAccount } from "@/lib/mascot-preference"
+import {
+  finishTour,
+  readMilestones,
+  writeMilestones,
+  type Milestone,
+} from "@/lib/justy-play"
 import { resolveJustySignal, createJustyDraft, type Signal } from "@/lib/justy"
 type Slot = { node: HTMLSpanElement; mood: MascotMood }
 const SlotContext = createContext<Slot | null>(null)
@@ -57,6 +64,32 @@ export function useJustyQuestion() {
   return useContext(QuestionContext)
 }
 
+const MilestoneContext = createContext<{
+  milestone: Milestone | null
+  setMilestone: (milestone: Milestone | null) => void
+}>({ milestone: null, setMilestone: () => {} })
+/** What Justy celebrates, once each per person and browser. */
+export function useJustyMilestones() {
+  const { milestone, setMilestone } = useContext(MilestoneContext)
+  const account = useContext(JustyAccount) ?? "guest"
+  return useMemo(
+    () => ({
+      milestone,
+      clear: () => setMilestone(null),
+      agentCreated() {
+        const seen = readMilestones(account)
+        if (seen.includes("agent")) return
+        if (writeMilestones(account, [...seen, "agent"])) setMilestone("agent")
+      },
+      tourFinished(id: string, available: { id: string }[]) {
+        const { seen, all } = finishTour(readMilestones(account), id, available)
+        if (writeMilestones(account, seen) && all) setMilestone("tours")
+      },
+    }),
+    [account, milestone, setMilestone]
+  )
+}
+
 export function JustyProvider({ children }: { children: ReactNode }) {
   const [slot, setSlot] = useState<Slot | null>(null)
   const [signals, setSignals] = useState<Map<symbol, Signal>>(() => new Map())
@@ -89,6 +122,8 @@ export function JustyProvider({ children }: { children: ReactNode }) {
   )
   const [question, setQuestion] = useState<Question | null>(null)
   const asked = useMemo(() => ({ question, setQuestion }), [question])
+  const [milestone, setMilestone] = useState<Milestone | null>(null)
+  const milestones = useMemo(() => ({ milestone, setMilestone }), [milestone])
   const mood = resolveJustySignal(signals.values())
   return (
     <ControllerContext.Provider value={controller}>
@@ -96,7 +131,9 @@ export function JustyProvider({ children }: { children: ReactNode }) {
         <MoodContext.Provider value={mood}>
           <TourContext.Provider value={tour}>
             <QuestionContext.Provider value={asked}>
-              {children}
+              <MilestoneContext.Provider value={milestones}>
+                {children}
+              </MilestoneContext.Provider>
             </QuestionContext.Provider>
           </TourContext.Provider>
         </MoodContext.Provider>

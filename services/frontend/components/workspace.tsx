@@ -1648,7 +1648,7 @@ export function Workspace({
             )}
           </div>
         </SidebarInset>
-        <JustyTour key={`${user.id}:${activeOrganizationId}`} />
+        <JustyTour key={`${user.id}:${activeOrganizationId}`} tours={tours} />
         {isKnownWorkspaceRoute(pathname ?? "/") && (
           <JustyCompanion
             key={[

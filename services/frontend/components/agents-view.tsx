@@ -1,5 +1,5 @@
 "use client"
-import { useJustySignal } from "./justy-state"
+import { useJustyMilestones, useJustySignal } from "./justy-state"
 
 import { ToastFeedback } from "@/components/toast-feedback"
 import { HelpLink } from "@/components/help-link"
@@ -118,6 +118,7 @@ export function AgentsView({
   onTabChange,
 }: AgentsViewProps) {
   const { t } = useTranslations()
+  const { agentCreated } = useJustyMilestones()
 
   const [connections, setConnections] = useState<AgentConnection[]>([])
   const [workflows, setWorkflows] = useState<AgentWorkflow[]>([])
@@ -303,6 +304,7 @@ export function AgentsView({
         editingAgent ? "Native agent updated" : "Native agent created",
         result.agent.name
       )
+      if (!editingAgent && !agents.length) agentCreated()
       // Stay in the builder: the saved version can be tested right away.
       setEditingAgent(result.agent)
       setNativeForm(nativeFormFromAgent(result.agent))
@@ -425,6 +427,7 @@ export function AgentsView({
           throw caught
         }
         onAgentsChange([agent, ...agents])
+        if (!agents.length) agentCreated()
         setConnections((current) => [connection, ...current])
       }
       setRemoteOpen(false)

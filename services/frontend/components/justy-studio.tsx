@@ -53,6 +53,7 @@ const behavior = [
   ["sleep", "Sleep after inactivity"],
   ["audio", "React to audio levels"],
   ["intro", "Interactive welcome"],
+  ["surprises", "Little surprises"],
 ] as const
 const notifications = [
   ["transcripts", "Transcriptions"],

@@ -1,12 +1,13 @@
 "use client"
 
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useEffectEvent, useRef, useState } from "react"
 import { createPortal } from "react-dom"
 import { useRouter } from "next/navigation"
 import { motion, useReducedMotion } from "motion/react"
 import { ArrowRight, MousePointerClick, RotateCcw, X } from "lucide-react"
 import { useTranslations } from "./locale-provider"
-import { useJustyTour } from "./justy-state"
+import { useJustyMilestones, useJustyTour } from "./justy-state"
+import { JustyBurst } from "@/components/justy-burst"
 import { Mascot } from "./mascot"
 import { Button } from "./panelui/button"
 import { useJustySettings } from "@/lib/mascot-preference"
@@ -67,15 +68,16 @@ function isCovered(element: HTMLElement, rect: DOMRect, host: HTMLElement) {
 }
 
 /** Gives the tour that was started, wherever it leads. Mounted once per workspace. */
-export function JustyTour() {
+export function JustyTour({ tours }: { tours: Tour[] }) {
   const { tour, run } = useJustyTour()
-  return tour ? <ActiveTour key={run} tour={tour} /> : null
+  return tour ? <ActiveTour key={run} tour={tour} tours={tours} /> : null
 }
 
-function ActiveTour({ tour }: { tour: Tour }) {
+function ActiveTour({ tour, tours }: { tour: Tour; tours: Tour[] }) {
   const { t } = useTranslations()
   const router = useRouter()
   const { start, stop } = useJustyTour()
+  const { tourFinished } = useJustyMilestones()
   const settings = useJustySettings()
   const reduced = Boolean(useReducedMotion()) || settings.reduced
   const left = settings.side === "left"
@@ -243,6 +245,11 @@ function ActiveTour({ tour }: { tour: Tour }) {
     return () => clearTimeout(timer)
   }, [finished, stop])
 
+  const finish = useEffectEvent(() => tourFinished(tour.id, tours))
+  useEffect(() => {
+    if (finished) finish()
+  }, [finished])
+
   if (!frame) return null
   const missing = !finished && frame.state === "missing"
   const text = finished
@@ -277,19 +284,22 @@ function ActiveTour({ tour }: { tour: Tour }) {
         }
       >
         <div className="flex items-center gap-3">
-          <Mascot
-            companion
-            size={44}
-            mood={
-              finished
-                ? "celebrating"
-                : missing
-                  ? "confused"
-                  : frame.state === "waiting"
-                    ? "searching"
-                    : "curious"
-            }
-          />
+          <span className="relative inline-flex">
+            {finished && settings.surprises && <JustyBurst kind="confetti" />}
+            <Mascot
+              companion
+              size={44}
+              mood={
+                finished
+                  ? "celebrating"
+                  : missing
+                    ? "confused"
+                    : frame.state === "waiting"
+                      ? "searching"
+                      : "curious"
+              }
+            />
+          </span>
           <div className="min-w-0 flex-1">
             <p className="text-sm leading-snug font-semibold">
               {t(tour.title)}

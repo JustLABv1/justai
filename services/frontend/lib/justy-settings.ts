@@ -23,6 +23,7 @@ export type JustySettings = {
   sleep: boolean
   audio: boolean
   intro: boolean
+  surprises: boolean
   notices: boolean
   transcripts: boolean
   agents: boolean
@@ -43,6 +44,7 @@ export const defaults: JustySettings = {
   sleep: true,
   audio: true,
   intro: true,
+  surprises: true,
   notices: true,
   transcripts: true,
   agents: true,

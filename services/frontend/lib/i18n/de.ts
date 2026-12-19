@@ -5149,6 +5149,10 @@ export const de = {
   "Sleep after inactivity": "Schlafmodus bei Inaktivität",
   "React to audio levels": "Auf Audiopegel reagieren",
   "Interactive welcome": "Interaktive Begrüßung",
+  "Little surprises": "Kleine Überraschungen",
+  "Your first agent is ready!": "Dein erster Agent ist fertig!",
+  "You have seen all my tours. Now you know your way around!":
+    "Du hast alle meine Touren geschafft. Jetzt kennst du dich aus!",
   "Agent tasks and approvals": "Agentenaufgaben und Freigaben",
   "Error messages": "Fehlermeldungen",
   Ocean: "Ozean",
