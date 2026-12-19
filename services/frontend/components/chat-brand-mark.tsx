@@ -7,7 +7,7 @@ import { useAuiState, useVoiceState } from "@assistant-ui/react"
 import { DictationJusty } from "./justy-audio"
 import { BrandMark } from "@/components/brand-mark"
 import { Mascot, useIdle } from "@/components/mascot"
-import { useMascotDisabled } from "@/lib/mascot-preference"
+import { useJustySettings } from "@/lib/mascot-preference"
 import { cn } from "@/lib/utils"
 
 type ChatBrandMarkProps = {
@@ -23,7 +23,8 @@ export function ChatBrandMark({
   isActive,
   mascot: wantsMascot = false,
 }: ChatBrandMarkProps) {
-  const mascotDisabled = useMascotDisabled()
+  const settings = useJustySettings()
+  const mascotDisabled = !settings.enabled
   const mascot = wantsMascot && !mascotDisabled
   const { t } = useTranslations()
 
@@ -33,7 +34,7 @@ export function ChatBrandMark({
   const wasRunning = useRef(false)
   const timer = useRef<number | null>(null)
   const [celebrating, setCelebrating] = useState(false)
-  const idle = useIdle(5 * 60 * 1000, mascot && !active)
+  const idle = useIdle(5 * 60 * 1000, settings.sleep && mascot && !active)
 
   useEffect(() => {
     if (timer.current) window.clearTimeout(timer.current)

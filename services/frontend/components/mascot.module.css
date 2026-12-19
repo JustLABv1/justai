@@ -260,3 +260,42 @@
     transition: scale 80ms;
   }
 }
+
+.orb::before {
+  opacity: min(1, var(--justy-glow, 1));
+  scale: calc(0.72 + var(--justy-glow, 1) * 0.28);
+}
+[data-palette]:not([data-palette="original"]) .glass {
+  background: linear-gradient(
+    145deg,
+    color-mix(in srgb, var(--justy-color), white 33%),
+    color-mix(in srgb, var(--justy-color), black 26%) 48%,
+    var(--justy-color)
+  );
+}
+[data-palette]:not([data-palette="original"]) .core {
+  background:
+    radial-gradient(
+      ellipse 42% 23% at 39% 85%,
+      color-mix(in srgb, var(--justy-color), white 80%),
+      transparent
+    ),
+    radial-gradient(ellipse at 90% 80%, #fff9, transparent 55%),
+    radial-gradient(at 25% 35%, var(--justy-color), transparent 58%);
+}
+[data-palette]:not([data-palette="original"]) .orb::before {
+  background: radial-gradient(
+    ellipse closest-side,
+    color-mix(in srgb, var(--justy-color), transparent 50%),
+    transparent
+  );
+}
+[data-personality="lively"] .orb {
+  animation-duration: 3.2s;
+}
+[data-personality="lively"] .face {
+  animation-duration: 3.6s;
+}
+[data-personality="quiet"] .orb {
+  animation: none;
+}

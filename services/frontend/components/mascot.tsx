@@ -1,7 +1,8 @@
 "use client"
 
 import { useCallback, useEffect, useState, type ReactNode } from "react"
-import { useMascotDisabled } from "@/lib/mascot-preference"
+import { palettes } from "@/lib/justy-settings"
+import { useMascotDisabled, useJustySettings } from "@/lib/mascot-preference"
 import { useJustyController, useJustySignal } from "./justy-state"
 import styles from "./mascot.module.css"
 
@@ -75,7 +76,10 @@ export function Mascot({
   fallback = null,
   mood = "default",
 }: MascotProps) {
-  const disabled = useMascotDisabled()
+  const settings = useJustySettings()
+  const disabled = !settings.enabled
+  const tint =
+    settings.palette === "custom" ? settings.color : palettes[settings.palette]
   useJustySignal(!disabled && !companion ? "inline" : undefined)
   if (disabled && !(process.env.NODE_ENV === "development" && devPreview))
     return <>{fallback}</>
@@ -84,12 +88,17 @@ export function Mascot({
       aria-hidden={label ? undefined : true}
       aria-label={label}
       className={className}
-      data-metered={level !== undefined}
+      data-metered={
+        settings.audio && !settings.reduced && !paused && level !== undefined
+      }
+      data-palette={settings.palette}
+      data-personality={settings.personality}
       data-mood={mood}
-      data-paused={paused}
+      data-paused={paused || settings.reduced}
       role={label ? "img" : undefined}
       style={{
-        ...(level === undefined
+        ...{ "--justy-color": tint, "--justy-glow": settings.glow / 70 },
+        ...(level === undefined || !settings.audio
           ? {}
           : { "--justy-level": Math.max(0, Math.min(1, level || 0)) }),
         width: size,

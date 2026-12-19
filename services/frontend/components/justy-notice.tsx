@@ -9,6 +9,7 @@ import {
   X,
   ShieldQuestion,
 } from "lucide-react"
+import { useJustySettings } from "@/lib/mascot-preference"
 import { useTranslations } from "./locale-provider"
 import { useJustyMood, useJustySignal, useJustySlot } from "./justy-state"
 import { problemKinds, type NotificationItem } from "@/lib/justy-notifications"
@@ -27,6 +28,8 @@ export function JustyNotice({
   onOpen: () => void
 }) {
   const { t } = useTranslations()
+  const settings = useJustySettings()
+  const left = settings.side === "left"
   const [paused, setPaused] = useState(false)
   const [focused, setFocused] = useState(false)
   const [hidden, setHidden] = useState(() => document.hidden)
@@ -43,14 +46,14 @@ export function JustyNotice({
   }, [])
   useEffect(() => {
     if (paused || hidden || focused) return
-    const timer = window.setTimeout(dismiss, 10000)
+    const timer = window.setTimeout(dismiss, settings.seconds * 1000)
     return () => window.clearTimeout(timer)
-  }, [dismiss, paused, focused, hidden])
+  }, [dismiss, paused, focused, hidden, settings.seconds])
   if (hidden) return null
   const Icon = failed ? TriangleAlert : approval ? ShieldQuestion : CheckCircle2
   return createPortal(
     <aside
-      className={`fixed right-4 z-40 w-[min(21rem,calc(100vw-2rem))] rounded-3xl border bg-popover/95 p-4 text-popover-foreground shadow-xl backdrop-blur-md motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-2 sm:right-6 ${floating ? (chat ? "bottom-56 rounded-br-md xl:bottom-24" : "bottom-24 rounded-br-md") : mood === "transcript" ? "bottom-24" : "top-20"}`}
+      className={`fixed ${left && floating ? "left-4 md:left-24" : "right-4 sm:right-6"} z-40 w-[min(21rem,calc(100vw-2rem))] rounded-3xl border bg-popover/95 p-4 text-popover-foreground shadow-xl backdrop-blur-md ${settings.reduced ? "" : "motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-2"} ${floating ? (left ? "rounded-bl-md" : "rounded-br-md") : ""} ${floating ? (chat ? "bottom-56 xl:bottom-24" : "bottom-24") : mood === "transcript" ? "bottom-24" : "top-20"}`}
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
       onFocus={() => setFocused(true)}

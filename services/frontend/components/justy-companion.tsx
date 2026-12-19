@@ -20,7 +20,8 @@ import {
   PopoverTitle,
   PopoverTrigger,
 } from "./ui/popover"
-import { useMascotDisabled } from "@/lib/mascot-preference"
+import { sizes } from "@/lib/justy-settings"
+import { useJustySettings } from "@/lib/mascot-preference"
 import {
   helpPath,
   visibleHelpArticles,
@@ -84,25 +85,33 @@ export function JustyCompanion({
   onChat?: () => void
 }) {
   const { t } = useTranslations()
-  const disabled = useMascotDisabled()
+  const settings = useJustySettings()
+  const disabled = !settings.enabled
+  const left = settings.side === "left"
+  const size = sizes[settings.size]
+  const quiet = settings.personality === "quiet"
   const signal = useJustyMood()
   const slot = useJustySlot()
   const controller = useJustyController()
-  const reduced = useReducedMotion()
+  const reduced = useReducedMotion() || settings.reduced
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState("")
   const [hover, setHover] = useState(false)
   const [awake, setAwake] = useState(false)
   const anchor = useRef<HTMLDivElement>(null)
-  const hidden = disabled || signal === "inline" || signal === "transcript"
-  const idle = useIdle(120000, !hidden && !open && !hover)
+  const hidden =
+    disabled ||
+    signal === "inline" ||
+    signal === "transcript" ||
+    (quiet && !slot && !open && signal === "default")
+  const idle = useIdle(120000, settings.sleep && !hidden && !open && !hover)
   useEffect(() => {
     if (!awake) return
     const timer = setTimeout(() => setAwake(false), 800)
     return () => clearTimeout(timer)
   }, [awake])
   useEffect(() => {
-    if (hidden || reduced) return
+    if (hidden || reduced || !settings.track) return
     const el = anchor.current
     if (!el) return
     let frame = 0
@@ -123,8 +132,10 @@ export function JustyCompanion({
     return () => {
       window.removeEventListener("pointermove", look)
       cancelAnimationFrame(frame)
+      el.style.removeProperty("--look-x")
+      el.style.removeProperty("--look-y")
     }
-  }, [hidden, reduced, slot])
+  }, [hidden, reduced, slot, settings.track])
   if (hidden) return null
   const articles = visibleHelpArticles(audience).map((a) => ({
     ...a,
@@ -178,7 +189,7 @@ export function JustyCompanion({
       className={
         slot
           ? "size-full"
-          : `fixed right-4 z-30 sm:right-6 ${route.view === "chat" ? "bottom-40 xl:bottom-6" : "bottom-[max(1rem,env(safe-area-inset-bottom))] sm:bottom-6"}`
+          : `fixed ${left ? "left-4 md:left-24" : "right-4 sm:right-6"} z-30 ${route.view === "chat" ? "bottom-40 xl:bottom-6" : "bottom-[max(1rem,env(safe-area-inset-bottom))] sm:bottom-6"}`
       }
       initial={reduced ? false : { opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
@@ -189,22 +200,30 @@ export function JustyCompanion({
         onOpenChange={(value) => {
           setOpen(value)
           setHover(false)
-          if (value) setAwake(true)
+          if (value && !quiet) setAwake(true)
           else setQuery("")
         }}
       >
         <PopoverTrigger
           aria-label={t("Ask Justy")}
           title={t("Ask Justy")}
-          className={`${slot ? "size-full" : "size-12"} flex items-center justify-center rounded-full outline-offset-4 transition-transform hover:scale-110 active:scale-95 motion-reduce:transform-none`}
-          onPointerEnter={() => setHover(true)}
+          style={
+            slot
+              ? undefined
+              : { width: Math.max(44, size), height: Math.max(44, size) }
+          }
+          className={`${slot ? "size-full" : ""} flex items-center justify-center rounded-full outline-offset-4 ${reduced ? "" : "transition-transform hover:scale-110 active:scale-95"}`}
+          onPointerEnter={() => {
+            setHover(true)
+            if (settings.personality === "lively") setAwake(true)
+          }}
           onPointerLeave={() => setHover(false)}
         >
-          <Mascot size={slot ? "100%" : 46} mood={mood} companion />
+          <Mascot size={slot ? "100%" : size} mood={mood} companion />
         </PopoverTrigger>
         <PopoverContent
           side="top"
-          align={slot ? "center" : "end"}
+          align={slot ? "center" : left ? "start" : "end"}
           sideOffset={14}
           className="max-h-[min(70dvh,32rem)] w-[min(22rem,calc(100vw-2rem))] gap-3 overflow-y-auto rounded-3xl bg-popover bg-[radial-gradient(ellipse_at_0%_0%,#6366f125,transparent_65%)] p-4 shadow-xl"
         >

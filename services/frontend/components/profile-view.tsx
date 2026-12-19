@@ -41,7 +41,7 @@ import type {
 import { Tabs } from "@/components/panelui/tabs"
 import { NotificationSettingsPanel } from "@/components/notification-settings"
 import { Switch } from "@/components/panelui/switch"
-import { setMascotDisabled, useMascotDisabled } from "@/lib/mascot-preference"
+import { JustyStudio } from "./justy-studio"
 import { setSeasonsDisabled, useSeasonsDisabled } from "@/lib/season-preference"
 import { Frame } from "@/components/panelui/frame"
 import { DayGrid } from "@/components/panelui/day-grid"
@@ -227,7 +227,6 @@ export function ProfileView({
 }: ProfileViewProps) {
   const { t, locale, setLocale } = useTranslations()
   const seasonsDisabled = useSeasonsDisabled()
-  const mascotDisabled = useMascotDisabled()
   const dayFormatter = new Intl.DateTimeFormat(locale, {
     month: "short",
     day: "numeric",
@@ -874,25 +873,9 @@ export function ProfileView({
                   />
                 </Frame.Actions>
               </Frame.Row>
-              <Frame.Row className="flex-wrap gap-3">
-                <Frame.Content>
-                  <Frame.Title as="p">{t("Mascot")}</Frame.Title>
-                  <Frame.Description>
-                    {t(
-                      "Show Justy in chat, empty states and sign-in. Saved in this browser."
-                    )}
-                  </Frame.Description>
-                </Frame.Content>
-                <Frame.Actions>
-                  <Switch
-                    checked={!mascotDisabled}
-                    label={t("Mascot")}
-                    onCheckedChange={(checked) => setMascotDisabled(!checked)}
-                  />
-                </Frame.Actions>
-              </Frame.Row>
             </Frame.Panel>
           </Frame>
+          <JustyStudio />
         </Tabs.Content>
         <Tabs.Content value="notifications" className="flex flex-col gap-5">
           <NotificationSettingsPanel />

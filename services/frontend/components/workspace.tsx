@@ -1,5 +1,6 @@
 "use client"
 
+import { JustyAccount } from "@/lib/mascot-preference"
 import { JustyProvider } from "./justy-state"
 import { JustyCompanion } from "./justy-companion"
 import { VoiceDirectory } from "@/components/voice-controls"
@@ -90,15 +91,25 @@ type DeleteTarget =
 
 const HISTORY_OPEN_STORAGE_KEY = "justai.chat-history-open"
 
-export function Workspace(props: { defaultSidebarOpen?: boolean }) {
+function WorkspaceProviders({
+  user,
+  children,
+}: {
+  user: User
+  children: React.ReactNode
+}) {
   return (
-    <JustyProvider>
-      <WorkspaceContent {...props} />
-    </JustyProvider>
+    <JustyAccount.Provider value={user.id}>
+      <JustyProvider>
+        <WhatsNewProvider platformAdmin={Boolean(user.platformAdmin)}>
+          {children}
+        </WhatsNewProvider>
+      </JustyProvider>
+    </JustyAccount.Provider>
   )
 }
 
-function WorkspaceContent({
+export function Workspace({
   defaultSidebarOpen = true,
 }: {
   defaultSidebarOpen?: boolean
@@ -1221,7 +1232,7 @@ function WorkspaceContent({
   }
 
   return (
-    <WhatsNewProvider platformAdmin={Boolean(user?.platformAdmin)}>
+    <WorkspaceProviders user={user} key={user.id}>
       <SidebarProvider
         defaultOpen={defaultSidebarOpen}
         id="workspace-shell"
@@ -1683,7 +1694,7 @@ function WorkspaceContent({
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </WhatsNewProvider>
+    </WorkspaceProviders>
   )
 }
 

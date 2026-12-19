@@ -24,7 +24,7 @@ import { ChatBrandMark } from "@/components/chat-brand-mark"
 import {
   markJustyIntroduced,
   needsJustyIntroduction,
-  useMascotDisabled,
+  useJustySettings,
 } from "@/lib/mascot-preference"
 
 const subscribe = () => () => {}
@@ -51,8 +51,9 @@ export function JustyWelcome({
   const search = useSearchParams()
   const devPreview =
     process.env.NODE_ENV === "development" && search.get("justy") === "1"
-  const disabled = useMascotDisabled()
-  const reduced = useReducedMotion()
+  const settings = useJustySettings()
+  const disabled = !settings.enabled
+  const reduced = useReducedMotion() || settings.reduced
   const layoutId = useId()
   const [preview, setPreview] = useState(false)
   const [mode, setMode] = useState<Mode>("default")
@@ -65,7 +66,7 @@ export function JustyWelcome({
   const open =
     !!userId &&
     (devPreview || !disabled) &&
-    (preview || ((devPreview || pending) && !finished))
+    (preview || ((devPreview || (settings.intro && pending)) && !finished))
   const replay = useRef<HTMLButtonElement>(null)
   const skip = useRef<HTMLButtonElement>(null)
   const x = useMotionValue(0),
@@ -141,7 +142,8 @@ export function JustyWelcome({
             if (event.key === "Escape") close()
           }}
           onPointerMove={(event) => {
-            if (reduced || event.pointerType === "touch") return
+            if (!settings.track || reduced || event.pointerType === "touch")
+              return
             const box = event.currentTarget.getBoundingClientRect()
             event.currentTarget.style.setProperty(
               "--look-x",

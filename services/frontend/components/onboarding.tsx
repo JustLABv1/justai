@@ -23,7 +23,11 @@ import type {
   User,
 } from "@/lib/types"
 import { BrandMark } from "@/components/brand-mark"
-import { markJustyIntroduced, useMascotDisabled } from "@/lib/mascot-preference"
+import {
+  markJustyIntroduced,
+  useJustySettings,
+  JustyAccount,
+} from "@/lib/mascot-preference"
 import { Mascot } from "@/components/mascot"
 import { EndpointsView } from "@/components/endpoints-view"
 import { PlatformAuthenticationView } from "@/components/platform-authentication-view"
@@ -70,7 +74,6 @@ const userStepsMessages = [
 ]
 
 export function Onboarding() {
-  const mascotDisabled = useMascotDisabled()
   const installationSteps = useTranslatedConfig(installationStepsMessages)
   const userSteps = useTranslatedConfig(userStepsMessages)
 
@@ -80,6 +83,8 @@ export function Onboarding() {
   const reduceMotion = useReducedMotion()
   const [state, setState] = useState<OnboardingState | null>(null)
   const [user, setUser] = useState<User | null>(null)
+  const settings = useJustySettings(user?.id)
+  const mascotDisabled = !settings.enabled
   const [organization, setOrganization] = useState<Organization | null>(null)
   const [name, setName] = useState("")
   const [endpoints, setEndpoints] = useState<Endpoint[]>([])
@@ -211,7 +216,8 @@ export function Onboarding() {
       const step = steps[next].id
       await api.put("/api/v1/onboarding", { step, complete })
       if (complete) {
-        if (user && !mascotDisabled) markJustyIntroduced(user.id)
+        if (user && !mascotDisabled && settings.intro)
+          markJustyIntroduced(user.id)
         router.replace(destination)
         return
       }
@@ -255,9 +261,12 @@ export function Onboarding() {
   const firstName = (state.installation ? user.displayName : name)
     .trim()
     .split(/\s+/)[0]
-  const intro = !mascotDisabled && current.id === "welcome"
+  const intro = !mascotDisabled && settings.intro && current.id === "welcome"
   return (
-    <main className="flex min-h-0 w-full flex-1 overflow-y-auto bg-background p-4 sm:p-8 md:overflow-hidden">
+    <OnboardingLayout
+      userId={user.id}
+      className="flex min-h-0 w-full flex-1 overflow-y-auto bg-background p-4 sm:p-8 md:overflow-hidden"
+    >
       {/* From md up the card fits the window: the step list and the step's
           content scroll inside it and the buttons stay in view. */}
       <div className="m-auto grid w-full max-w-6xl overflow-hidden rounded-3xl border border-border bg-card shadow-xl shadow-black/5 md:h-full md:max-h-[52rem] md:grid-cols-[16rem_minmax(0,1fr)] md:grid-rows-[minmax(0,1fr)]">
@@ -784,7 +793,22 @@ export function Onboarding() {
           </footer>
         </section>
       </div>
-    </main>
+    </OnboardingLayout>
+  )
+}
+function OnboardingLayout({
+  userId,
+  className,
+  children,
+}: {
+  userId: string
+  className: string
+  children: ReactNode
+}) {
+  return (
+    <JustyAccount.Provider value={userId}>
+      <main className={className}>{children}</main>
+    </JustyAccount.Provider>
   )
 }
 

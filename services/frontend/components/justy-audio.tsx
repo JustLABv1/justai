@@ -10,7 +10,7 @@ import {
 import { useVoiceVolume } from "@assistant-ui/react"
 import { createSpeechMeter } from "@/lib/justy-audio"
 import { Mascot } from "./mascot"
-import { useMascotDisabled } from "@/lib/mascot-preference"
+import { useJustySettings } from "@/lib/mascot-preference"
 
 export const SpeechMeterContext = createContext<ReturnType<
   typeof createSpeechMeter
@@ -18,8 +18,13 @@ export const SpeechMeterContext = createContext<ReturnType<
 
 export function SpeakingJusty() {
   const meter = useContext(SpeechMeterContext)
-  const disabled = useMascotDisabled()
-  return meter && !disabled ? <Playback meter={meter} /> : null
+  const settings = useJustySettings()
+  if (!settings.enabled) return null
+  return meter && settings.audio && !settings.reduced ? (
+    <Playback meter={meter} />
+  ) : (
+    <Mascot mood="speaking" size={24} />
+  )
 }
 function Playback({ meter }: { meter: ReturnType<typeof createSpeechMeter> }) {
   const level = useSyncExternalStore(meter.subscribe, meter.read, () => 0)
@@ -38,7 +43,8 @@ export function ListeningJusty({
   level: number
   headphones?: boolean
 }) {
-  const quiet = level < 0.04
+  const settings = useJustySettings()
+  const quiet = settings.audio && level < 0.04
   const [waiting, setWaiting] = useState(false)
   useEffect(() => {
     if (!quiet) return

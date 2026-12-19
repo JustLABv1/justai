@@ -11,7 +11,7 @@ import {
   TriangleAlert,
 } from "lucide-react"
 import { useRouter } from "next/navigation"
-import { useCallback, useEffect, useRef, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 
 import { useTranslations } from "@/components/locale-provider"
 import { Button } from "@/components/panelui/button"
@@ -28,7 +28,8 @@ import {
   type NotificationItem,
 } from "@/lib/justy-notifications"
 import { JustyNotice } from "./justy-notice"
-import { useMascotDisabled } from "@/lib/mascot-preference"
+import { wantsNotice } from "@/lib/justy-settings"
+import { useJustySettings } from "@/lib/mascot-preference"
 
 const refreshEvery = 60_000
 
@@ -51,10 +52,15 @@ export function NotificationCenter({
   const [unread, setUnread] = useState(0)
   const [loaded, setLoaded] = useState(false)
   const localeSent = useRef("")
-  const disabled = useMascotDisabled()
+  const { enabled, notices, errors, agents, transcripts } = useJustySettings()
+  const preferences = useMemo(
+    () => ({ enabled, notices, errors, agents, transcripts }),
+    [enabled, notices, errors, agents, transcripts]
+  )
+  const disabled = !enabled || !notices
   const [feed] = useState(createNoticeFeed)
   const [queue, setQueue] = useState<NotificationItem[]>([])
-  const dismiss = useCallback(() => setQueue((current) => current.slice(1)), [])
+
   const request = useRef(0)
 
   // State is set only in the request's callbacks, so effects may start a refresh.
@@ -73,17 +79,16 @@ export function NotificationCenter({
         setQueue((current) =>
           disabled || open
             ? []
-            : [
-                ...current.filter((item) => pending.has(item.id)),
-                ...fresh,
-              ].slice(-5)
+            : [...current.filter((item) => pending.has(item.id)), ...fresh]
+                .filter((item) => wantsNotice(preferences, item.kind))
+                .slice(-5)
         )
         setItems(result.items)
         setUnread(result.unread)
       })
       .catch(() => undefined) // the next refresh tries again
       .finally(() => setLoaded(true))
-  }, [feed, disabled, open])
+  }, [feed, disabled, open, preferences])
 
   useEffect(() => {
     const first = window.setTimeout(() => void load(), 0)
@@ -128,6 +133,12 @@ export function NotificationCenter({
     await api.post("/api/v1/notifications/read", body).catch(() => undefined)
   }
 
+  const visible = queue.filter((item) => wantsNotice(preferences, item.kind))
+  const current = visible[0]
+  const dismiss = useCallback(
+    () => setQueue((items) => items.filter((item) => item.id !== current?.id)),
+    [current?.id]
+  )
   const time = new Intl.DateTimeFormat(locale, {
     dateStyle: "short",
     timeStyle: "short",
@@ -135,15 +146,15 @@ export function NotificationCenter({
 
   return (
     <>
-      {queue[0] && !disabled && !open && (
+      {current && !disabled && !open && (
         <JustyNotice
           chat={chat}
-          key={queue[0].id}
-          item={queue[0]}
-          count={queue.length}
+          key={current.id}
+          item={current}
+          count={visible.length}
           dismiss={dismiss}
           onOpen={() => {
-            const item = queue[0]
+            const item = current
             const path = noticePath(item.link)
             if (!path) {
               onOpened?.()
