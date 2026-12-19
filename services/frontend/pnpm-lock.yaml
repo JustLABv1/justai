@@ -137,7 +137,7 @@ importers:
         specifier: ^10.1.0
         version: 10.1.0(@types/react@19.3.4)(react@19.3.1)(supports-color@7.2.0)
       react-resizable-panels:
-        specifier: ^4.27.4
+        specifier: ^4.27.5
         version: 4.27.5(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       rehype-katex:
         specifier: ^7.0.1
