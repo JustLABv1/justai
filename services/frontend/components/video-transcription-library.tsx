@@ -1,6 +1,6 @@
 "use client"
 
-import { Mascot } from "@/components/mascot"
+import { JustySlot } from "@/components/mascot"
 import { TranscriptionDeleteButton } from "@/components/transcription-delete-button"
 import { Spinner } from "@/components/panelui/spinner"
 import Link from "next/link"
@@ -770,7 +770,7 @@ export function VideoTranscriptionLibrary({
       ) : data && !error ? (
         <Card className="border-dashed">
           <Card.Content className="flex min-h-64 flex-col items-center justify-center gap-4 text-center">
-            <Mascot
+            <JustySlot
               mood={
                 query || filter !== "all" || source !== "all"
                   ? "searching"

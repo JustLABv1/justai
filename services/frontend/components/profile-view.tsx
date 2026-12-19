@@ -879,7 +879,7 @@ export function ProfileView({
                   <Frame.Title as="p">{t("Mascot")}</Frame.Title>
                   <Frame.Description>
                     {t(
-                      "Show the JustAI ghost in chat, empty states and sign-in. Saved in this browser."
+                      "Show Justy in chat, empty states and sign-in. Saved in this browser."
                     )}
                   </Frame.Description>
                 </Frame.Content>

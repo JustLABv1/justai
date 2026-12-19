@@ -14,7 +14,7 @@ import {
   Users,
 } from "lucide-react"
 import { HelpLink } from "@/components/help-link"
-import { Mascot } from "@/components/mascot"
+import { JustySlot } from "@/components/mascot"
 import { ToastFeedback } from "@/components/toast-feedback"
 import { useTranslations } from "@/components/locale-provider"
 import { ConfirmActionDialog } from "@/components/confirm-action-dialog"
@@ -200,7 +200,10 @@ export function PromptsView() {
       ) : visible.length === 0 ? (
         <Card className="border-dashed">
           <Card.Content className="flex min-h-72 flex-col items-center justify-center gap-4 text-center">
-            <Mascot mood={prompts.length ? "searching" : "default"} size={64} />
+            <JustySlot
+              mood={prompts.length ? "searching" : "default"}
+              size={64}
+            />
             <div className="flex max-w-md flex-col gap-1">
               <p className="font-medium">
                 {prompts.length

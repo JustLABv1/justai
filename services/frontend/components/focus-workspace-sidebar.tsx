@@ -734,7 +734,11 @@ export function FocusWorkspaceSidebar({
               )}
             </div>
             <NavRail.Footer>
-              <NotificationCenter onOpened={() => setOpenMobile(false)} />
+              <NotificationCenter
+                chat={activeView === "chat"}
+                key={`${user.id}:${activeOrganization?.id}`}
+                onOpened={() => setOpenMobile(false)}
+              />
               <WhatsNewNavItem onOpened={() => setOpenMobile(false)} />
               <NavRail.Item
                 icon={<CircleHelp />}

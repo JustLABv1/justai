@@ -1,5 +1,5 @@
 "use client"
-import { Mascot } from "@/components/mascot"
+import { JustySlot } from "@/components/mascot"
 import { ToastFeedback } from "@/components/toast-feedback"
 
 import { HelpLink } from "@/components/help-link"
@@ -223,7 +223,7 @@ export function TemplatesView() {
       ) : visible.length === 0 ? (
         <Card className="border-dashed">
           <Card.Content className="flex min-h-72 flex-col items-center justify-center gap-4 text-center">
-            <Mascot
+            <JustySlot
               mood={templates.length ? "searching" : "default"}
               size={64}
             />

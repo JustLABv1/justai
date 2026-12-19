@@ -100,7 +100,15 @@ import {
   ThinkingOrbs,
   type ThinkingOrbsState,
 } from "@/components/panelui/thinking-orbs"
-import { ChatBrandMark } from "@/components/chat-brand-mark"
+import {
+  DictationJusty,
+  SpeakingJusty,
+  SpeechMeterContext,
+} from "./justy-audio"
+import { createSpeechMeter } from "@/lib/justy-audio"
+import { useJustyController } from "./justy-state"
+import { JustyWelcome } from "@/components/justy-welcome"
+import { Mascot } from "@/components/mascot"
 import { EndpointBadge } from "@/components/endpoint-badge"
 import { ProviderLogo } from "@/components/provider-logo"
 import { Button } from "@/components/ui/button"
@@ -174,6 +182,7 @@ type EnsureConversationOptions = {
 }
 
 type Props = {
+  introUserId?: string
   displayName?: string
   conversationId: string | null
   cacheScope: string
@@ -754,11 +763,15 @@ function createAttachmentAdapter(
   }
 }
 
-function createSpeechAdapter(endpointId: string): SpeechSynthesisAdapter {
+function createSpeechAdapter(
+  endpointId: string,
+  meter: ReturnType<typeof createSpeechMeter>
+): SpeechSynthesisAdapter {
   return {
     speak(text) {
       let status: SpeechSynthesisAdapter.Status = { type: "starting" }
       const listeners = new Set<() => void>()
+      let stopMeter: (() => void) | undefined
       let audio: HTMLAudioElement | null = null
       let objectURL = ""
       let cancelled = false
@@ -768,6 +781,8 @@ function createSpeechAdapter(endpointId: string): SpeechSynthesisAdapter {
         reason: "finished" | "cancelled" | "error",
         error?: unknown
       ) => {
+        stopMeter?.()
+        stopMeter = undefined
         status = { type: "ended", reason, error }
         if (objectURL) URL.revokeObjectURL(objectURL)
         notify()
@@ -780,6 +795,8 @@ function createSpeechAdapter(endpointId: string): SpeechSynthesisAdapter {
           objectURL = URL.createObjectURL(blob)
           audio = new Audio(objectURL)
           audio.onplay = () => {
+            if (!audio || cancelled) return
+            stopMeter ??= meter.watch(audio)
             status = { type: "running" }
             notify()
           }
@@ -835,10 +852,13 @@ function MessageActions({
   assistant: boolean
   isLatest?: boolean
 }) {
+  const reading = useAuiState(
+    (state) => state.message.speech?.status.type === "running"
+  )
   return (
     <Message.Actions
       className="mt-1"
-      reveal={assistant && isLatest ? "always" : "hover"}
+      reveal={assistant && (isLatest || reading) ? "always" : "hover"}
     >
       <CopyMessageAction />
       {!assistant && <EditMessageAction />}
@@ -1001,14 +1021,21 @@ function SpeakMessageAction() {
     return status === "starting" || status === "running"
   })
   return (
-    <MessageActionButton
-      label={speaking ? t("Stop reading aloud") : t("Read response aloud")}
-      onClick={() =>
-        speaking ? aui.message.stopSpeaking() : aui.message.speak()
-      }
-    >
-      {speaking ? <X className="size-3.5" /> : <Volume2 className="size-3.5" />}
-    </MessageActionButton>
+    <>
+      {speaking && <SpeakingJusty />}
+      <MessageActionButton
+        label={speaking ? t("Stop reading aloud") : t("Read response aloud")}
+        onClick={() =>
+          speaking ? aui.message.stopSpeaking() : aui.message.speak()
+        }
+      >
+        {speaking ? (
+          <X className="size-3.5" />
+        ) : (
+          <Volume2 className="size-3.5" />
+        )}
+      </MessageActionButton>
+    </>
   )
 }
 
@@ -1572,14 +1599,25 @@ function ChatResponseActivity({ isLatest }: { isLatest: boolean }) {
 
   return (
     <div className="py-1">
-      <ThinkingOrbs
-        state={activity.state}
-        size={26}
-        label={activity.label}
+      <div
+        className="flex items-center gap-3 text-sm text-muted-foreground"
+        role="status"
         aria-atomic="true"
       >
-        <ThinkingOrbs.Label>{activity.label}</ThinkingOrbs.Label>
-      </ThinkingOrbs>
+        <Mascot
+          size={28}
+          mood={activity.state === "searching" ? "searching" : "thinking"}
+          fallback={
+            <ThinkingOrbs
+              state={activity.state}
+              size={26}
+              label={activity.label}
+              aria-atomic="true"
+            />
+          }
+        />
+        {activity.label}
+      </div>
     </div>
   )
 }
@@ -1987,9 +2025,11 @@ function FollowStreamingResponse() {
 
 function EmptyThread({
   children,
+  introUserId,
   displayName,
 }: {
   children?: ReactNode
+  introUserId?: string
   displayName?: string
 }) {
   const { t } = useTranslations()
@@ -2003,15 +2043,15 @@ function EmptyThread({
     <ThreadPrimitive.Empty>
       <div className="relative flex min-h-[calc(100svh-8rem)] w-full flex-col items-center justify-center px-5 py-12 text-center">
         <ChatAmbient />
-        <div className="z-10 flex w-full max-w-3xl flex-col items-center">
-          <div className="mb-3 grid w-full grid-cols-[3rem_minmax(0,auto)_3rem] items-center justify-center gap-3">
-            <ChatBrandMark className="size-12 shrink-0" mascot />
-            <span className="text-2xl font-semibold tracking-[-0.04em]">
-              {firstName ? t(greeting, { name: firstName }) : t("Hello there")}
-            </span>
-          </div>
+        <JustyWelcome
+          userId={introUserId}
+          firstName={firstName}
+          greeting={
+            firstName ? t(greeting, { name: firstName }) : t("Hello there")
+          }
+        >
           {children}
-        </div>
+        </JustyWelcome>
       </div>
     </ThreadPrimitive.Empty>
   )
@@ -2431,6 +2471,7 @@ export function DeepContextToggle({
 }
 
 function Composer({
+  draftScope,
   assistants,
   assistantId,
   assistantLocked,
@@ -2465,6 +2506,7 @@ function Composer({
   voiceError,
   onVoiceErrorClear,
 }: {
+  draftScope?: string
   assistants: SavedAssistant[]
   assistantId: string
   assistantLocked: boolean
@@ -2706,6 +2748,23 @@ function Composer({
   // The blanks of prompts inserted into this message. They show as chips in
   // the field, and Tab moves between them until they are filled in.
   const messageField = useRef<HTMLTextAreaElement | null>(null)
+  const justy = useJustyController()
+  useEffect(() => {
+    if (embedded || hasThreadMessages || !draftScope) return
+    const question = justy?.take(draftScope)
+    if (!question) return
+    composerAui
+      .composer()
+      .setText([composerText, question].filter(Boolean).join("\n\n"))
+    requestAnimationFrame(() => messageField.current?.focus())
+  }, [
+    justy,
+    embedded,
+    hasThreadMessages,
+    composerAui,
+    composerText,
+    draftScope,
+  ])
   const [blankNames, setBlankNames] = useState<ReadonlySet<string>>(
     () => new Set()
   )
@@ -3619,6 +3678,9 @@ function Composer({
                           <>
                             {/* Dictation writes into the field and never sends: this
                                   button stops it while it runs. */}
+                            {dictating && hasThreadMessages && (
+                              <DictationJusty size={26} />
+                            )}
                             {dictating && (
                               <button
                                 aria-label={t("Stop dictation")}
@@ -3706,6 +3768,7 @@ function Composer({
 }
 
 type AssistantThreadLayoutProps = {
+  introUserId?: string
   displayName?: string
   composerProps: Parameters<typeof Composer>[0]
   voiceError?: string | null
@@ -3713,6 +3776,7 @@ type AssistantThreadLayoutProps = {
 }
 
 function AssistantThreadLayout({
+  introUserId,
   displayName,
   composerProps,
   voiceError,
@@ -3763,7 +3827,7 @@ function AssistantThreadLayout({
         >
           <FollowStreamingResponse />
           <div className="mx-auto flex min-h-full w-full max-w-4xl flex-col px-3 sm:px-8 lg:px-12">
-            <EmptyThread displayName={displayName}>
+            <EmptyThread introUserId={introUserId} displayName={displayName}>
               {isEmpty && <div className="mt-2 w-full">{composer}</div>}
             </EmptyThread>
             {!isEmpty && (
@@ -3802,6 +3866,7 @@ function AssistantThreadLayout({
 }
 
 function AssistantChatSurface({
+  introUserId,
   displayName,
   conversationId,
   cacheScope,
@@ -3832,6 +3897,7 @@ function AssistantChatSurface({
   onAssistantSelectionChange,
   conversationContext,
 }: {
+  introUserId?: string
   displayName?: string
   conversationId: string | null
   cacheScope: string
@@ -4261,9 +4327,10 @@ function AssistantChatSurface({
       transcriptionEndpointId,
     ]
   )
+  const [meter] = useState(createSpeechMeter)
   const speech = useMemo(
-    () => createSpeechAdapter(endpoint?.id ?? ""),
-    [endpoint?.id]
+    () => createSpeechAdapter(endpoint?.id ?? "", meter),
+    [endpoint?.id, meter]
   )
   const feedback = useMemo<FeedbackAdapter | undefined>(() => {
     if (!conversationId) return undefined
@@ -4354,55 +4421,60 @@ function AssistantChatSurface({
 
   return (
     <AssistantRuntimeProvider runtime={runtime} config={assistantConfig}>
-      <AssistantThreadLayout
-        displayName={displayName}
-        composerProps={{
-          assistants,
-          assistantId: selectedAssistantId,
-          assistantLocked,
-          onAssistantChange: applyAssistant,
-          conversationContext,
-          mcpServers,
-          notes,
-          endpointId: selectedEndpointId,
-          endpoints,
-          modelsByEndpoint,
-          modelDiscoveryLoading,
-          modelDiscoveryFailed:
-            modelDiscoveryStatus[selectedEndpointId] === "failed",
-          onRetryModelDiscovery: retryModelDiscovery,
-          modelId: selectedModel,
-          deepContext,
-          onDeepContextChange: setDeepContext,
-          searchStorage,
-          onSearchStorageChange: setSearchStorage,
-          onModelSelect: (nextEndpointId, model) => {
-            setEndpointId(nextEndpointId)
-            setModelByEndpoint((current) => ({
-              ...current,
-              [nextEndpointId]: model,
-            }))
-          },
-          onOpenHistory,
-          onAttachMCP,
-          onRemoveMCP,
-          onAttachNote,
-          onRemoveNote,
-          onRemoveRepository,
-          onRemoveKnowledge,
-          onRemoveTranscription,
-          onSaveKnowledge,
-          dictatedPhrases,
-          onDictatedPhrasesUsed: clearDictatedPhrases,
-        }}
-        onVoiceErrorClear={() => setVoiceError(null)}
-        voiceError={voiceError}
-      />
+      <SpeechMeterContext.Provider value={meter}>
+        <AssistantThreadLayout
+          introUserId={introUserId}
+          displayName={displayName}
+          composerProps={{
+            draftScope: conversationId ? undefined : cacheScope,
+            assistants,
+            assistantId: selectedAssistantId,
+            assistantLocked,
+            onAssistantChange: applyAssistant,
+            conversationContext,
+            mcpServers,
+            notes,
+            endpointId: selectedEndpointId,
+            endpoints,
+            modelsByEndpoint,
+            modelDiscoveryLoading,
+            modelDiscoveryFailed:
+              modelDiscoveryStatus[selectedEndpointId] === "failed",
+            onRetryModelDiscovery: retryModelDiscovery,
+            modelId: selectedModel,
+            deepContext,
+            onDeepContextChange: setDeepContext,
+            searchStorage,
+            onSearchStorageChange: setSearchStorage,
+            onModelSelect: (nextEndpointId, model) => {
+              setEndpointId(nextEndpointId)
+              setModelByEndpoint((current) => ({
+                ...current,
+                [nextEndpointId]: model,
+              }))
+            },
+            onOpenHistory,
+            onAttachMCP,
+            onRemoveMCP,
+            onAttachNote,
+            onRemoveNote,
+            onRemoveRepository,
+            onRemoveKnowledge,
+            onRemoveTranscription,
+            onSaveKnowledge,
+            dictatedPhrases,
+            onDictatedPhrasesUsed: clearDictatedPhrases,
+          }}
+          onVoiceErrorClear={() => setVoiceError(null)}
+          voiceError={voiceError}
+        />
+      </SpeechMeterContext.Provider>
     </AssistantRuntimeProvider>
   )
 }
 
 export function ChatView({
+  introUserId,
   displayName,
   conversationId,
   cacheScope,
@@ -5005,6 +5077,7 @@ export function ChatView({
               className="chat-surface-enter flex min-h-0 flex-1 flex-col"
             >
               <AssistantChatSurface
+                introUserId={introUserId}
                 displayName={displayName}
                 activeEndpoint={activeEndpoint}
                 assistants={assistants}

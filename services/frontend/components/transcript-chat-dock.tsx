@@ -4,6 +4,8 @@ import { Maximize2, Sparkles, X } from "lucide-react"
 import { AnimatePresence, motion, useReducedMotion } from "motion/react"
 import { useEffect, useRef, useState, type ReactNode } from "react"
 
+import { useJustyMood, useJustySignal } from "./justy-state"
+import { Mascot } from "./mascot"
 import { useTranslations } from "@/components/locale-provider"
 import { Button } from "@/components/panelui/button"
 import { Spinner } from "@/components/panelui/spinner"
@@ -27,6 +29,8 @@ export function TranscriptChatDock({
   onOpenFullChat: (conversationId: string) => void
 }) {
   const { t } = useTranslations()
+  useJustySignal("transcript")
+  const inline = useJustyMood() === "inline"
   const reduce = useReducedMotion()
   const [open, setOpen] = useState(false)
   const [conversation, setConversation] = useState<Conversation | null>(null)
@@ -82,7 +86,15 @@ export function TranscriptChatDock({
               className="h-11 rounded-full px-5 shadow-lg shadow-black/20"
               onClick={show}
             >
-              <Sparkles data-icon="inline-start" />
+              {inline ? (
+                <Sparkles data-icon="inline-start" />
+              ) : (
+                <Mascot
+                  companion
+                  size={26}
+                  fallback={<Sparkles data-icon="inline-start" />}
+                />
+              )}
               {t("Ask AI")}
             </Button>
           </motion.div>

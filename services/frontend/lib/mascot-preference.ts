@@ -39,3 +39,22 @@ export function setMascotDisabled(disabled: boolean) {
 export function useMascotDisabled() {
   return useSyncExternalStore(subscribe, getSnapshot, () => false)
 }
+
+// Like the mascot preference, introductions are local to this browser.
+// Keep them separate for people sharing a device.
+export function markJustyIntroduced(userId: string) {
+  try {
+    localStorage.setItem(`justai.justy-intro:${userId}`, "confirmed")
+  } catch {
+    // Storage restrictions must never block onboarding.
+  }
+}
+
+export function needsJustyIntroduction(userId: string) {
+  try {
+    // The old "1" was written before the introduction even rendered.
+    return localStorage.getItem(`justai.justy-intro:${userId}`) !== "confirmed"
+  } catch {
+    return false
+  }
+}

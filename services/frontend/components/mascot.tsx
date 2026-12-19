@@ -1,64 +1,28 @@
 "use client"
 
-import { BotAvatar } from "bot-avatars"
-import { useEffect, useState, type ComponentProps, type ReactNode } from "react"
-
+import { useCallback, useEffect, useState, type ReactNode } from "react"
 import { useMascotDisabled } from "@/lib/mascot-preference"
-import { cn } from "@/lib/utils"
+import { useJustyController, useJustySignal } from "./justy-state"
+import styles from "./mascot.module.css"
 
-type BotAvatarProps = ComponentProps<typeof BotAvatar>
-
-/**
- * What the ghost is up to. Each mood is put together from the library's own states
- * and props, so it needs nothing beyond `bot-avatars`:
- * - `listening`: headphones on, calm (a capture waits for its topic)
- * - `thinking`: busy and slower, with glasses (JustAI is working on an answer)
- * - `searching`: glasses, looking round more (a search found nothing)
- * - `celebrating`: party hat, hops and spins (something is done)
- * - `confused`: head tilted, barely moving (an error, nothing found where expected)
- * - `sleeping`: asleep (nothing planned, paused)
- */
 export type MascotMood =
   | "default"
+  | "curious"
+  | "focused"
   | "listening"
+  | "speaking"
   | "thinking"
   | "searching"
   | "celebrating"
   | "confused"
   | "sleeping"
 
-/** Accessories read on light and dark surfaces alike. */
-const ACCESSORY_NEUTRAL = "#64748b"
-const ACCESSORY_PARTY = "#f59e0b"
-
-const moods: Record<MascotMood, Partial<BotAvatarProps>> = {
-  default: {},
-  listening: { headphones: true, accessoryColor: ACCESSORY_NEUTRAL, turn: 0.4 },
-  thinking: {
-    state: "working",
-    speed: 0.6,
-    glasses: "round",
-    accessoryColor: ACCESSORY_NEUTRAL,
-  },
-  searching: {
-    glasses: "round",
-    accessoryColor: ACCESSORY_NEUTRAL,
-    turn: 2,
-    speed: 1.3,
-  },
-  celebrating: {
-    state: "working",
-    hat: "party",
-    accessoryColor: ACCESSORY_PARTY,
-    whirl: 1,
-    jumpHeight: 34,
-  },
-  confused: { pose: { roll: -0.32, pitch: 0.12 }, turn: 0.3, speed: 0.7 },
-  sleeping: { state: "sleeping" },
-}
-
-type MascotProps = Omit<BotAvatarProps, "type" | "size"> & {
-  /** What the ghost is up to; explicit props (such as `state`) win over it. */
+type MascotProps = {
+  level?: number
+  headphones?: boolean
+  companion?: boolean
+  devPreview?: boolean
+  paused?: boolean
   mood?: MascotMood
   /** Size of the (square) mascot: pixels, or any CSS length. */
   size?: number | string
@@ -69,34 +33,81 @@ type MascotProps = Omit<BotAvatarProps, "type" | "size"> & {
   fallback?: ReactNode
 }
 
-/** JustAI's ghost mascot. */
+/** Dock the workspace helper here instead of adding a second mascot. */
+export function JustySlot({
+  size = 64,
+  mood = "default",
+}: {
+  size?: number
+  mood?: MascotMood
+}) {
+  const controller = useJustyController()
+  const disabled = useMascotDisabled()
+  const attach = useCallback(
+    (node: HTMLSpanElement | null) => {
+      if (!node || !controller) return
+      controller.setSlot({ node, mood })
+      return () => controller.setSlot(null)
+    },
+    [controller, mood]
+  )
+  if (disabled) return null
+  if (!controller) return <Mascot size={size} mood={mood} />
+  return (
+    <span
+      ref={attach}
+      className="inline-flex shrink-0"
+      style={{ width: size, height: size }}
+    />
+  )
+}
+
+/** Justy. */
 export function Mascot({
   size = 64,
   className,
   label,
-  face = "mouth",
+  level,
+  headphones = false,
+  companion = false,
+  devPreview = false,
+  paused = false,
   fallback = null,
   mood = "default",
-  ...props
 }: MascotProps) {
   const disabled = useMascotDisabled()
-  if (disabled) return <>{fallback}</>
+  useJustySignal(!disabled && !companion ? "inline" : undefined)
+  if (disabled && !(process.env.NODE_ENV === "development" && devPreview))
+    return <>{fallback}</>
   return (
     <span
       aria-hidden={label ? undefined : true}
       aria-label={label}
-      className={cn("inline-block flex-none", className)}
+      className={className}
+      data-metered={level !== undefined}
+      data-mood={mood}
+      data-paused={paused}
       role={label ? "img" : undefined}
-      style={{ width: size, height: size }}
+      style={{
+        ...(level === undefined
+          ? {}
+          : { "--justy-level": Math.max(0, Math.min(1, level || 0)) }),
+        width: size,
+        height: size,
+        display: "inline-grid",
+        flex: "none",
+      }}
     >
-      <BotAvatar
-        {...moods[mood]}
-        {...props}
-        face={face}
-        shading="fabric"
-        size="100%"
-        type="ghost"
-      />
+      <span className={styles.orb}>
+        <span className={styles.glass}>
+          <span className={styles.core} />
+        </span>
+        {headphones && <span className={styles.headphones} />}
+        <span className={styles.face}>
+          <i />
+          <i />
+        </span>
+      </span>
     </span>
   )
 }

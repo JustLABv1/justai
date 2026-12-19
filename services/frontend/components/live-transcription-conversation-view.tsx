@@ -1,5 +1,6 @@
 "use client"
 
+import { ListeningJusty } from "./justy-audio"
 import { Mascot } from "@/components/mascot"
 import { Workbench } from "@/components/panelui/workbench"
 import { Micro } from "@/components/panelui/micro"
@@ -518,6 +519,19 @@ export function LiveTranscriptionConversationView({
   )
   const header = (
     <header className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-3 border-b px-5 py-4 sm:px-6">
+      {live &&
+        !waitingForTopic &&
+        (streamFailed ? (
+          <Mascot mood="confused" size={40} />
+        ) : topics.some((topic) => topic.summaryStatus === "processing") ? (
+          <Mascot mood="thinking" size={40} />
+        ) : (
+          <ListeningJusty
+            headphones
+            size={40}
+            level={capturing ? level : (primarySource?.signalLevel ?? level)}
+          />
+        ))}
       <div className="min-w-0 flex-[1_1_16rem]">
         <p className="text-xs text-muted-foreground">
           {t("Live transcription")} <span className="mx-1">/</span>{" "}
@@ -860,6 +874,8 @@ export function LiveTranscriptionConversationView({
                 >
                   <Mascot
                     mood="listening"
+                    headphones
+                    level={primarySource?.signalLevel ?? level}
                     size={lines.length === 0 ? 88 : 40}
                     fallback={
                       <CalendarClock

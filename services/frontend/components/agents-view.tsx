@@ -1,4 +1,5 @@
 "use client"
+import { useJustySignal } from "./justy-state"
 
 import { ToastFeedback } from "@/components/toast-feedback"
 import { HelpLink } from "@/components/help-link"
@@ -147,6 +148,15 @@ export function AgentsView({
   const [discovering, setDiscovering] = useState(false)
   const [testingConnectionId, setTestingConnectionId] = useState("")
   const [updatingConnectionId, setUpdatingConnectionId] = useState("")
+  useJustySignal(
+    error
+      ? "confused"
+      : running || validating
+        ? "thinking"
+        : loading || saving || deleting
+          ? "focused"
+          : undefined
+  )
   const [validationMessage, setValidationMessage] = useState("")
   const [validationTarget, setValidationTarget] =
     useState<WorkflowValidationTarget>(null)

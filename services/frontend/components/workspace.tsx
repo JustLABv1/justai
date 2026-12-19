@@ -1,5 +1,7 @@
 "use client"
 
+import { JustyProvider } from "./justy-state"
+import { JustyCompanion } from "./justy-companion"
 import { VoiceDirectory } from "@/components/voice-controls"
 import { useTranslations } from "@/components/locale-provider"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
@@ -88,7 +90,15 @@ type DeleteTarget =
 
 const HISTORY_OPEN_STORAGE_KEY = "justai.chat-history-open"
 
-export function Workspace({
+export function Workspace(props: { defaultSidebarOpen?: boolean }) {
+  return (
+    <JustyProvider>
+      <WorkspaceContent {...props} />
+    </JustyProvider>
+  )
+}
+
+function WorkspaceContent({
   defaultSidebarOpen = true,
 }: {
   defaultSidebarOpen?: boolean
@@ -1352,6 +1362,7 @@ export function Workspace({
             {isKnownWorkspaceRoute(pathname ?? "/") &&
               activeView === "chat" && (
                 <ChatView
+                  introUserId={user.id}
                   displayName={user.displayName}
                   key={`chat:${activeOrganizationId ?? "none"}:${user.id}`}
                   // The picker is now fed by the canonical agent catalog. The
@@ -1620,6 +1631,26 @@ export function Workspace({
             )}
           </div>
         </SidebarInset>
+        {isKnownWorkspaceRoute(pathname ?? "/") && (
+          <JustyCompanion
+            key={[
+              user.id,
+              activeOrganizationId,
+              pathname,
+              route.settingsTab,
+              route.adminTab,
+              route.agentTab,
+            ].join(":")}
+            scope={`${activeOrganizationId ?? "none"}:${user.id}`}
+            route={route}
+            audience={{
+              workspaceRole: activeOrganization?.role,
+              platformAdmin: Boolean(user.platformAdmin),
+              bundestagEnabled,
+            }}
+            onChat={disabledFeatures.chat ? undefined : () => navigate("chat")}
+          />
+        )}
       </SidebarProvider>
       <AlertDialog
         onOpenChange={(open) => {

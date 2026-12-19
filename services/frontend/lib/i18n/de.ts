@@ -58,9 +58,9 @@ export const de = {
   "Grammar polish could not be skipped.":
     "Die Grammatikkorrektur konnte nicht übersprungen werden.",
   "Not found": "Nicht gefunden",
-  "This page wandered off": "Diese Seite ist abgewandert",
-  "The address may be mistyped, or the page was moved or removed. Nothing here for you to fix.":
-    "Die Adresse ist vielleicht falsch geschrieben, oder die Seite wurde verschoben oder entfernt. Du musst hier nichts beheben.",
+  "Page not found": "Seite nicht gefunden",
+  "Check the address or return to your workspace.":
+    "Prüfe die Adresse oder kehre zu deinem Workspace zurück.",
   "Backend unreachable": "Backend nicht erreichbar",
   "We can't reach JustAI right now": "JustAI ist gerade nicht erreichbar",
   "The server isn't answering. It may be restarting or your connection dropped. Your work is safe, and we'll reconnect on our own.":
@@ -988,8 +988,8 @@ export const de = {
   "Show seasonal backdrops and weather in the app. Saved in this browser.":
     "Jahreszeitliche Hintergründe und Wetter in der App anzeigen. Wird in diesem Browser gespeichert.",
   Mascot: "Maskottchen",
-  "Show the JustAI ghost in chat, empty states and sign-in. Saved in this browser.":
-    "Das JustAI-Gespenst im Chat, in leeren Ansichten und bei der Anmeldung anzeigen. Wird in diesem Browser gespeichert.",
+  "Show Justy in chat, empty states and sign-in. Saved in this browser.":
+    "Justy im Chat, in leeren Ansichten und bei der Anmeldung anzeigen. Wird in diesem Browser gespeichert.",
   "Recent chats": "Letzte Chats",
   "New chat": "Neuer Chat",
   "Your conversations will appear here.":
@@ -5124,6 +5124,41 @@ export const de = {
   "Choose the language used throughout JustAI.":
     "Wähle die Sprache für die gesamte JustAI-Oberfläche.",
   "Hello, {name}": "Hallo, {name}",
+  "Start my first chat": "Meinen ersten Chat starten",
+  "Hi, I’m Justy!": "Hi, ich bin Justy!",
+  "I’ll show you around JustAI. We can develop ideas, explore documents and summarize meetings together.":
+    "Ich zeige dir, wie du dich in JustAI zurechtfindest. Gemeinsam können wir Ideen entwickeln, Dokumente analysieren und Meetings zusammenfassen.",
+  "All set, {value0}!": "Alles bereit, {value0}!",
+  "Hey {name}, I’m Justy!": "Hey {name}, ich bin Justy!",
+  "Help me design an agent. Ask me about its task, tools and permissions first.":
+    "Hilf mir, einen Agenten zu entwerfen. Frag mich zuerst nach seinen Aufgaben, Werkzeugen und Berechtigungen.",
+  "Help me organize my knowledge base. Ask me what documents I work with.":
+    "Hilf mir, meine Wissensdatenbank zu strukturieren. Frag mich zuerst, mit welchen Dokumenten ich arbeite.",
+  "Help me plan a meeting transcript with decisions and action items.":
+    "Hilf mir, ein Besprechungsprotokoll mit Entscheidungen und Aufgaben vorzubereiten.",
+  "Help me turn a recording into a concise summary with timestamps.":
+    "Hilf mir, eine Aufnahme kurz und mit Zeitmarken zusammenzufassen.",
+  "Help me improve a prompt. Ask me about my goal and the desired format.":
+    "Hilf mir, einen Prompt zu verbessern. Frag mich nach meinem Ziel und dem gewünschten Format.",
+  "Help me write a reusable prompt with placeholders.":
+    "Hilf mir, einen wiederverwendbaren Prompt mit Platzhaltern zu schreiben.",
+  "Help me create a reusable document template.":
+    "Hilf mir, eine wiederverwendbare Dokumentvorlage zu erstellen.",
+  "Ask Justy": "Justy fragen",
+  "How do I get started with {topic} in JustAI?":
+    "Wie nutze ich in JustAI den Bereich „{topic}“?",
+  "Draft a question in a new chat": "Frage im neuen Chat vorbereiten",
+  "No matching articles.": "Keine passenden Artikel gefunden.",
+  "Meet Justy": "Justy kennenlernen",
+  "Try my animations": "Animationen ausprobieren",
+  "See how I change when we work together.":
+    "Probier aus, wie ich auf dich reagiere.",
+  "When I look up, I’m thinking through your question.":
+    "Wenn ich nach oben schaue, denke ich über deine Frage nach.",
+  "When you dictate, I glow turquoise.":
+    "Wenn du diktierst, leuchte ich türkis.",
+  "My eyes move when I read aloud.": "Beim Vorlesen bewegen sich meine Augen.",
+  "Let’s chat": "Los geht’s",
   "Hello there": "Hallo",
   "Welcome back, {name}": "Willkommen zurück, {name}",
   "What shall we work on, {name}?": "Was gehen wir heute an, {name}?",

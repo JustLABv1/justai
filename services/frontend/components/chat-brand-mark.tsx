@@ -2,8 +2,9 @@
 
 import { useTranslations } from "@/components/locale-provider"
 import { useEffect, useRef, useState } from "react"
-import { useAuiState } from "@assistant-ui/react"
+import { useAuiState, useVoiceState } from "@assistant-ui/react"
 
+import { DictationJusty } from "./justy-audio"
 import { BrandMark } from "@/components/brand-mark"
 import { Mascot, useIdle } from "@/components/mascot"
 import { useMascotDisabled } from "@/lib/mascot-preference"
@@ -12,7 +13,7 @@ import { cn } from "@/lib/utils"
 type ChatBrandMarkProps = {
   className?: string
   isActive?: boolean
-  /** Render the animated ghost mascot instead of the signet. */
+  /** Render the animated mascot instead of the signet. */
   mascot?: boolean
 }
 
@@ -26,6 +27,7 @@ export function ChatBrandMark({
   const mascot = wantsMascot && !mascotDisabled
   const { t } = useTranslations()
 
+  const voice = useVoiceState()
   const threadIsRunning = useAuiState((state) => state.thread.isRunning)
   const active = isActive ?? threadIsRunning
   const wasRunning = useRef(false)
@@ -65,10 +67,14 @@ export function ChatBrandMark({
         className={cn("inline-block flex-none", className)}
         role="img"
       >
-        <Mascot
-          size="100%"
-          mood={active ? "thinking" : idle ? "sleeping" : "default"}
-        />
+        {voice?.status.type === "running" ? (
+          <DictationJusty size="100%" />
+        ) : (
+          <Mascot
+            size="100%"
+            mood={active ? "thinking" : idle ? "sleeping" : "default"}
+          />
+        )}
       </span>
     )
   }

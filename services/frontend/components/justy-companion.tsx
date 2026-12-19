@@ -1,0 +1,292 @@
+"use client"
+
+import { useEffect, useRef, useState } from "react"
+import { createPortal } from "react-dom"
+import { motion, useReducedMotion } from "motion/react"
+import {
+  ArrowUpRight,
+  BookOpen,
+  MessageSquarePlus,
+  Search,
+  X,
+} from "lucide-react"
+import Link from "next/link"
+import { useTranslations } from "./locale-provider"
+import { Mascot, useIdle } from "./mascot"
+import { useJustyController, useJustyMood, useJustySlot } from "./justy-state"
+import {
+  Popover,
+  PopoverContent,
+  PopoverTitle,
+  PopoverTrigger,
+} from "./ui/popover"
+import { useMascotDisabled } from "@/lib/mascot-preference"
+import {
+  helpPath,
+  visibleHelpArticles,
+  type HelpAudience,
+} from "@/lib/help-articles"
+import { searchHelp } from "@/lib/help-search"
+import type { WorkspaceRoute } from "@/lib/workspace-routes"
+
+const guides: Partial<Record<WorkspaceRoute["view"], string[]>> = {
+  chat: ["user/chat", "user/prompts"],
+  transcription: ["user/live-transcription", "user/transcripts"],
+  "video-transcription": ["user/video-transcription", "user/transcripts"],
+  "speaker-library": ["user/transcripts", "user/live-transcription"],
+  bundestag: ["user/bundestag", "user/transcripts"],
+  knowledge: ["user/storage-and-templates", "user/chat"],
+  templates: ["user/storage-and-templates", "user/prompts"],
+  tools: ["user/tools", "user/chat"],
+  agents: ["user/agents", "user/prompts"],
+  prompts: ["user/prompts", "user/chat"],
+  profile: ["user/profile", "user/api"],
+  settings: [
+    "owner/workspace-and-members",
+    "owner/models-and-tools",
+    "user/profile",
+  ],
+  admin: ["admin/overview", "admin/monitoring-and-backup"],
+}
+function guideIds(route: WorkspaceRoute) {
+  if (route.view === "admin") {
+    const tab = route.adminTab
+    const id = ["users", "workspaces"].includes(tab)
+      ? "users-and-workspaces"
+      : ["authentication", "email"].includes(tab)
+        ? "sign-in-and-email"
+        : ["mcp", "endpoints"].includes(tab)
+          ? "models-and-integrations"
+          : tab === "transcription"
+            ? "transcription-operations"
+            : tab === "controls"
+              ? "platform-controls"
+              : "monitoring-and-backup"
+    return ["admin/" + id, "admin/overview"]
+  }
+  if (
+    route.view === "settings" &&
+    ["endpoints", "mcp"].includes(route.settingsTab)
+  )
+    return ["owner/models-and-tools", "owner/defaults-and-limits"]
+  return guides[route.view] ?? ["user/getting-started", "user/chat"]
+}
+
+export function JustyCompanion({
+  route,
+  scope,
+  audience,
+  onChat,
+}: {
+  route: WorkspaceRoute
+  scope: string
+  audience: HelpAudience
+  onChat?: () => void
+}) {
+  const { t } = useTranslations()
+  const disabled = useMascotDisabled()
+  const signal = useJustyMood()
+  const slot = useJustySlot()
+  const controller = useJustyController()
+  const reduced = useReducedMotion()
+  const [open, setOpen] = useState(false)
+  const [query, setQuery] = useState("")
+  const [hover, setHover] = useState(false)
+  const [awake, setAwake] = useState(false)
+  const anchor = useRef<HTMLDivElement>(null)
+  const hidden = disabled || signal === "inline" || signal === "transcript"
+  const idle = useIdle(120000, !hidden && !open && !hover)
+  useEffect(() => {
+    if (!awake) return
+    const timer = setTimeout(() => setAwake(false), 800)
+    return () => clearTimeout(timer)
+  }, [awake])
+  useEffect(() => {
+    if (hidden || reduced) return
+    const el = anchor.current
+    if (!el) return
+    let frame = 0
+    function look(event: PointerEvent) {
+      if (event.pointerType !== "mouse" || frame) return
+      frame = requestAnimationFrame(() => {
+        frame = 0
+        if (!el) return
+        const rect = el.getBoundingClientRect()
+        const dx = event.clientX - rect.left - rect.width / 2,
+          dy = event.clientY - rect.top - rect.height / 2
+        const distance = Math.max(100, Math.hypot(dx, dy))
+        el.style.setProperty("--look-x", (dx / distance) * 7 + "%")
+        el.style.setProperty("--look-y", (dy / distance) * 36 + "%")
+      })
+    }
+    window.addEventListener("pointermove", look, { passive: true })
+    return () => {
+      window.removeEventListener("pointermove", look)
+      cancelAnimationFrame(frame)
+    }
+  }, [hidden, reduced, slot])
+  if (hidden) return null
+  const articles = visibleHelpArticles(audience).map((a) => ({
+    ...a,
+    title: t(a.title),
+    summary: t(a.summary),
+  }))
+  const suggested = guideIds(route).flatMap((id) =>
+    articles.filter((a) => a.id === id)
+  )
+  const topics = suggested.length ? suggested : articles.slice(0, 2)
+  const results = query.trim()
+    ? searchHelp(articles, query).slice(0, 3)
+    : topics
+  const prompts: Partial<Record<WorkspaceRoute["view"], string>> = {
+    agents:
+      "Help me design an agent. Ask me about its task, tools and permissions first.",
+    knowledge:
+      "Help me organize my knowledge base. Ask me what documents I work with.",
+    transcription:
+      "Help me plan a meeting transcript with decisions and action items.",
+    "video-transcription":
+      "Help me turn a recording into a concise summary with timestamps.",
+    chat: "Help me improve a prompt. Ask me about my goal and the desired format.",
+    prompts: "Help me write a reusable prompt with placeholders.",
+    templates: "Help me create a reusable document template.",
+  }
+  const prompt = prompts[route.view]
+  const suggestion = prompt
+    ? t(prompt)
+    : t("How do I get started with {topic} in JustAI?", {
+        topic: topics[0].title,
+      })
+  const mood = awake
+    ? "celebrating"
+    : open
+      ? query.trim()
+        ? results.length
+          ? "searching"
+          : "confused"
+        : "curious"
+      : signal !== "default"
+        ? signal
+        : idle
+          ? "sleeping"
+          : hover
+            ? "curious"
+            : (slot?.mood ?? "default")
+  const companion = (
+    <motion.div
+      ref={anchor}
+      className={
+        slot
+          ? "size-full"
+          : `fixed right-4 z-30 sm:right-6 ${route.view === "chat" ? "bottom-40 xl:bottom-6" : "bottom-[max(1rem,env(safe-area-inset-bottom))] sm:bottom-6"}`
+      }
+      initial={reduced ? false : { opacity: 0, y: 8 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.25 }}
+    >
+      <Popover
+        open={open}
+        onOpenChange={(value) => {
+          setOpen(value)
+          setHover(false)
+          if (value) setAwake(true)
+          else setQuery("")
+        }}
+      >
+        <PopoverTrigger
+          aria-label={t("Ask Justy")}
+          title={t("Ask Justy")}
+          className={`${slot ? "size-full" : "size-12"} flex items-center justify-center rounded-full outline-offset-4 transition-transform hover:scale-110 active:scale-95 motion-reduce:transform-none`}
+          onPointerEnter={() => setHover(true)}
+          onPointerLeave={() => setHover(false)}
+        >
+          <Mascot size={slot ? "100%" : 46} mood={mood} companion />
+        </PopoverTrigger>
+        <PopoverContent
+          side="top"
+          align={slot ? "center" : "end"}
+          sideOffset={14}
+          className="max-h-[min(70dvh,32rem)] w-[min(22rem,calc(100vw-2rem))] gap-3 overflow-y-auto rounded-3xl bg-popover bg-[radial-gradient(ellipse_at_0%_0%,#6366f125,transparent_65%)] p-4 shadow-xl"
+        >
+          <div className="flex items-center justify-between">
+            <PopoverTitle className="text-base">Justy</PopoverTitle>
+            <button
+              type="button"
+              aria-label={t("Close")}
+              className="rounded-full p-2 hover:bg-muted"
+              onClick={() => {
+                setOpen(false)
+                setQuery("")
+              }}
+            >
+              <X size={15} />
+            </button>
+          </div>
+          <label className="flex items-center gap-2 rounded-xl border bg-background/70 px-3 py-2">
+            <Search size={16} />
+            <input
+              aria-label={t("Search help")}
+              placeholder={t("Search help")}
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              className="min-w-0 flex-1 bg-transparent text-sm outline-none"
+            />
+          </label>
+          {!query.trim() && (
+            <p className="font-medium text-muted-foreground">
+              {t("Help for this page")}
+            </p>
+          )}
+          <div className="flex flex-col gap-1">
+            {results.map((article) => (
+              <Link
+                key={article.id}
+                href={helpPath(article.id)}
+                onClick={() => setOpen(false)}
+                className="group flex gap-3 rounded-xl p-2 hover:bg-muted"
+              >
+                <BookOpen className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+                <span className="flex-1">
+                  <strong className="text-sm font-medium">
+                    {article.title}
+                  </strong>
+                  <span className="mt-1 block leading-relaxed text-muted-foreground">
+                    {article.summary}
+                  </span>
+                </span>
+                <ArrowUpRight size={14} />
+              </Link>
+            ))}
+            {!results.length && (
+              <p role="status" className="p-2 text-muted-foreground">
+                {t("No matching articles.")}
+              </p>
+            )}
+          </div>
+          {onChat && !query.trim() && (
+            <p className="border-t pt-3 leading-relaxed text-muted-foreground">
+              {suggestion}
+            </p>
+          )}
+          {onChat && (
+            <button
+              type="button"
+              onClick={() => {
+                const text = query.trim() || suggestion
+                controller?.prepare(text, scope)
+                setOpen(false)
+                setQuery("")
+                onChat()
+              }}
+              className="flex items-center justify-center gap-2 rounded-xl bg-primary px-3 py-2.5 text-sm font-medium text-primary-foreground"
+            >
+              <MessageSquarePlus size={16} />
+              {t("Draft a question in a new chat")}
+            </button>
+          )}
+        </PopoverContent>
+      </Popover>
+    </motion.div>
+  )
+  return slot ? createPortal(companion, slot.node) : companion
+}
