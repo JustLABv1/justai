@@ -7614,6 +7614,7 @@ export const de = {
   "Next picture": "Nächstes Bild",
   "Connect an AI provider": "KI-Anbieter verbinden",
   "Create your first agent": "Ersten Agenten erstellen",
+  "Shall I show you how?": "Soll ich’s dir zeigen?",
   "Let me show you": "Ich zeig’s dir",
   "Let Justy show you": "Von Justy zeigen lassen",
   "End tour": "Tour beenden",
@@ -7689,8 +7690,8 @@ export const de = {
   "Choose the livestream as the source for a sitting.":
     "Wähle für eine Sitzung den Livestream als Quelle.",
   "Continue to choose the stream.": "Weiter geht’s zur Auswahl des Streams.",
-  "Pick the Bundestag stream. JustAI checks it right away.":
-    "Wähle den Bundestag-Stream. JustAI prüft ihn sofort.",
+  "Pick the Bundestag stream or paste its link. JustAI checks it right away.":
+    "Wähle den Bundestag-Stream oder füge seinen Link ein. JustAI prüft ihn sofort.",
   "Stream ready? Then continue.": "Stream bereit? Dann weiter.",
   "Choose the Bundestag sitting. You can record all of it or tick only the topics you care about.":
     "Wähle die Bundestagssitzung. Du kannst sie ganz aufnehmen oder nur die Themen anhaken, die dich interessieren.",
@@ -7720,4 +7721,5 @@ export const de = {
     "Lade eine klare Aufnahme mit nur dieser Stimme hoch oder nimm sie auf. Hol dir vorher das Einverständnis der Person.",
   "I can't find this here. You may not be allowed to edit this library. Your workspace admins can change that.":
     "Das finde ich hier nicht. Vielleicht darfst du diese Bibliothek nicht bearbeiten. Deine Workspace-Admins können das ändern.",
+  "Set up a live transcription": "Live-Transkription starten",
 } as const

@@ -43,6 +43,20 @@ export function useJustyTour() {
   return useContext(TourContext)
 }
 
+/** The latest chat question, so Justy can offer a matching tour. */
+type Question = {
+  text: string
+  /** Just answered: worth speaking up. Old chats only sort Justy's list. */
+  fresh: boolean
+}
+const QuestionContext = createContext<{
+  question: Question | null
+  setQuestion: (question: Question | null) => void
+}>({ question: null, setQuestion: () => {} })
+export function useJustyQuestion() {
+  return useContext(QuestionContext)
+}
+
 export function JustyProvider({ children }: { children: ReactNode }) {
   const [slot, setSlot] = useState<Slot | null>(null)
   const [signals, setSignals] = useState<Map<symbol, Signal>>(() => new Map())
@@ -73,12 +87,18 @@ export function JustyProvider({ children }: { children: ReactNode }) {
     }),
     [active]
   )
+  const [question, setQuestion] = useState<Question | null>(null)
+  const asked = useMemo(() => ({ question, setQuestion }), [question])
   const mood = resolveJustySignal(signals.values())
   return (
     <ControllerContext.Provider value={controller}>
       <SlotContext.Provider value={slot}>
         <MoodContext.Provider value={mood}>
-          <TourContext.Provider value={tour}>{children}</TourContext.Provider>
+          <TourContext.Provider value={tour}>
+            <QuestionContext.Provider value={asked}>
+              {children}
+            </QuestionContext.Provider>
+          </TourContext.Provider>
         </MoodContext.Provider>
       </SlotContext.Provider>
     </ControllerContext.Provider>

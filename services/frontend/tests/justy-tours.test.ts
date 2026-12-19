@@ -9,6 +9,7 @@ import {
   placeTourBubble,
   resolveTourStep,
   searchTours,
+  toursForQuestion,
 } from "../lib/justy-tours.ts"
 
 const ids = (query: string) =>
@@ -28,6 +29,48 @@ test("whole questions find their tour in both languages", () => {
   assert.deepEqual(ids("Tell me about it"), [])
   assert.deepEqual(ids("Wetter"), [])
   assert.deepEqual(ids(""), [])
+})
+
+test("a chat offers tours only for questions on how to do something", () => {
+  const offers = (question: string) =>
+    toursForQuestion(justyTours, question).map((tour) => tour.id)
+  assert.deepEqual(offers("Wie starte ich eine Bundestag Transkription?"), [
+    "bundestag",
+  ])
+  assert.deepEqual(offers("How do I create an agent?"), ["agent"])
+  assert.deepEqual(offers("Wo kann ich ein Video hochladen?"), ["video"])
+  assert.deepEqual(offers("Kann ich Themen abonnieren?"), ["subscription"])
+  assert.deepEqual(offers("Wie starte ich eine Transkription?"), [
+    "live",
+    "video",
+  ])
+  for (const [question, tour] of [
+    ["Wo trage ich meinen API-Schlüssel ein?", "provider"],
+    ["How do I add an API key?", "provider"],
+    ["Wie baue ich mir einen eigenen Agent?", "agent"],
+    ["Wie nehme ich ein Meeting auf?", "live"],
+    ["Wie transkribiere ich ein Video?", "video"],
+    ["Wie fasse ich ein Transkript zusammen?", "transcript"],
+    ["Wie lade ich ein Transkript herunter?", "transcript"],
+    ["Wie benenne ich Sprecher um?", "transcript"],
+    ["Wie richte ich ein Abo ein?", "subscription"],
+    ["Wie speichere ich eine Stimme?", "speakers"],
+  ])
+    assert.deepEqual(offers(question), [tour], question)
+  assert.deepEqual(offers("Wie lade ich ein Dokument hoch?"), [])
+  assert.deepEqual(offers("How do I create a model in Django?"), [])
+  assert.deepEqual(offers("Wie baue ich eine API?"), [])
+  assert.deepEqual(offers("Wie hat der Bundestag gestern abgestimmt?"), [])
+  assert.deepEqual(offers("Wie kann man die Debatte einordnen?"), [])
+  assert.deepEqual(offers("Fasse die Bundestagssitzung zusammen"), [])
+  assert.deepEqual(offers("Wie mache ich Pfannkuchen?"), [])
+  assert.deepEqual(
+    toursForQuestion(
+      availableTours({}, {}),
+      "Wie zeichne ich eine Bundestagssitzung auf?"
+    ),
+    []
+  )
 })
 
 test("switched-off features have no tour", () => {

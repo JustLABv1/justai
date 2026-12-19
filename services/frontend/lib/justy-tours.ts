@@ -51,7 +51,7 @@ export const justyTours: JustyTour[] = [
       "model",
       "openai",
       "ollama",
-      "api",
+      "apikey",
     ],
     steps: [
       {
@@ -124,15 +124,19 @@ export const justyTours: JustyTour[] = [
   },
   {
     id: "live",
-    title: "Start a live transcription",
+    title: "Set up a live transcription",
     path: "/live-transcription",
     views: ["transcription"],
     feature: "transcription",
     article: "user/live-transcription",
     keywords: [
       "live",
-      "transkri",
-      "transcri",
+      "transkription",
+      "transkrib",
+      "transcription",
+      "transcrib",
+      "aufnahme",
+      "recording",
       "meeting",
       "besprechung",
       "mitschnitt",
@@ -184,7 +188,16 @@ export const justyTours: JustyTour[] = [
     views: ["video-transcription"],
     feature: "transcription",
     article: "user/video-transcription",
-    keywords: ["video", "upload", "hochlad", "transkri", "transcri"],
+    keywords: [
+      "video",
+      "audio",
+      "aufnahme",
+      "recording",
+      "transkription",
+      "transkrib",
+      "transcription",
+      "transcrib",
+    ],
     steps: [
       {
         target: "video-new",
@@ -223,6 +236,9 @@ export const justyTours: JustyTour[] = [
       "zusammenfass",
       "summar",
       "export",
+      "herunterlad",
+      "runterlad",
+      "download",
       "auswert",
       "sprecher",
       "speaker",
@@ -296,7 +312,7 @@ export const justyTours: JustyTour[] = [
       },
       {
         target: "live-setup",
-        text: "Pick the Bundestag stream. JustAI checks it right away.",
+        text: "Pick the Bundestag stream or paste its link. JustAI checks it right away.",
         advance: "next",
       },
       {
@@ -421,26 +437,69 @@ export function availableTours(
   )
 }
 
-/**
- * Tours a question is about, best first. Any matching word counts, so whole
- * sentences work. Short keywords match whole words only: "abo" is not "about".
- */
-export function searchTours(tours: JustyTour[], query: string) {
+function scoreTours(tours: JustyTour[], query: string) {
   const words = normalizeHelpText(query)
+    .replace(/\bapi[ -]?key/g, "apikey")
     .split(/[^a-z0-9]+/)
     .filter(Boolean)
+  // German splits its verbs: "fasse … zusammen" means "zusammenfasse".
+  const last = words.at(-1) ?? ""
+  if (/^(zusammen|herunter|runter|um)$/.test(last))
+    words.push(...words.slice(0, -1).map((word) => last + word))
+  const scores = new Map<JustyTour, number>()
+  for (const word of new Set(words)) {
+    const hits = tours.filter((tour) =>
+      tour.keywords.some(
+        (keyword) =>
+          word === keyword || (keyword.length > 3 && word.startsWith(keyword))
+      )
+    )
+    for (const tour of hits)
+      scores.set(tour, (scores.get(tour) ?? 0) + 1 / hits.length)
+  }
   return tours
-    .map((tour) => ({
-      tour,
-      score: tour.keywords.filter((keyword) =>
-        words.some(
-          (word) =>
-            word === keyword || (keyword.length > 3 && word.startsWith(keyword))
-        )
-      ).length,
-    }))
+    .map((tour) => ({ tour, score: scores.get(tour) ?? 0 }))
     .filter(({ score }) => score > 0)
     .sort((a, b) => b.score - a.score)
+}
+
+/**
+ * Tours a question is about, best first. Any matching word counts, so whole
+ * sentences work. A word several tours share says less than one of its own:
+ * "Bundestag transcription" is about the Bundestag. Short keywords match whole
+ * words only: "abo" is not "about".
+ */
+export function searchTours(tours: JustyTour[], query: string) {
+  return scoreTours(tours, query).map(({ tour }) => tour)
+}
+
+const asksHow =
+  /\b(wie|wo|womit)\b.*\b(ich|man|wir)\b|\b(kann|konnen) (ich|man|wir)\b|\bzeig\w* mir\b|\bhow (do|can|to|would|should)\b|\bwhere (do|can)\b|\bcan (i|we)\b|\bshow me how\b/
+const doesSomething =
+  /\b(start|erstell|anleg|leg|einricht|richt|trag|bind|bau|bekomm|aufnehm|aufnahm|nehm|aufzeichn|zeichn|mitschn|hinzuf|fug|verbind|hochlad|lad|transkri|transcri|abonn|speicher|export|zusammenfass|fass|herunterlad|runterlad|download|auswert|umbenenn|benenn|konfigur|nutz|benutz|verwend|creat|mak|build|set|record|captur|add|connect|upload|subscri|sav|summar|renam|configur|us(e|ing)\b)/
+
+/** Questions about other software, not about JustAI. */
+const elsewhere =
+  /\b(python|java|javascript|typescript|django|react|rust|golang|php|sql|html|css|code|excel|word|powerpoint|photoshop|youtube|ffmpeg)\b/
+
+/**
+ * Tours Justy offers after a chat answer: only for questions on how to do
+ * something, not for ones about a topic ("How did the Bundestag vote?").
+ */
+export function toursForQuestion(tours: JustyTour[], question: string) {
+  const text = normalizeHelpText(question).replace(/\s+/g, " ")
+  // Long messages carry pasted material, not a question about JustAI.
+  if (
+    text.length > 300 ||
+    elsewhere.test(text) ||
+    !asksHow.test(text) ||
+    !doesSomething.test(text)
+  )
+    return []
+  const found = scoreTours(tours, text)
+  return found
+    .filter(({ score }) => score === found[0].score)
+    .slice(0, 2)
     .map(({ tour }) => tour)
 }
 

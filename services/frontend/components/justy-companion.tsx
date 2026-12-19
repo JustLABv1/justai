@@ -17,6 +17,7 @@ import { Mascot, useIdle } from "./mascot"
 import {
   useJustyController,
   useJustyMood,
+  useJustyQuestion,
   useJustySlot,
   useJustyTour,
 } from "./justy-state"
@@ -34,7 +35,11 @@ import {
   type HelpAudience,
 } from "@/lib/help-articles"
 import { searchHelp } from "@/lib/help-search"
-import { searchTours, type JustyTour } from "@/lib/justy-tours"
+import {
+  searchTours,
+  toursForQuestion,
+  type JustyTour,
+} from "@/lib/justy-tours"
 import type { WorkspaceRoute } from "@/lib/workspace-routes"
 
 const guides: Partial<Record<WorkspaceRoute["view"], string[]>> = {
@@ -103,19 +108,31 @@ export function JustyCompanion({
   const slot = useJustySlot()
   const controller = useJustyController()
   const { tour, start } = useJustyTour()
+  const { question, setQuestion } = useJustyQuestion()
+  const asked = question ? toursForQuestion(tours, question.text) : []
   const reduced = useReducedMotion() || settings.reduced
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState("")
   const [hover, setHover] = useState(false)
   const [awake, setAwake] = useState(false)
   const anchor = useRef<HTMLDivElement>(null)
+  // Notices and other signals come first; the offer waits until they are gone.
+  const offering =
+    question?.fresh === true &&
+    asked.length > 0 &&
+    !slot &&
+    !open &&
+    signal === "default"
   const hidden =
     disabled ||
     tour !== null ||
     signal === "inline" ||
     signal === "transcript" ||
-    (quiet && !slot && !open && signal === "default")
-  const idle = useIdle(120000, settings.sleep && !hidden && !open && !hover)
+    (quiet && !slot && !open && !offering && signal === "default")
+  const idle = useIdle(
+    120000,
+    settings.sleep && !hidden && !open && !hover && !offering
+  )
   useEffect(() => {
     if (!awake) return
     const timer = setTimeout(() => setAwake(false), 800)
@@ -162,8 +179,11 @@ export function JustyCompanion({
     : topics
   // A page offers its own tours, others the first ones. Search finds the rest.
   const here = tours.filter((item) => item.views.includes(route.view))
+  const usual = here.length ? here : tours
   const shownTours = (
-    query.trim() ? searchTours(tours, query) : here.length ? here : tours
+    query.trim()
+      ? searchTours(tours, query)
+      : [...asked, ...usual.filter((item) => !asked.includes(item))]
   ).slice(0, 3)
   const prompts: Partial<Record<WorkspaceRoute["view"], string>> = {
     agents:
@@ -196,9 +216,11 @@ export function JustyCompanion({
         ? signal
         : idle
           ? "sleeping"
-          : hover
+          : hover || offering
             ? "curious"
             : (slot?.mood ?? "default")
+  const dismiss = () =>
+    setQuestion(question ? { ...question, fresh: false } : null)
   const companion = (
     <motion.div
       ref={anchor}
@@ -211,6 +233,49 @@ export function JustyCompanion({
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.25 }}
     >
+      {offering && (
+        <motion.aside
+          aria-label="Justy"
+          className={`absolute bottom-full mb-3 w-[min(18rem,calc(100vw-2rem))] rounded-3xl border bg-popover bg-[radial-gradient(ellipse_at_0%_0%,#6366f125,transparent_65%)] p-4 text-popover-foreground shadow-xl ${left ? "left-0 rounded-bl-md" : "right-0 rounded-br-md"}`}
+          initial={reduced ? false : { opacity: 0, scale: 0.9, y: 8 }}
+          animate={{ opacity: 1, scale: 1, y: 0 }}
+          style={{ transformOrigin: left ? "bottom left" : "bottom right" }}
+          transition={{ type: "spring", stiffness: 380, damping: 26 }}
+          onKeyDown={(event) => {
+            if (event.key === "Escape") dismiss()
+          }}
+        >
+          <div className="flex items-start gap-2">
+            <p role="status" className="flex-1 text-sm font-semibold">
+              {t("Shall I show you how?")}
+            </p>
+            <button
+              type="button"
+              aria-label={t("Dismiss")}
+              className="-mt-1 -mr-1 rounded-full p-1.5 text-muted-foreground hover:bg-muted"
+              onClick={dismiss}
+            >
+              <X size={15} />
+            </button>
+          </div>
+          <div className="mt-3 flex flex-col gap-2">
+            {asked.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                className="flex items-center gap-2 rounded-xl bg-primary px-3 py-2 text-left text-sm font-medium text-primary-foreground"
+                onClick={() => {
+                  dismiss()
+                  start(item)
+                }}
+              >
+                <Footprints className="size-4 shrink-0" aria-hidden="true" />
+                {t(item.title)}
+              </button>
+            ))}
+          </div>
+        </motion.aside>
+      )}
       <Popover
         open={open}
         onOpenChange={(value) => {

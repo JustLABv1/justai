@@ -291,7 +291,9 @@ function ActiveTour({ tour }: { tour: Tour }) {
             }
           />
           <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-semibold">{t(tour.title)}</p>
+            <p className="text-sm leading-snug font-semibold">
+              {t(tour.title)}
+            </p>
             {!finished && (
               <p className="text-xs text-muted-foreground tabular-nums">
                 {t("Step {value0} of {value1}", {

@@ -107,6 +107,7 @@ import {
 } from "./justy-audio"
 import { createSpeechMeter } from "@/lib/justy-audio"
 import { useJustyController } from "./justy-state"
+import { JustyQuestion } from "./justy-question"
 import { JustyWelcome } from "@/components/justy-welcome"
 import { Mascot } from "@/components/mascot"
 import { EndpointBadge } from "@/components/endpoint-badge"
@@ -3811,6 +3812,7 @@ function AssistantThreadLayout({
         )}
       >
         {isEmpty && !embedded && <ChatBackdrop />}
+        {!embedded && <JustyQuestion />}
         <SelectionToolbarPrimitive.Root className="z-50 flex items-center gap-1 rounded-lg border bg-background/95 p-1 text-xs text-foreground shadow-lg backdrop-blur">
           <SelectionToolbarPrimitive.Quote className="flex items-center gap-1 rounded-md px-2 py-1.5 hover:bg-muted">
             <Quote className="size-3.5" aria-hidden="true" />
