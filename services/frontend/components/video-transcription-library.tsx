@@ -285,7 +285,10 @@ export function VideoTranscriptionLibrary({
                     : "user/video-transcription"
                 }
               />
-              <Button onClick={onCreate}>
+              <Button
+                data-justy={kind === "live" ? "live-new" : "video-new"}
+                onClick={onCreate}
+              >
                 {kind === "live" ? (
                   <Mic data-icon="inline-start" />
                 ) : (
@@ -585,7 +588,10 @@ export function VideoTranscriptionLibrary({
               />
             )
           ) : (
-            <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,19rem),1fr))] gap-5">
+            <div
+              data-justy="transcript-open"
+              className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,19rem),1fr))] gap-5"
+            >
               {data.items.map((item) => (
                 <div key={item.id} className="group relative min-w-0">
                   {selecting ? (

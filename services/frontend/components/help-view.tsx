@@ -5,6 +5,7 @@ import {
   Building2,
   ChevronLeft,
   ChevronRight,
+  Footprints,
   Search,
   ShieldCheck,
 } from "lucide-react"
@@ -28,6 +29,7 @@ import { Button } from "@/components/panelui/button"
 import { Card } from "@/components/panelui/card"
 import { Input } from "@/components/panelui/input"
 import { Spinner } from "@/components/panelui/spinner"
+import { useJustyTour } from "@/components/justy-state"
 import { SectionHeading } from "@/components/section-heading"
 import { SettingsLayout } from "@/components/ui/settings-layout"
 import { useWhatsNew, WhatsNewIcon } from "@/components/whats-new"
@@ -43,6 +45,8 @@ import {
   type HelpSectionId,
 } from "@/lib/help-articles"
 import { searchHelp } from "@/lib/help-search"
+import type { JustyTour } from "@/lib/justy-tours"
+import { useJustySettings } from "@/lib/mascot-preference"
 import type { Locale } from "@/lib/i18n/locale"
 import { cn } from "@/lib/utils"
 
@@ -56,17 +60,22 @@ const sectionIcons: Record<HelpSectionId, typeof BookOpen> = {
 export function HelpView({
   articleId,
   audience,
+  tours,
 }: {
   articleId: string | null
   audience: HelpAudience
+  tours: JustyTour[]
 }) {
   const { t } = useTranslations()
+  const { start } = useJustyTour()
+  const justy = useJustySettings()
   const router = useRouter()
   const sections = visibleHelpSections(audience)
   const articles = visibleHelpArticles(audience)
   const article = articleId
     ? articles.find((item) => item.id === articleId)
     : undefined
+  const articleTours = tours.filter((item) => item.article === articleId)
 
   if (!articleId) {
     return (
@@ -160,6 +169,21 @@ export function HelpView({
       >
         {article ? (
           <>
+            {articleTours.length > 0 && justy.enabled && (
+              <div className="mb-5 flex flex-wrap gap-2">
+                {articleTours.map((tour) => (
+                  <Button
+                    key={tour.id}
+                    onClick={() => start(tour)}
+                    variant="outline"
+                  >
+                    <Footprints data-icon="inline-start" />
+                    {t("Let Justy show you")}
+                    {articleTours.length > 1 && `: ${t(tour.title)}`}
+                  </Button>
+                ))}
+              </div>
+            )}
             <HelpArticleContent articleId={article.id} />
             <nav
               aria-label={t("More help topics")}

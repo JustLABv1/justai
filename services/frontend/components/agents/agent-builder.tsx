@@ -224,6 +224,7 @@ export function AgentBuilder({
                   )}
                 </span>
                 <Button
+                  data-justy="agent-save"
                   disabled={!canSave || !dirty}
                   form="agent-builder-form"
                   type="submit"
@@ -400,6 +401,7 @@ function Configure({
             {t("Name")}
           </label>
           <Input
+            data-justy="agent-name"
             id="builder-name"
             onChange={(event) => update({ name: event.target.value })}
             placeholder={t("Research lead")}
@@ -433,7 +435,11 @@ function Configure({
             }
             value={form.endpointId || "default"}
           >
-            <SelectTrigger className="w-full" id="builder-endpoint">
+            <SelectTrigger
+              className="w-full"
+              data-justy="agent-model"
+              id="builder-endpoint"
+            >
               <SelectValue>
                 {form.endpointId
                   ? (endpoints.find(
@@ -502,6 +508,7 @@ function Configure({
         title={t("Instructions")}
       >
         <Textarea
+          data-justy="agent-instructions"
           aria-label={t("Instructions")}
           className="min-h-40"
           maxLength={maxInstructions}

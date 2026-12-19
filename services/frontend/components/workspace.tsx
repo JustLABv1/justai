@@ -3,6 +3,8 @@
 import { JustyAccount } from "@/lib/mascot-preference"
 import { JustyProvider } from "./justy-state"
 import { JustyCompanion } from "./justy-companion"
+import { JustyTour } from "./justy-tour"
+import { availableTours } from "@/lib/justy-tours"
 import { VoiceDirectory } from "@/components/voice-controls"
 import { useTranslations } from "@/components/locale-provider"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
@@ -130,7 +132,8 @@ export function Workspace({
     searchParams.get("create") === "1"
 
   const bundestagEnabled = useBundestagEnabled()
-  const { loading: platformConfigLoading } = usePlatformConfig()
+  const { config: platformConfig, loading: platformConfigLoading } =
+    usePlatformConfig()
   const maintenance = useMaintenance()
   const [status, setStatus] = useState<WorkspaceStatus>("loading")
   const [loadError, setLoadError] = useState("")
@@ -1231,6 +1234,8 @@ export function Workspace({
     )
   }
 
+  const tours = availableTours(disabledFeatures, platformConfig?.features)
+
   return (
     <WorkspaceProviders user={user} key={user.id}>
       <SidebarProvider
@@ -1585,6 +1590,7 @@ export function Workspace({
             {activeView === "help" && (
               <HelpView
                 articleId={route.targetId ?? null}
+                tours={tours}
                 audience={{
                   workspaceRole: activeOrganization?.role,
                   platformAdmin: Boolean(user?.platformAdmin),
@@ -1642,6 +1648,7 @@ export function Workspace({
             )}
           </div>
         </SidebarInset>
+        <JustyTour key={`${user.id}:${activeOrganizationId}`} />
         {isKnownWorkspaceRoute(pathname ?? "/") && (
           <JustyCompanion
             key={[
@@ -1659,6 +1666,7 @@ export function Workspace({
               platformAdmin: Boolean(user.platformAdmin),
               bundestagEnabled,
             }}
+            tours={tours}
             onChat={disabledFeatures.chat ? undefined : () => navigate("chat")}
           />
         )}

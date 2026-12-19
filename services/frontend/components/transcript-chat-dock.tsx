@@ -4,7 +4,7 @@ import { Maximize2, Sparkles, X } from "lucide-react"
 import { AnimatePresence, motion, useReducedMotion } from "motion/react"
 import { useEffect, useRef, useState, type ReactNode } from "react"
 
-import { useJustyMood, useJustySignal } from "./justy-state"
+import { useJustyMood, useJustySignal, useJustyTour } from "./justy-state"
 import { Mascot } from "./mascot"
 import { useTranslations } from "@/components/locale-provider"
 import { Button } from "@/components/panelui/button"
@@ -30,7 +30,10 @@ export function TranscriptChatDock({
 }) {
   const { t } = useTranslations()
   useJustySignal("transcript")
-  const inline = useJustyMood() === "inline"
+  const mood = useJustyMood()
+  const { tour } = useJustyTour()
+  // Justy is elsewhere while he gives a tour.
+  const inline = mood === "inline" || tour !== null
   const reduce = useReducedMotion()
   const [open, setOpen] = useState(false)
   const [conversation, setConversation] = useState<Conversation | null>(null)

@@ -15,7 +15,7 @@ import { ScrollArea } from "@/components/panelui/scroll-area"
 import { SectionHeading } from "@/components/section-heading"
 import { Card } from "@/components/panelui/card"
 import { HelpLink } from "@/components/help-link"
-import { Mascot } from "@/components/mascot"
+import { JustySlot } from "@/components/mascot"
 import {
   useCallback,
   useEffect,
@@ -742,7 +742,10 @@ export function VoiceDirectory({
                 </Button>
               )}
               {directory?.manage && (
-                <Button onClick={() => setCreating(true)}>
+                <Button
+                  data-justy="speaker-new"
+                  onClick={() => setCreating(true)}
+                >
                   <UserPlus data-icon="inline-start" />
                   {t("New speaker")}
                 </Button>
@@ -808,7 +811,7 @@ export function VoiceDirectory({
         ) : !hasResults ? (
           <Card className="border-dashed">
             <Card.Content className="flex min-h-64 flex-col items-center justify-center gap-4 text-center">
-              <Mascot mood={query ? "searching" : "default"} size={64} />
+              <JustySlot mood={query ? "searching" : "default"} size={64} />
               <div className="flex flex-col gap-1">
                 <p className="font-medium">
                   {t(

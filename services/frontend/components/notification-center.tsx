@@ -28,6 +28,7 @@ import {
   type NotificationItem,
 } from "@/lib/justy-notifications"
 import { JustyNotice } from "./justy-notice"
+import { useJustyTour } from "./justy-state"
 import { wantsNotice } from "@/lib/justy-settings"
 import { useJustySettings } from "@/lib/mascot-preference"
 
@@ -58,6 +59,7 @@ export function NotificationCenter({
     [enabled, notices, errors, agents, transcripts]
   )
   const disabled = !enabled || !notices
+  const { tour } = useJustyTour()
   const [feed] = useState(createNoticeFeed)
   const [queue, setQueue] = useState<NotificationItem[]>([])
 
@@ -146,7 +148,7 @@ export function NotificationCenter({
 
   return (
     <>
-      {current && !disabled && !open && (
+      {current && !disabled && !open && !tour && (
         <JustyNotice
           chat={chat}
           key={current.id}

@@ -885,6 +885,7 @@ export function EndpointCreationWizard({
           )}
           {step !== "review" ? (
             <Button
+              data-justy={`provider-continue-${step}`}
               onClick={() => {
                 if (validateBeforeNext()) nextStep()
               }}
@@ -898,6 +899,7 @@ export function EndpointCreationWizard({
               disabled={saving || preflightState === "checking"}
               onClick={() => void saveNow()}
               type="button"
+              data-justy="provider-save"
             >
               {saving ? t("Saving…") : t("Save endpoint")}
             </Button>
@@ -926,7 +928,7 @@ function ProviderStep({
   const { t } = useTranslations()
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-5" data-justy="provider-choice">
       <ChoiceCards
         aria-label={t("What are you connecting?")}
         aspect="16 / 4"
@@ -1292,7 +1294,7 @@ function ConnectionStep({
         </Frame.Panel>
       </Frame>
 
-      <Frame>
+      <Frame data-justy="provider-connection">
         <Frame.Header>
           <Frame.Title>{t("Connection")}</Frame.Title>
           <Frame.Description>

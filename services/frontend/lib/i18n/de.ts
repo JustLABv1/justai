@@ -5159,10 +5159,10 @@ export const de = {
   "Choose custom color": "Eigene Farbe wählen",
   "Saturation and brightness": "Sättigung und Helligkeit",
   "Pick a colour from the screen": "Farbe vom Bildschirm aufnehmen",
-  "Hue": "Farbton",
+  Hue: "Farbton",
   "Color format": "Farbformat",
-  "Saturation": "Sättigung",
-  "Brightness": "Helligkeit",
+  Saturation: "Sättigung",
+  Brightness: "Helligkeit",
   "Live preview": "Live-Vorschau",
   "Next animation": "Nächste Animation",
   "Your transcript is ready.": "Dein Transkript ist fertig.",
@@ -7612,4 +7612,112 @@ export const de = {
   "Name in the picture": "Name im Bild",
   "Previous picture": "Vorheriges Bild",
   "Next picture": "Nächstes Bild",
+  "Connect an AI provider": "KI-Anbieter verbinden",
+  "Create your first agent": "Ersten Agenten erstellen",
+  "Let me show you": "Ich zeig’s dir",
+  "Let Justy show you": "Von Justy zeigen lassen",
+  "End tour": "Tour beenden",
+  "Start again": "Neu starten",
+  "Your turn: click the highlighted button.":
+    "Du bist dran: Klick auf den markierten Button.",
+  "That was the tour. Click me whenever you want to see it again.":
+    "Das war die Tour. Klick mich an, wenn du sie noch einmal sehen willst.",
+  "I can't find the next step here. It may be on another page, or not available to you.":
+    "Ich finde den nächsten Schritt hier nicht. Vielleicht ist er auf einer anderen Seite oder für dich nicht verfügbar.",
+  "One moment, I'm looking for the right spot …":
+    "Einen Moment, ich suche die richtige Stelle …",
+  "AI models live here. Click “Add endpoint” to connect a new one.":
+    "Hier findest du alle KI-Modelle. Klick auf „Endpunkt hinzufügen“, um ein neues zu verbinden.",
+  "Choose what you are connecting and which provider it comes from.":
+    "Wähle, was du verbinden möchtest und von welchem Anbieter es kommt.",
+  "Got your provider? Then continue to the connection.":
+    "Anbieter gefunden? Dann weiter zur Verbindung.",
+  "Give the connection a name and enter the access details. Keys are stored encrypted.":
+    "Gib der Verbindung einen Namen und trag die Zugangsdaten ein. Schlüssel werden verschlüsselt gespeichert.",
+  "When you continue, JustAI checks whether the provider can be reached.":
+    "Beim Weitergehen prüft JustAI, ob der Anbieter erreichbar ist.",
+  "Pick the models above, then save. After that the endpoint is ready for chats.":
+    "Wähle oben die Modelle aus und speichere. Danach kannst du den Endpunkt nutzen.",
+  "This is where your agents live. Click here to create a new one.":
+    "Hier wohnen deine Agenten. Klick hier, um einen neuen zu erstellen.",
+  "Give your agent a name that tells you what it is for.":
+    "Gib deinem Agenten einen Namen, der sagt, wofür er da ist.",
+  "Most important: describe its task, its tone and what it must not do.":
+    "Das Wichtigste: Beschreib seine Aufgabe, seinen Ton und was er nicht tun darf.",
+  "Choose the model it works with. The workspace default is a good start.":
+    "Wähle das Modell, mit dem er arbeitet. Der Workspace-Standard ist ein guter Anfang.",
+  "With a name and instructions filled in, you can create your agent here.":
+    "Sobald Name und Anweisungen ausgefüllt sind, kannst du deinen Agenten hier erstellen.",
+  "Every recording starts here. Click “New live session”.":
+    "Hier beginnt jede Aufnahme. Klick auf „Neue Live-Sitzung“.",
+  "What should I listen to? For a conversation in the room, choose the microphone.":
+    "Was soll mitgeschrieben werden? Für ein Gespräch im Raum wählst du das Mikrofon.",
+  "Continue to set up the source.": "Weiter geht’s zum Einrichten der Quelle.",
+  "Check the settings of your source. Nothing is recorded yet.":
+    "Prüf die Einstellungen deiner Quelle. Es wird noch nichts aufgenommen.",
+  "All set? Then continue.": "Alles eingestellt? Dann weiter.",
+  "Choose when to record the stream, then continue.":
+    "Wähle, wann der Stream aufgenommen wird, und geh dann weiter.",
+  "The recording only begins when you click here. The button stays locked while no transcription endpoint is available.":
+    "Erst mit diesem Klick beginnt die Aufnahme. Ohne verfügbaren Transkriptions-Endpunkt bleibt der Button gesperrt.",
+  "Get more out of a transcript": "Transkript auswerten",
+  "Record a Bundestag sitting": "Bundestagssitzung aufzeichnen",
+  "Subscribe to Bundestag topics": "Bundestag-Themen abonnieren",
+  "Add a speaker": "Sprecher hinzufügen",
+  "Your recordings live here. Click “Add recording” to upload a new one.":
+    "Hier findest du deine Aufnahmen. Klick auf „Aufnahme hinzufügen“, um eine neue hochzuladen.",
+  "Choose your video, or drop it right here.":
+    "Wähle dein Video aus oder zieh es direkt hierher.",
+  "JustAI can separate speakers and recognize their names. The defaults work for most recordings.":
+    "JustAI kann Sprecher trennen und ihre Namen erkennen. Die Voreinstellungen passen für die meisten Aufnahmen.",
+  "With a video chosen, the upload starts here. The button stays locked while no transcription endpoint is available.":
+    "Sobald ein Video gewählt ist, startest du hier den Upload. Ohne verfügbaren Transkriptions-Endpunkt bleibt der Button gesperrt.",
+  "Open a finished transcript.": "Öffne ein fertiges Transkript.",
+  "Who said what? Open the speakers here.":
+    "Wer hat was gesagt? Öffne hier die Sprecher.",
+  "Check the speakers and give them their real names. The names then appear everywhere in the transcript.":
+    "Prüf die Sprecher und gib ihnen ihre echten Namen. Sie erscheinen dann überall im Transkript.",
+  "Now open the summary.": "Öffne jetzt die Zusammenfassung.",
+  "Create a summary here or adjust the one you have. You choose what goes into it.":
+    "Erstelle hier eine Zusammenfassung oder passe die vorhandene an. Du entscheidest, was hineinkommt.",
+  "And this is where you download the transcript, with the summary if you like.":
+    "Und hier lädst du das Transkript herunter, auf Wunsch mit Zusammenfassung.",
+  "This tour needs a finished transcript. Transcribe a recording first, or choose another one from the list.":
+    "Für diese Tour brauchst du ein fertiges Transkript. Transkribiere zuerst eine Aufnahme oder wähle eine andere aus der Liste.",
+  "JustAI can follow a sitting on its own. Click “Record a sitting”.":
+    "JustAI kann eine Sitzung selbstständig aufzeichnen. Klick auf „Sitzung aufzeichnen“.",
+  "Choose the livestream as the source for a sitting.":
+    "Wähle für eine Sitzung den Livestream als Quelle.",
+  "Continue to choose the stream.": "Weiter geht’s zur Auswahl des Streams.",
+  "Pick the Bundestag stream. JustAI checks it right away.":
+    "Wähle den Bundestag-Stream. JustAI prüft ihn sofort.",
+  "Stream ready? Then continue.": "Stream bereit? Dann weiter.",
+  "Choose the Bundestag sitting. You can record all of it or tick only the topics you care about.":
+    "Wähle die Bundestagssitzung. Du kannst sie ganz aufnehmen oder nur die Themen anhaken, die dich interessieren.",
+  "Continue to the last options.": "Weiter zu den letzten Optionen.",
+  "Create the session here. JustAI records on the server, so you can close the browser.":
+    "Erstelle die Sitzung hier. JustAI nimmt auf dem Server auf, du kannst den Browser also schließen.",
+  "A subscription takes its stream and settings from a sitting. Open one you recorded from the livestream.":
+    "Ein Abo übernimmt Stream und Einstellungen einer Sitzung. Öffne eine, die du per Livestream aufgezeichnet hast.",
+  "Open the topics of the sitting.": "Öffne die Themen der Sitzung.",
+  "Here JustAI can record matching topics of coming sittings for you.":
+    "Hier kann JustAI passende Themen kommender Sitzungen für dich aufnehmen.",
+  "Enter your keywords, separated by commas. Below you see which coming topics match.":
+    "Gib deine Stichwörter mit Kommas getrennt ein. Darunter siehst du, welche kommenden Themen passen.",
+  "Subscribe here. JustAI then plans the matching recordings on its own.":
+    "Hier schließt du das Abo ab. JustAI plant passende Aufnahmen dann von selbst.",
+  "A subscription starts from a sitting that you recorded from the livestream. Record one first, or open another one.":
+    "Ein Abo legst du aus einer Sitzung an, die du per Livestream aufgezeichnet hast. Zeichne zuerst eine auf oder öffne eine andere.",
+  "The library recognizes voices in later recordings. Click “New speaker”.":
+    "Mit der Bibliothek erkennt JustAI Stimmen in späteren Aufnahmen. Klick auf „Sprecher anlegen“.",
+  "Enter the name that should appear in transcripts. The other details are optional.":
+    "Gib den Namen ein, der in Transkripten erscheinen soll. Alle weiteren Angaben sind freiwillig.",
+  "Save the profile. The voice sample comes next.":
+    "Speichere das Profil. Danach kommt die Hörprobe.",
+  "Open the profile that should get a voice sample.":
+    "Öffne das Profil, das eine Hörprobe bekommen soll.",
+  "Upload or record a clear sample with only this voice. Please ask the person for consent first.":
+    "Lade eine klare Aufnahme mit nur dieser Stimme hoch oder nimm sie auf. Hol dir vorher das Einverständnis der Person.",
+  "I can't find this here. You may not be allowed to edit this library. Your workspace admins can change that.":
+    "Das finde ich hier nicht. Vielleicht darfst du diese Bibliothek nicht bearbeiten. Deine Workspace-Admins können das ändern.",
 } as const

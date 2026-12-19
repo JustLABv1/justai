@@ -2178,7 +2178,7 @@ export function VideoTranscriptionView({
                 className="sr-only"
               />
               {videoFile ? (
-                <Card>
+                <Card data-justy="video-file">
                   <Card.Content className="flex flex-wrap items-center gap-3">
                     <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-muted text-primary">
                       <FileVideo aria-hidden="true" className="size-5" />
@@ -2212,6 +2212,7 @@ export function VideoTranscriptionView({
                 </Card>
               ) : (
                 <div
+                  data-justy="video-file"
                   className={cn(
                     "flex min-h-56 cursor-pointer flex-col items-center justify-center gap-3 rounded-[22px] border border-dashed border-muted-foreground/30 bg-muted/30 p-6 text-center transition-colors outline-none hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring",
                     isDragging && "border-primary bg-primary/5"
@@ -2275,7 +2276,7 @@ export function VideoTranscriptionView({
                 </Card.Content>
               </Card>
 
-              <Frame>
+              <Frame data-justy="video-options">
                 <Frame.Header>
                   <Frame.Title>{t("Processing")}</Frame.Title>
                   <Frame.Description>
@@ -2631,6 +2632,7 @@ export function VideoTranscriptionView({
                     </span>
                   ) : null}
                   <Button
+                    data-justy="video-start"
                     disabled={
                       videoStarting || !videoFile || !effectiveSelectedEndpoint
                     }

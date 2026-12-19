@@ -10,6 +10,7 @@ import {
   type ReactNode,
 } from "react"
 import type { MascotMood } from "./mascot"
+import type { JustyTour } from "@/lib/justy-tours"
 
 import { resolveJustySignal, createJustyDraft, type Signal } from "@/lib/justy"
 type Slot = { node: HTMLSpanElement; mood: MascotMood }
@@ -25,6 +26,22 @@ type Controller = {
 }
 const ControllerContext = createContext<Controller | null>(null)
 const MoodContext = createContext<Signal>("default")
+type TourState = {
+  tour: JustyTour | null
+  /** Counts starts, so starting the same tour again begins at its first step. */
+  run: number
+  start: (tour: JustyTour) => void
+  stop: () => void
+}
+const TourContext = createContext<TourState>({
+  tour: null,
+  run: 0,
+  start: () => {},
+  stop: () => {},
+})
+export function useJustyTour() {
+  return useContext(TourContext)
+}
 
 export function JustyProvider({ children }: { children: ReactNode }) {
   const [slot, setSlot] = useState<Slot | null>(null)
@@ -44,11 +61,25 @@ export function JustyProvider({ children }: { children: ReactNode }) {
     () => ({ register, setSlot, ...draft }),
     [register, draft]
   )
+  const [active, setActive] = useState<{ tour: JustyTour | null; run: number }>(
+    { tour: null, run: 0 }
+  )
+  const tour = useMemo(
+    () => ({
+      ...active,
+      start: (next: JustyTour) =>
+        setActive(({ run }) => ({ tour: next, run: run + 1 })),
+      stop: () => setActive(({ run }) => ({ tour: null, run })),
+    }),
+    [active]
+  )
   const mood = resolveJustySignal(signals.values())
   return (
     <ControllerContext.Provider value={controller}>
       <SlotContext.Provider value={slot}>
-        <MoodContext.Provider value={mood}>{children}</MoodContext.Provider>
+        <MoodContext.Provider value={mood}>
+          <TourContext.Provider value={tour}>{children}</TourContext.Provider>
+        </MoodContext.Provider>
       </SlotContext.Provider>
     </ControllerContext.Provider>
   )

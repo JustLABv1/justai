@@ -983,7 +983,7 @@ export function AgentsView({
                 <Link2 />
                 {t("Connect remote")}
               </Button>
-              <Button onClick={() => openNative()}>
+              <Button data-justy="agent-new" onClick={() => openNative()}>
                 <Plus />
                 {t("New native agent")}
               </Button>

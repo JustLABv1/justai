@@ -210,7 +210,10 @@ export function SettingsShell({
         {t("Add member")}
       </Button>
     ) : activeTab === "endpoints" ? (
-      <Button onClick={() => setEndpointCreateRequest((value) => value + 1)}>
+      <Button
+        data-justy="provider-add"
+        onClick={() => setEndpointCreateRequest((value) => value + 1)}
+      >
         <Plus data-icon="inline-start" aria-hidden="true" />
         {t("Add endpoint")}
       </Button>

@@ -648,60 +648,64 @@ export function ProfilePanel({
   }
   return (
     <>
-      {voices.length > 0 && (
-        <section className="space-y-3">
-          <h2 className="flex items-center gap-2 text-sm font-semibold">
-            <AudioLines className="size-4 text-primary" />
-            {l("Mit Hörproben", "With audio")}
-            <span className="font-normal text-muted-foreground">
-              {data.withAudio}
-            </span>
-          </h2>
-          <div className="grid gap-4 @min-[760px]:grid-cols-2">
-            {voices.map((p) => (
-              <VoiceCard
-                key={p.id}
-                profile={p}
-                clips={p.clips}
-                scope={scope}
-                open={() => select(p.id)}
-              />
-            ))}
-          </div>
-        </section>
-      )}
-      {others.length > 0 && (
-        <section className="space-y-3">
-          <h2 className="flex items-center gap-2 text-sm font-semibold">
-            <UserRound className="size-4 text-muted-foreground" />
-            {l("Ohne Hörprobe", "Without audio")}
-            <span className="font-normal text-muted-foreground">
-              {data.total - data.withAudio}
-            </span>
-          </h2>
-          <div className="grid gap-3 @min-[680px]:grid-cols-2 @min-[1080px]:grid-cols-3">
-            {others.map((p) => (
-              <Card
-                key={p.id}
-                className="relative min-w-0 transition-colors hover:bg-muted/70"
-              >
-                <div className="flex items-center gap-2 p-4 [&_button]:after:absolute [&_button]:after:inset-0">
-                  <Identity person={p} open={() => select(p.id)} />
-                  {p.links > 0 && (
-                    <span
-                      title={l("Transkripte", "Transcripts")}
-                      className="flex items-center gap-1.5 text-xs text-muted-foreground tabular-nums"
-                    >
-                      <FileText className="size-3.5" />
-                      {p.links}
-                    </span>
-                  )}
-                  <ChevronRight className="size-3.5 text-muted-foreground" />
-                </div>
-              </Card>
-            ))}
-          </div>
-        </section>
+      {data.profiles.length > 0 && (
+        <div className="flex flex-col gap-6" data-justy="speaker-open">
+          {voices.length > 0 && (
+            <section className="space-y-3">
+              <h2 className="flex items-center gap-2 text-sm font-semibold">
+                <AudioLines className="size-4 text-primary" />
+                {l("Mit Hörproben", "With audio")}
+                <span className="font-normal text-muted-foreground">
+                  {data.withAudio}
+                </span>
+              </h2>
+              <div className="grid gap-4 @min-[760px]:grid-cols-2">
+                {voices.map((p) => (
+                  <VoiceCard
+                    key={p.id}
+                    profile={p}
+                    clips={p.clips}
+                    scope={scope}
+                    open={() => select(p.id)}
+                  />
+                ))}
+              </div>
+            </section>
+          )}
+          {others.length > 0 && (
+            <section className="space-y-3">
+              <h2 className="flex items-center gap-2 text-sm font-semibold">
+                <UserRound className="size-4 text-muted-foreground" />
+                {l("Ohne Hörprobe", "Without audio")}
+                <span className="font-normal text-muted-foreground">
+                  {data.total - data.withAudio}
+                </span>
+              </h2>
+              <div className="grid gap-3 @min-[680px]:grid-cols-2 @min-[1080px]:grid-cols-3">
+                {others.map((p) => (
+                  <Card
+                    key={p.id}
+                    className="relative min-w-0 transition-colors hover:bg-muted/70"
+                  >
+                    <div className="flex items-center gap-2 p-4 [&_button]:after:absolute [&_button]:after:inset-0">
+                      <Identity person={p} open={() => select(p.id)} />
+                      {p.links > 0 && (
+                        <span
+                          title={l("Transkripte", "Transcripts")}
+                          className="flex items-center gap-1.5 text-xs text-muted-foreground tabular-nums"
+                        >
+                          <FileText className="size-3.5" />
+                          {p.links}
+                        </span>
+                      )}
+                      <ChevronRight className="size-3.5 text-muted-foreground" />
+                    </div>
+                  </Card>
+                ))}
+              </div>
+            </section>
+          )}
+        </div>
       )}
       {!!pending.length && !query && (
         <details>
@@ -822,6 +826,7 @@ export function ProfilePanel({
                 <label>
                   {l("Anzeigename", "Display name")}
                   <Input
+                    data-justy="speaker-name"
                     value={edit.name}
                     onChange={(e) =>
                       setDraft({ ...edit, name: e.target.value })
@@ -872,6 +877,7 @@ export function ProfilePanel({
                   {t("Cancel")}
                 </Button>
                 <Button
+                  data-justy="speaker-save"
                   disabled={busy || !edit.name.trim()}
                   onClick={() =>
                     void change({ name: edit.name, details: edit.details })
@@ -947,17 +953,19 @@ export function ProfilePanel({
                     </div>
                   )}
                   {data.manage && storage && !person.demo && (
-                    <AddSample
-                      visible={tab === "audio"}
-                      profile={selected}
-                      scope={scope}
-                      minimum={minimum}
-                      endpoints={endpoints}
-                      refresh={() => {
-                        refresh()
-                        reloadDetail((n) => n + 1)
-                      }}
-                    />
+                    <div data-justy="speaker-sample">
+                      <AddSample
+                        visible={tab === "audio"}
+                        profile={selected}
+                        scope={scope}
+                        minimum={minimum}
+                        endpoints={endpoints}
+                        refresh={() => {
+                          refresh()
+                          reloadDetail((n) => n + 1)
+                        }}
+                      />
+                    </div>
                   )}
                 </Tabs.Content>
                 <Tabs.Content

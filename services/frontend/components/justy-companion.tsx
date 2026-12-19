@@ -6,6 +6,7 @@ import { motion, useReducedMotion } from "motion/react"
 import {
   ArrowUpRight,
   BookOpen,
+  Footprints,
   MessageSquarePlus,
   Search,
   X,
@@ -13,7 +14,12 @@ import {
 import Link from "next/link"
 import { useTranslations } from "./locale-provider"
 import { Mascot, useIdle } from "./mascot"
-import { useJustyController, useJustyMood, useJustySlot } from "./justy-state"
+import {
+  useJustyController,
+  useJustyMood,
+  useJustySlot,
+  useJustyTour,
+} from "./justy-state"
 import {
   Popover,
   PopoverContent,
@@ -28,6 +34,7 @@ import {
   type HelpAudience,
 } from "@/lib/help-articles"
 import { searchHelp } from "@/lib/help-search"
+import { searchTours, type JustyTour } from "@/lib/justy-tours"
 import type { WorkspaceRoute } from "@/lib/workspace-routes"
 
 const guides: Partial<Record<WorkspaceRoute["view"], string[]>> = {
@@ -77,11 +84,13 @@ export function JustyCompanion({
   route,
   scope,
   audience,
+  tours,
   onChat,
 }: {
   route: WorkspaceRoute
   scope: string
   audience: HelpAudience
+  tours: JustyTour[]
   onChat?: () => void
 }) {
   const { t } = useTranslations()
@@ -93,6 +102,7 @@ export function JustyCompanion({
   const signal = useJustyMood()
   const slot = useJustySlot()
   const controller = useJustyController()
+  const { tour, start } = useJustyTour()
   const reduced = useReducedMotion() || settings.reduced
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState("")
@@ -101,6 +111,7 @@ export function JustyCompanion({
   const anchor = useRef<HTMLDivElement>(null)
   const hidden =
     disabled ||
+    tour !== null ||
     signal === "inline" ||
     signal === "transcript" ||
     (quiet && !slot && !open && signal === "default")
@@ -149,6 +160,11 @@ export function JustyCompanion({
   const results = query.trim()
     ? searchHelp(articles, query).slice(0, 3)
     : topics
+  // A page offers its own tours, others the first ones. Search finds the rest.
+  const here = tours.filter((item) => item.views.includes(route.view))
+  const shownTours = (
+    query.trim() ? searchTours(tours, query) : here.length ? here : tours
+  ).slice(0, 3)
   const prompts: Partial<Record<WorkspaceRoute["view"], string>> = {
     agents:
       "Help me design an agent. Ask me about its task, tools and permissions first.",
@@ -172,7 +188,7 @@ export function JustyCompanion({
     ? "celebrating"
     : open
       ? query.trim()
-        ? results.length
+        ? results.length || shownTours.length
           ? "searching"
           : "confused"
         : "curious"
@@ -251,6 +267,28 @@ export function JustyCompanion({
               className="min-w-0 flex-1 bg-transparent text-sm outline-none"
             />
           </label>
+          {shownTours.length > 0 && (
+            <div className="flex flex-col gap-1">
+              <p className="font-medium text-muted-foreground">
+                {t("Let me show you")}
+              </p>
+              {shownTours.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => {
+                    setOpen(false)
+                    setQuery("")
+                    start(item)
+                  }}
+                  className="flex items-center gap-3 rounded-xl p-2 text-left text-sm font-medium hover:bg-muted"
+                >
+                  <Footprints className="size-4 shrink-0 text-primary" />
+                  {t(item.title)}
+                </button>
+              ))}
+            </div>
+          )}
           {!query.trim() && (
             <p className="font-medium text-muted-foreground">
               {t("Help for this page")}
@@ -276,7 +314,7 @@ export function JustyCompanion({
                 <ArrowUpRight size={14} />
               </Link>
             ))}
-            {!results.length && (
+            {!results.length && !shownTours.length && (
               <p role="status" className="p-2 text-muted-foreground">
                 {t("No matching articles.")}
               </p>
