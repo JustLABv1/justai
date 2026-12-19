@@ -1,4 +1,4 @@
-boto3>=1.45.2,<2
+boto3>=1.45.3,<2
 fastapi>=0.168.2,<1
 huggingface_hub>=2.8.0,<3
 httpx>=0.29.0,<1
