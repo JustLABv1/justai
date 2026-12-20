@@ -112,6 +112,7 @@ import { JustyWelcome } from "@/components/justy-welcome"
 import { Mascot } from "@/components/mascot"
 import { EndpointBadge } from "@/components/endpoint-badge"
 import { ProviderLogo } from "@/components/provider-logo"
+import { ChatCanvas } from "./chat-canvas"
 import { Button } from "@/components/ui/button"
 import { UsageIndicator } from "@/components/usage-indicator"
 import { Progress } from "@/components/ui/progress"
@@ -1466,7 +1467,20 @@ function ChatErrorNotice() {
   )
 }
 
-function AssistantMessage({ isLatest }: { isLatest: boolean }) {
+function AssistantMessage({
+  isLatest,
+  open,
+}: {
+  isLatest: boolean
+  open: (id: string, text: string) => void
+}) {
+  const { t } = useTranslations()
+  const id = useAuiState((state) => state.message.id)
+  const text = useAuiState((state) =>
+    state.message.parts
+      .flatMap((part) => (part.type === "text" ? [part.text] : []))
+      .join("\n\n")
+  )
   const isThreadRunning = useAuiState((state) => state.thread.isRunning)
   const isStreamingMessage = isLatest && isThreadRunning
 
@@ -1489,6 +1503,15 @@ function AssistantMessage({ isLatest }: { isLatest: boolean }) {
             <div className="flex w-full items-center gap-2">
               <div className="flex items-center gap-2">
                 <MessageActions assistant isLatest={isLatest} />
+                {text.trim() && (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => open(id, text)}
+                  >
+                    {t("Open in Canvas")}
+                  </Button>
+                )}
                 <BranchPicker />
               </div>
               <MessageTiming />
@@ -3769,6 +3792,7 @@ function Composer({
 }
 
 type AssistantThreadLayoutProps = {
+  canvasScope: string
   introUserId?: string
   displayName?: string
   composerProps: Parameters<typeof Composer>[0]
@@ -3777,12 +3801,16 @@ type AssistantThreadLayoutProps = {
 }
 
 function AssistantThreadLayout({
+  canvasScope,
   introUserId,
   displayName,
   composerProps,
   voiceError,
   onVoiceErrorClear,
 }: AssistantThreadLayoutProps) {
+  const [canvas, setCanvas] = useState<{ id: string; text: string } | null>(
+    null
+  )
   const { t } = useTranslations()
   const embedded = useContext(ChatEmbeddedContext)
 
@@ -3805,64 +3833,80 @@ function AssistantThreadLayout({
 
   return (
     <MCPApprovalProvider>
-      <ThreadPrimitive.Root
-        className={cn(
-          "relative flex min-h-0 flex-1 flex-col overflow-hidden",
-          !isEmpty && "bg-background"
-        )}
-      >
-        {isEmpty && !embedded && <ChatBackdrop />}
-        {!embedded && <JustyQuestion />}
-        <SelectionToolbarPrimitive.Root className="z-50 flex items-center gap-1 rounded-lg border bg-background/95 p-1 text-xs text-foreground shadow-lg backdrop-blur">
-          <SelectionToolbarPrimitive.Quote className="flex items-center gap-1 rounded-md px-2 py-1.5 hover:bg-muted">
-            <Quote className="size-3.5" aria-hidden="true" />
-            {t("Quote")}
-          </SelectionToolbarPrimitive.Quote>
-        </SelectionToolbarPrimitive.Root>
-        <ThreadPrimitive.Viewport
-          className="relative min-h-0 flex-1 overflow-y-auto"
-          turnAnchor="bottom"
-          autoScroll
-          scrollToBottomOnInitialize
-          scrollToBottomOnRunStart
-          scrollToBottomOnThreadSwitch
-        >
-          <FollowStreamingResponse />
-          <div className="mx-auto flex min-h-full w-full max-w-4xl flex-col px-3 sm:px-8 lg:px-12">
-            <EmptyThread introUserId={introUserId} displayName={displayName}>
-              {isEmpty && <div className="mt-2 w-full">{composer}</div>}
-            </EmptyThread>
-            {!isEmpty && (
-              <div className="mt-auto">
-                <ThreadPrimitive.Messages>
-                  {({ message }) => {
-                    if (message.composer.isEditing) {
-                      return <MessageEditComposer />
-                    }
-                    return message.role === "user" ? (
-                      <UserMessage />
-                    ) : (
-                      <AssistantMessage
-                        isLatest={message.id === latestAssistantMessageId}
-                      />
-                    )
-                  }}
-                </ThreadPrimitive.Messages>
-              </div>
-            )}
-          </div>
-          {!isEmpty && (
-            <ThreadPrimitive.ViewportFooter className="relative sticky bottom-0 z-20 shrink-0 bg-gradient-to-t from-background via-background/95 to-transparent pt-5 backdrop-blur supports-[backdrop-filter]:bg-background/75">
-              <ScrollToLatest />
-              <div className="flex flex-col">
-                <MCPApprovalCards />
-                {composer}
-              </div>
-            </ThreadPrimitive.ViewportFooter>
+      <div className="relative flex min-h-0 min-w-0 flex-1">
+        <ThreadPrimitive.Root
+          className={cn(
+            "relative flex min-h-0 flex-1 flex-col overflow-hidden",
+            !isEmpty && "bg-background"
           )}
-        </ThreadPrimitive.Viewport>
-        <ConversationRail />
-      </ThreadPrimitive.Root>
+        >
+          {isEmpty && !embedded && <ChatBackdrop />}
+          {!embedded && <JustyQuestion />}
+          <SelectionToolbarPrimitive.Root className="z-50 flex items-center gap-1 rounded-lg border bg-background/95 p-1 text-xs text-foreground shadow-lg backdrop-blur">
+            <SelectionToolbarPrimitive.Quote className="flex items-center gap-1 rounded-md px-2 py-1.5 hover:bg-muted">
+              <Quote className="size-3.5" aria-hidden="true" />
+              {t("Quote")}
+            </SelectionToolbarPrimitive.Quote>
+          </SelectionToolbarPrimitive.Root>
+          <ThreadPrimitive.Viewport
+            className="relative min-h-0 flex-1 overflow-y-auto"
+            turnAnchor="bottom"
+            autoScroll
+            scrollToBottomOnInitialize
+            scrollToBottomOnRunStart
+            scrollToBottomOnThreadSwitch
+          >
+            <FollowStreamingResponse />
+            <div className="mx-auto flex min-h-full w-full max-w-4xl flex-col px-3 sm:px-8 lg:px-12">
+              <EmptyThread introUserId={introUserId} displayName={displayName}>
+                {isEmpty && <div className="mt-2 w-full">{composer}</div>}
+              </EmptyThread>
+              {!isEmpty && (
+                <div className="mt-auto">
+                  <ThreadPrimitive.Messages>
+                    {({ message }) => {
+                      if (message.composer.isEditing) {
+                        return <MessageEditComposer />
+                      }
+                      return message.role === "user" ? (
+                        <UserMessage />
+                      ) : (
+                        <AssistantMessage
+                          open={(id, text) => setCanvas({ id, text })}
+                          isLatest={message.id === latestAssistantMessageId}
+                        />
+                      )
+                    }}
+                  </ThreadPrimitive.Messages>
+                </div>
+              )}
+            </div>
+            {!isEmpty && (
+              <ThreadPrimitive.ViewportFooter className="relative sticky bottom-0 z-20 shrink-0 bg-gradient-to-t from-background via-background/95 to-transparent pt-5 backdrop-blur supports-[backdrop-filter]:bg-background/75">
+                <ScrollToLatest />
+                <div className="flex flex-col">
+                  <MCPApprovalCards />
+                  {composer}
+                </div>
+              </ThreadPrimitive.ViewportFooter>
+            )}
+          </ThreadPrimitive.Viewport>
+          <ConversationRail />
+        </ThreadPrimitive.Root>
+        {canvas && (
+          <ChatCanvas
+            key={canvas.id}
+            storageKey={JSON.stringify([
+              "justai:canvas",
+              canvasScope,
+              canvas.id,
+            ])}
+            original={canvas.text}
+            endpointId={composerProps.endpointId}
+            close={() => setCanvas(null)}
+          />
+        )}
+      </div>
     </MCPApprovalProvider>
   )
 }
@@ -4425,6 +4469,7 @@ function AssistantChatSurface({
     <AssistantRuntimeProvider runtime={runtime} config={assistantConfig}>
       <SpeechMeterContext.Provider value={meter}>
         <AssistantThreadLayout
+          canvasScope={JSON.stringify([cacheScope, conversationId])}
           introUserId={introUserId}
           displayName={displayName}
           composerProps={{

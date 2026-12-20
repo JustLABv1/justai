@@ -1,5 +1,20 @@
 /** English source messages are stable translation keys. Keep placeholders identical. */
 export const de = {
+  Revise: "Überarbeiten",
+  "Select a passage to revise": "Wähle einen Abschnitt zur Überarbeitung aus",
+  "How should JustAI revise this?": "Wie soll JustAI die Auswahl überarbeiten?",
+  "Revision instructions": "Anweisungen zur Überarbeitung",
+  "Current version": "Aktuelle Version",
+  "Version history": "Versionsverlauf",
+  "Suggested revision": "Vorgeschlagene Überarbeitung",
+  "Original selection": "Ursprüngliche Auswahl",
+  "Browser storage unavailable. Export to keep changes.":
+    "Browserspeicher nicht verfügbar. Exportiere das Dokument, um Änderungen zu behalten.",
+  "Export Markdown": "Markdown exportieren",
+  "Save failed": "Speichern fehlgeschlagen",
+  "Saved to personal Knowledge": "Im persönlichen Wissen gespeichert",
+  "Revision failed": "Überarbeitung fehlgeschlagen",
+  "Open in Canvas": "In Canvas öffnen",
   Suggestion: "Vorschlag",
   "Filter speaker results": "Sprecherergebnisse filtern",
   "No name found": "Kein Name gefunden",
