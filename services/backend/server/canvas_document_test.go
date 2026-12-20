@@ -157,14 +157,25 @@ func TestCanvasMissingEndMarker(t *testing.T) {
 				if !errors.Is(err, errIncompleteCanvas) {
 					t.Fatal(err)
 				}
-				err = stream.incompleteReply(&response, true)
-				if stream.editing || !strings.Contains(sent.String(), "nichts gespeichert") {
-					t.Fatal(sent.String())
+				if sent.Len() != 0 || response.Len() != 0 {
+					t.Fatal("failed generation leaked into assistant text")
 				}
+				return
 			}
 			if err != nil || sent.String() != response.String() {
 				t.Fatalf("chat=%q error=%v", sent.String(), err)
 			}
 		})
+	}
+}
+
+func TestNormalizeCanvasDesign(t *testing.T) {
+	file := "```tsx\nexport default () => <main/>\n```"
+	input := "Hier sind drei Ideen:\n### A\n" + file + "\n### B\n" + strings.Replace(file, "tsx", "jsx", 1) + "\n### C\n" + file + "\nFertig!"
+	if n := canvasFileCount(normalizeCanvasDesign(input)); n != 3 {
+		t.Fatalf("expected 3 designs, got %d", n)
+	}
+	if canvasFileCount(normalizeCanvasDesign(input+"\n```tsx\nconst x =")) != 0 {
+		t.Fatal("truncated file accepted")
 	}
 }

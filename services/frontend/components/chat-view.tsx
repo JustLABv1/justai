@@ -4555,6 +4555,8 @@ function AssistantChatSurface({
       creation.current?.(null)
       canvasChannel.current?.finish()
       onConversationUpdated?.()
+      // The failed turn already surfaces this recoverable error in the chat.
+      if (error.message.startsWith("The Canvas response was incomplete.")) return
       console.error("Assistant UI chat error", error)
     },
     onFinish: ({ isError }) => {

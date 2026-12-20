@@ -51,3 +51,38 @@ func (d canvasDocument) instructions(kind string, variant int) string {
 	}
 	return canvasInstructions
 }
+
+// Some models label each design outside its fence. Only normalize new designs:
+// an ordinary document may intentionally mix prose and source examples.
+func normalizeCanvasDesign(text string) string {
+	var files []string
+	var block []string
+	for _, line := range strings.Split(text, "\n") {
+		trimmed := strings.TrimSpace(line)
+		if block == nil {
+			if !strings.HasPrefix(trimmed, "```") {
+				continue
+			}
+			header := strings.TrimSpace(strings.TrimPrefix(trimmed, "```"))
+			lang, _, _ := strings.Cut(header, " ")
+			switch strings.ToLower(lang) {
+			case "jsx", "tsx", "react", "javascript", "js", "typescript", "ts":
+				block = []string{"```tsx" + header[len(lang):]}
+			default:
+				return text
+			}
+		} else if trimmed == "```" {
+			if len(block) < 2 {
+				return text
+			}
+			files = append(files, strings.Join(block, "\n")+"\n```")
+			block = nil
+		} else {
+			block = append(block, line)
+		}
+	}
+	if block != nil || len(files) == 0 {
+		return text
+	}
+	return strings.Join(files, "\n")
+}

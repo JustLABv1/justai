@@ -111,7 +111,7 @@ function AssistantErrorPart({ data }: { data: unknown }) {
   const value = data as { message?: unknown } | null
   const message =
     value && typeof value.message === "string"
-      ? value.message
+      ? t(value.message)
       : t("The assistant could not complete this response.")
 
   return (

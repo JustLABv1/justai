@@ -1,5 +1,9 @@
 /** English source messages are stable translation keys. Keep placeholders identical. */
 export const de = {
+  "The Canvas response was incomplete. Nothing was saved. Try requesting one change or variant at a time.":
+    "Die Canvas-Antwort war unvollständig. Es wurde nichts gespeichert. Versuche es mit einer einzelnen Änderung oder Variante.",
+  "incomplete canvas revision":
+    "Die Canvas-Antwort war unvollständig. Es wurde nichts gespeichert.",
   "Export project": "Projekt exportieren",
   "Select element": "Element auswählen",
   Mobile: "Smartphone",

@@ -1087,9 +1087,6 @@ func (a *App) assistantUIChat(c *gin.Context) {
 		err := canvas.finish(document, func(d canvasDocument) error {
 			return a.storeCanvas(c, conversationID, principal.UserID, canvas.ref.ID, d)
 		}, &response)
-		if errors.Is(err, errIncompleteCanvas) {
-			err = canvas.incompleteReply(&response, strings.HasPrefix(strings.ToLower(c.GetHeader("Accept-Language")), "de"))
-		}
 		if err != nil {
 			persistError(err)
 			_ = writeChunk(map[string]any{"type": "error", "errorText": err.Error()})

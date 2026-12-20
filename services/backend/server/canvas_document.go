@@ -215,7 +215,7 @@ func (s *canvasStream) write(v any) error {
 	return s.send(v)
 }
 
-var errIncompleteCanvas = errors.New("incomplete canvas revision")
+var errIncompleteCanvas = errors.New("The Canvas response was incomplete. Nothing was saved. Try requesting one change or variant at a time.")
 
 // Count only complete, nonempty files. Backticks inside source strings are
 // not delimiters. Zero means the draft is not a self-contained file set.
@@ -249,21 +249,15 @@ func canvasFileCount(text string) int {
 	return count
 }
 
-func (s *canvasStream) incompleteReply(response *strings.Builder, german bool) error {
-	s.editing = false
-	message := "The model stopped before completing the Canvas update. Nothing was saved. Try requesting one change or variant at a time."
-	if german {
-		message = "Das Modell hat die Canvas-Bearbeitung nicht abgeschlossen. Es wurde nichts gespeichert. Versuche es mit einer einzelnen Änderung oder Variante."
-	}
-	return s.reply(response, message)
-}
-
 func (s *canvasStream) finish(d canvasDocument, save func(canvasDocument) error, response *strings.Builder) error {
 	if !s.editing {
 		return nil
 	}
 	response.Reset()
 	text := strings.TrimSpace(s.draft.String())
+	if s.creating == "design" {
+		text = normalizeCanvasDesign(text)
+	}
 	previousFiles := 0
 	if len(d.History) > 0 {
 		previousFiles = canvasFileCount(d.History[len(d.History)-1].Text)
