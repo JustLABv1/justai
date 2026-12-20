@@ -21,6 +21,7 @@ import {
 import { createPortal } from "react-dom"
 import { useRouter } from "next/navigation"
 import {
+  PanelRightOpen,
   ArrowUp,
   BookMarked,
   Bot,
@@ -112,6 +113,7 @@ import { JustyWelcome } from "@/components/justy-welcome"
 import { Mascot } from "@/components/mascot"
 import { EndpointBadge } from "@/components/endpoint-badge"
 import { ProviderLogo } from "@/components/provider-logo"
+import type { CanvasChannel, CanvasBridge } from "@/lib/canvas-session"
 import { ChatCanvas } from "./chat-canvas"
 import { Button } from "@/components/ui/button"
 import { UsageIndicator } from "@/components/usage-indicator"
@@ -848,9 +850,11 @@ function BranchPicker() {
 }
 
 function MessageActions({
+  children,
   assistant,
   isLatest = false,
 }: {
+  children?: ReactNode
   assistant: boolean
   isLatest?: boolean
 }) {
@@ -870,6 +874,7 @@ function MessageActions({
           <SpeakMessageAction />
           <FeedbackMessageAction type="positive" />
           <FeedbackMessageAction type="negative" />
+          {children}
         </>
       )}
     </Message.Actions>
@@ -1475,7 +1480,14 @@ function AssistantMessage({
   open: (id: string, text: string) => void
 }) {
   const { t } = useTranslations()
-  const id = useAuiState((state) => state.message.id)
+  const id = useAuiState((state) => {
+    const metadata = state.message.metadata
+    return metadata &&
+      "canvasId" in metadata &&
+      typeof metadata.canvasId === "string"
+      ? metadata.canvasId
+      : state.message.id
+  })
   const text = useAuiState((state) =>
     state.message.parts
       .flatMap((part) => (part.type === "text" ? [part.text] : []))
@@ -1502,16 +1514,16 @@ function AssistantMessage({
           {!isStreamingMessage ? (
             <div className="flex w-full items-center gap-2">
               <div className="flex items-center gap-2">
-                <MessageActions assistant isLatest={isLatest} />
-                {text.trim() && (
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    onClick={() => open(id, text)}
-                  >
-                    {t("Open in Canvas")}
-                  </Button>
-                )}
+                <MessageActions assistant isLatest={isLatest}>
+                  {text.trim() && (
+                    <MessageActionButton
+                      label={t("Open in Canvas")}
+                      onClick={() => open(id, text)}
+                    >
+                      <PanelRightOpen className="size-3.5" />
+                    </MessageActionButton>
+                  )}
+                </MessageActions>
                 <BranchPicker />
               </div>
               <MessageTiming />
@@ -2514,6 +2526,7 @@ function Composer({
   onDeepContextChange,
   searchStorage,
   onSearchStorageChange,
+  split = false,
   compact = false,
   onOpenHistory,
   conversationContext,
@@ -2549,6 +2562,7 @@ function Composer({
   onDeepContextChange: (enabled: boolean) => void
   searchStorage: boolean
   onSearchStorageChange: (enabled: boolean) => void
+  split?: boolean
   compact?: boolean
   onOpenHistory?: () => void
   conversationContext: ConversationContext
@@ -3260,7 +3274,10 @@ function Composer({
       )}
     >
       <div className="relative">
-        <div className="mx-auto w-[calc(100%-2rem)]" ref={composerAnchor}>
+        <div
+          className={split ? "mx-auto w-full" : "mx-auto w-[calc(100%-2rem)]"}
+          ref={composerAnchor}
+        >
           <Prompt
             maxFiles={0}
             accept={attachmentAccept || undefined}
@@ -3523,7 +3540,11 @@ function Composer({
                           submitMessage()
                         }
                       }}
-                      placeholder={t("Let's turn your ideas into a plan.")}
+                      placeholder={
+                        split
+                          ? t("Message") + "…"
+                          : t("Let's turn your ideas into a plan.")
+                      }
                     />
                     <ComposerBlankHighlights
                       field={messageField}
@@ -3533,6 +3554,7 @@ function Composer({
                     <Prompt.Footer
                       className={cn(
                         "items-center gap-2 p-0 px-1",
+                        split && "flex-wrap gap-1 px-0",
                         compact && "contents"
                       )}
                     >
@@ -3628,7 +3650,7 @@ function Composer({
                             label={t("Search Storage")}
                             pressed={searchStorage}
                             onPressedChange={onSearchStorageChange}
-                            showLabel={!compact}
+                            showLabel={!compact && !split}
                             className={cn(
                               "h-8 text-xs",
                               searchStorage && "bg-primary/10 text-primary"
@@ -3658,7 +3680,7 @@ function Composer({
                             label={assistantLabel}
                             onPressedChange={() => onAssistantChange("")}
                             pressed
-                            showLabel
+                            showLabel={!split}
                             title={
                               assistantSelectionLocked
                                 ? t("Locked after the first message")
@@ -3674,6 +3696,7 @@ function Composer({
                       <div
                         className={cn(
                           "order-3 flex shrink-0 items-center gap-1",
+                          split && "ml-auto",
                           compact &&
                             "ml-auto max-w-full min-w-0 flex-wrap justify-end"
                         )}
@@ -3687,7 +3710,7 @@ function Composer({
                           modelDiscoveryFailed={modelDiscoveryFailed}
                           onRetryModelDiscovery={onRetryModelDiscovery}
                           onSelect={onModelSelect}
-                          compact={compact}
+                          compact={compact || split}
                         />
                         <UsageIndicator usage={usage} />
 
@@ -3752,6 +3775,7 @@ function Composer({
             <Prompt.Hint
               className={cn(
                 "text-center",
+                split && "hidden",
                 compact ? "pt-1 text-[10px]" : "pt-2 text-[11px]"
               )}
             >
@@ -3792,6 +3816,8 @@ function Composer({
 }
 
 type AssistantThreadLayoutProps = {
+  canvasChannel: CanvasChannel
+  conversationId: string | null
   canvasScope: string
   introUserId?: string
   displayName?: string
@@ -3802,15 +3828,53 @@ type AssistantThreadLayoutProps = {
 
 function AssistantThreadLayout({
   canvasScope,
+  canvasChannel,
+  conversationId,
   introUserId,
   displayName,
   composerProps,
   voiceError,
   onVoiceErrorClear,
 }: AssistantThreadLayoutProps) {
-  const [canvas, setCanvas] = useState<{ id: string; text: string } | null>(
-    null
+  const [cardHost, setCardHost] = useState<HTMLDivElement | null>(null)
+  const activeKey = "justai:active-canvas:" + canvasScope
+  function restoreCanvas() {
+    let id = ""
+    try {
+      if (conversationId) id = localStorage.getItem(activeKey) ?? ""
+    } catch {
+      /* Storage is optional. */
+    }
+    return { scope: canvasScope, id, text: "", visible: false }
+  }
+  const [active, setActive] = useState(restoreCanvas)
+  if (active.scope !== canvasScope) setActive(restoreCanvas())
+  const canvas = active.scope === canvasScope && active.id ? active : null
+  const revealCanvas = useCallback(
+    () =>
+      setActive((current) =>
+        current && !current.visible ? { ...current, visible: true } : current
+      ),
+    []
   )
+  function openCanvas(id: string, text: string) {
+    if (conversationId) {
+      try {
+        localStorage.setItem(activeKey, id)
+      } catch {
+        /* Keep the in-memory session. */
+      }
+    }
+    setActive({ scope: canvasScope, id, text, visible: true })
+  }
+  function detachCanvas() {
+    try {
+      localStorage.removeItem(activeKey)
+    } catch {
+      /* Storage is optional. */
+    }
+    setActive({ scope: canvasScope, id: "", text: "", visible: false })
+  }
   const { t } = useTranslations()
   const embedded = useContext(ChatEmbeddedContext)
 
@@ -3825,6 +3889,7 @@ function AssistantThreadLayout({
   const composer = (
     <Composer
       {...composerProps}
+      split={!!canvas?.visible}
       compact={isEmpty}
       onVoiceErrorClear={onVoiceErrorClear}
       voiceError={voiceError}
@@ -3857,7 +3922,12 @@ function AssistantThreadLayout({
             scrollToBottomOnThreadSwitch
           >
             <FollowStreamingResponse />
-            <div className="mx-auto flex min-h-full w-full max-w-4xl flex-col px-3 sm:px-8 lg:px-12">
+            <div
+              className={cn(
+                "mx-auto flex min-h-full w-full max-w-4xl flex-col px-3",
+                !canvas?.visible && "sm:px-8 lg:px-12"
+              )}
+            >
               <EmptyThread introUserId={introUserId} displayName={displayName}>
                 {isEmpty && <div className="mt-2 w-full">{composer}</div>}
               </EmptyThread>
@@ -3872,7 +3942,7 @@ function AssistantThreadLayout({
                         <UserMessage />
                       ) : (
                         <AssistantMessage
-                          open={(id, text) => setCanvas({ id, text })}
+                          open={openCanvas}
                           isLatest={message.id === latestAssistantMessageId}
                         />
                       )
@@ -3886,16 +3956,20 @@ function AssistantThreadLayout({
                 <ScrollToLatest />
                 <div className="flex flex-col">
                   <MCPApprovalCards />
+                  <div ref={setCardHost} />
                   {composer}
                 </div>
               </ThreadPrimitive.ViewportFooter>
             )}
           </ThreadPrimitive.Viewport>
-          <ConversationRail />
+          {!canvas?.visible && <ConversationRail />}
         </ThreadPrimitive.Root>
         {canvas && (
           <ChatCanvas
-            key={canvas.id}
+            key={canvasScope + canvas.id}
+            channel={canvasChannel}
+            conversationId={conversationId}
+            documentId={canvas.id}
             storageKey={JSON.stringify([
               "justai:canvas",
               canvasScope,
@@ -3903,7 +3977,13 @@ function AssistantThreadLayout({
             ])}
             original={canvas.text}
             endpointId={composerProps.endpointId}
-            close={() => setCanvas(null)}
+            cardHost={cardHost}
+            visible={canvas.visible}
+            reveal={revealCanvas}
+            detach={detachCanvas}
+            close={() =>
+              setActive((current) => ({ ...current, visible: false }))
+            }
           />
         )}
       </div>
@@ -4254,6 +4334,10 @@ function AssistantChatSurface({
     : searchStorage
       ? "automatic"
       : "none"
+  const canvasChannel = useRef<CanvasBridge | null>(null)
+  const bindCanvas = useCallback<CanvasChannel>((bridge) => {
+    canvasChannel.current = bridge
+  }, [])
   const transport = useMemo(
     () =>
       new AssistantChatTransport<UIMessage>({
@@ -4307,6 +4391,7 @@ function AssistantChatSurface({
               // turn and some OpenAI-compatible gateways fail with an opaque
               // "list index out of range" error.
               messages: requestMessages,
+              canvas: await canvasChannel.current?.prepare(id),
               conversationId: id,
               assistantId: selectedAssistantId || undefined,
               agentId: selectedAssistantId || undefined,
@@ -4408,15 +4493,21 @@ function AssistantChatSurface({
       history,
     },
     sendAutomaticallyWhen: lastAssistantMessageIsCompleteWithApprovalResponses,
+    onData: (part) => {
+      if (part.type === "data-canvas") canvasChannel.current?.receive(part.data)
+    },
     onResumeError: (error) => {
+      canvasChannel.current?.finish()
       onConversationUpdated?.()
       console.error("Assistant UI stream resume failed", error)
     },
     onError: (error) => {
+      canvasChannel.current?.finish()
       onConversationUpdated?.()
       console.error("Assistant UI chat error", error)
     },
     onFinish: ({ isError }) => {
+      canvasChannel.current?.finish()
       onConversationUpdated?.()
       if (!isError) onConversationSettled?.()
     },
@@ -4469,6 +4560,8 @@ function AssistantChatSurface({
     <AssistantRuntimeProvider runtime={runtime} config={assistantConfig}>
       <SpeechMeterContext.Provider value={meter}>
         <AssistantThreadLayout
+          canvasChannel={bindCanvas}
+          conversationId={conversationId}
           canvasScope={JSON.stringify([cacheScope, conversationId])}
           introUserId={introUserId}
           displayName={displayName}

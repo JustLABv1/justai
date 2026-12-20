@@ -37,6 +37,21 @@ importers:
       '@hugeicons/react':
         specifier: ^1.1.11
         version: 1.1.11(react@19.3.1)
+      '@lexical/code-core':
+        specifier: ^0.54.0
+        version: 0.54.0(typescript@6.0.3)
+      '@lexical/link':
+        specifier: ^0.54.0
+        version: 0.54.0(typescript@6.0.3)
+      '@lexical/list':
+        specifier: ^0.54.0
+        version: 0.54.0(typescript@6.0.3)
+      '@lexical/markdown':
+        specifier: ^0.54.0
+        version: 0.54.0(typescript@6.0.3)
+      '@lexical/rich-text':
+        specifier: ^0.54.0
+        version: 0.54.0(typescript@6.0.3)
       '@lexical/history':
         specifier: ^0.54.0
         version: 0.54.0(typescript@6.0.3)

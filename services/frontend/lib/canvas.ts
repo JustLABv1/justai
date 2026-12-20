@@ -19,3 +19,33 @@ export function replaceSelection(
 ) {
   return text.slice(0, start) + replacement + text.slice(end)
 }
+
+// Keep fenced examples intact, including blank lines and literal separators.
+export function canvasBlocks(markdown: string) {
+  const blocks: string[] = []
+  let lines: string[] = []
+  let fence = ""
+  function flush() {
+    if (!lines.length) return
+    const block = lines.join("\n")
+    blocks.push(/^ {0,3}(?:\*{3,}|_{3,}|-{3,})\s*$/.test(block) ? "---" : block)
+    lines = []
+  }
+  for (const line of markdown.replace(/\r\n?/g, "\n").split("\n")) {
+    if (fence) {
+      lines.push(line)
+      const end = line.trim()
+      if (end.length >= fence.length && [...end].every((c) => c === fence[0]))
+        fence = ""
+      continue
+    }
+    if (!line.trim()) {
+      flush()
+      continue
+    }
+    fence = line.match(/^ {0,3}(`{3,}|~{3,})/)?.[1] ?? ""
+    lines.push(line)
+  }
+  flush()
+  return blocks
+}

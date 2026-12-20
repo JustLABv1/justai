@@ -1,5 +1,19 @@
 /** English source messages are stable translation keys. Keep placeholders identical. */
 export const de = {
+  "No text changes": "Keine Textänderungen",
+  "Back to current version": "Zurück zur aktuellen Version",
+  "Canvas sync failed": "Synchronisierung fehlgeschlagen",
+  "View changes": "Änderungen anzeigen",
+  "Detach Canvas from chat": "Canvas vom Chat lösen",
+  "Compare with": "Vergleichen mit",
+  "Revising document…": "Dokument wird überarbeitet…",
+  "Canvas sync failed. Export your changes before reopening.":
+    "Synchronisierung fehlgeschlagen. Exportiere deine Änderungen vor dem erneuten Öffnen.",
+  Compare: "Vergleichen",
+  "Formatted text": "Formatierter Text",
+  "Markdown source": "Markdown-Quelltext",
+  Bold: "Fett",
+  Italic: "Kursiv",
   Revise: "Überarbeiten",
   "Select a passage to revise": "Wähle einen Abschnitt zur Überarbeitung aus",
   "How should JustAI revise this?": "Wie soll JustAI die Auswahl überarbeiten?",

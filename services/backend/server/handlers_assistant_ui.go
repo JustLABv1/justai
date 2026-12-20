@@ -31,6 +31,7 @@ import (
 // standard AI SDK UIMessage objects, while assistantId/conversationId/
 // endpointId/model are host-owned routing fields added by AssistantChatTransport.
 type assistantUIRequest struct {
+	Canvas              *canvasRef        `json:"canvas,omitempty"`
 	Messages            []json.RawMessage `json:"messages"`
 	AgentID             string            `json:"agentId"`
 	AssistantID         string            `json:"assistantId"`
@@ -224,6 +225,14 @@ func (a *App) assistantUIChat(c *gin.Context) {
 	if err != nil {
 		writeError(c, http.StatusBadRequest, err)
 		return
+	}
+	var document canvasDocument
+	if request.Canvas != nil {
+		document, err = a.readCanvas(c, conversationID, principal.UserID, request.Canvas.ID)
+		if err != nil || document.Revision != request.Canvas.Revision || len(document.History) == 0 {
+			writeError(c, 409, errors.New("canvas version changed; reopen the document"))
+			return
+		}
 	}
 	savedAssistant, err := a.savedAssistantForConversation(c, conversationID, principal.UserID, organizationID)
 	if err != nil {
@@ -868,10 +877,18 @@ func (a *App) assistantUIChat(c *gin.Context) {
 	}
 
 	response := strings.Builder{}
+	var canvas *canvasStream
+	if request.Canvas != nil {
+		canvas = &canvasStream{ref: *request.Canvas, send: writeChunk}
+		writeChunk = canvas.write
+	}
 	historyHead, hasHistoryHead := assistantUIParentUUID(outputParent)
 	persistError := func(streamErr error) {
 		if streamErr == nil {
 			return
+		}
+		if canvas != nil && canvas.editing {
+			response.Reset()
 		}
 		errorParts := append([]map[string]any(nil), toolParts...)
 		errorParts = append(errorParts, assistantUIErrorPart(streamErr.Error()))
@@ -966,6 +983,15 @@ func (a *App) assistantUIChat(c *gin.Context) {
 		if len(citations) > 0 {
 			toolHistory = append([]provider.ToolMessage{{Role: "system", Content: citationPromptForMode(citations, request.DeepContext)}}, toolHistory...)
 		}
+		if canvas != nil {
+			for i := len(toolHistory) - 1; i >= 0; i-- {
+				if toolHistory[i].Role == "user" {
+					document.attach(&toolHistory[i].Content, &toolHistory[i].ContentParts)
+					break
+				}
+			}
+			toolHistory = append([]provider.ToolMessage{{Role: "system", Content: canvasInstructions}}, toolHistory...)
+		}
 		requiresAction, streamErr := a.streamAssistantUIWithTools(c, principal.UserID, organizationID, conversationID, runID, &outputParent, endpoint, toolHistory, definitions, bindings, latestUser, writeChunk, &response, assistantMessageID, textID, &toolParts, toolRoundOffset)
 		if streamErr != nil {
 			streamErr = chatProviderError(streamErr)
@@ -1031,6 +1057,15 @@ func (a *App) assistantUIChat(c *gin.Context) {
 		if len(citations) > 0 {
 			history = append([]provider.Message{{Role: "system", Content: citationPromptForMode(citations, request.DeepContext)}}, history...)
 		}
+		if canvas != nil {
+			for i := len(history) - 1; i >= 0; i-- {
+				if history[i].Role == "user" {
+					document.attach(&history[i].Content, &history[i].ContentParts)
+					break
+				}
+			}
+			history = append([]provider.Message{{Role: "system", Content: canvasInstructions}}, history...)
+		}
 		streamErr := a.streamAssistantUIWithoutTools(c, principal.UserID, organizationID, conversationID, runID, &outputParent, endpoint, history, latestUser, writeChunk, &response, textID, &toolParts)
 		if streamErr != nil {
 			streamErr = chatProviderError(streamErr)
@@ -1040,7 +1075,19 @@ func (a *App) assistantUIChat(c *gin.Context) {
 		}
 	}
 
+	if canvas != nil {
+		if err := canvas.finish(document, func(d canvasDocument) error {
+			return a.storeCanvas(c, conversationID, principal.UserID, canvas.ref.ID, d)
+		}, &response); err != nil {
+			persistError(err)
+			_ = writeChunk(map[string]any{"type": "error", "errorText": err.Error()})
+			return
+		}
+	}
 	timingMetadata := writeTiming()
+	if canvas != nil && canvas.editing {
+		timingMetadata["canvasId"] = canvas.ref.ID
+	}
 	_ = writeChunk(map[string]any{"type": "message-metadata", "messageMetadata": timingMetadata})
 	_ = writeChunk(map[string]any{"type": "finish-step"})
 	_ = writeChunk(map[string]any{"type": "finish", "finishReason": "stop"})
