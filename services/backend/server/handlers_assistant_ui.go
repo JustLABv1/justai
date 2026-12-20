@@ -878,8 +878,16 @@ func (a *App) assistantUIChat(c *gin.Context) {
 
 	response := strings.Builder{}
 	var canvas *canvasStream
+	kind := ""
+	if latestUser != nil && approval == nil && (request.Canvas == nil || !strings.HasPrefix(strings.TrimSpace(document.History[len(document.History)-1].Text), "```")) {
+		kind = artifactKind(latestUser.Text)
+		if kind != "" {
+			document = canvasDocument{}
+			request.Canvas = &canvasRef{ID: assistantMessageID}
+		}
+	}
 	if request.Canvas != nil {
-		canvas = &canvasStream{ref: *request.Canvas, send: writeChunk}
+		canvas = &canvasStream{ref: *request.Canvas, send: writeChunk, creating: kind}
 		writeChunk = canvas.write
 	}
 	historyHead, hasHistoryHead := assistantUIParentUUID(outputParent)
@@ -990,7 +998,7 @@ func (a *App) assistantUIChat(c *gin.Context) {
 					break
 				}
 			}
-			toolHistory = append([]provider.ToolMessage{{Role: "system", Content: canvasInstructions}}, toolHistory...)
+			toolHistory = append([]provider.ToolMessage{{Role: "system", Content: document.instructions(kind, canvas.ref.Variant)}}, toolHistory...)
 		}
 		requiresAction, streamErr := a.streamAssistantUIWithTools(c, principal.UserID, organizationID, conversationID, runID, &outputParent, endpoint, toolHistory, definitions, bindings, latestUser, writeChunk, &response, assistantMessageID, textID, &toolParts, toolRoundOffset)
 		if streamErr != nil {
@@ -1064,7 +1072,7 @@ func (a *App) assistantUIChat(c *gin.Context) {
 					break
 				}
 			}
-			history = append([]provider.Message{{Role: "system", Content: canvasInstructions}}, history...)
+			history = append([]provider.Message{{Role: "system", Content: document.instructions(kind, canvas.ref.Variant)}}, history...)
 		}
 		streamErr := a.streamAssistantUIWithoutTools(c, principal.UserID, organizationID, conversationID, runID, &outputParent, endpoint, history, latestUser, writeChunk, &response, textID, &toolParts)
 		if streamErr != nil {
@@ -1076,9 +1084,13 @@ func (a *App) assistantUIChat(c *gin.Context) {
 	}
 
 	if canvas != nil {
-		if err := canvas.finish(document, func(d canvasDocument) error {
+		err := canvas.finish(document, func(d canvasDocument) error {
 			return a.storeCanvas(c, conversationID, principal.UserID, canvas.ref.ID, d)
-		}, &response); err != nil {
+		}, &response)
+		if errors.Is(err, errIncompleteCanvas) {
+			err = canvas.incompleteReply(&response, strings.HasPrefix(strings.ToLower(c.GetHeader("Accept-Language")), "de"))
+		}
+		if err != nil {
 			persistError(err)
 			_ = writeChunk(map[string]any{"type": "error", "errorText": err.Error()})
 			return

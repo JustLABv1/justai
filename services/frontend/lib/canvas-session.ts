@@ -4,7 +4,7 @@ import type { Version } from "./canvas"
 export type CanvasBridge = {
   prepare: (
     conversation: string
-  ) => Promise<{ id: string; revision: number } | undefined>
+  ) => Promise<{ id: string; revision: number; variant?: number } | undefined>
   receive: (event: unknown) => void
   finish: () => void
 }

@@ -68,3 +68,103 @@ func TestCanvasStreaming(t *testing.T) {
 		})
 	}
 }
+
+func TestArtifactKinds(t *testing.T) {
+	for prompt, want := range map[string]string{
+		"kannst du mir mal 3 design ideen eines React Dashboards erstellen?": "design",
+		"Build an interactive landing page":                                  "design",
+		"Erstelle eine Präsentation über KI":                                 "slides",
+		"Zeichne ein Flussdiagramm":                                          "diagram",
+		"Schreib ein Python-Skript":                                          "code",
+		"Wie erstelle ich ein Dashboard?":                                    "",
+		"Erkläre die Architektur des Dashboards":                             "",
+		"Erstelle nur Text für eine Webseite":                                "",
+	} {
+		if got := artifactKind(prompt); got != want {
+			t.Errorf("%s: got %q want %q", prompt, got, want)
+		}
+	}
+}
+
+func TestCanvasCreatesDesign(t *testing.T) {
+	const file = "```tsx First\nexport default function App(){return <b>One</b>}\n```"
+	for _, input := range []string{"<canvas-edit>" + file + "</canvas-edit> Created.", "Here it is:\n" + file, file + "\n" + file} {
+		var saved, preview string
+		stream := canvasStream{creating: "design", send: func(value any) error {
+			m := value.(map[string]any)
+			if m["type"] == "data-canvas" {
+				data := m["data"].(gin.H)
+				if data["kind"] == "delta" {
+					preview += data["delta"].(string)
+				}
+			}
+			return nil
+		}}
+		for _, r := range input {
+			if err := stream.write(map[string]any{"type": "text-delta", "delta": string(r)}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		var response strings.Builder
+		if err := stream.finish(canvasDocument{}, func(d canvasDocument) error { saved = d.History[0].Text; return nil }, &response); err != nil {
+			t.Fatal(err)
+		}
+		if saved != preview || !strings.HasPrefix(saved, file) || strings.Contains(response.String(), "export default") {
+			t.Fatalf("saved=%q preview=%q chat=%q", saved, preview, response.String())
+		}
+	}
+}
+
+func TestCanvasMissingEndMarker(t *testing.T) {
+	const file = "```tsx First\nexport default () => <b>One</b>\n```"
+	for _, tc := range []struct {
+		name, old, draft string
+		ok               bool
+	}{
+		{"new", "", file, true},
+		{"edit", file, strings.Replace(file, "One", "Two", 1), true},
+		{"unfinished", file, file + "\n```tsx Second\nexport default", false},
+		{"lost variant", file + "\n" + file, file, false},
+		{"plain", "original", "half a sentence", false},
+		{"empty", "", "", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var doc canvasDocument
+			var sent, response strings.Builder
+			stream := canvasStream{send: func(value any) error {
+				m := value.(map[string]any)
+				if m["type"] == "text-delta" {
+					sent.WriteString(m["delta"].(string))
+				}
+				return nil
+			}}
+			if tc.old == "" {
+				stream.creating = "design"
+			} else {
+				doc.History = []canvasVersion{{Text: tc.old}}
+			}
+			for _, r := range canvasStart + "\n" + tc.draft {
+				if err := stream.write(map[string]any{"type": "text-delta", "delta": string(r)}); err != nil {
+					t.Fatal(err)
+				}
+			}
+			saved := false
+			err := stream.finish(doc, func(d canvasDocument) error { saved = true; return nil }, &response)
+			if saved != tc.ok {
+				t.Fatalf("saved=%v, error=%v", saved, err)
+			}
+			if !tc.ok {
+				if !errors.Is(err, errIncompleteCanvas) {
+					t.Fatal(err)
+				}
+				err = stream.incompleteReply(&response, true)
+				if stream.editing || !strings.Contains(sent.String(), "nichts gespeichert") {
+					t.Fatal(sent.String())
+				}
+			}
+			if err != nil || sent.String() != response.String() {
+				t.Fatalf("chat=%q error=%v", sent.String(), err)
+			}
+		})
+	}
+}

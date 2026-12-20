@@ -5,6 +5,8 @@ import { FileText, GitCompareArrows, PanelRightOpen } from "lucide-react"
 import { diffArrays } from "diff"
 import { CanvasSession, type CanvasChannel } from "@/lib/canvas-session"
 import { useEffect, useRef, useState } from "react"
+import { canvasFiles } from "@/lib/design-artifact"
+import { DesignCanvas } from "./design-canvas"
 import { CanvasEditor, type Passage } from "./canvas-editor"
 import {
   ArrowLeft,
@@ -136,6 +138,9 @@ export function ChatCanvas({
     loadHistory(storageKey, original)
   )
   const text = history.at(-1)!.text
+  const files = canvasFiles(text)
+  const [variant, setVariant] = useState(0)
+  const variantRef = useRef(0)
   const typing = useRef(false)
   const [source, setSource] = useState(false)
   const [full, setFull] = useState(false)
@@ -191,7 +196,11 @@ export function ChatCanvas({
           setRunning(false)
           throw error
         }
-        return { id: documentId, revision: client.revision }
+        return {
+          id: documentId,
+          revision: client.revision,
+          variant: variantRef.current + 1,
+        }
       },
       receive(value) {
         const event = value as {
@@ -225,7 +234,7 @@ export function ChatCanvas({
           setHistory((prev) => editCanvas(prev, event.delta))
           setSource(false)
           refresh((n) => n + 1)
-          setHighlight(true)
+          setHighlight(!canvasFiles(event.delta).length)
           setStream(null)
         }
       },
@@ -306,6 +315,7 @@ export function ChatCanvas({
   }
   const reviewing = proposal !== null
   const title =
+    files[0]?.name ||
     text.match(/^#{1,3} +(.+)$/m)?.[1].replace(/\*\*|__|`/g, "") ||
     text.trim().split("\n")[0]?.slice(0, 90) ||
     "Canvas"
@@ -489,7 +499,7 @@ export function ChatCanvas({
                   }}
                 >
                   <CodeXml />
-                  {source ? t("Formatted text") : t("Markdown source")}
+                  {source ? t("Preview") : t("Markdown source")}
                 </DropdownMenuItem>
                 <DropdownMenuItem
                   disabled={version !== null}
@@ -548,7 +558,9 @@ export function ChatCanvas({
             {status}
           </p>
         )}
-        {stream !== null ? (
+        {stream !== null && stream.trimStart().startsWith("```") ? (
+          <DesignCanvas text={stream} busy live />
+        ) : stream !== null ? (
           <div className="mx-auto w-full max-w-3xl overflow-auto px-6 py-8">
             <div
               role="status"
@@ -655,17 +667,32 @@ export function ChatCanvas({
                 <RotateCcw />
               </Button>
             </div>
-            <div className="mx-auto min-h-0 w-full max-w-3xl flex-1 overflow-auto px-6 py-6 sm:px-10">
-              {compare ? (
-                <Comparison
-                  before={history[version].text}
-                  after={target === null ? text : history[target].text}
-                />
-              ) : (
-                <StaticAssistantMarkdown content={history[version].text} />
-              )}
-            </div>
+            {canvasFiles(history[version].text).length && !compare ? (
+              <DesignCanvas text={history[version].text} busy />
+            ) : (
+              <div className="mx-auto min-h-0 w-full max-w-3xl flex-1 overflow-auto px-6 py-6 sm:px-10">
+                {compare ? (
+                  <Comparison
+                    before={history[version].text}
+                    after={target === null ? text : history[target].text}
+                  />
+                ) : (
+                  <StaticAssistantMarkdown content={history[version].text} />
+                )}
+              </div>
+            )}
           </>
+        ) : files.length && !source ? (
+          <DesignCanvas
+            text={text}
+            busy={busy}
+            initialVariant={variant}
+            onVariant={(i) => {
+              variantRef.current = i
+              setVariant(i)
+            }}
+            write={(next) => change(next, true)}
+          />
         ) : (
           <>
             <div

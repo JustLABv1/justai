@@ -1,5 +1,12 @@
 /** English source messages are stable translation keys. Keep placeholders identical. */
 export const de = {
+  "Export project": "Projekt exportieren",
+  "Select element": "Element auswählen",
+  Mobile: "Smartphone",
+  Tablet: "Tablet",
+  Desktop: "Desktop",
+  "Fit to panel": "An Breite anpassen",
+  "Creating preview…": "Vorschau wird erstellt…",
   "No text changes": "Keine Textänderungen",
   "Back to current version": "Zurück zur aktuellen Version",
   "Canvas sync failed": "Synchronisierung fehlgeschlagen",

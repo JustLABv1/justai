@@ -114,6 +114,7 @@ import { Mascot } from "@/components/mascot"
 import { EndpointBadge } from "@/components/endpoint-badge"
 import { ProviderLogo } from "@/components/provider-logo"
 import type { CanvasChannel, CanvasBridge } from "@/lib/canvas-session"
+import { DesignCanvas } from "./design-canvas"
 import { ChatCanvas } from "./chat-canvas"
 import { Button } from "@/components/ui/button"
 import { UsageIndicator } from "@/components/usage-indicator"
@@ -3815,7 +3816,10 @@ function Composer({
   )
 }
 
+type Creation = { id: string; kind: string; delta: string; revision: number }
+type CreationHandler = (event: Creation | null) => void
 type AssistantThreadLayoutProps = {
+  bindCreation: (handler: CreationHandler | null) => void
   canvasChannel: CanvasChannel
   conversationId: string | null
   canvasScope: string
@@ -3827,6 +3831,7 @@ type AssistantThreadLayoutProps = {
 }
 
 function AssistantThreadLayout({
+  bindCreation,
   canvasScope,
   canvasChannel,
   conversationId,
@@ -3867,6 +3872,31 @@ function AssistantThreadLayout({
     }
     setActive({ scope: canvasScope, id, text, visible: true })
   }
+  const [draft, setDraft] = useState("")
+  useEffect(() => {
+    bindCreation((event) => {
+      if (!event) {
+        setDraft("")
+        return
+      }
+      if (event.kind === "delta") setDraft((current) => current + event.delta)
+      if (event.kind === "commit") {
+        setDraft("")
+        try {
+          localStorage.setItem(activeKey, event.id)
+        } catch {
+          /* optional */
+        }
+        setActive({
+          scope: canvasScope,
+          id: event.id,
+          text: event.delta,
+          visible: true,
+        })
+      }
+    })
+    return () => bindCreation(null)
+  }, [bindCreation, activeKey, canvasScope])
   function detachCanvas() {
     try {
       localStorage.removeItem(activeKey)
@@ -3889,7 +3919,7 @@ function AssistantThreadLayout({
   const composer = (
     <Composer
       {...composerProps}
-      split={!!canvas?.visible}
+      split={!!canvas?.visible || !!draft}
       compact={isEmpty}
       onVoiceErrorClear={onVoiceErrorClear}
       voiceError={voiceError}
@@ -3925,7 +3955,7 @@ function AssistantThreadLayout({
             <div
               className={cn(
                 "mx-auto flex min-h-full w-full max-w-4xl flex-col px-3",
-                !canvas?.visible && "sm:px-8 lg:px-12"
+                !draft && !canvas?.visible && "sm:px-8 lg:px-12"
               )}
             >
               <EmptyThread introUserId={introUserId} displayName={displayName}>
@@ -3962,29 +3992,41 @@ function AssistantThreadLayout({
               </ThreadPrimitive.ViewportFooter>
             )}
           </ThreadPrimitive.Viewport>
-          {!canvas?.visible && <ConversationRail />}
+          {!draft && !canvas?.visible && <ConversationRail />}
         </ThreadPrimitive.Root>
-        {canvas && (
-          <ChatCanvas
-            key={canvasScope + canvas.id}
-            channel={canvasChannel}
-            conversationId={conversationId}
-            documentId={canvas.id}
-            storageKey={JSON.stringify([
-              "justai:canvas",
-              canvasScope,
-              canvas.id,
-            ])}
-            original={canvas.text}
-            endpointId={composerProps.endpointId}
-            cardHost={cardHost}
-            visible={canvas.visible}
-            reveal={revealCanvas}
-            detach={detachCanvas}
-            close={() =>
-              setActive((current) => ({ ...current, visible: false }))
-            }
-          />
+        {draft ? (
+          <aside className="absolute inset-0 z-40 flex min-h-0 min-w-0 flex-col border-l bg-background lg:relative lg:w-[52%]">
+            <p
+              role="status"
+              className="border-b px-4 py-3 text-sm text-muted-foreground"
+            >
+              {t("Creating preview…")}
+            </p>
+            <DesignCanvas text={draft} live busy />
+          </aside>
+        ) : (
+          canvas && (
+            <ChatCanvas
+              key={canvasScope + canvas.id}
+              channel={canvasChannel}
+              conversationId={conversationId}
+              documentId={canvas.id}
+              storageKey={JSON.stringify([
+                "justai:canvas",
+                canvasScope,
+                canvas.id,
+              ])}
+              original={canvas.text}
+              endpointId={composerProps.endpointId}
+              cardHost={cardHost}
+              visible={canvas.visible}
+              reveal={revealCanvas}
+              detach={detachCanvas}
+              close={() =>
+                setActive((current) => ({ ...current, visible: false }))
+              }
+            />
+          )
         )}
       </div>
     </MCPApprovalProvider>
@@ -4334,6 +4376,10 @@ function AssistantChatSurface({
     : searchStorage
       ? "automatic"
       : "none"
+  const creation = useRef<CreationHandler | null>(null)
+  const bindCreation = useCallback((handler: CreationHandler | null) => {
+    creation.current = handler
+  }, [])
   const canvasChannel = useRef<CanvasBridge | null>(null)
   const bindCanvas = useCallback<CanvasChannel>((bridge) => {
     canvasChannel.current = bridge
@@ -4494,19 +4540,25 @@ function AssistantChatSurface({
     },
     sendAutomaticallyWhen: lastAssistantMessageIsCompleteWithApprovalResponses,
     onData: (part) => {
-      if (part.type === "data-canvas") canvasChannel.current?.receive(part.data)
+      if (part.type !== "data-canvas") return
+      const event = part.data as Creation
+      if (event?.revision === 0) creation.current?.(event)
+      else canvasChannel.current?.receive(event)
     },
     onResumeError: (error) => {
+      creation.current?.(null)
       canvasChannel.current?.finish()
       onConversationUpdated?.()
       console.error("Assistant UI stream resume failed", error)
     },
     onError: (error) => {
+      creation.current?.(null)
       canvasChannel.current?.finish()
       onConversationUpdated?.()
       console.error("Assistant UI chat error", error)
     },
     onFinish: ({ isError }) => {
+      creation.current?.(null)
       canvasChannel.current?.finish()
       onConversationUpdated?.()
       if (!isError) onConversationSettled?.()
@@ -4560,6 +4612,7 @@ function AssistantChatSurface({
     <AssistantRuntimeProvider runtime={runtime} config={assistantConfig}>
       <SpeechMeterContext.Provider value={meter}>
         <AssistantThreadLayout
+          bindCreation={bindCreation}
           canvasChannel={bindCanvas}
           conversationId={conversationId}
           canvasScope={JSON.stringify([cacheScope, conversationId])}

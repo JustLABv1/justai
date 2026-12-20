@@ -171,7 +171,7 @@ function urlTransform(url: string) {
 }
 
 /** Renders mermaid source to an <img>, so the SVG can never run scripts. */
-function MermaidPreview({ code }: { code: string }) {
+export function MermaidPreview({ code }: { code: string }) {
   const { t } = useTranslations()
   const { resolvedTheme } = useTheme()
   const dark = resolvedTheme === "dark"
