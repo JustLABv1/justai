@@ -2855,8 +2855,20 @@ export const de = {
   "Maximum wait for a single provider request.":
     "Maximale Wartezeit für eine einzelne Anbieteranfrage.",
   "Max output tokens": "Maximale Ausgabetokens",
-  "Upper limit for generated chat output.":
-    "Obergrenze für generierte Chatausgaben.",
+  "Suggested values": "Vorgeschlagene Werte",
+  "{count} · recommended": "{count} · empfohlen",
+  "The most a single answer may use: about {words} words here. Thinking counts too.":
+    "So viel darf eine einzelne Antwort höchstens verbrauchen, hier etwa {words} Wörter. Auch das Nachdenken zählt mit.",
+  "This model writes at most {limit} tokens.":
+    "Dieses Modell schreibt höchstens {limit} Tokens.",
+  "This model writes at most {limit} tokens. The provider may refuse requests with a higher value.":
+    "Dieses Modell schreibt höchstens {limit} Tokens. Mit einem höheren Wert lehnt der Anbieter Anfragen möglicherweise ab.",
+  "This model has {context} tokens for question and answer together.":
+    "Dieses Modell hat {context} Tokens für Frage und Antwort zusammen.",
+  "This model has {context} tokens for question and answer together. The provider may refuse requests with this value.":
+    "Dieses Modell hat {context} Tokens für Frage und Antwort zusammen. Mit diesem Wert lehnt der Anbieter Anfragen möglicherweise ab.",
+  "Long answers may stop midway. A model that thinks first can use up the limit before it answers.":
+    "Lange Antworten können mittendrin abbrechen. Ein Modell, das erst nachdenkt, kann das Limit schon vor der Antwort aufbrauchen.",
   Temperature: "Temperatur",
   "Lower values make chat responses more predictable.":
     "Niedrigere Werte machen Chatantworten vorhersehbarer.",

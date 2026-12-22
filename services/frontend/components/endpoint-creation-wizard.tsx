@@ -33,6 +33,7 @@ import {
 import { api } from "@/lib/api"
 import { EndpointBadge } from "@/components/endpoint-badge"
 import { ChatGPTSignIn, chatGPTFlowPrefix } from "@/components/chatgpt-sign-in"
+import { OutputTokensField } from "@/components/output-tokens-field"
 import { ProviderLogo } from "@/components/provider-logo"
 import type { Endpoint, EndpointKind } from "@/lib/types"
 import {
@@ -49,6 +50,7 @@ import {
   type EndpointForm,
   type SupportedProvider,
 } from "@/lib/endpoint-logic"
+import { suggestedOutputTokens } from "@/lib/output-tokens"
 import { cn } from "@/lib/utils"
 import { Alert as PuAlert } from "@/components/panelui/alert"
 import { ChoiceCards } from "@/components/panelui/choice-cards"
@@ -230,6 +232,8 @@ export function EndpointCreationWizard({
     editingEndpoint ? "review" : "provider"
   )
   const formRef = useRef<HTMLFormElement>(null)
+  // Once chosen by hand, the output limit no longer follows the model.
+  const outputTokensChosen = useRef(false)
   const pendingAutoSave = useRef(false)
   const [preflightState, setPreflightState] = useState<PreflightState>("idle")
   const [preflightMessage, setPreflightMessage] = useState("")
@@ -241,6 +245,28 @@ export function EndpointCreationWizard({
   const [verificationOverride, setVerificationOverride] = useState(false)
 
   const isEditing = Boolean(editingEndpoint)
+  const editingChatEndpointId =
+    open && editingEndpoint?.chatModel ? editingEndpoint.id : undefined
+  // Editing starts without a connection check, but the hints on the chosen
+  // model need its limits. Without them the form works the same.
+  useEffect(() => {
+    if (!editingChatEndpointId) return
+    let active = true
+    void api
+      .get<{ models?: DiscoveredChatModel[] }>(
+        `/api/v1/endpoints/${editingChatEndpointId}/models`
+      )
+      .then((result) => {
+        const models = (result.models ?? []).filter((model) => model.id?.trim())
+        if (active) {
+          setPreflightModels((current) => (current.length ? current : models))
+        }
+      })
+      .catch(() => undefined)
+    return () => {
+      active = false
+    }
+  }, [editingChatEndpointId])
   const availableProviders = useMemo(() => {
     // A ChatGPT plan is personal; the platform catalog only holds shared
     // endpoints.
@@ -281,6 +307,27 @@ export function EndpointCreationWizard({
   const options = modelOptions(preflightModels, form.chatModel)
   const selectedProvider =
     providerDetails[form.providerType] ?? providerDetails["openai-compatible"]
+
+  /** The output limit for a new endpoint, until someone chooses one. */
+  function outputTokensFor(chatModel: string, models: DiscoveredChatModel[]) {
+    if (isEditing || outputTokensChosen.current) return {}
+    const model = models.find((item) => item.id === chatModel.trim())
+    return {
+      maxOutputTokens: suggestedOutputTokens(model) ?? defaults.maxOutputTokens,
+    }
+  }
+
+  function updateModels<K extends keyof EndpointForm>(
+    key: K,
+    value: EndpointForm[K]
+  ) {
+    if (key === "maxOutputTokens") outputTokensChosen.current = true
+    update(key, value)
+    if (key === "chatModel") {
+      const limits = outputTokensFor(String(value), preflightModels)
+      setForm((current) => ({ ...current, ...limits }))
+    }
+  }
 
   /** The provider's name in the current language, used as the default name. */
   function nameFor(providerType: string) {
@@ -452,7 +499,6 @@ export function EndpointCreationWizard({
             result.checks?.connection?.message ??
             "Provider is reachable."
         )
-        let verifiedForm = form
         const discoveredChatModel =
           (form.endpointKind === "llm" || form.useForChat) &&
           !form.chatModel.trim() &&
@@ -462,10 +508,13 @@ export function EndpointCreationWizard({
                 !form.chatModel.trim()
               ? models[0]?.id
               : undefined
-        if (discoveredChatModel) {
-          verifiedForm = { ...form, chatModel: discoveredChatModel }
-          setForm(verifiedForm)
+        const chatModel = discoveredChatModel ?? form.chatModel
+        const verifiedForm = {
+          ...form,
+          chatModel,
+          ...outputTokensFor(chatModel, models),
         }
+        setForm(verifiedForm)
         setVerifiedSignature(formSignature(verifiedForm))
         return true
       } else {
@@ -672,7 +721,7 @@ export function EndpointCreationWizard({
                       preflightModels={preflightModels}
                       setForm={setForm}
                       supports={supports}
-                      update={update}
+                      update={updateModels}
                     />
                   </section>
                 }
@@ -859,7 +908,7 @@ export function EndpointCreationWizard({
                     preflightModels={preflightModels}
                     setForm={setForm}
                     supports={supports}
-                    update={update}
+                    update={updateModels}
                   />
                   <AvailabilitySettings form={form} update={update} />
                   {advancedSettings}
@@ -1557,6 +1606,16 @@ function ConfigureStep({
   const transcriptionAvailable =
     supports(form.providerType, "realtime-transcription") ||
     supports(form.providerType, "chunked-transcription")
+  // A ChatGPT plan sets its own limit and refuses another one.
+  const outputTokens = form.providerType !== "chatgpt" && (
+    <OutputTokensField
+      value={form.maxOutputTokens}
+      onChange={(value) => update("maxOutputTokens", value)}
+      model={preflightModels.find(
+        (model) => model.id === form.chatModel.trim()
+      )}
+    />
+  )
   const hasOptionalModels =
     supports(form.providerType, "vision") ||
     supports(form.providerType, "embeddings") ||
@@ -1648,6 +1707,7 @@ function ConfigureStep({
                     placeholder="e.g. gpt-4o-mini"
                   />
                 )}
+                {chatAvailable && outputTokens}
               </div>
             </Frame.Panel>
           </Frame>
@@ -1662,23 +1722,26 @@ function ConfigureStep({
               </Frame.Description>
             </Frame.Header>
             <Frame.Panel className="p-4">
-              <ModelField
-                id="endpoint-chat-model"
-                label={t("Default chat model")}
-                value={form.chatModel}
-                onChange={(value) => update("chatModel", value)}
-                options={options}
-                description={
-                  preflightModels.length > 0
-                    ? t("{value0} models available from the latest check.", {
-                        value0: preflightModels.length,
-                      })
-                    : t(
-                        "Model discovery happens in the final verification step."
-                      )
-                }
-                placeholder="e.g. gpt-4o-mini or gemma-3-27b-it"
-              />
+              <div className="flex flex-col gap-4">
+                <ModelField
+                  id="endpoint-chat-model"
+                  label={t("Default chat model")}
+                  value={form.chatModel}
+                  onChange={(value) => update("chatModel", value)}
+                  options={options}
+                  description={
+                    preflightModels.length > 0
+                      ? t("{value0} models available from the latest check.", {
+                          value0: preflightModels.length,
+                        })
+                      : t(
+                          "Model discovery happens in the final verification step."
+                        )
+                  }
+                  placeholder="e.g. gpt-4o-mini or gemma-3-27b-it"
+                />
+                {outputTokens}
+              </div>
             </Frame.Panel>
           </Frame>
         ))}
@@ -1934,7 +1997,7 @@ function BehaviorStep({
         <Frame.Panel className="p-4">
           <div className="flex flex-col gap-4">
             <div
-              className={cn("grid gap-4", chatAvailable && "sm:grid-cols-3")}
+              className={cn("grid gap-4", chatAvailable && "sm:grid-cols-2")}
             >
               <Field>
                 <Field.Label>{t("Timeout (seconds)")}</Field.Label>
@@ -1958,22 +2021,6 @@ function BehaviorStep({
               </Field>
               {chatAvailable && (
                 <>
-                  <Field>
-                    <Field.Label>{t("Max output tokens")}</Field.Label>
-                    <Input
-                      id="endpoint-max-tokens"
-                      type="number"
-                      min={1}
-                      step={1}
-                      value={form.maxOutputTokens}
-                      onChange={(event) =>
-                        update("maxOutputTokens", Number(event.target.value))
-                      }
-                    />
-                    <Field.Description>
-                      {t("Upper limit for generated chat output.")}
-                    </Field.Description>
-                  </Field>
                   <Field>
                     <Field.Label>{t("Temperature")}</Field.Label>
                     <Input

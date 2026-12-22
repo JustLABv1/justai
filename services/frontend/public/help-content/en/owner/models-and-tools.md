@@ -31,6 +31,22 @@ Click **Add endpoint**. The wizard has three steps:
 API keys are stored encrypted and never shown again. **Advanced settings** holds
 optional capabilities, API path and version, and runtime limits.
 
+### Max output tokens {#output-tokens}
+
+This value limits how much a model may write per answer. It applies to every
+chat model of the endpoint.
+
+- **Too low**: long answers stop midway. Models that think first may return no
+  text at all, because thinking counts too.
+- **Too high**: the provider refuses requests when the value is above the
+  model's own limit.
+
+Suggestions that fit are shown next to the field. When the provider names the
+model's limit, JustAI takes it into account. For most models, 8,192 tokens is a
+good start. A higher value costs nothing by itself: you pay for what the model
+actually writes. A ChatGPT plan has no such field, because ChatGPT sets the
+limit.
+
 ### What a workspace typically needs
 
 | Purpose            | Endpoint                                  | Used for                                                    |
