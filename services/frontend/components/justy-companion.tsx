@@ -263,7 +263,7 @@ export function JustyCompanion({
       className={
         slot
           ? "size-full"
-          : `fixed ${left ? "left-4 md:left-24" : "right-4 sm:right-6"} z-30 ${route.view === "chat" ? "bottom-40 xl:bottom-6" : "bottom-[max(1rem,env(safe-area-inset-bottom))] sm:bottom-6"}`
+          : `fixed [body:has([data-canvas-panel])_&]:hidden ${left ? "left-4 md:left-24" : "right-4 sm:right-6"} z-30 ${route.view === "chat" ? "bottom-40 xl:bottom-6" : "bottom-[max(1rem,env(safe-area-inset-bottom))] sm:bottom-6"}`
       }
       initial={reduced ? false : { opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}

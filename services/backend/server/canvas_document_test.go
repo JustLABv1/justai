@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/gin-gonic/gin"
+	"justai-backend/provider"
 )
 
 func TestCanvasStreaming(t *testing.T) {
@@ -79,6 +80,12 @@ func TestArtifactKinds(t *testing.T) {
 		"Wie erstelle ich ein Dashboard?":                                    "",
 		"Erkläre die Architektur des Dashboards":                             "",
 		"Erstelle nur Text für eine Webseite":                                "",
+		"Schreibe einen Blogartikel über moderne Dashboards":                 "",
+		"Mach mir eine Zusammenfassung dieser Webseite":                      "",
+		"Zeig mir https://example.com als Webseite":                          "",
+		"Erstelle ein TypeScript Interface für User":                         "",
+		"Mach den Text für die Webseite kürzer":                              "",
+		"Give me three dashboard mockups":                                    "design",
 	} {
 		if got := artifactKind(prompt); got != want {
 			t.Errorf("%s: got %q want %q", prompt, got, want)
@@ -90,8 +97,15 @@ func TestCanvasCreatesDesign(t *testing.T) {
 	const file = "```tsx First\nexport default function App(){return <b>One</b>}\n```"
 	for _, input := range []string{"<canvas-edit>" + file + "</canvas-edit> Created.", "Here it is:\n" + file, file + "\n" + file} {
 		var saved, preview string
-		stream := canvasStream{creating: "design", send: func(value any) error {
+		named := false
+		stream := canvasStream{creating: "design", ref: canvasRef{ID: "doc"}, send: func(value any) error {
 			m := value.(map[string]any)
+			if m["type"] == "message-metadata" {
+				named = m["messageMetadata"].(map[string]any)["canvasId"] == "doc"
+			}
+			if m["type"] == "data-canvas" && !named {
+				t.Fatal("the chat must learn the document before its content")
+			}
 			if m["type"] == "data-canvas" {
 				data := m["data"].(gin.H)
 				if data["kind"] == "delta" {
@@ -124,7 +138,7 @@ func TestCanvasMissingEndMarker(t *testing.T) {
 		{"new", "", file, true},
 		{"edit", file, strings.Replace(file, "One", "Two", 1), true},
 		{"unfinished", file, file + "\n```tsx Second\nexport default", false},
-		{"lost variant", file + "\n" + file, file, false},
+		{"one of two", file + "\n" + strings.Replace(file, "First", "Second", 1), strings.Replace(file, "One", "Two", 1), true},
 		{"plain", "original", "half a sentence", false},
 		{"empty", "", "", false},
 	} {
@@ -175,7 +189,55 @@ func TestNormalizeCanvasDesign(t *testing.T) {
 	if n := canvasFileCount(normalizeCanvasDesign(input)); n != 3 {
 		t.Fatalf("expected 3 designs, got %d", n)
 	}
-	if canvasFileCount(normalizeCanvasDesign(input+"\n```tsx\nconst x =")) != 0 {
+	if n := canvasFileCount(normalizeCanvasDesign(input + "\n```tsx\nconst x =")); n != 3 {
+		t.Fatalf("cut-off variant must not discard the complete ones, got %d", n)
+	}
+	if canvasFileCount(normalizeCanvasDesign("```tsx\nconst x =")) != 0 {
 		t.Fatal("truncated file accepted")
+	}
+}
+
+func TestCanvasEndpointRaisesBudget(t *testing.T) {
+	got := canvasEndpoint(provider.Endpoint{MaxOutputTokens: 2048, TimeoutSeconds: 120})
+	if got.MaxOutputTokens != canvasOutputTokens || got.FallbackOutputTokens != 2048 || got.TimeoutSeconds != canvasTimeoutSeconds {
+		t.Fatalf("unexpected budget: %+v", got)
+	}
+	if got := canvasEndpoint(provider.Endpoint{MaxOutputTokens: 32000}); got.MaxOutputTokens != 32000 || got.FallbackOutputTokens != 0 {
+		t.Fatal("a larger configured budget must be kept")
+	}
+}
+
+func TestCanvasDocumentKind(t *testing.T) {
+	for text, want := range map[string]string{"# Text": "", "```tsx A\nx\n```": "design", "```mermaid\ngraph TD\n```": "diagram", "```python\nx\n```": "code", "```go\nx\n```\nThen prose": ""} {
+		if got := (canvasDocument{History: []canvasVersion{{Text: text}}}).kind(); got != want {
+			t.Errorf("%q: got %q want %q", text, got, want)
+		}
+	}
+}
+
+func TestCanvasDefaultSummary(t *testing.T) {
+	text := "```tsx variant=\"Modern SaaS\"\nx\n```\n```tsx Dark Studio\ny\n```"
+	got := (&canvasStream{creating: "design", german: true}).defaultSummary(text)
+	if got != "Im Canvas erstellt: **Modern SaaS**, **Dark Studio**." {
+		t.Fatal(got)
+	}
+	if got := (&canvasStream{}).defaultSummary("# Text"); got != "The Canvas is updated." {
+		t.Fatal(got)
+	}
+}
+
+func TestMergeCanvasFiles(t *testing.T) {
+	file := func(title, code string) string { return "```tsx " + title + "\n" + code + "\n```" }
+	current := file("A", "a") + "\n" + file("B", "b") + "\n" + file("C", "c")
+	for _, tc := range []struct{ name, edit, want string }{
+		{"changed by title", file("B", "b2"), file("A", "a") + "\n" + file("B", "b2") + "\n" + file("C", "c")},
+		{"untitled uses selection", "```tsx\nc2\n```", file("A", "a") + "\n" + file("B", "b") + "\n```tsx\nc2\n```"},
+		{"new title is added", file("D", "d"), current + "\n" + file("D", "d")},
+		{"delete", file("A", "DELETE"), file("B", "b") + "\n" + file("C", "c")},
+		{"all rewritten and renamed", file("X", "1") + "\n" + file("Y", "2") + "\n" + file("Z", "3"), file("X", "1") + "\n" + file("Y", "2") + "\n" + file("Z", "3")},
+	} {
+		if got := mergeCanvasFiles(current, tc.edit, 3); got != tc.want {
+			t.Errorf("%s: got\n%s", tc.name, got)
+		}
 	}
 }

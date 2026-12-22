@@ -4,11 +4,24 @@ import { createRoot } from "react-dom/client"
 import * as icons from "lucide-react"
 import * as charts from "recharts"
 import "@tailwindcss/browser"
+// Small models mix up shadcn modules and invent icon names. One wrong import
+// must not blank the whole design, so fall back to a neutral stand-in.
+function lenient(source, fallback) {
+  return new Proxy(source, {
+    get: (target, name) =>
+      name in target || typeof name !== "string" || !/^[A-Z]/.test(name)
+        ? target[name]
+        : fallback,
+  })
+}
+const Box = ({ children, className }) => (
+  <div className={className}>{children}</div>
+)
+const kit = lenient(Object.assign({}, ...Object.values(uiKit)), Box)
 const modules = {
   react: React,
-  "lucide-react": icons,
+  "lucide-react": lenient({ ...icons }, icons.Circle),
   recharts: charts,
-  ...uiKit,
 }
 const root = document.getElementById("root")
 function report(error) {
@@ -73,6 +86,7 @@ addEventListener(
 try {
   const exports = {}
   const resolve = (name) => {
+    if (name.startsWith("@/components/ui")) return kit
     if (!Object.hasOwn(modules, name))
       throw Error("Unsupported import: " + name)
     return modules[name]

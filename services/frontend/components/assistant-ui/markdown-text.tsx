@@ -93,7 +93,9 @@ function MarkdownLink({
       <Citations.Citation
         reference={citationId.replace(/^footnote:/, "")}
         title={props.title || textOf(children)}
-        sources={[{ id: citationId, title: props.title || textOf(children), url: href }]}
+        sources={[
+          { id: citationId, title: props.title || textOf(children), url: href },
+        ]}
         aria-label={`${t("Source")}: ${props.title || textOf(children)}`}
         className="mx-0.5 h-4 min-w-4 justify-center rounded px-1 align-super text-[0.625rem] focus-visible:outline-2 focus-visible:outline-ring"
       />
@@ -149,12 +151,17 @@ function MarkdownLink({
 }
 
 const markdownClassName =
-  "max-w-none text-sm leading-7 text-foreground [&_a:not([data-slot])]:text-primary [&_a:not([data-slot])]:underline-offset-2 [&_a:not([data-slot]):hover]:underline [&_blockquote]:my-3 [&_blockquote]:border-l-2 [&_blockquote]:border-border [&_blockquote]:pl-3 [&_code]:rounded [&_code]:bg-muted [&_code]:px-1 [&_code]:py-0.5 [&_code]:text-[0.9em] [&_h1]:mb-3 [&_h1]:mt-5 [&_h1]:text-2xl [&_h1]:font-semibold [&_h2]:mb-2 [&_h2]:mt-4 [&_h2]:text-xl [&_h2]:font-semibold [&_h3]:mb-2 [&_h3]:mt-3 [&_h3]:text-lg [&_h3]:font-semibold [&_li]:my-1 [&_ol]:my-3 [&_ol]:list-decimal [&_ol]:pl-5 [&_p]:my-2 [&_pre]:my-3 [&_pre]:overflow-x-auto [&_pre]:rounded-xl [&_pre]:border [&_pre]:bg-muted/50 [&_pre]:p-3 [&_strong]:font-semibold [&_ul]:my-3 [&_ul]:list-disc [&_ul]:pl-5"
+  "max-w-none text-sm leading-7 text-foreground [&_a:not([data-slot])]:text-primary [&_a:not([data-slot])]:underline-offset-2 [&_a:not([data-slot]):hover]:underline [&_blockquote]:my-3 [&_blockquote]:border-l-2 [&_blockquote]:border-border [&_blockquote]:pl-3 [&_code]:rounded [&_code]:bg-muted [&_code]:px-1 [&_code]:py-0.5 [&_code]:text-[0.9em] [&_h1]:mb-3 [&_h1]:mt-5 [&_h1]:text-2xl [&_h1]:font-semibold [&_h2]:mb-2 [&_h2]:mt-4 [&_h2]:text-xl [&_h2]:font-semibold [&_h3]:mb-2 [&_h3]:mt-3 [&_h3]:text-lg [&_h3]:font-semibold [&_li]:my-1 [&_ol]:my-3 [&_ol]:list-decimal [&_ol]:pl-5 [&_p]:my-2 [&_pre]:my-3 [&_pre]:overflow-x-auto [&_pre]:rounded-xl [&_pre]:border [&_pre]:bg-muted/50 [&_pre]:p-3 [&_strong]:font-semibold [&_table]:my-3 [&_table]:block [&_table]:max-w-full [&_table]:overflow-x-auto [&_td]:border-b [&_td]:px-3 [&_td]:py-1.5 [&_td]:align-top [&_th]:border-b [&_th]:px-3 [&_th]:py-1.5 [&_th]:text-left [&_th]:font-semibold [&_ul]:my-3 [&_ul]:list-disc [&_ul]:pl-5"
 
 type MarkdownImageProps = ComponentPropsWithoutRef<"img"> & { node?: unknown }
 
 /** Models sometimes emit `![alt]()`; an empty src would reload the whole page. */
-function MarkdownImage({ node: _node, src, alt, ...props }: MarkdownImageProps) {
+function MarkdownImage({
+  node: _node,
+  src,
+  alt,
+  ...props
+}: MarkdownImageProps) {
   void _node
   if (typeof src !== "string" || src.trim() === "") {
     return alt ? <span className="text-muted-foreground">[{alt}]</span> : null
@@ -163,7 +170,8 @@ function MarkdownImage({ node: _node, src, alt, ...props }: MarkdownImageProps) 
   return <img alt={alt ?? ""} src={src} {...props} />
 }
 
-const inlineImagePattern = /^data:image\/(?:png|jpeg|gif|webp);base64,[A-Za-z0-9+/=]+$/
+const inlineImagePattern =
+  /^data:image\/(?:png|jpeg|gif|webp);base64,[A-Za-z0-9+/=]+$/
 
 /** The default transform blanks every `data:` URL; keep safe raster images. */
 function urlTransform(url: string) {
@@ -219,14 +227,20 @@ export function MermaidPreview({ code }: { code: string }) {
 
   if (result.key !== key) {
     return (
-      <p className="rounded-xl bg-muted/50 p-3 text-muted-foreground" role="status">
+      <p
+        className="rounded-xl bg-muted/50 p-3 text-muted-foreground"
+        role="status"
+      >
         {t("Loading…")}
       </p>
     )
   }
   if (result.error || !result.src) {
     return (
-      <p className="rounded-xl bg-destructive/10 p-3 text-destructive" role="alert">
+      <p
+        className="rounded-xl bg-destructive/10 p-3 text-destructive"
+        role="alert"
+      >
         {t("The diagram could not be rendered.")}
       </p>
     )
@@ -327,9 +341,10 @@ function textOf(node: ReactNode): string {
 /** `pre` override for the static react-markdown renderer. */
 function MarkdownPre({ node: _node, children, ...props }: MarkdownPreProps) {
   void _node
-  const codeElement = isValidElement<{ className?: string; children?: ReactNode }>(
-    children
-  )
+  const codeElement = isValidElement<{
+    className?: string
+    children?: ReactNode
+  }>(children)
     ? children
     : null
   if (!codeElement) return <pre {...props}>{children}</pre>
@@ -424,7 +439,11 @@ type MarkdownPlugins = Pick<
 
 // Single-dollar math is normalised by `normalizeMath`, so prices stay text.
 const markdownPlugins: MarkdownPlugins = {
-  remarkPlugins: [remarkGfm, [remarkMath, { singleDollarTextMath: false }], remarkCitations],
+  remarkPlugins: [
+    remarkGfm,
+    [remarkMath, { singleDollarTextMath: false }],
+    remarkCitations,
+  ],
   rehypePlugins: [
     [rehypeKatex, { output: "html", throwOnError: false, strict: false }],
   ],

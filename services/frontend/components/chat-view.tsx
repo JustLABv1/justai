@@ -114,7 +114,8 @@ import { Mascot } from "@/components/mascot"
 import { EndpointBadge } from "@/components/endpoint-badge"
 import { ProviderLogo } from "@/components/provider-logo"
 import type { CanvasChannel, CanvasBridge } from "@/lib/canvas-session"
-import { DesignCanvas } from "./design-canvas"
+import { canvasPreview, publishCanvas } from "@/lib/canvas-previews"
+import { CanvasPreview } from "./canvas-preview"
 import { ChatCanvas } from "./chat-canvas"
 import { Button } from "@/components/ui/button"
 import { UsageIndicator } from "@/components/usage-indicator"
@@ -1473,22 +1474,42 @@ function ChatErrorNotice() {
   )
 }
 
+type ChatCanvasLinks = {
+  /** The document follow-up messages refer to. */
+  id: string
+  conversationId: string | null
+  open: (id: string, text: string, variant?: number) => void
+  detach: () => void
+}
+
+const canvasIdOf = (message: { metadata?: { custom?: object } }) => {
+  const custom = message.metadata?.custom as { canvasId?: unknown } | undefined
+  return typeof custom?.canvasId === "string" ? custom.canvasId : null
+}
+
 function AssistantMessage({
   isLatest,
-  open,
+  canvas,
 }: {
   isLatest: boolean
-  open: (id: string, text: string) => void
+  canvas: ChatCanvasLinks
 }) {
   const { t } = useTranslations()
-  const id = useAuiState((state) => {
-    const metadata = state.message.metadata
-    return metadata &&
-      "canvasId" in metadata &&
-      typeof metadata.canvasId === "string"
-      ? metadata.canvasId
-      : state.message.id
-  })
+  const messageId = useAuiState((state) => state.message.id)
+  const canvasId = useAuiState((state) => canvasIdOf(state.message))
+  // The newest answer about a document shows it, earlier ones only link to it.
+  const showsCanvas = useAuiState(
+    (state) =>
+      !!canvasId &&
+      state.thread.messages.findLast((m) => canvasIdOf(m) === canvasId)?.id ===
+        state.message.id
+  )
+  const failed = useAuiState(
+    (state) =>
+      state.message.status?.type === "incomplete" &&
+      state.message.status.reason === "error"
+  )
+  const document = canvasId ?? (canvas.id === messageId ? messageId : null)
   const text = useAuiState((state) =>
     state.message.parts
       .flatMap((part) => (part.type === "text" ? [part.text] : []))
@@ -1506,6 +1527,20 @@ function AssistantMessage({
       >
         <Message.Content className="gap-0">
           <div className="w-full text-sm leading-7 text-foreground">
+            {document && !failed && (
+              <CanvasPreview
+                id={document}
+                conversationId={canvas.conversationId}
+                compact={!showsCanvas}
+                running={isStreamingMessage}
+                open={canvas.open}
+                detach={
+                  showsCanvas && canvas.id === document
+                    ? canvas.detach
+                    : undefined
+                }
+              />
+            )}
             <AssistantMessageParts />
           </div>
           <MessageAttachments />
@@ -1516,10 +1551,10 @@ function AssistantMessage({
             <div className="flex w-full items-center gap-2">
               <div className="flex items-center gap-2">
                 <MessageActions assistant isLatest={isLatest}>
-                  {text.trim() && (
+                  {text.trim() && !document && (
                     <MessageActionButton
                       label={t("Open in Canvas")}
-                      onClick={() => open(id, text)}
+                      onClick={() => canvas.open(messageId, text)}
                     >
                       <PanelRightOpen className="size-3.5" />
                     </MessageActionButton>
@@ -3841,7 +3876,6 @@ function AssistantThreadLayout({
   voiceError,
   onVoiceErrorClear,
 }: AssistantThreadLayoutProps) {
-  const [cardHost, setCardHost] = useState<HTMLDivElement | null>(null)
   const activeKey = "justai:active-canvas:" + canvasScope
   function restoreCanvas() {
     let id = ""
@@ -3850,19 +3884,18 @@ function AssistantThreadLayout({
     } catch {
       /* Storage is optional. */
     }
-    return { scope: canvasScope, id, text: "", visible: false }
+    return {
+      scope: canvasScope,
+      id,
+      text: "",
+      visible: false,
+      focus: { variant: 0 },
+    }
   }
   const [active, setActive] = useState(restoreCanvas)
   if (active.scope !== canvasScope) setActive(restoreCanvas())
   const canvas = active.scope === canvasScope && active.id ? active : null
-  const revealCanvas = useCallback(
-    () =>
-      setActive((current) =>
-        current && !current.visible ? { ...current, visible: true } : current
-      ),
-    []
-  )
-  function openCanvas(id: string, text: string) {
+  function openCanvas(id: string, text: string, variant?: number) {
     if (conversationId) {
       try {
         localStorage.setItem(activeKey, id)
@@ -3870,32 +3903,54 @@ function AssistantThreadLayout({
         /* Keep the in-memory session. */
       }
     }
-    setActive({ scope: canvasScope, id, text, visible: true })
+    setActive((current) => ({
+      scope: canvasScope,
+      id,
+      text,
+      visible: true,
+      focus:
+        variant === undefined && current.id === id
+          ? current.focus
+          : { variant: variant ?? 0 },
+    }))
   }
-  const [draft, setDraft] = useState("")
   useEffect(() => {
+    let writing = ""
+    const settle = () => {
+      if (writing) publishCanvas(writing, { stream: null })
+      writing = ""
+    }
     bindCreation((event) => {
-      if (!event) {
-        setDraft("")
-        return
+      if (!event) return settle()
+      if (event.kind === "delta") {
+        writing = event.id
+        publishCanvas(event.id, {
+          stream: (canvasPreview(event.id)?.stream ?? "") + event.delta,
+        })
       }
-      if (event.kind === "delta") setDraft((current) => current + event.delta)
       if (event.kind === "commit") {
-        setDraft("")
+        settle()
+        publishCanvas(event.id, { text: event.delta })
         try {
           localStorage.setItem(activeKey, event.id)
         } catch {
           /* optional */
         }
-        setActive({
+        // Follow-up messages refer to the new document. It opens on a click,
+        // or takes the place of one that is already open.
+        setActive((current) => ({
           scope: canvasScope,
           id: event.id,
           text: event.delta,
-          visible: true,
-        })
+          visible: current.scope === canvasScope && current.visible,
+          focus: { variant: 0 },
+        }))
       }
     })
-    return () => bindCreation(null)
+    return () => {
+      settle()
+      bindCreation(null)
+    }
   }, [bindCreation, activeKey, canvasScope])
   function detachCanvas() {
     try {
@@ -3903,7 +3958,19 @@ function AssistantThreadLayout({
     } catch {
       /* Storage is optional. */
     }
-    setActive({ scope: canvasScope, id: "", text: "", visible: false })
+    setActive({
+      scope: canvasScope,
+      id: "",
+      text: "",
+      visible: false,
+      focus: { variant: 0 },
+    })
+  }
+  const canvasLinks: ChatCanvasLinks = {
+    id: canvas?.id ?? "",
+    conversationId,
+    open: openCanvas,
+    detach: detachCanvas,
   }
   const { t } = useTranslations()
   const embedded = useContext(ChatEmbeddedContext)
@@ -3919,7 +3986,7 @@ function AssistantThreadLayout({
   const composer = (
     <Composer
       {...composerProps}
-      split={!!canvas?.visible || !!draft}
+      split={!!canvas?.visible}
       compact={isEmpty}
       onVoiceErrorClear={onVoiceErrorClear}
       voiceError={voiceError}
@@ -3955,7 +4022,7 @@ function AssistantThreadLayout({
             <div
               className={cn(
                 "mx-auto flex min-h-full w-full max-w-4xl flex-col px-3",
-                !draft && !canvas?.visible && "sm:px-8 lg:px-12"
+                !canvas?.visible && "sm:px-8 lg:px-12"
               )}
             >
               <EmptyThread introUserId={introUserId} displayName={displayName}>
@@ -3972,7 +4039,7 @@ function AssistantThreadLayout({
                         <UserMessage />
                       ) : (
                         <AssistantMessage
-                          open={openCanvas}
+                          canvas={canvasLinks}
                           isLatest={message.id === latestAssistantMessageId}
                         />
                       )
@@ -3986,47 +4053,32 @@ function AssistantThreadLayout({
                 <ScrollToLatest />
                 <div className="flex flex-col">
                   <MCPApprovalCards />
-                  <div ref={setCardHost} />
                   {composer}
                 </div>
               </ThreadPrimitive.ViewportFooter>
             )}
           </ThreadPrimitive.Viewport>
-          {!draft && !canvas?.visible && <ConversationRail />}
+          {!canvas?.visible && <ConversationRail />}
         </ThreadPrimitive.Root>
-        {draft ? (
-          <aside className="absolute inset-0 z-40 flex min-h-0 min-w-0 flex-col border-l bg-background lg:relative lg:w-[52%]">
-            <p
-              role="status"
-              className="border-b px-4 py-3 text-sm text-muted-foreground"
-            >
-              {t("Creating preview…")}
-            </p>
-            <DesignCanvas text={draft} live busy />
-          </aside>
-        ) : (
-          canvas && (
-            <ChatCanvas
-              key={canvasScope + canvas.id}
-              channel={canvasChannel}
-              conversationId={conversationId}
-              documentId={canvas.id}
-              storageKey={JSON.stringify([
-                "justai:canvas",
-                canvasScope,
-                canvas.id,
-              ])}
-              original={canvas.text}
-              endpointId={composerProps.endpointId}
-              cardHost={cardHost}
-              visible={canvas.visible}
-              reveal={revealCanvas}
-              detach={detachCanvas}
-              close={() =>
-                setActive((current) => ({ ...current, visible: false }))
-              }
-            />
-          )
+        {canvas && (
+          <ChatCanvas
+            key={canvasScope + canvas.id}
+            channel={canvasChannel}
+            conversationId={conversationId}
+            documentId={canvas.id}
+            storageKey={JSON.stringify([
+              "justai:canvas",
+              canvasScope,
+              canvas.id,
+            ])}
+            original={canvas.text}
+            endpointId={composerProps.endpointId}
+            visible={canvas.visible}
+            focus={canvas.focus}
+            close={() =>
+              setActive((current) => ({ ...current, visible: false }))
+            }
+          />
         )}
       </div>
     </MCPApprovalProvider>
@@ -4556,7 +4608,8 @@ function AssistantChatSurface({
       canvasChannel.current?.finish()
       onConversationUpdated?.()
       // The failed turn already surfaces this recoverable error in the chat.
-      if (error.message.startsWith("The Canvas response was incomplete.")) return
+      if (error.message.startsWith("The Canvas response was incomplete."))
+        return
       console.error("Assistant UI chat error", error)
     },
     onFinish: ({ isError }) => {

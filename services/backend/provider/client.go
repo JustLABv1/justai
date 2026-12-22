@@ -38,7 +38,10 @@ type Endpoint struct {
 	Capabilities           map[string]bool
 	TimeoutSeconds         int
 	MaxOutputTokens        int
-	Temperature            float64
+	// FallbackOutputTokens is tried once when the provider refuses a raised
+	// MaxOutputTokens before sending any output. Zero disables the retry.
+	FallbackOutputTokens int
+	Temperature          float64
 	// AllowPrivate is populated only from the operator-controlled
 	// JUSTAI_ALLOW_PRIVATE_TARGETS configuration. It is intentionally not
 	// persisted with endpoint settings, so an endpoint administrator cannot use
@@ -104,6 +107,32 @@ func Embed(ctx context.Context, endpoint Endpoint, input string) ([]float64, err
 }
 
 func StreamChat(ctx context.Context, endpoint Endpoint, options ChatOptions, onDelta DeltaFunc) error {
+	return withOutputFallback(endpoint, func(endpoint Endpoint, delivered *bool) error {
+		return streamChat(ctx, endpoint, options, func(delta string) error {
+			*delivered = true
+			return onDelta(delta)
+		})
+	})
+}
+
+// withOutputFallback retries a refused output budget with the configured one.
+func withOutputFallback(endpoint Endpoint, call func(Endpoint, *bool) error) error {
+	delivered := false
+	err := call(endpoint, &delivered)
+	if err == nil || delivered || endpoint.FallbackOutputTokens <= 0 || !rejectsOutputTokens(err) {
+		return err
+	}
+	endpoint.MaxOutputTokens, endpoint.FallbackOutputTokens = endpoint.FallbackOutputTokens, 0
+	return call(endpoint, &delivered)
+}
+
+func rejectsOutputTokens(err error) bool {
+	text := strings.ToLower(err.Error())
+	return (strings.Contains(text, "(400)") || strings.Contains(text, "(422)")) &&
+		(strings.Contains(text, "token") || strings.Contains(text, "context length") || strings.Contains(text, "context window"))
+}
+
+func streamChat(ctx context.Context, endpoint Endpoint, options ChatOptions, onDelta DeltaFunc) error {
 	if endpoint.ProviderType == "mock" {
 		for _, chunk := range []string{"JustAI is ready. ", "Connect an endpoint to stream responses from OpenAI, Gemini, Anthropic, Ollama, or any OpenAI-compatible gateway."} {
 			if err := onDelta(chunk); err != nil {

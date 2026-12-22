@@ -81,6 +81,15 @@ func SupportsToolCalling(endpoint Endpoint) bool {
 // StreamChatWithTools streams an OpenAI Chat Completions response and
 // normalizes streamed text and tool calls for the server turn runner.
 func StreamChatWithTools(ctx context.Context, endpoint Endpoint, options ToolChatOptions, onEvent func(ToolChatEvent) error) error {
+	return withOutputFallback(endpoint, func(endpoint Endpoint, delivered *bool) error {
+		return streamChatWithTools(ctx, endpoint, options, func(event ToolChatEvent) error {
+			*delivered = true
+			return onEvent(event)
+		})
+	})
+}
+
+func streamChatWithTools(ctx context.Context, endpoint Endpoint, options ToolChatOptions, onEvent func(ToolChatEvent) error) error {
 	if endpoint.ProviderType == ChatGPTProviderType {
 		if !SupportsToolCalling(endpoint) {
 			return fmt.Errorf("provider %s does not expose compatible tool calling", endpoint.ProviderType)

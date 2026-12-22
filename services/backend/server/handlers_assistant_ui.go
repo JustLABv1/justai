@@ -879,8 +879,14 @@ func (a *App) assistantUIChat(c *gin.Context) {
 	response := strings.Builder{}
 	var canvas *canvasStream
 	kind := ""
-	if latestUser != nil && approval == nil && (request.Canvas == nil || !strings.HasPrefix(strings.TrimSpace(document.History[len(document.History)-1].Text), "```")) {
+	// The open document stays visible to the model even when the request
+	// starts a new artifact, e.g. slides based on the current text.
+	contextDocument := document
+	if latestUser != nil && approval == nil {
 		kind = artifactKind(latestUser.Text)
+		if kind != "" && kind == document.kind() {
+			kind = "" // a follow-up on the open artifact edits it
+		}
 		if kind != "" {
 			document = canvasDocument{}
 			request.Canvas = &canvasRef{ID: assistantMessageID}
@@ -889,6 +895,10 @@ func (a *App) assistantUIChat(c *gin.Context) {
 	if request.Canvas != nil {
 		canvas = &canvasStream{ref: *request.Canvas, send: writeChunk, creating: kind}
 		writeChunk = canvas.write
+		endpoint = canvasEndpoint(endpoint)
+		var locale string
+		_ = a.DB.QueryRowContext(c, "SELECT COALESCE(locale, '') FROM notification_settings WHERE user_id = $1", principal.UserID).Scan(&locale)
+		canvas.german = strings.HasPrefix(strings.ToLower(locale), "de")
 	}
 	historyHead, hasHistoryHead := assistantUIParentUUID(outputParent)
 	persistError := func(streamErr error) {
@@ -994,7 +1004,7 @@ func (a *App) assistantUIChat(c *gin.Context) {
 		if canvas != nil {
 			for i := len(toolHistory) - 1; i >= 0; i-- {
 				if toolHistory[i].Role == "user" {
-					document.attach(&toolHistory[i].Content, &toolHistory[i].ContentParts)
+					contextDocument.attach(&toolHistory[i].Content, &toolHistory[i].ContentParts)
 					break
 				}
 			}
@@ -1068,7 +1078,7 @@ func (a *App) assistantUIChat(c *gin.Context) {
 		if canvas != nil {
 			for i := len(history) - 1; i >= 0; i-- {
 				if history[i].Role == "user" {
-					document.attach(&history[i].Content, &history[i].ContentParts)
+					contextDocument.attach(&history[i].Content, &history[i].ContentParts)
 					break
 				}
 			}

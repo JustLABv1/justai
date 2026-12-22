@@ -61,6 +61,9 @@ importers:
       '@lexical/rich-text':
         specifier: ^0.54.0
         version: 0.54.0(typescript@6.0.3)
+      '@lexical/table':
+        specifier: ^0.54.0
+        version: 0.54.0(typescript@6.0.3)
       '@lexical/utils':
         specifier: ^0.54.0
         version: 0.54.0(typescript@6.0.3)

@@ -2,8 +2,11 @@ import test from "node:test"
 import assert from "node:assert/strict"
 import {
   canvasFiles,
+  changedSlide,
   designDocument,
   designFile,
+  repairImports,
+  revisedFiles,
 } from "../lib/design-artifact.ts"
 
 const first =
@@ -47,4 +50,48 @@ test("preview source cannot introduce a script tag into the sandbox template", (
   assert.ok(!doc.includes(input))
   assert.equal(doc.match(/<script/g)?.length, 2)
   assert.ok(doc.includes("connect-src 'none'"))
+})
+test("variant names written as attributes are shown without the syntax", () => {
+  for (const [header, name] of [
+    ['variant="Modern Enterprise"', "Modern Enterprise"],
+    ["Dark Analytics", "Dark Analytics"],
+    ["title='Minimal'", "Minimal"],
+    ["variant-dark-glass", "Dark glass"],
+    ["", "Design 1"],
+  ])
+    assert.equal(canvasFiles("```tsx " + header + "\nx\n```")[0].name, name)
+})
+test("exported imports point at the module that has each component", () => {
+  const files = {
+    "components/ui/card.tsx": "export {\n  Card,\n  CardTitle,\n}",
+    "components/ui/button.tsx": "export { Button, buttonVariants }",
+  }
+  assert.equal(
+    repairImports(
+      `import { Card, Button as B } from '@/components/ui/card';\nimport x from "react"`,
+      files
+    ),
+    `import { Card } from "@/components/ui/card"\nimport { Button as B } from "@/components/ui/button"\nimport x from "react"`
+  )
+})
+test("a revised presentation opens on the first slide that changed", () => {
+  const deck = (...pages: string[]) =>
+    "```slides Talk\n" + pages.join("\n---\n") + "\n```"
+  const before = deck("# A", "# B", "# C")
+  assert.equal(changedSlide(before, deck("# A", "# B", "# C", "# D")), 3)
+  assert.equal(changedSlide(before, deck("# A", "# X", "# C")), 1)
+  assert.equal(changedSlide(before, deck("# A", "# B")), 1)
+  assert.equal(changedSlide(before, first), 0)
+})
+test("a revision of one variant keeps the others in the preview", () => {
+  const saved = canvasFiles(first + "\n" + second)
+  const written = canvasFiles("```jsx Dark\nconst next", true)
+  assert.deepEqual(
+    revisedFiles(saved, written).map((f) => [f.name, f.complete]),
+    [
+      ["Light", true],
+      ["Dark", false],
+    ]
+  )
+  assert.equal(revisedFiles([], written), written)
 })

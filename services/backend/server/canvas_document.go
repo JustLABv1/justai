@@ -6,6 +6,8 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"regexp"
+	"strconv"
 	"strings"
 	"time"
 
@@ -129,6 +131,7 @@ func (d canvasDocument) attach(content *string, parts *[]provider.MessageContent
 // Buffer only the ambiguous prefix and a possible partial closing tag.
 type canvasStream struct {
 	creating              string
+	german                bool
 	ref                   canvasRef
 	send                  func(any) error
 	pending               string
@@ -174,6 +177,10 @@ func (s *canvasStream) write(v any) error {
 				return s.send(m)
 			}
 			s.editing = true
+			// Name the document now, so the chat can show it while it is written.
+			if err := s.send(map[string]any{"type": "message-metadata", "messageMetadata": map[string]any{"canvasId": s.ref.ID}}); err != nil {
+				return err
+			}
 			s.pending = p[len(canvasStart):]
 		}
 		if s.ended {
@@ -217,6 +224,26 @@ func (s *canvasStream) write(v any) error {
 
 var errIncompleteCanvas = errors.New("The Canvas response was incomplete. Nothing was saved. Try requesting one change or variant at a time.")
 
+func canvasCutOffNote(german bool, count int) string {
+	if german {
+		return strconv.Itoa(count) + " vollständige Variante(n) gespeichert. Die letzte wurde abgeschnitten und weggelassen."
+	}
+	return strconv.Itoa(count) + " complete variant(s) saved. The last one was cut off and left out."
+}
+
+func canvasFenceOpen(text string) bool {
+	open := false
+	for _, line := range strings.Split(text, "\n") {
+		line = strings.TrimSpace(line)
+		if !open && strings.HasPrefix(line, "```") {
+			open = true
+		} else if open && line == "```" {
+			open = false
+		}
+	}
+	return open
+}
+
 // Count only complete, nonempty files. Backticks inside source strings are
 // not delimiters. Zero means the draft is not a self-contained file set.
 func canvasFileCount(text string) int {
@@ -255,7 +282,13 @@ func (s *canvasStream) finish(d canvasDocument, save func(canvasDocument) error,
 	}
 	response.Reset()
 	text := strings.TrimSpace(s.draft.String())
-	if s.creating == "design" {
+	cutOff := false
+	if s.creating == "design" || (s.creating == "" && d.kind() == "design") {
+		// An odd number of fence lines means the last variant never closed.
+		cutOff = !s.ended && canvasFenceOpen(text)
+		if cutOff && s.creating == "" {
+			return errIncompleteCanvas // never apply half of an edit
+		}
 		text = normalizeCanvasDesign(text)
 	}
 	previousFiles := 0
@@ -264,8 +297,14 @@ func (s *canvasStream) finish(d canvasDocument, save func(canvasDocument) error,
 	}
 	if s.creating != "" || previousFiles > 0 {
 		files := canvasFileCount(text)
-		if files == 0 || (!s.ended && files < previousFiles) {
+		if files == 0 {
 			return errIncompleteCanvas
+		}
+		if s.creating == "" {
+			text = mergeCanvasFiles(d.History[len(d.History)-1].Text, text, s.ref.Variant)
+			if text == "" {
+				return errIncompleteCanvas
+			}
 		}
 		// A complete set of fenced files provides an independent end marker.
 		if !s.ended {
@@ -292,7 +331,10 @@ func (s *canvasStream) finish(d canvasDocument, save func(canvasDocument) error,
 	}
 	summary := strings.TrimSpace(s.pending)
 	if summary == "" || len(summary) > 600 {
-		summary = "Canvas ✓"
+		summary = s.defaultSummary(text)
+	}
+	if cutOff {
+		summary = canvasCutOffNote(s.german, canvasFileCount(text))
 	}
 	return s.reply(response, summary)
 }
@@ -303,4 +345,116 @@ func (s *canvasStream) reply(response *strings.Builder, summary string) error {
 		return err
 	}
 	return s.send(map[string]any{"type": "text-end", "id": s.textID})
+}
+
+// defaultSummary answers in the chat when the model sent only the document.
+func (s *canvasStream) defaultSummary(text string) string {
+	names := []string{}
+	for _, name := range canvasFileNames(text) {
+		names = append(names, "**"+name+"**")
+	}
+	list := strings.Join(names, ", ")
+	switch {
+	case s.creating != "" && list != "" && s.german:
+		return "Im Canvas erstellt: " + list + "."
+	case s.creating != "" && list != "":
+		return "Created in the Canvas: " + list + "."
+	case s.creating != "" && s.german:
+		return "Im Canvas erstellt."
+	case s.creating != "":
+		return "Created in the Canvas."
+	case s.german:
+		return "Das Canvas ist aktualisiert."
+	}
+	return "The Canvas is updated."
+}
+
+// canvasFiles splits a self-contained file set into its fenced files.
+func canvasFiles(text string) []string {
+	var files, block []string
+	for _, line := range strings.Split(text, "\n") {
+		trimmed := strings.TrimSpace(line)
+		if block == nil && trimmed == "" {
+			continue
+		}
+		block = append(block, line)
+		if len(block) > 1 && trimmed == "```" {
+			files = append(files, strings.Join(block, "\n"))
+			block = nil
+		}
+	}
+	return files
+}
+
+// mergeCanvasFiles applies the files an edit returned to the current set, so
+// the model only writes what changed. Files match by title, a single untitled
+// file replaces the selected variant, and anything else is added. A file whose
+// only content is DELETE removes that variant.
+func mergeCanvasFiles(current, edited string, variant int) string {
+	files, changes := canvasFiles(current), canvasFiles(edited)
+	title := func(file string) string {
+		return strings.ToLower(strings.Join(canvasFileNames(file), ""))
+	}
+	used := make([]bool, len(files))
+	for _, change := range changes {
+		target := -1
+		for i, file := range files {
+			if i < len(used) && !used[i] && title(change) != "" && title(file) == title(change) {
+				target = i
+				break
+			}
+		}
+		if target < 0 && len(changes) == len(used) {
+			for i := range used {
+				if !used[i] {
+					target = i
+					break
+				}
+			}
+		}
+		if target < 0 && len(changes) == 1 && title(change) == "" {
+			target = max(0, min(variant, len(files))-1)
+		}
+		lines := strings.Split(change, "\n")
+		if len(lines) == 3 && strings.TrimSpace(lines[1]) == "DELETE" {
+			change = ""
+		}
+		switch {
+		case target >= 0:
+			files[target], used[target] = change, true
+		case change != "":
+			files = append(files, change)
+		}
+	}
+	kept := files[:0]
+	for _, file := range files {
+		if file != "" {
+			kept = append(kept, file)
+		}
+	}
+	return strings.Join(kept, "\n")
+}
+
+var canvasNameAttribute = regexp.MustCompile(`^\{?\s*[\w-]+\s*[=:]\s*`)
+
+// canvasFileNames lists the titles written after the fence language.
+func canvasFileNames(text string) []string {
+	names := []string{}
+	inside := false
+	for _, line := range strings.Split(text, "\n") {
+		line = strings.TrimSpace(line)
+		if inside {
+			inside = line != "```"
+			continue
+		}
+		if header, ok := strings.CutPrefix(line, "```"); ok {
+			inside = true
+			_, name, _ := strings.Cut(strings.TrimSpace(header), " ")
+			name = strings.Trim(canvasNameAttribute.ReplaceAllString(strings.TrimSpace(name), ""), "\"'`} ")
+			if name != "" {
+				names = append(names, name)
+			}
+		}
+	}
+	return names
 }

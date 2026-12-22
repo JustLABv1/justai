@@ -31,6 +31,7 @@
     "@lexical/plain-text": "^0.54.0",
     "@lexical/react": "^0.54.0",
     "@lexical/rich-text": "^0.54.0",
+    "@lexical/table": "^0.54.0",
     "@lexical/utils": "^0.54.0",
     "@number-flow/react": "^0.6.2",
     "@shadcn/react": "^0.3.1",

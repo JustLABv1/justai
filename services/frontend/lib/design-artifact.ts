@@ -7,6 +7,19 @@ export type Artifact = {
   complete: boolean
 }
 
+// Models also write names as attributes, e.g. variant="Modern Enterprise".
+function variantName(header: string) {
+  const name = header
+    .trim()
+    .replace(/^\{?\s*[\w-]+\s*[=:]\s*/, "")
+    .replace(/^["'\x60]+|["'\x60}]+$/g, "")
+    .trim()
+  // "variant-dark-glass" is an identifier; show it as "Dark glass".
+  if (!/^[a-z\d]+(-[a-z\d]+)+$/.test(name)) return name
+  const words = name.replace(/^variant-/, "").replaceAll("-", " ")
+  return words[0].toUpperCase() + words.slice(1)
+}
+
 export function artifacts(text: string, partial = false): Artifact[] {
   const blocks: Artifact[] = []
   const fence = /^\x60{3}([\w+#.-]+)[ \t]*([^\n]*)\n/gm
@@ -22,7 +35,12 @@ export function artifacts(text: string, partial = false): Artifact[] {
     blocks.push({
       language,
       name:
-        match[2].trim() || language.toUpperCase() + " " + (blocks.length + 1),
+        variantName(match[2]) ||
+        (["tsx", "jsx", "react"].includes(language)
+          ? "Design"
+          : language.toUpperCase()) +
+          " " +
+          (blocks.length + 1),
       code: text.slice(start, end),
       start,
       end,
@@ -41,6 +59,58 @@ export function canvasFiles(text: string, partial = false) {
     (partial || text.trimEnd().endsWith("```"))
     ? artifacts(text, partial)
     : []
+}
+
+export function slidePages(code: string) {
+  return code.split(/^---\s*$/m).filter((page) => page.trim())
+}
+
+/** Shows a revision in place: it may carry only the variant it changes. */
+export function revisedFiles(saved: Artifact[], written: Artifact[]) {
+  if (!saved.length || written.length >= saved.length) return written
+  const files = [...saved]
+  for (const file of written) {
+    const index = files.findIndex(({ name }) => name === file.name)
+    if (index >= 0) files[index] = file
+  }
+  return files
+}
+
+/** The first slide a revision touched, so the canvas can open on it. */
+export function changedSlide(before: string, after: string) {
+  const pages = (text: string) => {
+    const file = canvasFiles(text)[0]
+    return file?.language === "slides" ? slidePages(file.code) : []
+  }
+  const old = pages(before)
+  const next = pages(after)
+  const index = next.findIndex((page, i) => page.trim() !== old[i]?.trim())
+  return Math.max(0, index < 0 ? next.length - 1 : index)
+}
+
+// Small models import several shadcn components from one module. The preview
+// accepts that; exported source must name the module that has each component.
+export function repairImports(code: string, files: Record<string, string>) {
+  const owner = new Map<string, string>()
+  for (const [path, source] of Object.entries(files)) {
+    const list = source.match(/^export \{([^}]*)\}/m)?.[1] ?? ""
+    for (const name of list.split(",").map((part) => part.trim()))
+      if (name) owner.set(name, "@/" + path.replace(/\.tsx?$/, ""))
+  }
+  return code.replace(
+    /^import\s*\{([^}]*)\}\s*from\s*["'](@\/components\/ui(?:\/[\w-]+)?)["'];?/gm,
+    (_, names: string, module: string) => {
+      const groups = new Map<string, string[]>()
+      for (const part of names.split(",").map((name) => name.trim())) {
+        if (!part) continue
+        const target = owner.get(part.split(/\s+as\s+/)[0]) ?? module
+        groups.set(target, [...(groups.get(target) ?? []), part])
+      }
+      return [...groups]
+        .map(([from, list]) => `import { ${list.join(", ")} } from "${from}"`)
+        .join("\n")
+    }
+  )
 }
 
 export const theme = `@theme {

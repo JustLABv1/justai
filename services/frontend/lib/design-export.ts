@@ -1,4 +1,9 @@
-import { theme, type Artifact, designFile } from "./design-artifact.ts"
+import {
+  theme,
+  type Artifact,
+  designFile,
+  repairImports,
+} from "./design-artifact.ts"
 
 export function downloadFile(name: string, data: Blob) {
   const url = URL.createObjectURL(data)
@@ -36,7 +41,8 @@ export async function exportProject(files: Artifact[], selected: number) {
       "# JustAI Design\nReview generated source before running. Install with npm install and run npm run dev. Change the Variant import in main.jsx to switch designs.",
   }
   files.forEach((f, i) => {
-    if (designFile(f)) project["Variant" + (i + 1) + ".tsx"] = f.code
+    if (designFile(f))
+      project["Variant" + (i + 1) + ".tsx"] = repairImports(f.code, kit.files)
   })
   const zip = zipSync(
     Object.fromEntries(
@@ -47,4 +53,22 @@ export async function exportProject(files: Artifact[], selected: number) {
     "justai-design.zip",
     new Blob([new Uint8Array(zip)], { type: "application/zip" })
   )
+}
+
+export function fileName(file: Artifact, index: number) {
+  const extension = designFile(file)
+    ? "tsx"
+    : ({
+        slides: "md",
+        mermaid: "mmd",
+        python: "py",
+        javascript: "js",
+        typescript: "ts",
+        bash: "sh",
+        shell: "sh",
+        markdown: "md",
+        text: "txt",
+      }[file.language] ?? file.language)
+  const name = file.name.replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "")
+  return `${name || "variant-" + (index + 1)}.${extension}`
 }

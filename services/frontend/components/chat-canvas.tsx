@@ -1,18 +1,17 @@
 "use client"
 
-import { createPortal } from "react-dom"
-import { FileText, GitCompareArrows, PanelRightOpen } from "lucide-react"
 import { diffArrays } from "diff"
 import { CanvasSession, type CanvasChannel } from "@/lib/canvas-session"
 import { useEffect, useRef, useState } from "react"
-import { canvasFiles } from "@/lib/design-artifact"
-import { DesignCanvas } from "./design-canvas"
+import { canvasFiles, changedSlide } from "@/lib/design-artifact"
+import { publishCanvas } from "@/lib/canvas-previews"
+import { canvasTitle } from "./canvas-preview"
+import { DesignCanvas, VariantTabs } from "./design-canvas"
 import { CanvasEditor, type Passage } from "./canvas-editor"
 import {
   ArrowLeft,
   ArrowRight,
   ChevronDown,
-  Eye,
   RotateCcw,
   Bold,
   Italic,
@@ -24,17 +23,10 @@ import {
   Download,
   BookMarked,
   CodeXml,
-  Sparkles,
-  ArrowUp,
   LoaderCircle,
 } from "lucide-react"
-import {
-  DropdownMenu,
-  DropdownMenuTrigger,
-  DropdownMenuContent,
-  DropdownMenuGroup,
-  DropdownMenuItem,
-} from "./ui/dropdown-menu"
+import { CanvasRevisionBar } from "./canvas-revision-bar"
+import { Menu } from "@/components/panelui/menu"
 import { cn } from "@/lib/utils"
 import { api } from "@/lib/api"
 import {
@@ -44,9 +36,8 @@ import {
   type Version,
 } from "@/lib/canvas"
 import { StaticAssistantMarkdown } from "./assistant-ui/markdown-text"
-import { Button } from "./ui/button"
-import { Textarea } from "./ui/textarea"
-import { Input } from "./ui/input"
+import { Button } from "@/components/panelui/button"
+import { Textarea } from "@/components/panelui/textarea"
 import { useTranslations } from "./locale-provider"
 
 function loadHistory(key: string, original: string): Version[] {
@@ -62,6 +53,12 @@ function loadHistory(key: string, original: string): Version[] {
     /* Storage may be disabled. The editor remains usable. */
   }
   return [{ text: original.replace(/\r\n?/g, "\n"), time: Date.now() }]
+}
+
+/** Index of the first file an edit changed, or -1 for text and no-ops. */
+function changedFile(before: string, after: string) {
+  const old = canvasFiles(before)
+  return canvasFiles(after).findIndex((file, i) => file.code !== old[i]?.code)
 }
 
 function Comparison({ before, after }: { before: string; after: string }) {
@@ -103,10 +100,8 @@ function Comparison({ before, after }: { before: string; after: string }) {
   )
 }
 export function ChatCanvas({
-  cardHost,
   visible,
-  reveal,
-  detach,
+  focus,
   channel,
   conversationId,
   documentId,
@@ -115,10 +110,9 @@ export function ChatCanvas({
   endpointId,
   close,
 }: {
-  cardHost: HTMLDivElement | null
   visible: boolean
-  reveal: () => void
-  detach: () => void
+  /** The variant picked in the chat; a new object for every pick. */
+  focus: { variant: number }
   channel: CanvasChannel
   conversationId: string | null
   documentId: string
@@ -138,9 +132,22 @@ export function ChatCanvas({
     loadHistory(storageKey, original)
   )
   const text = history.at(-1)!.text
+  const textRef = useRef(text)
+  useEffect(() => {
+    textRef.current = text
+  }, [text])
   const files = canvasFiles(text)
-  const [variant, setVariant] = useState(0)
-  const variantRef = useRef(0)
+  const [variant, setVariant] = useState(focus.variant)
+  const variantRef = useRef(variant)
+  useEffect(() => {
+    variantRef.current = variant
+  }, [variant])
+  const [focused, setFocused] = useState(focus)
+  if (focused !== focus) {
+    setFocused(focus)
+    setVariant(focus.variant)
+  }
+  const [slide, setSlide] = useState(0)
   const typing = useRef(false)
   const [source, setSource] = useState(false)
   const [full, setFull] = useState(false)
@@ -148,7 +155,6 @@ export function ChatCanvas({
   const [passage, select] = useState<Passage | null>(null)
   const [version, setVersion] = useState<number | null>(null)
   const selection = passage?.text ?? ""
-  const [instruction, setInstruction] = useState("")
   const [proposal, setProposal] = useState<string | null>(null)
   const [working, setBusy] = useState(false)
   const [sync, setSync] = useState(conversationId ? "loading" : "offline")
@@ -220,7 +226,6 @@ export function ChatCanvas({
           if (!receivedDraft) {
             receivedDraft = true
             setFull(false)
-            reveal()
           }
           select(null)
           setProposal(null)
@@ -231,6 +236,9 @@ export function ChatCanvas({
         if (event.kind === "commit") {
           client.revision++
           typing.current = false
+          const changed = changedFile(textRef.current, event.delta)
+          if (changed >= 0) setVariant(changed)
+          setSlide(changedSlide(textRef.current, event.delta))
           setHistory((prev) => editCanvas(prev, event.delta))
           setSource(false)
           refresh((n) => n + 1)
@@ -249,12 +257,13 @@ export function ChatCanvas({
       channel(null)
       void client.flush().catch(() => {})
     }
-  }, [conversationId, documentId, channel, initial, reveal])
+  }, [conversationId, documentId, channel, initial])
+  // The preview in the chat follows the document, open or not.
   useEffect(() => {
-    if (!highlight) return
-    const timer = setTimeout(() => setHighlight(false), 5000)
-    return () => clearTimeout(timer)
-  }, [highlight])
+    if (sync === "loading") return
+    publishCanvas(documentId, { text, stream, failed: sync === "error" })
+    return () => publishCanvas(documentId, { stream: null })
+  }, [documentId, text, stream, sync])
   const [status, setStatus] = useState("")
   const [failed, setFailed] = useState(false)
   function change(next: string, manual = false) {
@@ -273,7 +282,7 @@ export function ChatCanvas({
     setProposal(null)
     setVersion(null)
   }
-  async function revise() {
+  async function revise(instruction: string) {
     setBusy(true)
     setStatus("")
     try {
@@ -314,84 +323,14 @@ export function ChatCanvas({
     }
   }
   const reviewing = proposal !== null
-  const title =
-    files[0]?.name ||
-    text.match(/^#{1,3} +(.+)$/m)?.[1].replace(/\*\*|__|`/g, "") ||
-    text.trim().split("\n")[0]?.slice(0, 90) ||
-    "Canvas"
+  const title = canvasTitle(text, files, t)
+  const variants = version === null ? files : canvasFiles(history[version].text)
   const resize = (n: number) => setWidth(Math.min(63, Math.max(34, n)))
   return (
     <>
-      {cardHost &&
-        !visible &&
-        createPortal(
-          <div className="mx-auto mb-2 flex w-full max-w-3xl items-center gap-1 rounded-xl border bg-background px-2 py-1 shadow-sm">
-            <button
-              type="button"
-              onClick={reveal}
-              title={t("Open in Canvas")}
-              className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-lg px-2 py-1.5 text-left hover:bg-muted"
-            >
-              {stream !== null ? (
-                <LoaderCircle className="size-4 shrink-0 animate-spin text-primary" />
-              ) : (
-                <FileText className="size-4 shrink-0 text-muted-foreground" />
-              )}
-              <span className="flex min-w-0 flex-1 flex-col">
-                <span className="truncate text-sm font-medium">{title}</span>
-                <span
-                  role="status"
-                  className="truncate text-xs text-muted-foreground"
-                >
-                  {sync === "error" ? (
-                    t("Canvas sync failed")
-                  ) : sync === "loading" ? (
-                    t("Loading…")
-                  ) : stream !== null ? (
-                    t("Revising document…")
-                  ) : (
-                    <>
-                      {history.length > 1 ? t("Updated") : "Canvas"} ·{" "}
-                      {t("Version")} {history.length}
-                    </>
-                  )}
-                </span>
-              </span>
-              <PanelRightOpen className="size-4 shrink-0 text-muted-foreground" />
-            </button>
-            {history.length > 1 && (
-              <Button
-                disabled={busy || reviewing}
-                variant="ghost"
-                size="icon-sm"
-                title={t("View changes")}
-                aria-label={t("View changes")}
-                onClick={() => {
-                  setHighlight(false)
-                  setCompare(true)
-                  setTarget(null)
-                  setVersion(history.length - 2)
-                  reveal()
-                }}
-              >
-                <GitCompareArrows />
-              </Button>
-            )}
-            <Button
-              disabled={running}
-              variant="ghost"
-              size="icon-sm"
-              title={t("Detach Canvas from chat")}
-              aria-label={t("Detach Canvas from chat")}
-              onClick={detach}
-            >
-              <X />
-            </Button>
-          </div>,
-          cardHost
-        )}
       <aside
         aria-label="Canvas"
+        data-canvas-panel={visible || undefined}
         style={
           {
             "--panel": width + "%",
@@ -430,15 +369,35 @@ export function ChatCanvas({
             }}
           />
         )}
-        <header className="flex h-14 shrink-0 items-center gap-1 border-b px-3 text-muted-foreground">
-          <strong
-            className="mr-auto truncate px-2 font-medium text-foreground"
-            title={title}
-          >
-            {title}
-          </strong>
-          <DropdownMenu>
-            <DropdownMenuTrigger
+        <header
+          className={cn(
+            "@container flex h-14 shrink-0 items-center gap-1 px-3 text-muted-foreground [&_[data-variant=ghost]]:text-muted-foreground",
+            !files.length && "border-b"
+          )}
+        >
+          {variants.length > 1 && stream === null ? (
+            <VariantTabs
+              files={variants}
+              value={variant}
+              onChange={setVariant}
+            />
+          ) : (
+            <strong
+              className="mr-auto truncate px-2 font-medium text-foreground"
+              title={title}
+            >
+              {title}
+            </strong>
+          )}
+          {running && (
+            <LoaderCircle
+              role="status"
+              aria-label={t("Revising document…")}
+              className="mx-2 size-4 shrink-0 animate-spin text-primary"
+            />
+          )}
+          <Menu>
+            <Menu.Trigger
               disabled={busy || reviewing}
               render={
                 <Button
@@ -450,76 +409,77 @@ export function ChatCanvas({
               }
             >
               <History />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="max-h-72 overflow-auto">
-              <DropdownMenuGroup>
-                <DropdownMenuItem onClick={() => setVersion(null)}>
-                  {t("Current version")}
-                </DropdownMenuItem>
+            </Menu.Trigger>
+            <Menu.Content align="end" className="max-h-72">
+              <Menu.RadioGroup
+                value={version ?? history.length - 1}
+                onValueChange={(next: number) => {
+                  select(null)
+                  setCompare(false)
+                  setTarget(null)
+                  setHighlight(false)
+                  setVersion(next === history.length - 1 ? null : next)
+                }}
+              >
                 {history
-                  .slice(0, -1)
                   .map((v, i) => (
-                    <DropdownMenuItem
-                      key={i}
-                      onClick={() => {
-                        select(null)
-                        setCompare(false)
-                        setTarget(null)
-                        setHighlight(false)
-                        setVersion(i)
-                      }}
-                    >
-                      {t("Version")} {i + 1} · {dateFormat.format(v.time)}
-                    </DropdownMenuItem>
+                    <Menu.RadioItem key={i} value={i} closeOnClick>
+                      {i === history.length - 1
+                        ? t("Current version")
+                        : t("Version") + " " + (i + 1)}
+                      <Menu.Description>
+                        {dateFormat.format(v.time)}
+                      </Menu.Description>
+                    </Menu.RadioItem>
                   ))
                   .reverse()}
-              </DropdownMenuGroup>
-            </DropdownMenuContent>
-          </DropdownMenu>
-          <DropdownMenu>
-            <DropdownMenuTrigger
-              render={
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  title={t("More actions")}
-                  aria-label={t("More actions")}
-                />
-              }
-            >
-              <Ellipsis />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuGroup>
-                <DropdownMenuItem
-                  disabled={busy || reviewing || version !== null}
-                  onClick={() => {
-                    select(null)
-                    setSource(!source)
-                  }}
-                >
-                  <CodeXml />
-                  {source ? t("Preview") : t("Markdown source")}
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  disabled={version !== null}
-                  onClick={download}
-                >
-                  <Download />
-                  {t("Export Markdown")}
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  disabled={
-                    busy || !text.trim() || reviewing || version !== null
-                  }
-                  onClick={save}
-                >
-                  <BookMarked />
-                  {t("Save to Knowledge")}
-                </DropdownMenuItem>
-              </DropdownMenuGroup>
-            </DropdownMenuContent>
-          </DropdownMenu>
+              </Menu.RadioGroup>
+            </Menu.Content>
+          </Menu>
+          {/* Designs, code and slides bring their own source and export actions. */}
+          {!files.length && (
+            <Menu>
+              <Menu.Trigger
+                render={
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    title={t("More actions")}
+                    aria-label={t("More actions")}
+                  />
+                }
+              >
+                <Ellipsis />
+              </Menu.Trigger>
+              <Menu.Content align="end">
+                <Menu.Group>
+                  <Menu.Item
+                    disabled={busy || reviewing || version !== null}
+                    onClick={() => {
+                      select(null)
+                      setSource(!source)
+                    }}
+                  >
+                    <CodeXml />
+                    {source ? t("Preview") : t("Markdown source")}
+                  </Menu.Item>
+                  <Menu.Item disabled={version !== null} onClick={download}>
+                    <Download />
+                    {t("Export Markdown")}
+                  </Menu.Item>
+                  <Menu.Item
+                    disabled={
+                      busy || !text.trim() || reviewing || version !== null
+                    }
+                    onClick={save}
+                  >
+                    <BookMarked />
+                    {t("Save to Knowledge")}
+                  </Menu.Item>
+                </Menu.Group>
+              </Menu.Content>
+            </Menu>
+          )}
           <Button
             className="hidden lg:inline-flex"
             variant="ghost"
@@ -559,7 +519,7 @@ export function ChatCanvas({
           </p>
         )}
         {stream !== null && stream.trimStart().startsWith("```") ? (
-          <DesignCanvas text={stream} busy live />
+          <DesignCanvas key="live" text={stream} busy live />
         ) : stream !== null ? (
           <div className="mx-auto w-full max-w-3xl overflow-auto px-6 py-8">
             <div
@@ -572,23 +532,23 @@ export function ChatCanvas({
             <StaticAssistantMarkdown content={stream} />
           </div>
         ) : highlight && history.length > 1 ? (
-          <div className="mx-auto w-full max-w-3xl overflow-auto p-6">
-            <Button
-              size="sm"
-              variant="secondary"
-              className="mb-4"
-              onClick={() => setHighlight(false)}
-            >
-              {t("Current version")}
-            </Button>
-            <Comparison
-              before={history[history.length - 2].text}
-              after={text}
-            />
-          </div>
+          <>
+            <div className="mx-2 my-2 flex shrink-0 items-center gap-2 rounded-xl bg-muted/60 p-1 text-xs">
+              <span className="mr-auto pl-2 font-medium">{t("Changes")}</span>
+              <Button size="sm" onClick={() => setHighlight(false)}>
+                {t("Continue editing")}
+              </Button>
+            </div>
+            <div className="mx-auto w-full max-w-3xl overflow-auto p-6">
+              <Comparison
+                before={history[history.length - 2].text}
+                after={text}
+              />
+            </div>
+          </>
         ) : version !== null ? (
           <>
-            <div className="flex shrink-0 flex-wrap items-center gap-1 border-b px-3 py-2 text-xs text-muted-foreground">
+            <div className="mx-2 my-2 flex shrink-0 items-center gap-1 rounded-xl bg-muted/60 p-1 text-xs text-muted-foreground [&_[data-variant=ghost]]:text-muted-foreground">
               <Button
                 size="icon-sm"
                 variant="ghost"
@@ -608,8 +568,8 @@ export function ChatCanvas({
                 {compare ? (
                   <>
                     <ArrowRight className="size-3.5" />
-                    <DropdownMenu>
-                      <DropdownMenuTrigger
+                    <Menu>
+                      <Menu.Trigger
                         render={
                           <Button
                             variant="ghost"
@@ -622,53 +582,55 @@ export function ChatCanvas({
                           ? t("Current version")
                           : t("Version") + " " + (target + 1)}
                         <ChevronDown />
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent>
-                        <DropdownMenuGroup>
-                          <DropdownMenuItem onClick={() => setTarget(null)}>
+                      </Menu.Trigger>
+                      <Menu.Content>
+                        <Menu.Group>
+                          <Menu.Item onClick={() => setTarget(null)}>
                             {t("Current version")}
-                          </DropdownMenuItem>
+                          </Menu.Item>
                           {history.slice(0, -1).map((v, i) =>
                             i === version ? null : (
-                              <DropdownMenuItem
-                                key={i}
-                                onClick={() => setTarget(i)}
-                              >
+                              <Menu.Item key={i} onClick={() => setTarget(i)}>
                                 {t("Version")} {i + 1} ·{" "}
                                 {dateFormat.format(v.time)}
-                              </DropdownMenuItem>
+                              </Menu.Item>
                             )
                           )}
-                        </DropdownMenuGroup>
-                      </DropdownMenuContent>
-                    </DropdownMenu>
+                        </Menu.Group>
+                      </Menu.Content>
+                    </Menu>
                   </>
                 ) : (
                   <span>{dateFormat.format(history[version].time)}</span>
                 )}
               </div>
+              {!files.length && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setCompare(!compare)}
+                >
+                  {compare ? t("Preview") : t("Compare")}
+                </Button>
+              )}
               <Button
-                variant="ghost"
-                size="icon-sm"
-                aria-label={compare ? t("Preview") : t("Compare")}
-                title={compare ? t("Preview") : t("Compare")}
-                onClick={() => setCompare(!compare)}
-              >
-                {compare ? <Eye /> : <GitCompareArrows />}
-              </Button>
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                title={t("Restore")}
-                aria-label={t("Restore")}
+                variant="secondary"
+                size="sm"
                 disabled={busy}
                 onClick={() => change(history[version].text)}
               >
                 <RotateCcw />
+                {t("Restore")}
               </Button>
             </div>
             {canvasFiles(history[version].text).length && !compare ? (
-              <DesignCanvas text={history[version].text} busy />
+              <DesignCanvas
+                key={"version-" + version}
+                text={history[version].text}
+                busy
+                variant={variant}
+                onVariant={setVariant}
+              />
             ) : (
               <div className="mx-auto min-h-0 w-full max-w-3xl flex-1 overflow-auto px-6 py-6 sm:px-10">
                 {compare ? (
@@ -684,13 +646,12 @@ export function ChatCanvas({
           </>
         ) : files.length && !source ? (
           <DesignCanvas
+            key={"document-" + generation}
             text={text}
             busy={busy}
-            initialVariant={variant}
-            onVariant={(i) => {
-              variantRef.current = i
-              setVariant(i)
-            }}
+            variant={variant}
+            onVariant={setVariant}
+            startSlide={slide}
             write={(next) => change(next, true)}
           />
         ) : (
@@ -698,12 +659,19 @@ export function ChatCanvas({
             <div
               inert={busy || reviewing}
               className="min-h-0 flex-1 overflow-y-auto"
+              onKeyDown={(e) => {
+                if (e.key !== "Escape" || !passage) return
+                e.stopPropagation()
+                select(null)
+              }}
             >
               <div className="mx-auto h-full max-w-3xl px-6 pt-8 pb-24 sm:px-10">
                 {source ? (
                   <Textarea
                     aria-label="Markdown"
-                    className="min-h-full resize-none border-0 bg-transparent font-mono shadow-none dark:bg-transparent"
+                    variant="ghost"
+                    maxRows={Infinity}
+                    className="min-h-full font-mono"
                     value={text}
                     onChange={(e) => {
                       select(null)
@@ -738,9 +706,11 @@ export function ChatCanvas({
                 <h3 className="text-muted-foreground">
                   {t("Original selection")}
                 </h3>
-                <del className="whitespace-pre-wrap">{selection}</del>
+                <del className="text-muted-foreground decoration-muted-foreground/60">
+                  <StaticAssistantMarkdown content={selection} />
+                </del>
                 <h3 className="text-primary">{t("Suggested revision")}</h3>
-                <div className="whitespace-pre-wrap">{proposal}</div>
+                <StaticAssistantMarkdown content={proposal} />
                 <div className="flex gap-2">
                   <Button
                     size="sm"
@@ -749,7 +719,6 @@ export function ChatCanvas({
                       passage?.replace(proposal)
                       select(null)
                       setProposal(null)
-                      setInstruction("")
                     }}
                   >
                     {t("Accept")}
@@ -765,17 +734,14 @@ export function ChatCanvas({
               </section>
             ) : (
               selection.trim() && (
-                <form
-                  className="absolute inset-x-3 bottom-5 mx-auto flex max-w-xl items-center gap-1 rounded-2xl border bg-popover p-2 shadow-lg"
-                  onSubmit={(e) => {
-                    e.preventDefault()
-                    if (!busy && instruction.trim()) void revise()
-                  }}
+                <CanvasRevisionBar
+                  busy={busy}
+                  submit={(instruction) => void revise(instruction)}
+                  close={() => select(null)}
                 >
                   {passage?.format &&
                     (["bold", "italic"] as const).map((style) => (
                       <Button
-                        type="button"
                         key={style}
                         size="icon-sm"
                         variant="ghost"
@@ -787,38 +753,7 @@ export function ChatCanvas({
                         {style === "bold" ? <Bold /> : <Italic />}
                       </Button>
                     ))}
-                  <Sparkles className="ml-1 size-4 shrink-0 text-primary" />
-                  <Input
-                    aria-label={t("Revision instructions")}
-                    placeholder={t("How should JustAI revise this?")}
-                    value={instruction}
-                    disabled={busy}
-                    onChange={(e) => setInstruction(e.target.value)}
-                    className="min-w-0 border-0 bg-transparent shadow-none dark:bg-transparent"
-                  />
-                  <Button
-                    type="submit"
-                    size="icon-sm"
-                    aria-label={t("Revise")}
-                    disabled={busy || !instruction.trim()}
-                  >
-                    {busy ? (
-                      <LoaderCircle className="animate-spin" />
-                    ) : (
-                      <ArrowUp />
-                    )}
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-sm"
-                    disabled={busy}
-                    aria-label={t("Close")}
-                    onClick={() => select(null)}
-                  >
-                    <X />
-                  </Button>
-                </form>
+                </CanvasRevisionBar>
               )
             )}
           </>

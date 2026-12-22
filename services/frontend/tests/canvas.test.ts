@@ -77,3 +77,50 @@ test("equivalent Markdown separators compare equally outside fenced code", () =>
   )
   assert.deepEqual(canvasBlocks("~~~md\n\n***\n\n~~~"), ["~~~md\n\n***\n\n~~~"])
 })
+
+import { tidyLists } from "../lib/canvas-markdown.ts"
+
+function roundTrip(markdown: string) {
+  const nodes = [
+    ...new Set(
+      transformers.flatMap((t) =>
+        "dependencies" in t ? [...t.dependencies] : []
+      )
+    ),
+  ]
+  const editor = createEditor({
+    nodes,
+    onError(error) {
+      throw error
+    },
+  })
+  let result = ""
+  let types: string[] = []
+  editor.update(
+    () => {
+      $convertFromMarkdownString(markdown, transformers)
+      types = $getRoot()
+        .getChildren()
+        .map((node) => node.getType())
+      result = $convertToMarkdownString(transformers)
+    },
+    { discrete: true }
+  )
+  return { result, types }
+}
+
+test("Canvas keeps tables, their alignment, formatting and escaped pipes", () => {
+  const source =
+    "Vorher\n\n| Metrik | Zielwert |\n| :--- | ---: |\n| **Conversion** | 3.5% |\n| a \\| b | [x](https://example.org) |\n\nNachher"
+  const { result, types } = roundTrip(source)
+  assert.deepEqual(types, ["paragraph", "table", "paragraph"])
+  assert.equal(result, source)
+  assert.deepEqual(roundTrip("| kein | Divider |").types, ["paragraph"])
+})
+
+test("padded list markers are tidied outside code", () => {
+  assert.equal(
+    tidyLists("*   A\n1.  B\n```\n*   code\n```\n*   C"),
+    "* A\n1. B\n```\n*   code\n```\n* C"
+  )
+})

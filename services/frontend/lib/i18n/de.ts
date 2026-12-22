@@ -5,6 +5,13 @@ export const de = {
   "incomplete canvas revision":
     "Die Canvas-Antwort war unvollständig. Es wurde nichts gespeichert.",
   "Export project": "Projekt exportieren",
+  "{instruction} (element “{label}” in “{name}”)":
+    "{instruction} (Element „{label}“ in „{name}“)",
+  "Download file": "Datei herunterladen",
+  "Preview size": "Vorschaugröße",
+  Variants: "Varianten",
+  "{count} variants": "{count} Varianten",
+  "{count} slides": "{count} Folien",
   "Select element": "Element auswählen",
   Mobile: "Smartphone",
   Tablet: "Tablet",
@@ -14,7 +21,6 @@ export const de = {
   "No text changes": "Keine Textänderungen",
   "Back to current version": "Zurück zur aktuellen Version",
   "Canvas sync failed": "Synchronisierung fehlgeschlagen",
-  "View changes": "Änderungen anzeigen",
   "Detach Canvas from chat": "Canvas vom Chat lösen",
   "Compare with": "Vergleichen mit",
   "Revising document…": "Dokument wird überarbeitet…",
@@ -7342,6 +7348,10 @@ export const de = {
   "Words added: {value0} · Words removed: {value1} · Changes: {value2}":
     "Wörter hinzugefügt: {value0} · Wörter entfernt: {value1} · Änderungen: {value2}",
   Changes: "Änderungen",
+  Presentation: "Präsentation",
+  "Canvas tools": "Canvas-Werkzeuge",
+  Slides: "Folien",
+  "Continue editing": "Weiter bearbeiten",
   Removed: "Entfernt",
   Replaced: "Ersetzt",
   "document-comparison.md": "dokumentvergleich.md",
