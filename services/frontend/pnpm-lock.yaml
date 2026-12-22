@@ -17,17 +17,17 @@ importers:
         specifier: ^4.0.211
         version: 4.0.211(react@19.3.1)(zod@4.6.7)
       '@assistant-ui/react':
-        specifier: ^0.15.43
-        version: 0.15.43(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(ai@7.1.15(zod@4.6.7))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1))
+        specifier: ^0.15.44
+        version: 0.15.44(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(ai@7.1.15(zod@4.6.7))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1))
       '@assistant-ui/react-ai-sdk':
         specifier: ^1.4.28
         version: 1.4.28(@types/react@19.3.4)(ai@7.1.15(zod@4.6.7))(react@19.3.1)(zod@4.6.7)
       '@assistant-ui/react-lexical':
         specifier: ^0.2.25
-        version: 0.2.25(@assistant-ui/core@0.3.43(@assistant-ui/store@0.3.26(@assistant-ui/tap@0.9.29(@types/react@19.3.4)(react@19.3.1))(@types/react@19.3.4)(react@19.3.1))(@assistant-ui/tap@0.9.29(@types/react@19.3.4)(react@19.3.1))(@types/react@19.3.4)(ai@7.1.15(zod@4.6.7))(react@19.3.1))(@assistant-ui/react@0.15.43(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(ai@7.1.15(zod@4.6.7))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1)))(@assistant-ui/store@0.3.26(@assistant-ui/tap@0.9.29(@types/react@19.3.4)(react@19.3.1))(@types/react@19.3.4)(react@19.3.1))(@lexical/history@0.54.0(typescript@6.0.3))(@lexical/plain-text@0.54.0(typescript@6.0.3))(@lexical/react@0.54.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3))(@lexical/utils@0.54.0(typescript@6.0.3))(@types/react@19.3.4)(lexical@0.54.0(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        version: 0.2.25(@assistant-ui/core@0.3.43(@assistant-ui/store@0.3.26(@assistant-ui/tap@0.9.29(@types/react@19.3.4)(react@19.3.1))(@types/react@19.3.4)(react@19.3.1))(@assistant-ui/tap@0.9.29(@types/react@19.3.4)(react@19.3.1))(@types/react@19.3.4)(ai@7.1.15(zod@4.6.7))(react@19.3.1))(@assistant-ui/react@0.15.44(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(ai@7.1.15(zod@4.6.7))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1)))(@assistant-ui/store@0.3.26(@assistant-ui/tap@0.9.29(@types/react@19.3.4)(react@19.3.1))(@types/react@19.3.4)(react@19.3.1))(@lexical/history@0.54.0(typescript@6.0.3))(@lexical/plain-text@0.54.0(typescript@6.0.3))(@lexical/react@0.54.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3))(@lexical/utils@0.54.0(typescript@6.0.3))(@types/react@19.3.4)(lexical@0.54.0(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@assistant-ui/react-markdown':
         specifier: ^0.14.29
-        version: 0.14.29(@assistant-ui/react@0.15.43(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(ai@7.1.15(zod@4.6.7))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1)))(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@7.2.0)
+        version: 0.14.29(@assistant-ui/react@0.15.44(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(ai@7.1.15(zod@4.6.7))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1)))(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@7.2.0)
       '@base-ui/react':
         specifier: ^1.10.0
         version: 1.10.0(@date-fns/tz@1.5.0)(@types/react@19.3.4)(date-fns@4.4.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -307,8 +307,8 @@ packages:
       '@types/react':
         optional: true
 
-  '@assistant-ui/react@0.15.43':
-    resolution: {integrity: sha512-wNPP1H+fnrJmpKjMxMudYIQtjrCrFcG6IK6J7+og6lSBov6SI+npeNF1CXMF3hJH9DTMgrgm1Gbpnr4R6zghvg==}
+  '@assistant-ui/react@0.15.44':
+    resolution: {integrity: sha512-vbEenldRI+ZWdl+PtD51mxB0/f04laA4vs5GoVvdBmjSrmt1sNTfM074a2nWiMn0x9yOVTLQfvtiLQkgsQmTHg==}
     peerDependencies:
       '@types/react': '*'
       '@types/react-dom': '*'
@@ -2646,6 +2646,20 @@ packages:
 
   assistant-stream@0.3.62:
     resolution: {integrity: sha512-4V4Gg7BeS8zJ7ZZ5pQegfLnCLa6miZAMbPxOHe9cI2/jFKD50ForNBCTp28XpmzAURA/swjJoVCbPCPZe1z/MQ==}
+    peerDependencies:
+      ai: ^6.0.0 || ^7.0.0
+      ioredis: ^5.10.1 || ^6.0.0
+      redis: ^5.12.1
+    peerDependenciesMeta:
+      ai:
+        optional: true
+      ioredis:
+        optional: true
+      redis:
+        optional: true
+
+  assistant-stream@0.3.63:
+    resolution: {integrity: sha512-ugXxM+ginMeflPfEDwtCsDUsKKIGtYGmDGv1hvk+WfhXGpXsQhIh78Tq4uh7BAcq6kmJMR5BvnwvBfH1nW0sGw==}
     peerDependencies:
       ai: ^6.0.0 || ^7.0.0
       ioredis: ^5.10.1 || ^6.0.0
@@ -5414,7 +5428,7 @@ snapshots:
       '@assistant-ui/store': 0.3.26(@assistant-ui/tap@0.9.29(@types/react@19.3.4)(react@19.3.1))(@types/react@19.3.4)(react@19.3.1)
       '@assistant-ui/tap': 0.9.29(@types/react@19.3.4)(react@19.3.1)
       assistant-cloud: 0.3.3(ai@7.1.15(zod@4.6.7))
-      assistant-stream: 0.3.62(ai@7.1.15(zod@4.6.7))
+      assistant-stream: 0.3.63(ai@7.1.15(zod@4.6.7))
       nanoid: 6.0.2
     optionalDependencies:
       '@types/react': 19.3.4
@@ -5442,10 +5456,10 @@ snapshots:
       - redis
       - zod
 
-  '@assistant-ui/react-lexical@0.2.25(@assistant-ui/core@0.3.43(@assistant-ui/store@0.3.26(@assistant-ui/tap@0.9.29(@types/react@19.3.4)(react@19.3.1))(@types/react@19.3.4)(react@19.3.1))(@assistant-ui/tap@0.9.29(@types/react@19.3.4)(react@19.3.1))(@types/react@19.3.4)(ai@7.1.15(zod@4.6.7))(react@19.3.1))(@assistant-ui/react@0.15.43(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(ai@7.1.15(zod@4.6.7))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1)))(@assistant-ui/store@0.3.26(@assistant-ui/tap@0.9.29(@types/react@19.3.4)(react@19.3.1))(@types/react@19.3.4)(react@19.3.1))(@lexical/history@0.54.0(typescript@6.0.3))(@lexical/plain-text@0.54.0(typescript@6.0.3))(@lexical/react@0.54.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3))(@lexical/utils@0.54.0(typescript@6.0.3))(@types/react@19.3.4)(lexical@0.54.0(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+  '@assistant-ui/react-lexical@0.2.25(@assistant-ui/core@0.3.43(@assistant-ui/store@0.3.26(@assistant-ui/tap@0.9.29(@types/react@19.3.4)(react@19.3.1))(@types/react@19.3.4)(react@19.3.1))(@assistant-ui/tap@0.9.29(@types/react@19.3.4)(react@19.3.1))(@types/react@19.3.4)(ai@7.1.15(zod@4.6.7))(react@19.3.1))(@assistant-ui/react@0.15.44(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(ai@7.1.15(zod@4.6.7))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1)))(@assistant-ui/store@0.3.26(@assistant-ui/tap@0.9.29(@types/react@19.3.4)(react@19.3.1))(@types/react@19.3.4)(react@19.3.1))(@lexical/history@0.54.0(typescript@6.0.3))(@lexical/plain-text@0.54.0(typescript@6.0.3))(@lexical/react@0.54.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3))(@lexical/utils@0.54.0(typescript@6.0.3))(@types/react@19.3.4)(lexical@0.54.0(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
       '@assistant-ui/core': 0.3.43(@assistant-ui/store@0.3.26(@assistant-ui/tap@0.9.29(@types/react@19.3.4)(react@19.3.1))(@types/react@19.3.4)(react@19.3.1))(@assistant-ui/tap@0.9.29(@types/react@19.3.4)(react@19.3.1))(@types/react@19.3.4)(ai@7.1.15(zod@4.6.7))(react@19.3.1)
-      '@assistant-ui/react': 0.15.43(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(ai@7.1.15(zod@4.6.7))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1))
+      '@assistant-ui/react': 0.15.44(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(ai@7.1.15(zod@4.6.7))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1))
       '@assistant-ui/store': 0.3.26(@assistant-ui/tap@0.9.29(@types/react@19.3.4)(react@19.3.1))(@types/react@19.3.4)(react@19.3.1)
       '@lexical/history': 0.54.0(typescript@6.0.3)
       '@lexical/plain-text': 0.54.0(typescript@6.0.3)
@@ -5457,9 +5471,9 @@ snapshots:
     optionalDependencies:
       '@types/react': 19.3.4
 
-  '@assistant-ui/react-markdown@0.14.29(@assistant-ui/react@0.15.43(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(ai@7.1.15(zod@4.6.7))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1)))(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@7.2.0)':
+  '@assistant-ui/react-markdown@0.14.29(@assistant-ui/react@0.15.44(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(ai@7.1.15(zod@4.6.7))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1)))(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@7.2.0)':
     dependencies:
-      '@assistant-ui/react': 0.15.43(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(ai@7.1.15(zod@4.6.7))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1))
+      '@assistant-ui/react': 0.15.44(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(ai@7.1.15(zod@4.6.7))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1))
       '@radix-ui/react-primitive': 2.2.3(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@types/hast': 3.0.5
       classnames: 2.5.1
@@ -5473,13 +5487,13 @@ snapshots:
       - react-dom
       - supports-color
 
-  '@assistant-ui/react@0.15.43(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(ai@7.1.15(zod@4.6.7))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1))':
+  '@assistant-ui/react@0.15.44(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(ai@7.1.15(zod@4.6.7))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1))':
     dependencies:
       '@assistant-ui/core': 0.3.43(@assistant-ui/store@0.3.26(@assistant-ui/tap@0.9.29(@types/react@19.3.4)(react@19.3.1))(@types/react@19.3.4)(react@19.3.1))(@assistant-ui/tap@0.9.29(@types/react@19.3.4)(react@19.3.1))(@types/react@19.3.4)(ai@7.1.15(zod@4.6.7))(react@19.3.1)
       '@assistant-ui/store': 0.3.26(@assistant-ui/tap@0.9.29(@types/react@19.3.4)(react@19.3.1))(@types/react@19.3.4)(react@19.3.1)
       '@assistant-ui/tap': 0.9.29(@types/react@19.3.4)(react@19.3.1)
       assistant-cloud: 0.3.3(ai@7.1.15(zod@4.6.7))
-      assistant-stream: 0.3.62(ai@7.1.15(zod@4.6.7))
+      assistant-stream: 0.3.63(ai@7.1.15(zod@4.6.7))
       radix-ui: 1.8.4(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
@@ -7885,7 +7899,7 @@ snapshots:
 
   assistant-cloud@0.3.3(ai@7.1.15(zod@4.6.7)):
     dependencies:
-      assistant-stream: 0.3.62(ai@7.1.15(zod@4.6.7))
+      assistant-stream: 0.3.63(ai@7.1.15(zod@4.6.7))
     optionalDependencies:
       ai: 7.1.15(zod@4.6.7)
     transitivePeerDependencies:
@@ -7893,6 +7907,15 @@ snapshots:
       - redis
 
   assistant-stream@0.3.62(ai@7.1.15(zod@4.6.7)):
+    dependencies:
+      '@standard-schema/spec': 1.1.0
+      '@types/json-schema': 7.0.15
+      nanoid: 6.0.2
+      secure-json-parse: 4.1.1
+    optionalDependencies:
+      ai: 7.1.15(zod@4.6.7)
+
+  assistant-stream@0.3.63(ai@7.1.15(zod@4.6.7)):
     dependencies:
       '@standard-schema/spec': 1.1.0
       '@types/json-schema': 7.0.15
