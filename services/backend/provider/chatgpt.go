@@ -416,6 +416,16 @@ func streamChatGPTResponses(ctx context.Context, endpoint Endpoint, options Tool
 	if key := strings.TrimSpace(options.CacheKey); key != "" {
 		payload["prompt_cache_key"] = key
 	}
+	reasoning := map[string]any{}
+	if endpoint.ReasoningEffort != "" {
+		reasoning["effort"] = endpoint.ReasoningEffort
+	}
+	if endpoint.OnReasoning != nil {
+		reasoning["summary"] = "auto"
+	}
+	if len(reasoning) > 0 {
+		payload["reasoning"] = reasoning
+	}
 	if withTools && len(options.Tools) > 0 {
 		payload["tools"] = chatGPTTools(options.Tools)
 		payload["tool_choice"] = "auto"
@@ -449,7 +459,7 @@ func streamChatGPTResponses(ctx context.Context, endpoint Endpoint, options Tool
 	if response.StatusCode >= 300 {
 		return chatGPTResponseError(response)
 	}
-	return parseChatGPTStream(response.Body, options.OnUsage, onEvent)
+	return parseChatGPTStream(response.Body, options.OnUsage, endpoint.reason, onEvent)
 }
 
 type chatGPTStreamEvent struct {
@@ -481,10 +491,10 @@ type chatGPTError struct {
 	Param   string `json:"param"`
 }
 
-func parseChatGPTStream(body io.Reader, onUsage UsageFunc, onEvent func(ToolChatEvent) error) error {
+func parseChatGPTStream(body io.Reader, onUsage UsageFunc, onReasoning DeltaFunc, onEvent func(ToolChatEvent) error) error {
 	scanner := bufio.NewScanner(body)
 	scanner.Buffer(make([]byte, 1024), chatGPTMaxResponseBytes)
-	seenContent := false
+	seenContent, seenReasoning := false, false
 	completed := false
 	calls := []ToolCall{}
 	var data strings.Builder
@@ -502,6 +512,13 @@ func parseChatGPTStream(body io.Reader, onUsage UsageFunc, onEvent func(ToolChat
 			if event.Delta != "" {
 				seenContent = true
 				return onEvent(ToolChatEvent{Delta: event.Delta})
+			}
+		case "response.reasoning_summary_text.delta":
+			seenReasoning = true
+			return onReasoning(event.Delta)
+		case "response.reasoning_summary_part.added":
+			if seenReasoning {
+				return onReasoning("\n\n")
 			}
 		case "response.output_item.done":
 			var item struct {

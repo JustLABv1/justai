@@ -138,10 +138,11 @@ type canvasStream struct {
 	editing, plain, ended bool
 	draft                 strings.Builder
 	textID                any
+	version               int64 // time of the version this answer left behind
 }
 
 func (s *canvasStream) event(kind, delta string) error {
-	return s.send(map[string]any{"type": "data-canvas", "transient": true, "data": gin.H{"id": s.ref.ID, "revision": s.ref.Revision, "kind": kind, "delta": delta}})
+	return s.send(map[string]any{"type": "data-canvas", "transient": true, "data": gin.H{"id": s.ref.ID, "revision": s.ref.Revision, "kind": kind, "delta": delta, "time": s.version}})
 }
 func (s *canvasStream) write(v any) error {
 	m, ok := v.(map[string]any)
@@ -321,10 +322,12 @@ func (s *canvasStream) finish(d canvasDocument, save func(canvasDocument) error,
 		if err := save(d); err != nil {
 			return errors.New("canvas changed or could not be saved")
 		}
+		s.version = d.History[len(d.History)-1].Time
 		if err := s.event("commit", text); err != nil {
 			return err
 		}
 	} else {
+		s.version = d.History[len(d.History)-1].Time
 		if err := s.event("unchanged", ""); err != nil {
 			return err
 		}

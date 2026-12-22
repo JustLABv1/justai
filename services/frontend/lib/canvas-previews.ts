@@ -6,6 +6,21 @@ export type CanvasPreviewState = {
   /** The answer being written, or null when nothing is running. */
   stream: string | null
   failed: boolean
+  /** When each version was saved, oldest first. */
+  versions: number[]
+  /** The variant the open canvas shows, or null while it is closed. */
+  variant: number | null
+  /** The older version the open canvas shows, or null for the current one. */
+  version: number | null
+}
+
+const empty: CanvasPreviewState = {
+  text: "",
+  stream: null,
+  failed: false,
+  versions: [],
+  variant: null,
+  version: null,
 }
 
 const previews = new Map<string, CanvasPreviewState>()
@@ -18,7 +33,7 @@ export function canvasPreview(id: string) {
 export function publishCanvas(id: string, next: Partial<CanvasPreviewState>) {
   const current = previews.get(id)
   previews.set(id, {
-    ...(current ?? { text: "", stream: null, failed: false }),
+    ...(current ?? empty),
     ...next,
   })
   listeners.forEach((listener) => listener())

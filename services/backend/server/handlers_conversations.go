@@ -35,6 +35,7 @@ func (a *App) createConversation(c *gin.Context) {
 	var request struct {
 		AssistantID         string `json:"assistantId"`
 		InheritRepositories *bool  `json:"inheritRepositories"`
+		Temporary           bool   `json:"temporary"`
 	}
 	if c.Request.ContentLength > 0 && !decodeJSON(c, &request) {
 		return
@@ -72,10 +73,10 @@ func (a *App) createConversation(c *gin.Context) {
 	var item models.Conversation
 	var rawEndpointID sql.NullString
 	err = transaction.QueryRowContext(c, `
-		INSERT INTO conversations (user_id, organization_id, assistant_id, assistant_version_id)
-		VALUES ($1, $2, $3, $4)
+		INSERT INTO conversations (user_id, organization_id, assistant_id, assistant_version_id, temporary)
+		VALUES ($1, $2, $3, $4, $5)
 		RETURNING id, title, endpoint_id::text, COALESCE(chat_model, ''), created_at, updated_at
-	`, principal.UserID, organizationID, requestedAssistantID, assistantVersionID).Scan(
+	`, principal.UserID, organizationID, requestedAssistantID, assistantVersionID, request.Temporary).Scan(
 		&item.ID,
 		&item.Title,
 		&rawEndpointID,
@@ -104,6 +105,7 @@ func (a *App) createConversation(c *gin.Context) {
 	item.AssistantVersionID = assistantVersionID
 	item.OwnerID = principal.UserID
 	item.Visibility = "private"
+	item.Temporary = request.Temporary
 	item.CanManage = true
 	c.JSON(http.StatusCreated, gin.H{"conversation": item})
 }
@@ -121,6 +123,7 @@ func (a *App) listConversations(c *gin.Context) {
 	conditions := []string{
 		"(c.user_id = $1 OR c.visibility = 'workspace')",
 		"c.organization_id = $2",
+		"NOT c.temporary",
 		archiveFilter,
 		`EXISTS (
 			SELECT 1
@@ -289,7 +292,7 @@ func (a *App) getConversation(c *gin.Context) {
 	err = a.DB.QueryRowContext(c, `
 		SELECT c.id, c.title, COALESCE(c.endpoint_id::text, ''), COALESCE(c.chat_model, ''),
 		       COALESCE(c.assistant_id::text, ''), COALESCE(c.assistant_version_id::text, ''),
-		       c.created_at, c.updated_at, c.archived_at,
+		       c.created_at, c.updated_at, c.archived_at, c.temporary,
 		       (SELECT COUNT(*) FROM messages m WHERE m.conversation_id = c.id AND m.role IN ('user', 'assistant'))::int
 		FROM conversations c
 		WHERE c.id = $1 AND c.organization_id = $3
@@ -304,6 +307,7 @@ func (a *App) getConversation(c *gin.Context) {
 		&item.CreatedAt,
 		&item.UpdatedAt,
 		&item.ArchivedAt,
+		&item.Temporary,
 		&item.MessageCount,
 	)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -486,6 +490,15 @@ func (a *App) deleteConversation(c *gin.Context) {
 		writeError(c, http.StatusBadRequest, fmt.Errorf("invalid conversation id"))
 		return
 	}
+	var temporary bool
+	if err := a.DB.QueryRowContext(c, `SELECT temporary FROM conversations WHERE id = $1 AND user_id = $2 AND organization_id = $3`, conversationID, principal.UserID, organizationID).Scan(&temporary); err == nil && temporary {
+		if err := a.deleteTemporaryConversation(c, conversationID); err != nil {
+			writeError(c, http.StatusInternalServerError, err)
+			return
+		}
+		c.Status(http.StatusNoContent)
+		return
+	}
 	result, err := a.DB.ExecContext(c, `
 		DELETE FROM conversations
 		WHERE id = $1 AND user_id = $2 AND organization_id = $3
@@ -532,11 +545,9 @@ func (a *App) listConversationMessages(c *gin.Context) {
 
 	rows, err := a.DB.QueryContext(c, `
 		SELECT id, role, content, citations, created_at
-		FROM messages
-		WHERE conversation_id = $1
-		ORDER BY created_at ASC
-		LIMIT 500
-	`, conversationID)
+		FROM (SELECT * FROM messages WHERE conversation_id = $1 ORDER BY created_at DESC, id DESC LIMIT $2) recent
+		ORDER BY created_at ASC, id ASC
+	`, conversationID, maxListedMessages)
 	if err != nil {
 		writeError(c, http.StatusInternalServerError, err)
 		return

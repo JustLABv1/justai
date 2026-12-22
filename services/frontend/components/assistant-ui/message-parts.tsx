@@ -8,17 +8,18 @@ import { MentionMessageText } from "./composer-mention"
 import { MCPActionCard } from "./mcp-action-card"
 import Image from "next/image"
 import Link from "next/link"
-import { Children, useMemo, useState } from "react"
+import { Children, useMemo, useState, type ReactNode } from "react"
 import {
+  BrainCircuit,
   Check,
   ChevronDown,
   CircleAlert,
   ExternalLink,
   FileText,
   Files,
+  ListCollapse,
   Quote,
   ShieldCheck,
-  Sparkles,
   X,
 } from "lucide-react"
 import {
@@ -101,6 +102,44 @@ function RetrievalStatusPart({ data }: { data: unknown }) {
       )}
       <span>{label}</span>
       {value.error && <span className="truncate">· {value.error}</span>}
+    </div>
+  )
+}
+
+function HistorySummaryPart({ data }: { data: unknown }) {
+  const { t } = useTranslations()
+  const running = useAuiState(
+    (state) => state.message.status?.type === "running"
+  )
+  const { status, count } = (data ?? {}) as { status?: string; count?: number }
+  if (status === "started" && !running) return null
+
+  return (
+    <div
+      className="my-2 flex max-w-full items-center gap-2 text-xs text-muted-foreground"
+      role="status"
+      title={
+        status === "completed"
+          ? t(
+              "The model reads a summary instead of these messages. Your chat stays complete."
+            )
+          : undefined
+      }
+    >
+      {status === "started" ? (
+        <Spinner className="size-3.5" aria-hidden="true" />
+      ) : (
+        <ListCollapse className="size-3.5 shrink-0" aria-hidden="true" />
+      )}
+      <span>
+        {status === "started"
+          ? t("Summarizing older messages…")
+          : status === "completed"
+            ? t("{value0} older messages summarized", { value0: count ?? 0 })
+            : t(
+                "Older messages could not be summarized. This answer only considers the latest ones."
+              )}
+      </span>
     </div>
   )
 }
@@ -252,15 +291,63 @@ function AgentRunPart({ data }: { data: unknown }) {
 }
 
 function ReasoningPart({ text }: { text: string }) {
+  // Providers mark their headings with ** and use no other formatting.
+  return (
+    <div className="whitespace-pre-wrap">
+      {text
+        .trim()
+        .split(/\*\*(.+?)\*\*/)
+        .map((piece, index) =>
+          index % 2 ? (
+            <strong className="font-medium text-foreground" key={index}>
+              {piece}
+            </strong>
+          ) : (
+            piece
+          )
+        )}
+    </div>
+  )
+}
+
+/** The model's thinking: open while it thinks, folded once it answers. */
+function ReasoningBlock({
+  running,
+  children,
+}: {
+  running: boolean
+  children: ReactNode
+}) {
   const { t } = useTranslations()
+  const [chosen, setChosen] = useState<boolean | null>(null)
+  const open = chosen ?? running
 
   return (
-    <div className="my-2 rounded-xl bg-card px-3 py-2 text-xs text-muted-foreground">
-      <div className="flex items-center gap-2 font-medium text-foreground">
-        <Sparkles className="size-3.5" aria-hidden="true" />
-        {t("Thinking")}
-      </div>
-      <div className="mt-1 whitespace-pre-wrap opacity-80">{text}</div>
+    <div className="my-1 text-xs leading-5 text-muted-foreground">
+      <button
+        aria-expanded={open}
+        className="flex h-8 items-center gap-1.5 rounded-md hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+        onClick={() => setChosen(!open)}
+        type="button"
+      >
+        <BrainCircuit className="size-4" aria-hidden="true" />
+        {t("Thought process")}
+        <ChevronDown
+          aria-hidden="true"
+          className={cn("size-3.5 transition-transform", !open && "-rotate-90")}
+        />
+      </button>
+      {open && (
+        // Reversed, the box follows the newest line while text arrives.
+        <div
+          className={cn(
+            "flex max-h-64 overflow-y-auto rounded-xl bg-muted/50 px-3 py-2",
+            running ? "flex-col-reverse" : "flex-col"
+          )}
+        >
+          <div className="flex flex-col gap-2">{children}</div>
+        </div>
+      )}
     </div>
   )
 }
@@ -942,6 +1029,8 @@ function renderPart(part: EnrichedPartState, textClassName?: string) {
           <AgentRunPart data={part.data} />
         ) : part.name === "retrieval-status" ? (
           <RetrievalStatusPart data={part.data} />
+        ) : part.name === "history-summary" ? (
+          <HistorySummaryPart data={part.data} />
         ) : part.name === "context-selection" ? null : part.name ===
           "justai-error" ? (
           <AssistantErrorPart data={part.data} />
@@ -1000,13 +1089,9 @@ export function AssistantMessageParts() {
         {({ part, children }) => {
           if (part.type === "group-reasoning") {
             return (
-              <details className="my-2 rounded-xl bg-muted/40" open>
-                <summary className="flex cursor-pointer list-none items-center gap-2 px-3 py-2 text-xs font-medium text-muted-foreground [&::-webkit-details-marker]:hidden">
-                  <Sparkles className="size-3.5" aria-hidden="true" />
-                  {t("Thinking")}
-                </summary>
-                <div className="border-t px-3 py-2">{children}</div>
-              </details>
+              <ReasoningBlock running={part.status.type === "running"}>
+                {children}
+              </ReasoningBlock>
             )
           }
           if (part.type === "group-tool") {

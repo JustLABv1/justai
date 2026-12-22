@@ -50,6 +50,12 @@ type Endpoint struct {
 	// ChatGPTPlan, when set on a ChatGPT plan endpoint, receives the tokens
 	// each request used and whether the plan's usage limit stopped it.
 	ChatGPTPlan func(ChatGPTPlanEvent)
+	// ReasoningEffort is "low" or "high" when the person chose how long the
+	// model may think; empty keeps the model's default. A provider that refuses
+	// it is asked again without it.
+	ReasoningEffort string
+	// OnReasoning, when set, receives the model's thinking while it streams.
+	OnReasoning DeltaFunc
 }
 
 type Message struct {
@@ -108,17 +114,32 @@ func Embed(ctx context.Context, endpoint Endpoint, input string) ([]float64, err
 
 func StreamChat(ctx context.Context, endpoint Endpoint, options ChatOptions, onDelta DeltaFunc) error {
 	return withOutputFallback(endpoint, func(endpoint Endpoint, delivered *bool) error {
-		return streamChat(ctx, endpoint, options, func(delta string) error {
+		answer := func(delta string) error {
 			*delivered = true
 			return onDelta(delta)
-		})
+		}
+		if endpoint.OnReasoning == nil {
+			return streamChat(ctx, endpoint, options, answer)
+		}
+		splitter := &thinkSplitter{reason: endpoint.reason, answer: answer}
+		if err := streamChat(ctx, endpoint, options, splitter.write); err != nil {
+			return err
+		}
+		return splitter.flush()
 	})
 }
 
-// withOutputFallback retries a refused output budget with the configured one.
+// withOutputFallback retries a refused output budget with the configured one,
+// and refused reasoning settings without them.
 func withOutputFallback(endpoint Endpoint, call func(Endpoint, *bool) error) error {
 	delivered := false
 	err := call(endpoint, &delivered)
+	if err != nil && !delivered && rejectsReasoning(err) {
+		if plain, asked := withoutReasoning(endpoint); asked {
+			endpoint = plain
+			err = call(endpoint, &delivered)
+		}
+	}
 	if err == nil || delivered || endpoint.FallbackOutputTokens <= 0 || !rejectsOutputTokens(err) {
 		return err
 	}
@@ -231,6 +252,9 @@ func streamOpenAIOnce(ctx context.Context, endpoint Endpoint, options ChatOption
 		"temperature": endpoint.Temperature,
 		"max_tokens":  endpoint.MaxOutputTokens,
 	}
+	if endpoint.ReasoningEffort != "" {
+		payload["reasoning_effort"] = endpoint.ReasoningEffort
+	}
 	if includeUsage {
 		payload["stream_options"] = map[string]any{"include_usage": true}
 	}
@@ -271,9 +295,9 @@ func streamOpenAIOnce(ctx context.Context, endpoint Endpoint, options ChatOption
 		var chunk struct {
 			Choices []struct {
 				Delta struct {
-					Content          string `json:"content"`
-					ReasoningContent string `json:"reasoning_content"`
-					Reasoning        string `json:"reasoning"`
+					Content          string          `json:"content"`
+					ReasoningContent json.RawMessage `json:"reasoning_content"`
+					Reasoning        json.RawMessage `json:"reasoning"`
 				} `json:"delta"`
 				FinishReason string `json:"finish_reason"`
 			} `json:"choices"`
@@ -299,8 +323,11 @@ func streamOpenAIOnce(ctx context.Context, endpoint Endpoint, options ChatOption
 			if reason := chunk.Choices[0].FinishReason; reason != "" {
 				finishReason = reason
 			}
-			if chunk.Choices[0].Delta.ReasoningContent != "" || chunk.Choices[0].Delta.Reasoning != "" {
+			if text := reasoningText(chunk.Choices[0].Delta.ReasoningContent, chunk.Choices[0].Delta.Reasoning); text != "" {
 				seenReasoning = true
+				if err := endpoint.reason(text); err != nil {
+					return err
+				}
 			}
 		}
 		if len(chunk.Choices) > 0 && chunk.Choices[0].Delta.Content != "" {
@@ -480,6 +507,9 @@ func streamOllama(ctx context.Context, endpoint Endpoint, options ChatOptions, o
 		"messages": messages,
 		"stream":   true,
 	}
+	if endpoint.ReasoningEffort != "" {
+		payload["think"] = endpoint.ReasoningEffort != "low"
+	}
 	body, err := json.Marshal(payload)
 	if err != nil {
 		return err
@@ -502,11 +532,15 @@ func streamOllama(ctx context.Context, endpoint Endpoint, options ChatOptions, o
 	for scanner.Scan() {
 		var chunk struct {
 			Message struct {
-				Content string `json:"content"`
+				Content  string `json:"content"`
+				Thinking string `json:"thinking"`
 			} `json:"message"`
 		}
 		if err := json.Unmarshal(scanner.Bytes(), &chunk); err != nil {
 			continue
+		}
+		if err := endpoint.reason(chunk.Message.Thinking); err != nil {
+			return err
 		}
 		if chunk.Message.Content != "" {
 			if err := onDelta(chunk.Message.Content); err != nil {

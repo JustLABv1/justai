@@ -75,7 +75,7 @@ func (a *App) universalSearch(c *gin.Context) {
 			       COALESCE((SELECT left(m.content, 280) FROM messages m WHERE m.conversation_id = c.id AND lower(m.content) LIKE $1 ORDER BY m.created_at DESC LIMIT 1), left(c.title, 280)),
 			       c.updated_at
 			FROM conversations c
-			WHERE c.organization_id = $2
+			WHERE c.organization_id = $2 AND NOT c.temporary
 			  AND (c.user_id = $3 OR c.visibility = 'workspace')
 			  AND (lower(c.title) LIKE $1 OR EXISTS (SELECT 1 FROM messages m WHERE m.conversation_id = c.id AND lower(m.content) LIKE $1))
 			ORDER BY c.updated_at DESC

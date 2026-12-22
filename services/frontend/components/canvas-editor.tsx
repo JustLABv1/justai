@@ -22,16 +22,20 @@ import {
   TableNode,
   TableRowNode,
 } from "@lexical/table"
-import { tidyLists, transformers } from "@/lib/canvas-markdown"
+import {
+  $trimSelection,
+  restoreLiterals,
+  tidyLists,
+  transformers,
+} from "@/lib/canvas-markdown"
+import { CheckListPlugin } from "@lexical/react/LexicalCheckListPlugin"
 import { ListPlugin } from "@lexical/react/LexicalListPlugin"
 import { MarkdownShortcutPlugin } from "@lexical/react/LexicalMarkdownShortcutPlugin"
 import { OnChangePlugin } from "@lexical/react/LexicalOnChangePlugin"
 import { RichTextPlugin } from "@lexical/react/LexicalRichTextPlugin"
 import {
   $getSelection,
-  $isElementNode,
   $isRangeSelection,
-  $isTextNode,
   $setSelection,
   type RangeSelection,
 } from "lexical"
@@ -42,31 +46,6 @@ export type Passage = {
   format?: (style: "bold" | "italic") => void
 }
 
-/**
- * A triple click ends at the start of the next block. Replacing that range
- * would glue the next heading onto the revised paragraph.
- */
-function trimSelection(selection: RangeSelection) {
-  const range = selection.clone()
-  const end = range.isBackward() ? range.anchor : range.focus
-  const start = range.isBackward() ? range.focus : range.anchor
-  const block = end.getNode().getTopLevelElement()
-  const first = start.getNode().getTopLevelElement()
-  if (end.offset !== 0 || !block || !first || block.is(first)) return range
-  const node = end.getNode()
-  const atStart =
-    node.is(block) ||
-    node.is(block.getFirstDescendant()) ||
-    !node.getTextContent()
-  const last = block.getPreviousSibling()
-  if (!atStart || !$isElementNode(last)) return range
-  const text = last.getLastDescendant()
-  if ($isTextNode(text))
-    end.set(text.getKey(), text.getTextContentSize(), "text")
-  else end.set(last.getKey(), last.getChildrenSize(), "element")
-  return range
-}
-
 /** Keep bold text and links for the revision; cells are edited as plain text. */
 function selectedMarkdown(range: RangeSelection) {
   const inTable = [range.anchor, range.focus].some((point) =>
@@ -74,7 +53,7 @@ function selectedMarkdown(range: RangeSelection) {
   )
   return inTable
     ? range.getTextContent()
-    : $convertSelectionToMarkdownString(transformers, range)
+    : restoreLiterals($convertSelectionToMarkdownString(transformers, range))
 }
 
 export function CanvasEditor({
@@ -138,6 +117,10 @@ export function CanvasEditor({
             ol: "list-decimal pl-6 mb-4",
             ul: "list-disc pl-6 mb-4",
             listitem: "mb-1",
+            listitemUnchecked:
+              "relative -ml-6 list-none pl-6 outline-none before:absolute before:top-1.5 before:left-0 before:size-4 before:cursor-pointer before:rounded before:border before:border-foreground/40 before:content-['']",
+            listitemChecked:
+              "relative -ml-6 list-none pl-6 text-muted-foreground line-through outline-none before:absolute before:top-1.5 before:left-0 before:flex before:size-4 before:cursor-pointer before:items-center before:justify-center before:rounded before:bg-primary before:text-xs before:text-primary-foreground before:content-['✓']",
             nested: { listitem: "list-none" },
           },
         },
@@ -154,6 +137,7 @@ export function CanvasEditor({
       />
       <HistoryPlugin />
       <ListPlugin />
+      <CheckListPlugin />
       <TablePlugin hasCellMerge={false} hasHorizontalScroll />
       <MarkdownShortcutPlugin transformers={transformers} />
       <OnChangePlugin
@@ -166,7 +150,7 @@ export function CanvasEditor({
               select(null)
               return
             }
-            const range = trimSelection(selection)
+            const range = $trimSelection(selection)
             select({
               text: selectedMarkdown(range),
               format: (style) =>
@@ -193,7 +177,9 @@ export function CanvasEditor({
         ignoreSelectionChange
         ignoreHistoryMergeTagChange={false}
         onChange={(state) =>
-          state.read(() => write($convertToMarkdownString(transformers)))
+          state.read(() =>
+            write(restoreLiterals($convertToMarkdownString(transformers)))
+          )
         }
       />
     </LexicalComposer>

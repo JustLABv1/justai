@@ -7791,4 +7791,27 @@ export const de = {
   "I can't find this here. You may not be allowed to edit this library. Your workspace admins can change that.":
     "Das finde ich hier nicht. Vielleicht darfst du diese Bibliothek nicht bearbeiten. Deine Workspace-Admins können das ändern.",
   "Set up a live transcription": "Live-Transkription starten",
+  "Not available here": "Hier nicht verfügbar",
+  "Thinking time": "Denktiefe",
+  Fast: "Schnell",
+  Thorough: "Gründlich",
+  "Click for automatic": "Klick für Automatisch",
+  "Thought process": "Gedankengang",
+  "Temporary chat": "Temporärer Chat",
+  "Export chat": "Chat exportieren",
+  "Temporary chat: not in your history, no memories, and deleted when you leave it.":
+    "Temporärer Chat: nicht im Verlauf, ohne Erinnerungen und gelöscht, sobald du ihn verlässt.",
+  "Summarizing older messages…": "Ältere Nachrichten werden zusammengefasst…",
+  "{value0} older messages summarized":
+    "{value0} ältere Nachrichten zusammengefasst",
+  "The model reads a summary instead of these messages. Your chat stays complete.":
+    "Das Modell liest statt dieser Nachrichten eine Zusammenfassung. Dein Chat bleibt vollständig.",
+  "Older messages could not be summarized. This answer only considers the latest ones.":
+    "Ältere Nachrichten konnten nicht zusammengefasst werden. Diese Antwort berücksichtigt nur die neuesten.",
+  "The chat could not be exported.": "Der Chat konnte nicht exportiert werden.",
+  "The chat could not be exported as a PDF. Try Markdown instead.":
+    "Der Chat konnte nicht als PDF exportiert werden. Versuch es mit Markdown.",
+  "More control over your chats": "Mehr Kontrolle über deine Chats",
+  "Long chats keep their thread because older messages are summarized. Watch the model think and choose how long it does, start a temporary chat that is not kept, and export a chat as Markdown or PDF.":
+    "Lange Chats behalten den Faden, weil ältere Nachrichten zusammengefasst werden. Sieh dem Modell beim Denken zu und wähle, wie gründlich es das tut, starte einen temporären Chat, der nicht aufbewahrt wird, und exportiere Chats als Markdown oder PDF.",
 } as const

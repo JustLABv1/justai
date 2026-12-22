@@ -30,11 +30,13 @@ import {
   Check,
   ChevronDown,
   Copy,
+  Download,
   FileText,
   GitBranch,
   History,
   Pencil,
   Gauge,
+  Hourglass,
   Mic,
   Plug,
   RefreshCw,
@@ -115,8 +117,9 @@ import { EndpointBadge } from "@/components/endpoint-badge"
 import { ProviderLogo } from "@/components/provider-logo"
 import type { CanvasChannel, CanvasBridge } from "@/lib/canvas-session"
 import { canvasPreview, publishCanvas } from "@/lib/canvas-previews"
-import { CanvasPreview } from "./canvas-preview"
-import { ChatCanvas } from "./chat-canvas"
+import { useIsMobile } from "@/hooks/use-mobile"
+import { CanvasPlaceholder, CanvasPreview } from "./canvas-preview"
+import { ChatCanvas, type CanvasFocus } from "./chat-canvas"
 import { Button } from "@/components/ui/button"
 import { UsageIndicator } from "@/components/usage-indicator"
 import { Progress } from "@/components/ui/progress"
@@ -139,6 +142,10 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { APIError, api, API_URL } from "@/lib/api"
 import { chatRequestId } from "@/lib/chat-request-id"
+import {
+  supportsReasoningEffort,
+  type ReasoningEffort,
+} from "@/lib/endpoint-logic"
 import { conversationCacheKey } from "@/lib/conversation-cache"
 import type {
   Conversation,
@@ -152,6 +159,7 @@ import type {
   ViewId,
 } from "@/lib/types"
 import { AuroraBackdrop } from "@/components/aurora-backdrop"
+import { exportConversation } from "@/components/export-conversation"
 import { ComposerWeather } from "@/components/composer-weather"
 import { cn } from "@/lib/utils"
 import { chatContextLabel } from "@/lib/chat-context"
@@ -185,6 +193,7 @@ type EnsureConversationOptions = {
   activate?: boolean
   assistantId?: string | null
   inheritRepositories?: boolean
+  temporary?: boolean
 }
 
 type Props = {
@@ -281,7 +290,7 @@ function cacheConversation(
   }
 }
 
-function invalidateConversationCache(scope: string, id: string | null) {
+export function invalidateConversationCache(scope: string, id: string | null) {
   if (id) conversationCache.delete(conversationCacheKey(scope, id))
 }
 
@@ -361,7 +370,8 @@ function createHistoryAdapter(
           ...formatAdapter.encode(item),
         }
       : (item.message as Record<string, unknown>)
-    const id = await ensureConversation()
+    // An open chat keeps its messages; only a new one has to be created first.
+    const id = conversationId ?? (await ensureConversation())
     await api.put<void>(
       `/api/v1/conversations/${id}/messages/${encodeURIComponent(messageId)}`,
       {
@@ -1478,7 +1488,9 @@ type ChatCanvasLinks = {
   /** The document follow-up messages refer to. */
   id: string
   conversationId: string | null
-  open: (id: string, text: string, variant?: number) => void
+  /** A new document was asked for, but nothing of it is written yet. */
+  creating: boolean
+  open: (id: string, text: string, pick?: Partial<CanvasFocus>) => void
   detach: () => void
 }
 
@@ -1504,6 +1516,22 @@ function AssistantMessage({
       state.thread.messages.findLast((m) => canvasIdOf(m) === canvasId)?.id ===
         state.message.id
   )
+  // The text a canvas was started from stands for it until an answer edits it.
+  const soleSource = useAuiState(
+    (state) =>
+      canvas.id === state.message.id &&
+      !state.thread.messages.some((m) => canvasIdOf(m) === state.message.id)
+  )
+  const represents = showsCanvas || soleSource
+  const version = useAuiState((state) => {
+    const custom = state.message.metadata?.custom as
+      { canvasVersion?: unknown } | undefined
+    // Without an own document this is the text a canvas was started from.
+    if (!canvasIdOf(state.message)) return soleSource ? undefined : 0
+    return typeof custom?.canvasVersion === "number"
+      ? custom.canvasVersion
+      : undefined
+  })
   const failed = useAuiState(
     (state) =>
       state.message.status?.type === "incomplete" &&
@@ -1517,6 +1545,22 @@ function AssistantMessage({
   )
   const isThreadRunning = useAuiState((state) => state.thread.isRunning)
   const isStreamingMessage = isLatest && isThreadRunning
+  // An answer to a question about the document starts with text instead.
+  const answering = useAuiState((state) => {
+    const last = state.thread.messages.at(-1)
+    return (
+      last?.role === "assistant" &&
+      last.id !== state.message.id &&
+      last.parts.some((part) => part.type === "text" && part.text.trim())
+    )
+  })
+  const waiting =
+    isThreadRunning &&
+    !isStreamingMessage &&
+    !answering &&
+    !canvas.creating &&
+    represents &&
+    canvas.id === document
 
   return (
     <MessagePrimitive.Root className="group/message px-1 py-4 sm:px-4">
@@ -1527,15 +1571,21 @@ function AssistantMessage({
       >
         <Message.Content className="gap-0">
           <div className="w-full text-sm leading-7 text-foreground">
+            {isStreamingMessage &&
+              canvas.creating &&
+              !document &&
+              !text.trim() && <CanvasPlaceholder />}
             {document && !failed && (
               <CanvasPreview
                 id={document}
                 conversationId={canvas.conversationId}
                 compact={!showsCanvas}
+                version={version}
                 running={isStreamingMessage}
+                waiting={waiting}
                 open={canvas.open}
                 detach={
-                  showsCanvas && canvas.id === document
+                  represents && canvas.id === document
                     ? canvas.detach
                     : undefined
                 }
@@ -2562,6 +2612,12 @@ function Composer({
   onDeepContextChange,
   searchStorage,
   onSearchStorageChange,
+  reasoningEffort,
+  onReasoningEffortChange,
+  temporary,
+  onTemporaryChange,
+  conversationId,
+  conversationTitle,
   split = false,
   compact = false,
   onOpenHistory,
@@ -2598,6 +2654,13 @@ function Composer({
   onDeepContextChange: (enabled: boolean) => void
   searchStorage: boolean
   onSearchStorageChange: (enabled: boolean) => void
+  /** Null when the selected model does not offer the choice. */
+  reasoningEffort: ReasoningEffort | null
+  onReasoningEffortChange: (effort: ReasoningEffort) => void
+  temporary: boolean
+  onTemporaryChange: (temporary: boolean) => void
+  conversationId: string | null
+  conversationTitle: string
   split?: boolean
   compact?: boolean
   onOpenHistory?: () => void
@@ -2617,6 +2680,7 @@ function Composer({
   onVoiceErrorClear?: () => void
 }) {
   const embedded = useContext(ChatEmbeddedContext)
+  const isMobile = useIsMobile()
   const { t, locale } = useTranslations()
 
   const voiceControls = useVoiceControls()
@@ -3144,6 +3208,11 @@ function Composer({
       })),
     [commandTrigger, mcpItems, gitItems, promptItems, contextItems]
   )
+  const effortLabels: Record<ReasoningEffort, string> = {
+    auto: t("Automatic"),
+    low: t("Fast"),
+    high: t("Thorough"),
+  }
   const assistantLabel =
     assistants.find((assistant) => assistant.id === assistantId)?.name ??
     t("JustAI default")
@@ -3678,6 +3747,74 @@ function Composer({
                               </Menu.RadioGroup>
                             </Menu.SubContent>
                           </Menu.Sub>
+                          <Menu.Sub>
+                            <Menu.SubTrigger
+                              disabled={!reasoningEffort}
+                              end={
+                                <span className="text-xs whitespace-nowrap text-muted-foreground">
+                                  {reasoningEffort
+                                    ? effortLabels[reasoningEffort]
+                                    : t("Not available here")}
+                                </span>
+                              }
+                            >
+                              <BrainCircuit aria-hidden="true" />
+                              {t("Thinking time")}
+                            </Menu.SubTrigger>
+                            <Menu.SubContent>
+                              <Menu.RadioGroup
+                                onValueChange={(value) =>
+                                  onReasoningEffortChange(
+                                    value as ReasoningEffort
+                                  )
+                                }
+                                value={reasoningEffort ?? "auto"}
+                              >
+                                {(["auto", "low", "high"] as const).map(
+                                  (effort) => (
+                                    <Menu.RadioItem key={effort} value={effort}>
+                                      {effortLabels[effort]}
+                                    </Menu.RadioItem>
+                                  )
+                                )}
+                              </Menu.RadioGroup>
+                            </Menu.SubContent>
+                          </Menu.Sub>
+                          {!embedded && !conversationId && (
+                            <Menu.CheckboxItem
+                              checked={temporary}
+                              onCheckedChange={onTemporaryChange}
+                            >
+                              <Hourglass aria-hidden="true" />
+                              {t("Temporary chat")}
+                            </Menu.CheckboxItem>
+                          )}
+                          {conversationId && hasThreadMessages && (
+                            <Menu.Sub>
+                              <Menu.SubTrigger disabled={isThreadRunning}>
+                                <Download aria-hidden="true" />
+                                {t("Export chat")}
+                              </Menu.SubTrigger>
+                              <Menu.SubContent>
+                                {(["md", "pdf"] as const).map((format) => (
+                                  <Menu.Item
+                                    key={format}
+                                    onClick={() =>
+                                      void exportConversation(
+                                        conversationId,
+                                        conversationTitle,
+                                        format,
+                                        locale,
+                                        t
+                                      )
+                                    }
+                                  >
+                                    {format === "md" ? "Markdown" : "PDF"}
+                                  </Menu.Item>
+                                ))}
+                              </Menu.SubContent>
+                            </Menu.Sub>
+                          )}
                         </Prompt.Menu>
                         {/* Beside a transcript the chat answers from that
                             transcript only, so searching Storage would not apply. */}
@@ -3686,7 +3823,7 @@ function Composer({
                             label={t("Search Storage")}
                             pressed={searchStorage}
                             onPressedChange={onSearchStorageChange}
-                            showLabel={!compact && !split}
+                            showLabel={!compact && !split && !isMobile}
                             className={cn(
                               "h-8 text-xs",
                               searchStorage && "bg-primary/10 text-primary"
@@ -3696,6 +3833,23 @@ function Composer({
                             )}
                           >
                             <Database className="size-4" aria-hidden="true" />
+                          </Prompt.Tool>
+                        )}
+                        {reasoningEffort && reasoningEffort !== "auto" && (
+                          <Prompt.Tool
+                            className="h-8 bg-primary/10 text-xs text-primary"
+                            label={effortLabels[reasoningEffort]}
+                            onPressedChange={() =>
+                              onReasoningEffortChange("auto")
+                            }
+                            pressed
+                            showLabel={!split && !isMobile}
+                            title={`${t("Thinking time")}: ${effortLabels[reasoningEffort]} · ${t("Click for automatic")}`}
+                          >
+                            <BrainCircuit
+                              className="size-4"
+                              aria-hidden="true"
+                            />
                           </Prompt.Tool>
                         )}
                         {onOpenHistory && (
@@ -3808,6 +3962,25 @@ function Composer({
                 </div>
               </ComposerPrimitive.Root>
             </Prompt.Field>
+            {temporary && (
+              <p className="flex items-center justify-center gap-1.5 pt-2 text-center text-xs text-muted-foreground">
+                <Hourglass className="size-3.5 shrink-0" aria-hidden="true" />
+                <span>
+                  {t(
+                    "Temporary chat: not in your history, no memories, and deleted when you leave it."
+                  )}
+                  {!conversationId && (
+                    <button
+                      className="ms-1.5 rounded text-primary hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+                      onClick={() => onTemporaryChange(false)}
+                      type="button"
+                    >
+                      {t("Turn off")}
+                    </button>
+                  )}
+                </span>
+              </p>
+            )}
             <Prompt.Hint
               className={cn(
                 "text-center",
@@ -3851,7 +4024,13 @@ function Composer({
   )
 }
 
-type Creation = { id: string; kind: string; delta: string; revision: number }
+type Creation = {
+  id: string
+  kind: string
+  delta: string
+  revision: number
+  time?: number
+}
 type CreationHandler = (event: Creation | null) => void
 type AssistantThreadLayoutProps = {
   bindCreation: (handler: CreationHandler | null) => void
@@ -3889,13 +4068,18 @@ function AssistantThreadLayout({
       id,
       text: "",
       visible: false,
-      focus: { variant: 0 },
+      focus: { variant: 0 } as CanvasFocus,
     }
   }
+  const [creating, setCreating] = useState(false)
   const [active, setActive] = useState(restoreCanvas)
   if (active.scope !== canvasScope) setActive(restoreCanvas())
   const canvas = active.scope === canvasScope && active.id ? active : null
-  function openCanvas(id: string, text: string, variant?: number) {
+  function openCanvas(
+    id: string,
+    text: string,
+    { variant, version }: Partial<CanvasFocus> = {}
+  ) {
     if (conversationId) {
       try {
         localStorage.setItem(activeKey, id)
@@ -3908,10 +4092,14 @@ function AssistantThreadLayout({
       id,
       text,
       visible: true,
-      focus:
-        variant === undefined && current.id === id
-          ? current.focus
-          : { variant: variant ?? 0 },
+      focus: {
+        variant:
+          variant ??
+          (current.id === id
+            ? (canvasPreview(id)?.variant ?? current.focus.variant)
+            : 0),
+        version,
+      },
     }))
   }
   useEffect(() => {
@@ -3921,7 +4109,12 @@ function AssistantThreadLayout({
       writing = ""
     }
     bindCreation((event) => {
-      if (!event) return settle()
+      if (!event) {
+        setCreating(false)
+        return settle()
+      }
+      if (event.kind === "start") return setCreating(true)
+      setCreating(false)
       if (event.kind === "delta") {
         writing = event.id
         publishCanvas(event.id, {
@@ -3930,7 +4123,10 @@ function AssistantThreadLayout({
       }
       if (event.kind === "commit") {
         settle()
-        publishCanvas(event.id, { text: event.delta })
+        publishCanvas(event.id, {
+          text: event.delta,
+          versions: event.time ? [event.time] : [],
+        })
         try {
           localStorage.setItem(activeKey, event.id)
         } catch {
@@ -3969,6 +4165,7 @@ function AssistantThreadLayout({
   const canvasLinks: ChatCanvasLinks = {
     id: canvas?.id ?? "",
     conversationId,
+    creating,
     open: openCanvas,
     detach: detachCanvas,
   }
@@ -4093,6 +4290,9 @@ function AssistantChatSurface({
   conversationAssistantId,
   conversationEndpointId,
   conversationChatModel,
+  conversationTitle,
+  temporary,
+  onTemporaryChange,
   initialMessages,
   assistants,
   endpoints,
@@ -4124,6 +4324,9 @@ function AssistantChatSurface({
   conversationAssistantId?: string | null
   conversationEndpointId?: string | null
   conversationChatModel?: string
+  conversationTitle: string
+  temporary: boolean
+  onTemporaryChange: (temporary: boolean) => void
   initialMessages: UIMessage[]
   assistants: SavedAssistant[]
   endpoints: Endpoint[]
@@ -4204,6 +4407,7 @@ function AssistantChatSurface({
   )
   const clearDictatedPhrases = useCallback(() => setDictatedPhrases([]), [])
   const [searchStorage, setSearchStorage] = useState(false)
+  const [chosenEffort, setReasoningEffort] = useState<ReasoningEffort>("auto")
   const [deepContext, setDeepContext] = useState(
     initialAssistant?.deepContext ?? false
   )
@@ -4262,6 +4466,9 @@ function AssistantChatSurface({
     endpoints.find((item) => item.id === selectedEndpointId) ?? activeEndpoint
   const selectedModel =
     modelByEndpoint[selectedEndpointId] ?? endpoint?.chatModel ?? ""
+  const reasoningEffort = supportsReasoningEffort(endpoint?.providerType)
+    ? chosenEffort
+    : null
   const modelDiscoveryLoading =
     Boolean(selectedEndpointId) &&
     modelsByEndpoint[selectedEndpointId] === undefined
@@ -4457,6 +4664,7 @@ function AssistantChatSurface({
           deepContext,
           searchStorage,
           contextPolicy,
+          reasoningEffort: reasoningEffort ?? undefined,
         }),
         resumable: {
           storage: resumableStorage,
@@ -4499,6 +4707,7 @@ function AssistantChatSurface({
               deepContext,
               searchStorage,
               contextPolicy,
+              reasoningEffort: reasoningEffort ?? undefined,
               requestId,
             },
           }
@@ -4509,6 +4718,7 @@ function AssistantChatSurface({
       deepContext,
       searchStorage,
       contextPolicy,
+      reasoningEffort,
       resumableStorage,
       selectedAssistant?.useMemory,
       selectedAssistantId,
@@ -4694,6 +4904,12 @@ function AssistantChatSurface({
             onDeepContextChange: setDeepContext,
             searchStorage,
             onSearchStorageChange: setSearchStorage,
+            reasoningEffort,
+            onReasoningEffortChange: setReasoningEffort,
+            temporary,
+            onTemporaryChange,
+            conversationId,
+            conversationTitle,
             onModelSelect: (nextEndpointId, model) => {
               setEndpointId(nextEndpointId)
               setModelByEndpoint((current) => ({
@@ -4757,6 +4973,14 @@ export function ChatView({
   const [historyRetryToken, setHistoryRetryToken] = useState(0)
   const [conversationContext, setConversationContext] =
     useState<ConversationContext>(EMPTY_CONTEXT)
+  // Chosen for a chat that does not exist yet; afterwards the conversation
+  // itself says whether it is temporary.
+  const [temporaryDraft, setTemporaryDraft] = useState(false)
+  const temporaryDraftRef = useRef(false)
+  const changeTemporary = useCallback((next: boolean) => {
+    temporaryDraftRef.current = next
+    setTemporaryDraft(next)
+  }, [])
   const locallyCreatedConversationRef = useRef<string | null>(null)
   const pendingConversationRef = useRef(false)
   const conversationCreationRef = useRef<Promise<string> | null>(null)
@@ -4899,6 +5123,7 @@ export function ChatView({
       const controller = new AbortController()
       queueMicrotask(() => {
         if (controller.signal.aborted) return
+        changeTemporary(false)
         setInitialMessages([])
         setConversationContext(EMPTY_CONTEXT)
         setActiveConversationId(null)
@@ -4910,6 +5135,7 @@ export function ChatView({
       return () => controller.abort()
     }
 
+    queueMicrotask(() => changeTemporary(false))
     const cached = readCachedConversation(cacheScope, conversationId)
     if (cached) {
       queueMicrotask(() => {
@@ -4954,7 +5180,7 @@ export function ChatView({
         })
     })
     return () => controller.abort()
-  }, [cacheScope, conversationId, historyRetryToken])
+  }, [cacheScope, changeTemporary, conversationId, historyRetryToken])
 
   useEffect(() => {
     if (!conversationId) return
@@ -5018,6 +5244,7 @@ export function ChatView({
         .post<{ conversation: Conversation }>("/api/v1/conversations", {
           assistantId: assistantId || undefined,
           inheritRepositories: inheritRepositories === true,
+          temporary: temporaryDraftRef.current,
         })
         .then((response) => {
           locallyCreatedConversationRef.current = response.conversation.id
@@ -5050,6 +5277,7 @@ export function ChatView({
           activate,
           assistantId: resolvedAssistantId,
           inheritRepositories,
+          temporary: temporaryDraftRef.current,
         }) ??
           ensureLocalConversation({
             assistantId: resolvedAssistantId,
@@ -5334,6 +5562,13 @@ export function ChatView({
                 conversationAssistantId={conversation?.assistantId}
                 conversationEndpointId={conversation?.endpointId}
                 conversationChatModel={conversation?.chatModel}
+                conversationTitle={conversation?.title ?? ""}
+                temporary={
+                  conversation
+                    ? Boolean(conversation.temporary)
+                    : temporaryDraft
+                }
+                onTemporaryChange={changeTemporary}
                 endpoints={activeChatEndpoints}
                 mcpServers={mcpServers}
                 notes={notes}

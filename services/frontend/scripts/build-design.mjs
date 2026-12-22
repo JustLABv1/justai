@@ -23,7 +23,26 @@ const entry =
   registry +
   "};\n" +
   (await readFile("scripts/design-runtime.jsx", "utf8"))
+// Designs often hang a badge over a card's edge, which the app's card clips.
+const clip = "gap-(--card-spacing) overflow-hidden "
+async function kitSource(name) {
+  const source = await readFile(`components/ui/${name}.tsx`, "utf8")
+  if (name !== "card") return source
+  if (!source.includes(clip)) throw Error("The card no longer clips here")
+  return source.replace(clip, "gap-(--card-spacing) ")
+}
 await build({
+  plugins: [
+    {
+      name: "design-card",
+      setup(build) {
+        build.onLoad({ filter: /components\/ui\/card\.tsx$/ }, async () => ({
+          contents: await kitSource("card"),
+          loader: "tsx",
+        }))
+      },
+    },
+  ],
   stdin: { contents: entry, resolveDir: process.cwd(), loader: "jsx" },
   bundle: true,
   minify: true,
@@ -34,10 +53,7 @@ await build({
 })
 const files = {}
 for (const name of kit)
-  files[`components/ui/${name}.tsx`] = await readFile(
-    `components/ui/${name}.tsx`,
-    "utf8"
-  )
+  files[`components/ui/${name}.tsx`] = await kitSource(name)
 files["lib/utils.ts"] = await readFile("lib/utils.ts", "utf8")
 const pkg = JSON.parse(await readFile("package.json", "utf8"))
 const deps = Object.fromEntries(

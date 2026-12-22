@@ -13,7 +13,7 @@ import {
 } from "lucide-react"
 import { Button } from "@/components/panelui/button"
 import { api } from "@/lib/api"
-import type { Version } from "@/lib/canvas"
+import { versionAt, type Version } from "@/lib/canvas"
 import {
   canvasPreview,
   publishCanvas,
@@ -146,12 +146,44 @@ function Tile({
   )
 }
 
+/** Holds the place of a preview until the first lines arrive. */
+export function CanvasPlaceholder() {
+  const { t } = useTranslations()
+  return (
+    <div className="my-2 w-full max-w-xl overflow-hidden rounded-xl border bg-muted/30 text-sm leading-normal">
+      <div role="status" className="flex h-10 items-center gap-2 px-3">
+        <LoaderCircle className="size-4 shrink-0 animate-spin text-primary" />
+        <span className="truncate font-medium">{t("Creating preview…")}</span>
+      </div>
+      <PlaceholderTile />
+    </div>
+  )
+}
+
+function PlaceholderTile() {
+  return (
+    <div aria-hidden className="px-3 pt-1 pb-3">
+      <div className="flex aspect-[16/10] w-full animate-pulse flex-col gap-3 rounded-lg bg-background p-5 ring-1 ring-foreground/10 motion-reduce:animate-none">
+        <div className="h-3 w-1/3 rounded-full bg-muted" />
+        <div className="h-2 w-1/2 rounded-full bg-muted" />
+        <div className="mt-2 grid flex-1 grid-cols-3 gap-3">
+          <div className="rounded-lg bg-muted" />
+          <div className="rounded-lg bg-muted" />
+          <div className="rounded-lg bg-muted" />
+        </div>
+      </div>
+    </div>
+  )
+}
+
 /** A canvas document inside the answer that made or revised it. */
 export function CanvasPreview({
   id,
   conversationId,
-  compact,
+  compact: older,
+  version,
   running,
+  waiting,
   open,
   detach,
 }: {
@@ -159,8 +191,16 @@ export function CanvasPreview({
   conversationId: string | null
   /** One line only: a later answer shows the document. */
   compact: boolean
+  /** When this answer saved its version; zero for the original text. */
+  version?: number
   running: boolean
-  open: (id: string, text: string, variant?: number) => void
+  /** A follow-up was sent, but nothing is written yet. */
+  waiting: boolean
+  open: (
+    id: string,
+    text: string,
+    pick?: { variant?: number; version?: number }
+  ) => void
   /** Set while follow-up messages refer to this document. */
   detach?: () => void
 }) {
@@ -175,18 +215,36 @@ export function CanvasPreview({
       )
       .then(({ history }) => {
         if (!canvasPreview(id))
-          publishCanvas(id, { text: history?.at(-1)?.text ?? "" })
+          publishCanvas(id, {
+            text: history?.at(-1)?.text ?? "",
+            versions: history?.map((v) => v.time) ?? [],
+          })
       })
       .catch(ignore)
   }, [known, conversationId, id])
 
   const text = preview?.text ?? ""
-  const stream = compact ? null : (preview?.stream ?? null)
+  const stream = older ? null : (preview?.stream ?? null)
+  // The open canvas already shows the document beside the chat.
+  const shown = older ? null : (preview?.variant ?? null)
+  const compact = older || shown !== null
+  const versions = preview?.versions ?? []
+  const past = older ? versionAt(versions, version) : null
+  const viewed = preview?.version ?? null
+  // Only the row whose version the canvas shows is marked as open.
+  const active =
+    typeof preview?.variant === "number" &&
+    (older ? past !== null && past === viewed : viewed === null)
   const writing = stream !== null
   if (!text && !stream && !running) return null
   const saved = canvasFiles(text)
   const files = writing ? revisedFiles(saved, canvasFiles(stream, true)) : saved
   const file = files[0]
+  // Until its first line is complete, a file is not text either.
+  const prose =
+    !files.length &&
+    !!(stream ?? text).trim() &&
+    !stream?.trimStart().startsWith("`")
   const slides = file?.language === "slides" ? slidePages(file.code).length : 0
   const Icon = !file
     ? FileText
@@ -198,14 +256,29 @@ export function CanvasPreview({
           ? AppWindow
           : CodeXml
   const title = canvasTitle(text || (stream ?? ""), files, t)
-  const show = (variant?: number) => open(id, text, variant)
+  const show = (variant?: number) =>
+    open(id, text, { variant, version: older ? version : undefined })
+  const status = preview?.failed
+    ? t("Canvas sync failed")
+    : writing && text
+      ? t("Revising document…")
+      : waiting
+        ? t("Reading document…")
+        : past !== null
+          ? t("Version") + " " + (past + 1)
+          : active && shown !== null && files.length > 1
+            ? files[Math.min(shown, files.length - 1)].name
+            : slides > 1
+              ? t("{count} slides", { count: slides })
+              : ""
   const label = t("Open in Canvas") + ": "
   return (
     <section
       aria-label={title}
       className={cn(
         "my-2 w-full overflow-hidden rounded-xl border bg-muted/30 text-sm leading-normal",
-        compact ? "max-w-md" : files.length < 2 && "max-w-xl"
+        compact ? "max-w-md" : files.length < 2 && "max-w-xl",
+        active && "border-primary/40"
       )}
     >
       <div className="flex items-center gap-1 p-1">
@@ -213,10 +286,11 @@ export function CanvasPreview({
           type="button"
           disabled={!text}
           title={t("Open in Canvas")}
+          aria-pressed={active}
           onClick={() => show()}
           className="flex h-8 min-w-0 flex-1 items-center gap-2 rounded-lg px-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring enabled:cursor-pointer enabled:hover:bg-muted"
         >
-          {writing || (running && !text) ? (
+          {writing || waiting || (running && !text) ? (
             <LoaderCircle className="size-4 shrink-0 animate-spin text-primary" />
           ) : (
             <Icon className="size-4 shrink-0 text-muted-foreground" />
@@ -227,17 +301,11 @@ export function CanvasPreview({
           <span
             role="status"
             className={cn(
-              "shrink-0 text-xs text-muted-foreground",
+              "max-w-1/2 shrink-0 truncate text-xs text-muted-foreground",
               preview?.failed && "text-destructive"
             )}
           >
-            {preview?.failed
-              ? t("Canvas sync failed")
-              : writing && text
-                ? t("Revising document…")
-                : slides > 1
-                  ? t("{count} slides", { count: slides })
-                  : ""}
+            {status}
           </span>
           <PanelRightOpen className="ml-auto size-4 shrink-0 text-muted-foreground" />
         </button>
@@ -255,7 +323,8 @@ export function CanvasPreview({
           </Button>
         )}
       </div>
-      {!compact && (text || stream) && (
+      {!compact && !text && !files.length && !prose && <PlaceholderTile />}
+      {!compact && (files.length > 0 || prose) && (
         <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,10rem),1fr))] gap-3 px-3 pt-1 pb-3">
           {files.length ? (
             files.map((item, i) => (

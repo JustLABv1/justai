@@ -1,6 +1,11 @@
 import assert from "node:assert/strict"
 import test from "node:test"
-import { canvasBlocks, editCanvas, replaceSelection } from "../lib/canvas.ts"
+import {
+  canvasBlocks,
+  editCanvas,
+  replaceSelection,
+  versionAt,
+} from "../lib/canvas.ts"
 
 test("revision only replaces the selected occurrence, preserving links and Unicode", () => {
   const before =
@@ -28,10 +33,11 @@ test("typing groups persist and restoring appends a version", () => {
   )
 })
 
-import { createEditor, $getRoot } from "lexical"
+import { $getRoot, $isElementNode, $isTextNode, createEditor } from "lexical"
 import {
   $convertFromMarkdownString,
   $convertToMarkdownString,
+  $generateNodesFromMarkdownString,
 } from "@lexical/markdown"
 import { transformers } from "../lib/canvas-markdown.ts"
 
@@ -78,7 +84,11 @@ test("equivalent Markdown separators compare equally outside fenced code", () =>
   assert.deepEqual(canvasBlocks("~~~md\n\n***\n\n~~~"), ["~~~md\n\n***\n\n~~~"])
 })
 
-import { tidyLists } from "../lib/canvas-markdown.ts"
+import {
+  $trimSelection,
+  restoreLiterals,
+  tidyLists,
+} from "../lib/canvas-markdown.ts"
 
 function roundTrip(markdown: string) {
   const nodes = [
@@ -102,7 +112,7 @@ function roundTrip(markdown: string) {
       types = $getRoot()
         .getChildren()
         .map((node) => node.getType())
-      result = $convertToMarkdownString(transformers)
+      result = restoreLiterals($convertToMarkdownString(transformers))
     },
     { discrete: true }
   )
@@ -122,5 +132,72 @@ test("padded list markers are tidied outside code", () => {
   assert.equal(
     tidyLists("*   A\n1.  B\n```\n*   code\n```\n*   C"),
     "* A\n1. B\n```\n*   code\n```\n* C"
+  )
+})
+
+test("editing keeps checklists, footnotes and literal angle brackets", () => {
+  for (const source of [
+    "- [ ] offen\n- [x] erledigt",
+    "Text[^1]\n\n[^1]: Notiz",
+    "<b>x</b> und a < b",
+    "`&#60;` bleibt\n\n```html\n&#60;p>\n```",
+  ])
+    assert.equal(roundTrip(source).result, source)
+})
+
+test("replacing a triple-clicked paragraph keeps the next heading", () => {
+  const editor = createEditor({
+    nodes: [
+      ...new Set(
+        transformers.flatMap((t) =>
+          "dependencies" in t ? [...t.dependencies] : []
+        )
+      ),
+    ],
+    onError(error) {
+      throw error
+    },
+  })
+  editor.update(
+    () => {
+      $convertFromMarkdownString("### A\n\nAlt.\n\n### B\n\nC", transformers)
+      const [, paragraph, heading] = $getRoot().getChildren()
+      const text = $isElementNode(paragraph) ? paragraph.getFirstChild() : null
+      assert.ok($isTextNode(text))
+      const selection = text.select(0, 4)
+      selection.focus.set(heading.getKey(), 0, "element")
+      $trimSelection(selection).insertNodes(
+        $generateNodesFromMarkdownString("Neu.", transformers)
+      )
+      assert.equal(
+        $convertToMarkdownString(transformers),
+        "### A\n\nNeu.\n\n### B\n\nC"
+      )
+    },
+    { discrete: true }
+  )
+})
+
+test("an answer finds the version it left behind", () => {
+  const versions = [10, 20, 30]
+  assert.equal(versionAt(versions, 20), 1)
+  assert.equal(versionAt(versions, 0), 0)
+  for (const time of [undefined, 30, 99])
+    assert.equal(versionAt(versions, time), null)
+  assert.equal(versionAt([10], 0), null)
+})
+
+import { blend, readableColor } from "../lib/design-contrast.ts"
+
+test("only text that cannot be read is recolored", () => {
+  const slate: [number, number, number, number] = [30, 41, 59, 1]
+  assert.equal(readableColor([24, 24, 27, 1], slate), "#ffffff")
+  assert.equal(readableColor([255, 255, 255, 1], [250, 250, 250, 1]), "#18181b")
+  // Quiet grey on white and gradient text are left alone.
+  assert.equal(readableColor([161, 161, 170, 1], [255, 255, 255, 1]), null)
+  assert.equal(readableColor([0, 0, 0, 0], slate), null)
+  assert.deepEqual(
+    blend([0, 0, 0, 0.5], [255, 255, 255, 1]),
+    [127.5, 127.5, 127.5, 1]
   )
 })

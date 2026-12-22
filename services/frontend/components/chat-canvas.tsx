@@ -33,6 +33,7 @@ import {
   canvasBlocks,
   editCanvas,
   replaceSelection,
+  versionAt,
   type Version,
 } from "@/lib/canvas"
 import { StaticAssistantMarkdown } from "./assistant-ui/markdown-text"
@@ -99,6 +100,12 @@ function Comparison({ before, after }: { before: string; after: string }) {
     </div>
   )
 }
+export type CanvasFocus = {
+  variant: number
+  /** The version an earlier answer left behind; the current one if unset. */
+  version?: number
+}
+
 export function ChatCanvas({
   visible,
   focus,
@@ -111,8 +118,8 @@ export function ChatCanvas({
   close,
 }: {
   visible: boolean
-  /** The variant picked in the chat; a new object for every pick. */
-  focus: { variant: number }
+  /** What was picked in the chat; a new object for every pick. */
+  focus: CanvasFocus
   channel: CanvasChannel
   conversationId: string | null
   documentId: string
@@ -143,10 +150,6 @@ export function ChatCanvas({
     variantRef.current = variant
   }, [variant])
   const [focused, setFocused] = useState(focus)
-  if (focused !== focus) {
-    setFocused(focus)
-    setVariant(focus.variant)
-  }
   const [slide, setSlide] = useState(0)
   const typing = useRef(false)
   const [source, setSource] = useState(false)
@@ -156,6 +159,10 @@ export function ChatCanvas({
   const [version, setVersion] = useState<number | null>(null)
   const selection = passage?.text ?? ""
   const [proposal, setProposal] = useState<string | null>(null)
+  const focusRef = useRef(focus)
+  useEffect(() => {
+    focusRef.current = focus
+  }, [focus])
   const [working, setBusy] = useState(false)
   const [sync, setSync] = useState(conversationId ? "loading" : "offline")
   const [stream, setStream] = useState<string | null>(null)
@@ -164,6 +171,22 @@ export function ChatCanvas({
   const [target, setTarget] = useState<number | null>(null)
   const [highlight, setHighlight] = useState(false)
   const [generation, refresh] = useState(0)
+  if (focused !== focus) {
+    const next = versionAt(
+      history.map((v) => v.time),
+      focus.version
+    )
+    setFocused(focus)
+    setVariant(focus.variant)
+    if (next !== version) {
+      setVersion(next)
+      setCompare(false)
+      setTarget(null)
+      select(null)
+      setProposal(null)
+    }
+    if (next !== null) setHighlight(false)
+  }
   const session = useRef<CanvasSession | null>(null)
   const busy = working || running || sync === "loading"
   const [initial] = useState(history)
@@ -184,6 +207,12 @@ export function ChatCanvas({
       const versions = await client.load(initial)
       if (!active) return
       setHistory(versions)
+      setVersion(
+        versionAt(
+          versions.map((v) => v.time),
+          focusRef.current.version
+        )
+      )
       refresh((n) => n + 1)
       setSync("ready")
     })
@@ -214,6 +243,7 @@ export function ChatCanvas({
           revision: number
           kind: string
           delta: string
+          time?: number
         }
         if (
           !active ||
@@ -239,7 +269,10 @@ export function ChatCanvas({
           const changed = changedFile(textRef.current, event.delta)
           if (changed >= 0) setVariant(changed)
           setSlide(changedSlide(textRef.current, event.delta))
-          setHistory((prev) => editCanvas(prev, event.delta))
+          // Keep the server's time: the answer in the chat refers to it.
+          setHistory((prev) =>
+            editCanvas(prev, event.delta, false, event.time || undefined)
+          )
           setSource(false)
           refresh((n) => n + 1)
           setHighlight(!canvasFiles(event.delta).length)
@@ -261,9 +294,21 @@ export function ChatCanvas({
   // The preview in the chat follows the document, open or not.
   useEffect(() => {
     if (sync === "loading") return
-    publishCanvas(documentId, { text, stream, failed: sync === "error" })
+    publishCanvas(documentId, {
+      text,
+      stream,
+      failed: sync === "error",
+      versions: history.map((v) => v.time),
+    })
     return () => publishCanvas(documentId, { stream: null })
-  }, [documentId, text, stream, sync])
+  }, [documentId, text, stream, sync, history])
+  useEffect(() => {
+    publishCanvas(documentId, {
+      variant: visible ? variant : null,
+      version: visible ? version : null,
+    })
+    return () => publishCanvas(documentId, { variant: null, version: null })
+  }, [documentId, visible, variant, version])
   const [status, setStatus] = useState("")
   const [failed, setFailed] = useState(false)
   function change(next: string, manual = false) {

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"strings"
 
@@ -44,8 +45,9 @@ func requestSummaryJSON(ctx context.Context, endpoint provider.Endpoint, system,
 			}
 			return nil
 		}
+		// A response cut off midway ends in ErrUnexpectedEOF, not a SyntaxError.
 		var syntaxErr *json.SyntaxError
-		if !errors.As(lastErr, &syntaxErr) {
+		if !errors.As(lastErr, &syntaxErr) && !errors.Is(lastErr, io.ErrUnexpectedEOF) {
 			return lastErr
 		}
 	}

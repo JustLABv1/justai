@@ -37,6 +37,7 @@ type Conversation struct {
 	Title              string            `json:"title"`
 	Visibility         string            `json:"visibility,omitempty"`
 	CanManage          bool              `json:"canManage"`
+	Temporary          bool              `json:"temporary,omitempty"`
 	ProjectID          *uuid.UUID        `json:"projectId,omitempty"`
 	EndpointID         *uuid.UUID        `json:"endpointId,omitempty"`
 	ChatModel          string            `json:"chatModel,omitempty"`

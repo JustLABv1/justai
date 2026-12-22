@@ -933,13 +933,14 @@ func chatToolInstructions() string {
 }
 
 type storedChatMessage struct {
+	ID        uuid.UUID
 	Role      string
 	Content   string
 	UIMessage []byte
 }
 
 func (a *App) conversationToolHistory(ctx context.Context, conversationID uuid.UUID) ([]provider.ToolMessage, error) {
-	rows, err := a.DB.QueryContext(ctx, `SELECT role, content, ui_message FROM messages WHERE conversation_id = $1 ORDER BY created_at ASC LIMIT 500`, conversationID)
+	rows, err := a.DB.QueryContext(ctx, `SELECT role, content, ui_message FROM (SELECT id, role, content, ui_message, created_at FROM messages WHERE conversation_id = $1 ORDER BY created_at DESC, id DESC LIMIT 500) recent ORDER BY created_at ASC, id ASC`, conversationID)
 	if err != nil {
 		return nil, err
 	}
@@ -956,15 +957,7 @@ func (a *App) conversationToolHistory(ctx context.Context, conversationID uuid.U
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
-	return buildConversationToolHistory(stored), nil
-}
-
-func (a *App) conversationToolHistoryFromHead(ctx context.Context, conversationID, headID uuid.UUID) ([]provider.ToolMessage, error) {
-	stored, err := a.conversationBranchMessages(ctx, conversationID, headID)
-	if err != nil {
-		return nil, err
-	}
-	return buildConversationToolHistory(stored), nil
+	return buildConversationToolHistory(recentChatMessages(stored, historyFallback)), nil
 }
 
 func (a *App) conversationBranchMessages(ctx context.Context, conversationID, headID uuid.UUID) ([]storedChatMessage, error) {
@@ -982,7 +975,7 @@ func (a *App) conversationBranchMessages(ctx context.Context, conversationID, he
 			JOIN branch current ON current.parent_id = message.id
 			WHERE message.conversation_id = $1
 		)
-		SELECT role, content, ui_message
+		SELECT id, role, content, ui_message
 		FROM branch
 		ORDER BY created_at ASC, id ASC
 	`, conversationID, headID)
@@ -993,7 +986,7 @@ func (a *App) conversationBranchMessages(ctx context.Context, conversationID, he
 	stored := []storedChatMessage{}
 	for rows.Next() {
 		var item storedChatMessage
-		if err := rows.Scan(&item.Role, &item.Content, &item.UIMessage); err != nil {
+		if err := rows.Scan(&item.ID, &item.Role, &item.Content, &item.UIMessage); err != nil {
 			return nil, err
 		}
 		stored = append(stored, item)
@@ -1002,27 +995,6 @@ func (a *App) conversationBranchMessages(ctx context.Context, conversationID, he
 }
 
 func buildConversationToolHistory(stored []storedChatMessage) []provider.ToolMessage {
-	const maxConversationMessages = 20
-	nonToolMessages := 0
-	for _, item := range stored {
-		if item.Role != "tool" {
-			nonToolMessages++
-		}
-	}
-	if nonToolMessages > maxConversationMessages {
-		remaining := nonToolMessages
-		for index, item := range stored {
-			if item.Role == "tool" {
-				continue
-			}
-			remaining--
-			if remaining == maxConversationMessages {
-				stored = stored[index:]
-				break
-			}
-		}
-	}
-
 	// Results from earlier turns were already answered; the model only needs a
 	// short excerpt of them. Results of the current turn (after the latest user
 	// message, e.g. before an approval continuation) keep the larger budget.
@@ -1406,11 +1378,7 @@ func (a *App) conversationHistory(ctx context.Context, conversationID uuid.UUID)
 	return result, rows.Err()
 }
 
-func (a *App) conversationHistoryFromHead(ctx context.Context, conversationID, headID uuid.UUID) ([]provider.Message, error) {
-	stored, err := a.conversationBranchMessages(ctx, conversationID, headID)
-	if err != nil {
-		return nil, err
-	}
+func buildConversationHistory(stored []storedChatMessage) []provider.Message {
 	result := make([]provider.Message, 0, len(stored))
 	for _, item := range stored {
 		if item.Role == "user" || item.Role == "assistant" {
@@ -1419,7 +1387,7 @@ func (a *App) conversationHistoryFromHead(ctx context.Context, conversationID, h
 			}
 		}
 	}
-	return result, nil
+	return result
 }
 
 // historyMessageHasContent reports whether a replayed message carries any text

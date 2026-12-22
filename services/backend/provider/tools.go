@@ -82,10 +82,28 @@ func SupportsToolCalling(endpoint Endpoint) bool {
 // normalizes streamed text and tool calls for the server turn runner.
 func StreamChatWithTools(ctx context.Context, endpoint Endpoint, options ToolChatOptions, onEvent func(ToolChatEvent) error) error {
 	return withOutputFallback(endpoint, func(endpoint Endpoint, delivered *bool) error {
-		return streamChatWithTools(ctx, endpoint, options, func(event ToolChatEvent) error {
+		if endpoint.OnReasoning == nil {
+			return streamChatWithTools(ctx, endpoint, options, func(event ToolChatEvent) error {
+				*delivered = true
+				return onEvent(event)
+			})
+		}
+		splitter := &thinkSplitter{reason: endpoint.reason, answer: func(delta string) error {
+			return onEvent(ToolChatEvent{Delta: delta})
+		}}
+		if err := streamChatWithTools(ctx, endpoint, options, func(event ToolChatEvent) error {
 			*delivered = true
+			if event.Delta != "" {
+				return splitter.write(event.Delta)
+			}
+			if err := splitter.flush(); err != nil {
+				return err
+			}
 			return onEvent(event)
-		})
+		}); err != nil {
+			return err
+		}
+		return splitter.flush()
 	})
 }
 
@@ -260,6 +278,9 @@ func streamChatWithToolsOnce(ctx context.Context, endpoint Endpoint, options Too
 		"temperature": endpoint.Temperature,
 		"max_tokens":  endpoint.MaxOutputTokens,
 	}
+	if endpoint.ReasoningEffort != "" {
+		payload["reasoning_effort"] = endpoint.ReasoningEffort
+	}
 	if includeUsage {
 		payload["stream_options"] = map[string]any{"include_usage": true}
 	}
@@ -313,8 +334,10 @@ func streamChatWithToolsOnce(ctx context.Context, endpoint Endpoint, options Too
 		var chunk struct {
 			Choices []struct {
 				Delta struct {
-					Content   json.RawMessage `json:"content"`
-					ToolCalls []toolCallChunk `json:"tool_calls"`
+					Content          json.RawMessage `json:"content"`
+					ReasoningContent json.RawMessage `json:"reasoning_content"`
+					Reasoning        json.RawMessage `json:"reasoning"`
+					ToolCalls        []toolCallChunk `json:"tool_calls"`
 				} `json:"delta"`
 				Message struct {
 					Content   json.RawMessage `json:"content"`
@@ -337,6 +360,9 @@ func streamChatWithToolsOnce(ctx context.Context, endpoint Endpoint, options Too
 			continue
 		}
 		choice := chunk.Choices[0]
+		if err := endpoint.reason(reasoningText(choice.Delta.ReasoningContent, choice.Delta.Reasoning)); err != nil {
+			return err
+		}
 		content := choice.Delta.Content
 		toolCalls := choice.Delta.ToolCalls
 		// A few OpenAI-compatible gateways ignore stream=true and return a

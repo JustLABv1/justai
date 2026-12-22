@@ -1,6 +1,7 @@
 import {
   $convertFromMarkdownString,
   $convertToMarkdownString,
+  CHECK_LIST,
   TRANSFORMERS,
   type MultilineElementTransformer,
   type Transformer,
@@ -22,7 +23,12 @@ import {
   $isTableCellNode,
   $isTableRowNode,
 } from "@lexical/table"
-import { $isElementNode, type ElementFormatType } from "lexical"
+import {
+  $isElementNode,
+  $isTextNode,
+  type ElementFormatType,
+  type RangeSelection,
+} from "lexical"
 
 const inline: Transformer[] = [...TRANSFORMERS]
 const row = /^\s*\|(.+)\|\s*$/
@@ -119,8 +125,61 @@ export const transformers: Transformer[] = [
     },
   },
   table,
+  // Before plain lists, which would read the box as text and escape it.
+  CHECK_LIST,
   ...TRANSFORMERS,
 ]
+
+/**
+ * Lexical writes some literal characters as references. Outside code, put
+ * back those the source had, so an edit elsewhere leaves them as they were.
+ */
+export function restoreLiterals(markdown: string) {
+  let fence = ""
+  return markdown
+    .split("\n")
+    .map((line) => {
+      const mark = line.match(/^\s*(`{3,}|~{3,})/)?.[1]
+      if (mark) fence = fence ? (mark[0] === fence[0] ? "" : fence) : mark
+      if (mark || fence) return line
+      return line
+        .split(/(`+[^`]*`+)/)
+        .map((part, i) =>
+          i % 2
+            ? part
+            : part
+                .replaceAll("&#60;", "<")
+                .replace(/\[\^([^\]\s&]+)&#93;/g, "[^$1]")
+        )
+        .join("")
+    })
+    .join("\n")
+}
+
+/**
+ * A triple click ends at the start of the next block. Replacing that range
+ * would glue the next heading onto the revised paragraph.
+ */
+export function $trimSelection(selection: RangeSelection) {
+  const range = selection.clone()
+  const end = range.isBackward() ? range.anchor : range.focus
+  const start = range.isBackward() ? range.focus : range.anchor
+  const block = end.getNode().getTopLevelElement()
+  const first = start.getNode().getTopLevelElement()
+  if (end.offset !== 0 || !block || !first || block.is(first)) return range
+  const node = end.getNode()
+  const atStart =
+    node.is(block) ||
+    node.is(block.getFirstDescendant()) ||
+    !node.getTextContent()
+  const last = block.getPreviousSibling()
+  if (!atStart || !$isElementNode(last)) return range
+  const text = last.getLastDescendant()
+  if ($isTextNode(text))
+    end.set(text.getKey(), text.getTextContentSize(), "text")
+  else end.set(last.getKey(), last.getChildrenSize(), "element")
+  return range
+}
 
 /** Models pad list markers ("*   item"); the editor would keep the spaces. */
 export function tidyLists(markdown: string) {

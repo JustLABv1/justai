@@ -57,6 +57,30 @@ need your approval.
   module is on – search Bundestag debates, open sittings and schedule recordings
   (see [Bundestag](/help/user/bundestag#chat)).
 
+## Thinking time and thought process {#thinking}
+
+**+ → Thinking time** sets how long the model thinks: **Automatic**, **Fast** or
+**Thorough**. The choice holds until you change it or leave the chat. If a model
+cannot do this, the setting has no effect; for providers without it, the entry is
+greyed out.
+
+If the model shares its **thought process**, you see it live above the answer.
+It folds afterwards; a click opens it again.
+
+## Long conversations {#long-chats}
+
+When a chat grows long, JustAI summarizes the older messages for the model and
+says so in the chat. Your chat itself stays complete. A summary can miss details,
+so repeat important ones if in doubt.
+
+## Temporary chat {#temporary}
+
+In a new chat, turn on **+ → Temporary chat** before you write the first message
+or attach something. The chat does not appear in your history, uses no memories
+and creates none. It is deleted as soon as you leave it, along with files
+uploaded only there. If you close the browser instead, the server deletes it
+about a day after the last message. Files the model created stay in your files.
+
 ## Editing and rating messages
 
 On every message you can copy, edit your own message, regenerate an answer and
@@ -65,7 +89,9 @@ rate it as good or poor.
 ## Managing conversations
 
 Conversations appear in the history on the left. Their menu renames, shares,
-archives or deletes them. **New conversation** starts afresh.
+archives, deletes or exports them as Markdown or PDF. The open chat can also be
+exported with **+ → Export chat**. The file holds questions, answers, canvas texts
+and sources. **New conversation** starts afresh.
 
 ## Memory
 

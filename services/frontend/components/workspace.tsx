@@ -14,7 +14,8 @@ import { workspaceBreadcrumbs } from "@/lib/workspace-breadcrumbs"
 import { HelpView } from "@/components/help-view"
 import type { WorkspaceRoute } from "@/lib/workspace-routes"
 import { Home, Info } from "lucide-react"
-import { ChatView } from "@/components/chat-view"
+import { ChatView, invalidateConversationCache } from "@/components/chat-view"
+import { purgeConversationStorage } from "@/lib/conversation-cache"
 import { BrandMark } from "@/components/brand-mark"
 import { LiveTranscriptionView } from "@/components/live-transcription-view"
 import { BundestagView } from "@/components/bundestag-view"
@@ -183,6 +184,10 @@ export function Workspace({
   const [conversationRouteTarget, setConversationRouteTarget] = useState<{
     id: string | null
   } | null>(null)
+  // Temporary chats stay out of the history; the open one is kept here.
+  const [temporaryConversations, setTemporaryConversations] = useState<
+    Conversation[]
+  >([])
   const conversationCreationRef = useRef<Promise<string> | null>(null)
   const activeConversationRef = useRef<string | null>(requestedConversationId)
   const pendingConversationIdRef = useRef<string | null>(null)
@@ -555,9 +560,11 @@ export function Workspace({
   // it is not in the history list yet. Keep its assistant metadata available
   // while the pending chat surface is mounted.
   const activeConversation =
-    [...conversations, ...archivedConversations].find(
-      (conversation) => conversation.id === activeConversationId
-    ) ??
+    [
+      ...conversations,
+      ...archivedConversations,
+      ...temporaryConversations,
+    ].find((conversation) => conversation.id === activeConversationId) ??
     (pendingConversationId === activeConversationId
       ? (pendingConversation ?? undefined)
       : undefined)
@@ -616,7 +623,12 @@ export function Workspace({
       )
       .then(({ conversation }) => {
         if (cancelled) return
-        if (conversation.archivedAt) {
+        if (conversation.temporary) {
+          setTemporaryConversations((current) => [
+            conversation,
+            ...current.filter((item) => item.id !== conversation.id),
+          ])
+        } else if (conversation.archivedAt) {
           setArchivedConversations((current) => [
             conversation,
             ...current.filter((item) => item.id !== conversation.id),
@@ -834,7 +846,7 @@ export function Workspace({
     (id: string) => {
       if (!pendingConversationAddedRef.current) {
         const conversation = pendingConversationRef.current
-        if (conversation) {
+        if (conversation && !conversation.temporary) {
           setConversations((current) => [
             conversation,
             ...current.filter((item) => item.id !== conversation.id),
@@ -854,13 +866,17 @@ export function Workspace({
       activate = true,
       assistantId,
       inheritRepositories,
+      temporary,
     }: {
       activate?: boolean
       assistantId?: string | null
       inheritRepositories?: boolean
+      temporary?: boolean
     } = {}) => {
       const selectedAssistantId =
         assistantId !== undefined ? assistantId : draftAssistantId
+      // A chat opened from the history is known before the address follows.
+      if (conversationRouteTarget?.id) return conversationRouteTarget.id
       // A root chat can hold a server-side context draft without changing the
       // URL. The draft is promoted to a normal history item only when the
       // user sends the first message (or another action explicitly activates
@@ -886,8 +902,14 @@ export function Workspace({
         .post<{ conversation: Conversation }>("/api/v1/conversations", {
           assistantId: selectedAssistantId || undefined,
           inheritRepositories: inheritRepositories === true,
+          temporary: temporary === true,
         })
         .then((result) => {
+          if (result.conversation.temporary)
+            setTemporaryConversations((current) => [
+              result.conversation,
+              ...current,
+            ])
           activeConversationRef.current = result.conversation.id
           pendingConversationIdRef.current = result.conversation.id
           pendingConversationRef.current = result.conversation
@@ -905,12 +927,54 @@ export function Workspace({
       return id
     },
     [
+      conversationRouteTarget,
       draftAssistantId,
       pendingConversationId,
       promotePendingConversation,
       requestedConversationId,
     ]
   )
+
+  // Leaving a temporary chat deletes it. The delay covers the moment in which
+  // the address and the open chat do not match yet. A chat whose browser is
+  // closed is removed by the server.
+  useEffect(() => {
+    const left = temporaryConversations.filter(
+      ({ id }) => activeView !== "chat" || id !== activeConversationId
+    )
+    if (!left.length) return
+    const timer = window.setTimeout(() => {
+      for (const { id } of left) {
+        void api.delete(`/api/v1/conversations/${id}`).catch(() => undefined)
+        invalidateConversationCache(
+          `${activeOrganizationId ?? "none"}:${user?.id}`,
+          id
+        )
+        try {
+          purgeConversationStorage(id, [localStorage, sessionStorage])
+        } catch {
+          /* Storage is optional. */
+        }
+        if (pendingConversationIdRef.current === id) {
+          pendingConversationIdRef.current = null
+          pendingConversationRef.current = null
+          pendingConversationAddedRef.current = false
+          setPendingConversationId(null)
+          setPendingConversation(null)
+        }
+      }
+      setTemporaryConversations((current) =>
+        current.filter((item) => !left.includes(item))
+      )
+    }, 1000)
+    return () => window.clearTimeout(timer)
+  }, [
+    activeConversationId,
+    activeOrganizationId,
+    activeView,
+    temporaryConversations,
+    user?.id,
+  ])
 
   const startChatWithTranscription = useCallback(
     async (sessionId: string) => {
@@ -1294,7 +1358,9 @@ export function Workspace({
             route={route}
             detailTitle={
               activeView === "chat"
-                ? activeConversation?.title
+                ? activeConversation?.temporary
+                  ? t("Temporary chat")
+                  : activeConversation?.title
                 : activeSession?.title
             }
           />
@@ -1395,7 +1461,10 @@ export function Workspace({
                   onEnsureConversation={ensureConversationForContext}
                   onConversationCreated={(conversation) => {
                     setDraftAssistantId(conversation.assistantId ?? null)
-                    setConversations((current) => {
+                    const add = conversation.temporary
+                      ? setTemporaryConversations
+                      : setConversations
+                    add((current) => {
                       if (current.some((item) => item.id === conversation.id)) {
                         return current
                       }

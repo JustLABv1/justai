@@ -42,6 +42,7 @@ type assistantUIRequest struct {
 	UseMemory           bool              `json:"useMemory"`
 	SearchStorage       bool              `json:"searchStorage"`
 	DeepContext         bool              `json:"deepContext"`
+	ReasoningEffort     string            `json:"reasoningEffort"`
 	InheritRepositories bool              `json:"inheritRepositories"`
 	ContextPolicy       string            `json:"contextPolicy"`
 	IncludeSpaceIDs     []string          `json:"includeSpaceIds"`
@@ -262,6 +263,15 @@ func (a *App) assistantUIChat(c *gin.Context) {
 			a.assistantUIRemoteChat(c, principal.UserID, organizationID, conversationID, request, requestMessages, latestUser, agent)
 			return
 		}
+	}
+	// A temporary chat neither reads nor leaves anything about the person.
+	var temporary bool
+	if err := a.DB.QueryRowContext(c, `SELECT temporary FROM conversations WHERE id = $1`, conversationID).Scan(&temporary); err != nil {
+		writeError(c, http.StatusInternalServerError, err)
+		return
+	}
+	if temporary {
+		request.UseMemory = false
 	}
 	endpointID, err := a.resolveEndpoint(c, principal.UserID, organizationID, request.EndpointID)
 	if err != nil {
@@ -606,6 +616,8 @@ func (a *App) assistantUIChat(c *gin.Context) {
 		}
 	}
 
+	thinking := &reasoningStream{id: assistantMessageID + ":reasoning", send: writeChunk}
+	writeChunk = thinking.write
 	textID := assistantMessageID + ":text"
 	defer finishStream()
 	if err := writeChunk(map[string]any{"type": "start", "messageId": assistantMessageID}); err != nil {
@@ -899,8 +911,28 @@ func (a *App) assistantUIChat(c *gin.Context) {
 		var locale string
 		_ = a.DB.QueryRowContext(c, "SELECT COALESCE(locale, '') FROM notification_settings WHERE user_id = $1", principal.UserID).Scan(&locale)
 		canvas.german = strings.HasPrefix(strings.ToLower(locale), "de")
+		if kind != "" {
+			// A model may think for a long time before it writes; let the chat
+			// show that a preview is coming.
+			_ = canvas.event("start", kind)
+		}
 	}
 	historyHead, hasHistoryHead := assistantUIParentUUID(outputParent)
+	loadHistory := func() (string, []storedChatMessage, error) {
+		return a.chatHistory(c, endpoint, runID, conversationID, historyHead, approval == nil, func(status string, count int) {
+			part := map[string]any{"type": "data-history-summary", "id": "history-summary", "data": map[string]any{"status": status, "count": count}}
+			_ = writeChunk(part)
+			if status != "started" {
+				toolParts = append(toolParts, part)
+			}
+		})
+	}
+	// Set after the history is loaded, so a summary neither shows its thinking
+	// nor takes longer because the person asked for a thorough answer.
+	showReasoning := func() {
+		endpoint.ReasoningEffort = reasoningEffort(request.ReasoningEffort)
+		endpoint.OnReasoning = thinking.delta
+	}
 	persistError := func(streamErr error) {
 		if streamErr == nil {
 			return
@@ -908,7 +940,7 @@ func (a *App) assistantUIChat(c *gin.Context) {
 		if canvas != nil && canvas.editing {
 			response.Reset()
 		}
-		errorParts := append([]map[string]any(nil), toolParts...)
+		errorParts := append(thinking.parts(), toolParts...)
 		errorParts = append(errorParts, assistantUIErrorPart(streamErr.Error()))
 		metadata := writeTiming()
 		metadata["errorText"] = streamErr.Error()
@@ -944,7 +976,14 @@ func (a *App) assistantUIChat(c *gin.Context) {
 		var toolHistory []provider.ToolMessage
 		var historyErr error
 		if hasHistoryHead {
-			toolHistory, historyErr = a.conversationToolHistoryFromHead(c, conversationID, historyHead)
+			var summary string
+			var stored []storedChatMessage
+			if summary, stored, historyErr = loadHistory(); historyErr == nil {
+				toolHistory = buildConversationToolHistory(stored)
+				if summary != "" {
+					toolHistory = append([]provider.ToolMessage{{Role: "system", Content: historySummaryPrompt(summary)}}, toolHistory...)
+				}
+			}
 		} else {
 			toolHistory, historyErr = a.conversationToolHistory(c, conversationID)
 		}
@@ -1010,6 +1049,7 @@ func (a *App) assistantUIChat(c *gin.Context) {
 			}
 			toolHistory = append([]provider.ToolMessage{{Role: "system", Content: document.instructions(kind, canvas.ref.Variant)}}, toolHistory...)
 		}
+		showReasoning()
 		requiresAction, streamErr := a.streamAssistantUIWithTools(c, principal.UserID, organizationID, conversationID, runID, &outputParent, endpoint, toolHistory, definitions, bindings, latestUser, writeChunk, &response, assistantMessageID, textID, &toolParts, toolRoundOffset)
 		if streamErr != nil {
 			streamErr = chatProviderError(streamErr)
@@ -1021,7 +1061,7 @@ func (a *App) assistantUIChat(c *gin.Context) {
 			// Persist the paused Assistant UI message as well as the audit/event
 			// row. The browser can safely PUT this exact id after the stream and a
 			// reload still has a first-class approval part to render.
-			_ = a.persistAssistantUIAssistantAtPartsStatus(c, conversationID, outputParent, assistantMessageID, response.String(), citations, toolParts, writeTiming(), "requires-action")
+			_ = a.persistAssistantUIAssistantAtPartsStatus(c, conversationID, outputParent, assistantMessageID, response.String(), citations, append(thinking.parts(), toolParts...), writeTiming(), "requires-action")
 			_ = writeChunk(map[string]any{"type": "message-metadata", "messageMetadata": writeTiming()})
 			_ = writeChunk(map[string]any{"type": "finish-step"})
 			_ = writeChunk(map[string]any{"type": "finish", "finishReason": "tool-calls"})
@@ -1031,7 +1071,14 @@ func (a *App) assistantUIChat(c *gin.Context) {
 		var history []provider.Message
 		var historyErr error
 		if hasHistoryHead {
-			history, historyErr = a.conversationHistoryFromHead(c, conversationID, historyHead)
+			var summary string
+			var stored []storedChatMessage
+			if summary, stored, historyErr = loadHistory(); historyErr == nil {
+				history = buildConversationHistory(stored)
+				if summary != "" {
+					history = append([]provider.Message{{Role: "system", Content: historySummaryPrompt(summary)}}, history...)
+				}
+			}
 		} else {
 			history, historyErr = a.conversationHistory(c, conversationID)
 		}
@@ -1084,6 +1131,7 @@ func (a *App) assistantUIChat(c *gin.Context) {
 			}
 			history = append([]provider.Message{{Role: "system", Content: document.instructions(kind, canvas.ref.Variant)}}, history...)
 		}
+		showReasoning()
 		streamErr := a.streamAssistantUIWithoutTools(c, principal.UserID, organizationID, conversationID, runID, &outputParent, endpoint, history, latestUser, writeChunk, &response, textID, &toolParts)
 		if streamErr != nil {
 			streamErr = chatProviderError(streamErr)
@@ -1106,10 +1154,12 @@ func (a *App) assistantUIChat(c *gin.Context) {
 	timingMetadata := writeTiming()
 	if canvas != nil && canvas.editing {
 		timingMetadata["canvasId"] = canvas.ref.ID
+		timingMetadata["canvasVersion"] = canvas.version
 	}
 	_ = writeChunk(map[string]any{"type": "message-metadata", "messageMetadata": timingMetadata})
 	_ = writeChunk(map[string]any{"type": "finish-step"})
 	_ = writeChunk(map[string]any{"type": "finish", "finishReason": "stop"})
+	toolParts = append(thinking.parts(), toolParts...)
 	if response.Len() > 0 || len(toolParts) > 0 {
 		_ = a.persistAssistantUIAssistantAtParts(c, conversationID, outputParent, assistantMessageID, response.String(), citations, toolParts, timingMetadata)
 	}
@@ -1708,7 +1758,8 @@ func assistantUIApprovalToolParts(messages []assistantUIMessage) []map[string]an
 			continue
 		}
 		partType, _ := part["type"].(string)
-		if partType == "dynamic-tool" || strings.HasPrefix(partType, "tool-") {
+		// The answer continues in the same message, so its thinking stays too.
+		if partType == "dynamic-tool" || strings.HasPrefix(partType, "tool-") || leadsAssistantText(part) {
 			parts = append(parts, part)
 		}
 	}
@@ -1761,8 +1812,8 @@ func assistantUIMessageContainsApproval(raw []byte, approvalID, callID string) b
 
 func replaceAssistantUIToolPart(parts []map[string]any, event chatToolEvent) []map[string]any {
 	for index, part := range parts {
-		callID, _ := part["toolCallId"].(string)
-		if callID == event.CallID {
+		callID, isTool := part["toolCallId"].(string)
+		if isTool && callID == event.CallID {
 			parts[index] = assistantUIDynamicToolPart(event)
 			return parts
 		}
@@ -1792,11 +1843,18 @@ func assistantUIErrorPart(message string) map[string]any {
 func (a *App) persistAssistantUIAssistantAtPartsStatus(ctx context.Context, conversationID uuid.UUID, parentID any, messageID, content string, citations []models.Citation, toolParts []map[string]any, metadata map[string]any, runStatus string) error {
 	displayCitations := deduplicateAssistantUICitations(citations)
 	parts := make([]any, 0, 1+len(toolParts)+len(displayCitations))
+	for _, part := range toolParts {
+		if leadsAssistantText(part) {
+			parts = append(parts, part)
+		}
+	}
 	if strings.TrimSpace(content) != "" {
 		parts = append(parts, map[string]any{"type": "text", "text": content})
 	}
-	for _, toolPart := range toolParts {
-		parts = append(parts, toolPart)
+	for _, part := range toolParts {
+		if !leadsAssistantText(part) {
+			parts = append(parts, part)
+		}
 	}
 	for _, citation := range displayCitations {
 		parts = append(parts, a.assistantUICitationPart(ctx, citation))
@@ -1817,6 +1875,7 @@ func (a *App) persistAssistantUIAssistantAtPartsStatus(ctx context.Context, conv
 		INSERT INTO messages (id, conversation_id, role, content, citations, format, ui_message, parent_id, run_status, updated_at)
 		VALUES ($1, $2, 'assistant', $3, $4, 'ai-sdk-ui', $5, $6::uuid, $7, now())
 		ON CONFLICT (id) DO UPDATE SET content = EXCLUDED.content, citations = EXCLUDED.citations, format = EXCLUDED.format, ui_message = EXCLUDED.ui_message, parent_id = EXCLUDED.parent_id, run_status = EXCLUDED.run_status, updated_at = now()
+		WHERE messages.conversation_id = EXCLUDED.conversation_id
 	`, messageID, conversationID, content, jsonRaw(citations), raw, parentID, firstAssistantUIString(runStatus, "complete"))
 	return err
 }
@@ -2387,12 +2446,10 @@ func (a *App) listAssistantUIMessages(c *gin.Context) {
 	rows, err := a.DB.QueryContext(c, `
 		SELECT m.id, m.role, m.content, m.citations, m.format, m.ui_message, m.parent_id,
 		       COALESCE(parent.ui_message->>'id', ''), m.run_status, m.feedback
-		FROM messages m
+		FROM (SELECT * FROM messages WHERE conversation_id = $1 ORDER BY created_at DESC, id DESC LIMIT $2) m
 		LEFT JOIN messages parent ON parent.id = m.parent_id
-		WHERE m.conversation_id = $1
 		ORDER BY m.created_at ASC, m.id ASC
-		LIMIT 500
-	`, conversationID)
+	`, conversationID, maxListedMessages)
 	if err != nil {
 		writeError(c, http.StatusInternalServerError, err)
 		return
@@ -2501,7 +2558,26 @@ func (a *App) listAssistantUIMessages(c *gin.Context) {
 	}
 	a.enrichAssistantUIToolDisplayMetadata(c, conversationID, &repository)
 	filterAssistantUIRepositoryTools(&repository)
+	detachMissingAssistantUIParents(&repository)
 	c.JSON(http.StatusOK, gin.H{"repository": repository})
+}
+
+// maxListedMessages bounds how much of a very long chat is shown. The newest
+// messages are kept; the export contains all of them.
+const maxListedMessages = 1000
+
+// detachMissingAssistantUIParents makes the oldest listed message the start of
+// the chat when the one before it was left out.
+func detachMissingAssistantUIParents(repository *assistantUIRepository) {
+	listed := make(map[string]struct{}, len(repository.Messages))
+	for index, item := range repository.Messages {
+		if _, ok := listed[item.ParentID]; !ok {
+			repository.Messages[index].ParentID = ""
+		}
+		if id, ok := item.Message["id"].(string); ok {
+			listed[id] = struct{}{}
+		}
+	}
 }
 
 func collapseAssistantUIRetrievalStatuses(message map[string]any) {
@@ -3211,7 +3287,7 @@ func (a *App) upsertAssistantMessage(c *gin.Context) {
 			return
 		}
 	}
-	_, err = a.DB.ExecContext(c, `
+	result, err := a.DB.ExecContext(c, `
 		INSERT INTO messages AS existing (id, conversation_id, role, content, format, ui_message, parent_id, run_status, updated_at)
 		VALUES ($1, $2, $3, $4, 'ai-sdk-ui', $5, $6::uuid, $7, now())
 		ON CONFLICT (id) DO UPDATE SET
@@ -3228,9 +3304,14 @@ func (a *App) upsertAssistantMessage(c *gin.Context) {
 			END,
 			run_status = EXCLUDED.run_status,
 			updated_at = now()
+		WHERE existing.conversation_id = EXCLUDED.conversation_id
 	`, messageID, conversationID, firstAssistantUIString(role, "assistant"), content, raw, parent, runStatus)
 	if err != nil {
 		writeError(c, http.StatusInternalServerError, err)
+		return
+	}
+	if changed, err := result.RowsAffected(); err == nil && changed == 0 {
+		writeError(c, http.StatusConflict, fmt.Errorf("the message belongs to another conversation"))
 		return
 	}
 	if role == "user" {
@@ -3337,6 +3418,10 @@ func assistantUIText(message map[string]any) string {
 	var builder strings.Builder
 	for _, raw := range parts {
 		part, _ := raw.(map[string]any)
+		// The model's thinking is shown, but it is not part of the answer.
+		if part["type"] == "reasoning" {
+			continue
+		}
 		if text, ok := part["text"].(string); ok {
 			builder.WriteString(text)
 		}

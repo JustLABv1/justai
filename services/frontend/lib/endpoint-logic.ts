@@ -45,6 +45,18 @@ export type DiscoveredChatModel = {
   supportsPromptCaching?: boolean
 }
 
+/** How long the model thinks before it answers; "auto" leaves it to the model. */
+export type ReasoningEffort = "auto" | "low" | "high"
+
+/**
+ * Whether the thinking time can be chosen. Gateways often do not know which of
+ * their models can think, so it is offered for all of them; the server drops
+ * the setting when a model refuses it.
+ */
+export function supportsReasoningEffort(providerType: string | undefined) {
+  return !!providerType && !["anthropic", "gemini"].includes(providerType)
+}
+
 export type SupportedProvider = {
   id: string
   name?: string

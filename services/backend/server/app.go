@@ -620,6 +620,7 @@ func (a *App) Router() *gin.Engine {
 	org.GET("/conversations/:id", a.getConversation)
 	org.PATCH("/conversations/:id", a.updateConversation)
 	org.DELETE("/conversations/:id", a.deleteConversation)
+	org.GET("/conversations/:id/export", a.exportConversation)
 	org.GET("/conversations/:id/canvas/:document", a.canvasDocument)
 	org.PUT("/conversations/:id/canvas/:document", a.canvasDocument)
 	org.GET("/conversations/:id/messages", a.listConversationMessages)
