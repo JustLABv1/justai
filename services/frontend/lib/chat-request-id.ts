@@ -39,8 +39,14 @@ function respondedApprovalId(parts: unknown): string | undefined {
   return undefined
 }
 
+/**
+ * The server answers a repeated id with the stream it already has, so a resent
+ * request cannot run twice. Regenerating asks for another answer to the same
+ * message and therefore needs an id of its own.
+ */
 export function chatRequestId(
-  messages: readonly ChatRequestMessage[]
+  messages: readonly ChatRequestMessage[],
+  trigger?: string
 ): string | undefined {
   const latestMessage = messages.at(-1)
   if (
@@ -56,7 +62,8 @@ export function chatRequestId(
   const latestUser = [...messages]
     .reverse()
     .find((message) => message?.role === "user")
-  return typeof latestUser?.id === "string"
-    ? `turn:${latestUser.id}`
-    : undefined
+  if (typeof latestUser?.id !== "string") return undefined
+  return trigger === "regenerate-message"
+    ? `turn:${latestUser.id}:${crypto.randomUUID()}`
+    : `turn:${latestUser.id}`
 }

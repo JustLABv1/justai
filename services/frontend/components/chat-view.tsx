@@ -143,6 +143,10 @@ import {
 import { APIError, api, API_URL } from "@/lib/api"
 import { chatRequestId } from "@/lib/chat-request-id"
 import {
+  conversationBranches,
+  type ConversationBranches,
+} from "@/lib/conversation-branches"
+import {
   supportsReasoningEffort,
   type ReasoningEffort,
 } from "@/lib/endpoint-logic"
@@ -247,6 +251,8 @@ type UploadedConversationAttachment = {
 
 type LoadedConversation = {
   messages: UIMessage[]
+  /** Set when answers or questions have more than one version. */
+  branches?: ConversationBranches<UIMessage>
   context: ConversationContext
 }
 
@@ -272,7 +278,11 @@ function readCachedConversation(
   }
   conversationCache.delete(key)
   conversationCache.set(key, cached)
-  return { messages: cached.messages, context: cached.context }
+  return {
+    messages: cached.messages,
+    branches: cached.branches,
+    context: cached.context,
+  }
 }
 
 function cacheConversation(
@@ -416,7 +426,9 @@ const EMPTY_CONTEXT: ConversationContext = {
   notes: [],
 }
 
-function normalizeHistory(payload: AssistantHistoryResponse): UIMessage[] {
+function normalizeHistory(
+  payload: AssistantHistoryResponse
+): Pick<LoadedConversation, "messages" | "branches"> {
   const repositoryItems = payload.repository?.messages?.filter((item) => {
     const message = item.message
     return Boolean(
@@ -445,9 +457,18 @@ function normalizeHistory(payload: AssistantHistoryResponse): UIMessage[] {
     const messages = (activePath.length ? activePath : repositoryItems)
       .map((item) => item.message)
       .filter((message): message is UIMessage => Boolean(message))
-    if (messages.length) return messages
+    if (messages.length) {
+      return {
+        messages,
+        branches: activePath.length
+          ? conversationBranches(repositoryItems, messages)
+          : undefined,
+      }
+    }
   }
-  return Array.isArray(payload.messages) ? payload.messages : []
+  return {
+    messages: Array.isArray(payload.messages) ? payload.messages : [],
+  }
 }
 
 function readFileAsDataURL(file: Blob): Promise<string> {
@@ -843,13 +864,14 @@ function createSpeechAdapter(
   }
 }
 
-function BranchPicker() {
+function BranchPicker({ className }: { className?: string }) {
   const aui = useAui()
   const count = useAuiState((state) => state.message.branchCount)
   const number = useAuiState((state) => state.message.branchNumber)
   if (count <= 1) return null
   return (
     <Message.Branch
+      className={className}
       count={count}
       index={number - 1}
       onIndexChange={(index) =>
@@ -1600,6 +1622,9 @@ function AssistantMessage({
           {!isStreamingMessage ? (
             <div className="flex w-full items-center gap-2">
               <div className="flex items-center gap-2">
+                {/* First, because the actions of older answers only show on hover
+                    and would leave a gap before it. */}
+                <BranchPicker className="mt-1 -ml-1.5" />
                 <MessageActions assistant isLatest={isLatest}>
                   {text.trim() && !document && (
                     <MessageActionButton
@@ -1610,7 +1635,6 @@ function AssistantMessage({
                     </MessageActionButton>
                   )}
                 </MessageActions>
-                <BranchPicker />
               </div>
               <MessageTiming />
             </div>
@@ -4294,6 +4318,7 @@ function AssistantChatSurface({
   temporary,
   onTemporaryChange,
   initialMessages,
+  initialBranches,
   assistants,
   endpoints,
   mcpServers,
@@ -4328,6 +4353,7 @@ function AssistantChatSurface({
   temporary: boolean
   onTemporaryChange: (temporary: boolean) => void
   initialMessages: UIMessage[]
+  initialBranches?: ConversationBranches<UIMessage>
   assistants: SavedAssistant[]
   endpoints: Endpoint[]
   mcpServers: MCPServer[]
@@ -4682,12 +4708,12 @@ function AssistantChatSurface({
             credentials: "include",
           }
         },
-        prepareSendMessagesRequest: async ({ body, messages }) => {
+        prepareSendMessagesRequest: async ({ body, messages, trigger }) => {
           const id = await ensureSelectedConversation()
           const requestMessages = Array.isArray(messages)
             ? await normalizeOutgoingImageMessages(messages)
             : []
-          const requestId = chatRequestId(requestMessages)
+          const requestId = chatRequestId(requestMessages, trigger)
           return {
             body: {
               ...(body ?? {}),
@@ -4791,7 +4817,11 @@ function AssistantChatSurface({
   )
 
   const runtime = useChatRuntime<UIMessage>({
-    messages: initialMessages,
+    // The runtime takes the message tree only while the chat is still empty,
+    // and then shows the path to its head: the same initial messages.
+    ...(initialBranches
+      ? { messageRepository: initialBranches }
+      : { messages: initialMessages }),
     transport,
     adapters: {
       attachments,
@@ -4968,6 +4998,8 @@ export function ChatView({
   )
   const [surfaceReady, setSurfaceReady] = useState(!conversationId)
   const [initialMessages, setInitialMessages] = useState<UIMessage[]>([])
+  const [initialBranches, setInitialBranches] =
+    useState<ConversationBranches<UIMessage>>()
   const [historyLoading, setHistoryLoading] = useState(Boolean(conversationId))
   const [historyError, setHistoryError] = useState("")
   const [historyRetryToken, setHistoryRetryToken] = useState(0)
@@ -5049,10 +5081,10 @@ export function ChatView({
           }),
         ])
         if (signal?.aborted) return null
-        let messages: UIMessage[] = []
+        let history: ReturnType<typeof normalizeHistory> = { messages: [] }
         let context = EMPTY_CONTEXT
         if (historyResult.status === "fulfilled") {
-          messages = normalizeHistory(historyResult.value)
+          history = normalizeHistory(historyResult.value)
         } else if (
           historyResult.reason instanceof APIError
             ? historyResult.reason.status === 404
@@ -5077,7 +5109,7 @@ export function ChatView({
             contextResult.reason
           )
         }
-        return { messages, context }
+        return { ...history, context }
       } catch (caught) {
         if (!signal?.aborted) {
           throw caught instanceof Error
@@ -5125,6 +5157,7 @@ export function ChatView({
         if (controller.signal.aborted) return
         changeTemporary(false)
         setInitialMessages([])
+        setInitialBranches(undefined)
         setConversationContext(EMPTY_CONTEXT)
         setActiveConversationId(null)
         setSurfaceKey(`new:${cacheScope}`)
@@ -5140,6 +5173,7 @@ export function ChatView({
     if (cached) {
       queueMicrotask(() => {
         setInitialMessages(cached.messages)
+        setInitialBranches(cached.branches)
         setConversationContext(cached.context)
         setActiveConversationId(conversationId)
         setSurfaceKey(`${cacheScope}:${conversationId}`)
@@ -5162,6 +5196,7 @@ export function ChatView({
           if (controller.signal.aborted || !loaded) return
           cacheConversation(cacheScope, conversationId, loaded)
           setInitialMessages(loaded.messages)
+          setInitialBranches(loaded.branches)
           setConversationContext(loaded.context)
           setActiveConversationId(conversationId)
           setSurfaceKey(`${cacheScope}:${conversationId}`)
@@ -5573,6 +5608,7 @@ export function ChatView({
                 mcpServers={mcpServers}
                 notes={notes}
                 initialMessages={initialMessages}
+                initialBranches={initialBranches}
                 onConversationCreated={handleSurfaceConversationCreated}
                 onConversationUpdated={handleSurfaceConversationUpdated}
                 onConversationSettled={onConversationSettled}
