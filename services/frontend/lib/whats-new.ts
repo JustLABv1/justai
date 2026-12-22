@@ -29,6 +29,15 @@ export type WhatsNewEntry = {
 
 export const whatsNewEntries: WhatsNewEntry[] = [
   {
+    id: "2026-12-chat-control",
+    publishedAt: "2026-12-22",
+    title: "More control over your chats",
+    summary:
+      "Long chats keep their thread because older messages are summarized. Watch the model think and choose how long it does, start a temporary chat that is not kept, and export a chat as Markdown or PDF.",
+    audience: "everyone",
+    helpArticle: "user/chat",
+  },
+  {
     id: "2026-12-storage-admin",
     publishedAt: "2026-12-18",
     title: "See and clean up your storage",

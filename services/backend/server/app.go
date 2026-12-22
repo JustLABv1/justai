@@ -620,6 +620,9 @@ func (a *App) Router() *gin.Engine {
 	org.GET("/conversations/:id", a.getConversation)
 	org.PATCH("/conversations/:id", a.updateConversation)
 	org.DELETE("/conversations/:id", a.deleteConversation)
+	org.GET("/conversations/:id/export", a.exportConversation)
+	org.GET("/conversations/:id/canvas/:document", a.canvasDocument)
+	org.PUT("/conversations/:id/canvas/:document", a.canvasDocument)
 	org.GET("/conversations/:id/messages", a.listConversationMessages)
 	org.PUT("/conversations/:id/messages/:messageId", a.upsertAssistantMessage)
 	org.PATCH("/conversations/:id/messages/:messageId", a.updateAssistantMessage)
@@ -630,6 +633,7 @@ func (a *App) Router() *gin.Engine {
 	org.POST("/tools/documents/text", a.scopedRateLimit("document-text", 20), a.extractDocumentText)
 	org.POST("/tools/documents/searchable", a.scopedRateLimit("document-text", 20), a.exportSearchablePDF)
 	org.POST("/tools/compare/summarize", a.platformFeature("ai"), a.scopedRateLimit("compare-summary", 20), a.summarizeDocumentChanges)
+	org.POST("/tools/canvas/revise", a.platformFeature("ai"), a.scopedRateLimit("canvas-revise", 20), a.reviseCanvasSelection)
 	org.POST("/chat", a.platformFeature("ai"), a.scopedRateLimit("chat", 60), a.assistantUIChat)
 	org.GET("/chat/resume/:streamId", a.platformFeature("ai"), a.resumeChatStream)
 

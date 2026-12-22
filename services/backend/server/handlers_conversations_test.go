@@ -53,7 +53,7 @@ func TestCreateConversationDoesNotInheritRepositoriesByDefault(t *testing.T) {
 	createdAt := time.Date(2026, 8, 4, 12, 0, 0, 0, time.UTC)
 	mock.ExpectBegin()
 	mock.ExpectQuery("INSERT INTO conversations").
-		WithArgs(userID, organizationID, nil, nil).
+		WithArgs(userID, organizationID, nil, nil, false).
 		WillReturnRows(sqlmock.NewRows([]string{"id", "title", "endpoint_id", "chat_model", "created_at", "updated_at"}).
 			AddRow(conversationID, defaultConversationTitle, nil, "", createdAt, createdAt))
 	mock.ExpectCommit()
@@ -94,7 +94,7 @@ func TestCreateConversationCanSkipRepositoryInheritance(t *testing.T) {
 	createdAt := time.Date(2026, 8, 4, 12, 0, 0, 0, time.UTC)
 	mock.ExpectBegin()
 	mock.ExpectQuery("INSERT INTO conversations").
-		WithArgs(userID, organizationID, nil, nil).
+		WithArgs(userID, organizationID, nil, nil, false).
 		WillReturnRows(sqlmock.NewRows([]string{"id", "title", "endpoint_id", "chat_model", "created_at", "updated_at"}).
 			AddRow(conversationID, defaultConversationTitle, nil, "", createdAt, createdAt))
 	mock.ExpectCommit()
@@ -128,7 +128,7 @@ func TestCreateConversationCanInheritRepositoryLibraryWhenRequested(t *testing.T
 	createdAt := time.Date(2026, 8, 4, 12, 0, 0, 0, time.UTC)
 	mock.ExpectBegin()
 	mock.ExpectQuery("INSERT INTO conversations").
-		WithArgs(userID, organizationID, nil, nil).
+		WithArgs(userID, organizationID, nil, nil, false).
 		WillReturnRows(sqlmock.NewRows([]string{"id", "title", "endpoint_id", "chat_model", "created_at", "updated_at"}).
 			AddRow(conversationID, defaultConversationTitle, nil, "", createdAt, createdAt))
 	mock.ExpectExec("INSERT INTO conversation_repository_contexts").
@@ -264,7 +264,7 @@ func TestListConversationMessagesReturnsChronologicalCitations(t *testing.T) {
 		WithArgs(conversationID, userID, organizationID).
 		WillReturnRows(sqlmock.NewRows([]string{"exists"}).AddRow(true))
 	mock.ExpectQuery(regexp.QuoteMeta("SELECT id, role, content, citations, created_at")).
-		WithArgs(conversationID).
+		WithArgs(conversationID, maxListedMessages).
 		WillReturnRows(sqlmock.NewRows([]string{"id", "role", "content", "citations", "created_at"}).
 			AddRow(userMessageID, "user", "What is RAG?", []byte(`[]`), firstAt).
 			AddRow(assistantMessageID, "assistant", "Retrieval augmented generation.", []byte(`[{"sourceId":"`+sourceID.String()+`","title":"Guide","chunkIndex":1,"snippet":"A guide"}]`), secondAt))
@@ -357,4 +357,28 @@ func newConversationTestApp(t *testing.T) (*App, sqlmock.Sqlmock, func()) {
 func setConversationPrincipal(context *gin.Context, userID, organizationID uuid.UUID) {
 	context.Set(middleware.PrincipalKey, middleware.Principal{UserID: userID})
 	context.Set(middleware.OrgIDKey, organizationID)
+}
+
+func TestSavingAMessageOfAnotherConversationIsRefused(t *testing.T) {
+	app, mock, cleanup := newConversationTestApp(t)
+	defer cleanup()
+	userID, organizationID, conversationID, messageID := uuid.New(), uuid.New(), uuid.New(), uuid.New()
+	mock.ExpectQuery("SELECT EXISTS").WillReturnRows(sqlmock.NewRows([]string{"exists"}).AddRow(true))
+	mock.ExpectQuery("SELECT id FROM messages").WillReturnRows(sqlmock.NewRows([]string{"id"}))
+	mock.ExpectExec("WHERE existing.conversation_id = EXCLUDED.conversation_id").WillReturnResult(sqlmock.NewResult(0, 0))
+
+	recorder := httptest.NewRecorder()
+	context, _ := gin.CreateTestContext(recorder)
+	context.Request = httptest.NewRequest(http.MethodPut, "/", strings.NewReader(`{"message":{"id":"`+messageID.String()+`","role":"user","parts":[{"type":"text","text":"x"}]}}`))
+	context.Request.Header.Set("Content-Type", "application/json")
+	context.Params = gin.Params{{Key: "id", Value: conversationID.String()}, {Key: "messageId", Value: messageID.String()}}
+	setConversationPrincipal(context, userID, organizationID)
+	app.upsertAssistantMessage(context)
+
+	if recorder.Code != http.StatusConflict {
+		t.Fatalf("expected 409, got %d: %s", recorder.Code, recorder.Body.String())
+	}
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Fatal(err)
+	}
 }

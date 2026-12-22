@@ -597,6 +597,8 @@ export type Conversation = {
   updatedAt: string
   archivedAt?: string | null
   messageCount: number
+  /** Not kept: left out of the history and deleted when it is left. */
+  temporary?: boolean
   folderId?: string | null
   pinnedAt?: string | null
   tags?: ConversationTag[]

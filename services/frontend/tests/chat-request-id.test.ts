@@ -42,3 +42,13 @@ test("keeps user turn ids stable", () => {
     "turn:user-1"
   )
 })
+
+test("asks for a new answer each time a response is regenerated", () => {
+  const messages = [{ id: "user-1", role: "user", parts: [] }]
+  const first = chatRequestId(messages, "regenerate-message")
+  const second = chatRequestId(messages, "regenerate-message")
+
+  assert.match(first ?? "", /^turn:user-1:.+/)
+  assert.notEqual(first, second)
+  assert.equal(chatRequestId(messages, "submit-message"), "turn:user-1")
+})

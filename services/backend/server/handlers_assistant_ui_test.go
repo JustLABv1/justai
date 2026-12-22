@@ -43,14 +43,16 @@ func TestStreamAssistantUIWithToolsRestoresHistoricalAutomaticBinding(t *testing
 		t.Fatal(err)
 	}
 
+	expectMCPEnabled(mock)
 	mock.ExpectQuery("FROM conversation_mcp_servers cms").
 		WithArgs(conversationID, userID, organizationID).
 		WillReturnRows(sqlmock.NewRows([]string{"id", "name", "icon"}))
 	mock.ExpectQuery("WITH RECURSIVE branch AS").
 		WithArgs(conversationID, headID).
-		WillReturnRows(sqlmock.NewRows([]string{"role", "content", "ui_message"}).
-			AddRow("tool", string(previousEvent), []byte(`{}`)).
-			AddRow("user", "Do that again", []byte(`{}`)))
+		WillReturnRows(sqlmock.NewRows([]string{"id", "role", "content", "ui_message"}).
+			AddRow(uuid.New(), "tool", string(previousEvent), []byte(`{}`)).
+			AddRow(uuid.New(), "user", "Do that again", []byte(`{}`)))
+	expectMCPEnabled(mock)
 	mock.ExpectQuery(regexp.QuoteMeta("WHERE ms.id = $1 AND mst.name = $2")).
 		WithArgs(serverID, "List Watchlists", userID, organizationID).
 		WillReturnRows(sqlmock.NewRows([]string{"id", "name", "icon", "allowed_tools", "denied_tools", "tool_name", "description", "input_schema", "annotations", "metadata"}).

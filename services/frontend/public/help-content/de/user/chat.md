@@ -61,6 +61,33 @@ musst. Solche Aufrufe brauchen immer deine Freigabe.
   das Modul aktiv ist – Bundestagsdebatten suchen, Sitzungen öffnen und
   Aufnahmen planen (siehe [Bundestag](/help/user/bundestag#chat)).
 
+## Denktiefe und Gedankengang {#thinking}
+
+Über **+ → Denktiefe** wählst du, wie lange das Modell nachdenkt:
+**Automatisch**, **Schnell** oder **Gründlich**. Die Wahl gilt, bis du sie
+änderst oder den Chat verlässt. Kann ein Modell das nicht, bleibt die
+Einstellung ohne Wirkung; bei Anbietern ohne diese Funktion ist der Eintrag
+ausgegraut.
+
+Liefert das Modell seinen **Gedankengang** mit, siehst du ihn live über der
+Antwort. Danach klappt er zu; ein Klick öffnet ihn wieder.
+
+## Lange Unterhaltungen {#long-chats}
+
+Wird ein Chat lang, fasst JustAI die älteren Nachrichten für das Modell
+zusammen und weist im Chat darauf hin. Dein Chat selbst bleibt vollständig.
+Einzelheiten können in der Zusammenfassung fehlen; wiederhole wichtige Angaben
+im Zweifel.
+
+## Temporärer Chat {#temporary}
+
+Schalte in einem neuen Chat **+ → Temporärer Chat** ein, bevor du die erste
+Nachricht schreibst oder etwas anhängst. Der Chat erscheint nicht im Verlauf,
+nutzt keine Erinnerungen und legt keine an. Sobald du ihn verlässt, wird er
+gelöscht, samt der nur dort hochgeladenen Dateien. Schließt du stattdessen den
+Browser, löscht ihn der Server etwa einen Tag nach der letzten Nachricht.
+Dateien, die das Modell erstellt hat, bleiben unter deinen Dateien.
+
 ## Nachrichten bearbeiten und bewerten
 
 An jeder Nachricht kannst du kopieren, eine eigene Nachricht bearbeiten, eine
@@ -69,7 +96,9 @@ Antwort neu erzeugen lassen und sie als gut oder schlecht bewerten.
 ## Unterhaltungen verwalten
 
 Unterhaltungen erscheinen links im Verlauf. Über ihr Menü kannst du sie
-umbenennen, teilen, archivieren oder löschen. Mit **Neue Unterhaltung** beginnst
+umbenennen, teilen, archivieren, löschen oder als Markdown oder PDF
+exportieren. Den offenen Chat exportierst du auch über **+ → Chat exportieren**.
+Die Datei enthält Fragen, Antworten, Canvas-Texte und Quellen. Mit **Neue Unterhaltung** beginnst
 du von vorn.
 
 ## Erinnerungen

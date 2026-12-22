@@ -12,6 +12,10 @@ import (
 	"justai-backend/mcp"
 )
 
+func expectMCPEnabled(mock sqlmock.Sqlmock) {
+	mock.ExpectQuery("SELECT mcp_enabled FROM platform_settings").WillReturnRows(sqlmock.NewRows([]string{"mcp_enabled"}).AddRow(true))
+}
+
 func TestAutomaticMCPToolScorePrefersRelevantNamesAndDescriptions(t *testing.T) {
 	calendar := automaticMCPToolScore("What is on my calendar today?", "Google Calendar", mcp.Tool{Name: "list_events", Description: "List calendar events"})
 	issues := automaticMCPToolScore("What is on my calendar today?", "Linear", mcp.Tool{Name: "list_issues", Description: "List assigned engineering issues"})
@@ -43,6 +47,7 @@ func TestDiscoverAutomaticMCPToolResolvesExactShortName(t *testing.T) {
 	serverID := uuid.New()
 	rows := sqlmock.NewRows([]string{"id", "name", "icon", "allowed_tools", "denied_tools", "tool_name", "description", "input_schema", "annotations", "metadata"}).
 		AddRow(serverID, "Shell", "", []byte(`[]`), []byte(`[]`), "ls", "List items", []byte(`{"type":"object"}`), []byte(`{}`), []byte(`{}`))
+	expectMCPEnabled(mock)
 	mock.ExpectQuery(regexp.QuoteMeta("WHERE ms.id = $1 AND mst.name = $2")).
 		WithArgs(serverID, "ls", userID, organizationID).
 		WillReturnRows(rows)
@@ -84,9 +89,10 @@ func TestDiscoverHistoricalAutomaticMCPToolRestoresLaterTurnBinding(t *testing.T
 
 	mock.ExpectQuery("WITH RECURSIVE branch AS").
 		WithArgs(conversationID, headID).
-		WillReturnRows(sqlmock.NewRows([]string{"role", "content", "ui_message"}).
-			AddRow("tool", string(event), []byte(`{}`)).
-			AddRow("user", "List them again", []byte(`{}`)))
+		WillReturnRows(sqlmock.NewRows([]string{"id", "role", "content", "ui_message"}).
+			AddRow(uuid.New(), "tool", string(event), []byte(`{}`)).
+			AddRow(uuid.New(), "user", "List them again", []byte(`{}`)))
+	expectMCPEnabled(mock)
 	mock.ExpectQuery(regexp.QuoteMeta("WHERE ms.id = $1 AND mst.name = $2")).
 		WithArgs(serverID, "List Watchlists", userID, organizationID).
 		WillReturnRows(sqlmock.NewRows([]string{"id", "name", "icon", "allowed_tools", "denied_tools", "tool_name", "description", "input_schema", "annotations", "metadata"}).
@@ -151,6 +157,7 @@ func TestDiscoverAutomaticMCPToolsIsBoundedAndApprovalGated(t *testing.T) {
 	for index := 0; index < maxAutomaticMCPTools+3; index++ {
 		rows.AddRow(serverID, "Calendar", "", []byte("[]"), []byte(`[]`), "calendar_lookup_"+string(rune('a'+index)), "Look up calendar events and meetings", []byte(`{"type":"object"}`), []byte(`{"readOnlyHint":true,"destructiveHint":false}`), []byte(`{}`))
 	}
+	expectMCPEnabled(mock)
 	mock.ExpectQuery(regexp.QuoteMeta("FROM mcp_servers ms")).WithArgs(userID, organizationID).WillReturnRows(rows)
 
 	discovery := (&App{DB: database}).discoverAutomaticMCPTools(context.Background(), userID, organizationID, "calendar meetings", nil)
@@ -180,6 +187,7 @@ func TestDiscoverAutomaticMCPToolsRespectsAllowlistAndAttachedBindings(t *testin
 	rows := sqlmock.NewRows([]string{"id", "name", "icon", "allowed_tools", "denied_tools", "tool_name", "description", "input_schema", "annotations", "metadata"}).
 		AddRow(serverID, "Mail", "", []byte(`["send_mail"]`), []byte(`[]`), "send_mail", "Send an email message", []byte(`{"type":"object"}`), []byte(`{}`), []byte(`{}`)).
 		AddRow(serverID, "Mail", "", []byte(`["send_mail"]`), []byte(`[]`), "delete_mail", "Delete an email message", []byte(`{"type":"object"}`), []byte(`{}`), []byte(`{}`))
+	expectMCPEnabled(mock)
 	mock.ExpectQuery(regexp.QuoteMeta("FROM mcp_servers ms")).WithArgs(userID, organizationID).WillReturnRows(rows)
 
 	existingName := voiceToolName(serverID, "send_mail", nil)

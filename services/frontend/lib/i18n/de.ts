@@ -1,5 +1,51 @@
 /** English source messages are stable translation keys. Keep placeholders identical. */
 export const de = {
+  "The Canvas response was incomplete. Nothing was saved. Try requesting one change or variant at a time.":
+    "Die Canvas-Antwort war unvollständig. Es wurde nichts gespeichert. Versuche es mit einer einzelnen Änderung oder Variante.",
+  "incomplete canvas revision":
+    "Die Canvas-Antwort war unvollständig. Es wurde nichts gespeichert.",
+  "Export project": "Projekt exportieren",
+  "{instruction} (element “{label}” in “{name}”)":
+    "{instruction} (Element „{label}“ in „{name}“)",
+  "Download file": "Datei herunterladen",
+  "Preview size": "Vorschaugröße",
+  Variants: "Varianten",
+  "{count} variants": "{count} Varianten",
+  "{count} slides": "{count} Folien",
+  "Select element": "Element auswählen",
+  Mobile: "Smartphone",
+  Tablet: "Tablet",
+  Desktop: "Desktop",
+  "Fit to panel": "An Breite anpassen",
+  "Creating preview…": "Vorschau wird erstellt…",
+  "No text changes": "Keine Textänderungen",
+  "Back to current version": "Zurück zur aktuellen Version",
+  "Canvas sync failed": "Synchronisierung fehlgeschlagen",
+  "Detach Canvas from chat": "Canvas vom Chat lösen",
+  "Compare with": "Vergleichen mit",
+  "Revising document…": "Dokument wird überarbeitet…",
+  "Canvas sync failed. Export your changes before reopening.":
+    "Synchronisierung fehlgeschlagen. Exportiere deine Änderungen vor dem erneuten Öffnen.",
+  Compare: "Vergleichen",
+  "Formatted text": "Formatierter Text",
+  "Markdown source": "Markdown-Quelltext",
+  Bold: "Fett",
+  Italic: "Kursiv",
+  Revise: "Überarbeiten",
+  "Select a passage to revise": "Wähle einen Abschnitt zur Überarbeitung aus",
+  "How should JustAI revise this?": "Wie soll JustAI die Auswahl überarbeiten?",
+  "Revision instructions": "Anweisungen zur Überarbeitung",
+  "Current version": "Aktuelle Version",
+  "Version history": "Versionsverlauf",
+  "Suggested revision": "Vorgeschlagene Überarbeitung",
+  "Original selection": "Ursprüngliche Auswahl",
+  "Browser storage unavailable. Export to keep changes.":
+    "Browserspeicher nicht verfügbar. Exportiere das Dokument, um Änderungen zu behalten.",
+  "Export Markdown": "Markdown exportieren",
+  "Save failed": "Speichern fehlgeschlagen",
+  "Saved to personal Knowledge": "Im persönlichen Wissen gespeichert",
+  "Revision failed": "Überarbeitung fehlgeschlagen",
+  "Open in Canvas": "In Canvas öffnen",
   Suggestion: "Vorschlag",
   "Filter speaker results": "Sprecherergebnisse filtern",
   "No name found": "Kein Name gefunden",
@@ -7302,6 +7348,10 @@ export const de = {
   "Words added: {value0} · Words removed: {value1} · Changes: {value2}":
     "Wörter hinzugefügt: {value0} · Wörter entfernt: {value1} · Änderungen: {value2}",
   Changes: "Änderungen",
+  Presentation: "Präsentation",
+  "Canvas tools": "Canvas-Werkzeuge",
+  Slides: "Folien",
+  "Continue editing": "Weiter bearbeiten",
   Removed: "Entfernt",
   Replaced: "Ersetzt",
   "document-comparison.md": "dokumentvergleich.md",
@@ -7741,4 +7791,27 @@ export const de = {
   "I can't find this here. You may not be allowed to edit this library. Your workspace admins can change that.":
     "Das finde ich hier nicht. Vielleicht darfst du diese Bibliothek nicht bearbeiten. Deine Workspace-Admins können das ändern.",
   "Set up a live transcription": "Live-Transkription starten",
+  "Not available here": "Hier nicht verfügbar",
+  "Thinking time": "Denktiefe",
+  Fast: "Schnell",
+  Thorough: "Gründlich",
+  "Click for automatic": "Klick für Automatisch",
+  "Thought process": "Gedankengang",
+  "Temporary chat": "Temporärer Chat",
+  "Export chat": "Chat exportieren",
+  "Temporary chat: not in your history, no memories, and deleted when you leave it.":
+    "Temporärer Chat: nicht im Verlauf, ohne Erinnerungen und gelöscht, sobald du ihn verlässt.",
+  "Summarizing older messages…": "Ältere Nachrichten werden zusammengefasst…",
+  "{value0} older messages summarized":
+    "{value0} ältere Nachrichten zusammengefasst",
+  "The model reads a summary instead of these messages. Your chat stays complete.":
+    "Das Modell liest statt dieser Nachrichten eine Zusammenfassung. Dein Chat bleibt vollständig.",
+  "Older messages could not be summarized. This answer only considers the latest ones.":
+    "Ältere Nachrichten konnten nicht zusammengefasst werden. Diese Antwort berücksichtigt nur die neuesten.",
+  "The chat could not be exported.": "Der Chat konnte nicht exportiert werden.",
+  "The chat could not be exported as a PDF. Try Markdown instead.":
+    "Der Chat konnte nicht als PDF exportiert werden. Versuch es mit Markdown.",
+  "More control over your chats": "Mehr Kontrolle über deine Chats",
+  "Long chats keep their thread because older messages are summarized. Watch the model think and choose how long it does, start a temporary chat that is not kept, and export a chat as Markdown or PDF.":
+    "Lange Chats behalten den Faden, weil ältere Nachrichten zusammengefasst werden. Sieh dem Modell beim Denken zu und wähle, wie gründlich es das tut, starte einen temporären Chat, der nicht aufbewahrt wird, und exportiere Chats als Markdown oder PDF.",
 } as const

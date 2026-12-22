@@ -12,6 +12,7 @@ import (
 	"net/url"
 	"os"
 	"os/exec"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -120,6 +121,9 @@ func TestLivestreamResolverAndCaptureThroughProxy(t *testing.T) {
 			return
 		}
 		w.Header().Set("Content-Type", "audio/wav")
+		// Without a length this is a live stream, which ffmpeg reconnects to
+		// when it ends.
+		w.Header().Set("Content-Length", strconv.Itoa(len(wav)))
 		w.Write(wav)
 	}))
 	defer proxy.Close()

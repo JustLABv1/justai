@@ -5,6 +5,7 @@ import {
   Archive,
   ArchiveRestore,
   ChevronDown,
+  Download,
   Folder,
   FolderPlus,
   LockKeyhole,
@@ -31,6 +32,7 @@ import {
   useChatRuntime,
 } from "@assistant-ui/react-ai-sdk"
 
+import { exportConversation } from "@/components/export-conversation"
 import { Button } from "@/components/panelui/button"
 import { Badge } from "@/components/panelui/badge"
 import {
@@ -251,7 +253,7 @@ function AssistantThreadItem({
   onToggleFolder: (folderId: string) => void
   thread: { id: string; title?: string; custom?: Record<string, unknown> }
 }) {
-  const { t } = useTranslations()
+  const { t, locale } = useTranslations()
 
   const count =
     typeof thread.custom?.messageCount === "number"
@@ -459,6 +461,32 @@ function AssistantThreadItem({
                   )}
                 </DropdownMenuSubContent>
               </DropdownMenuSub>
+              {count > 0 && (
+                <DropdownMenuSub>
+                  <DropdownMenuSubTrigger>
+                    <Download data-icon="inline-start" />
+                    {t("Export")}
+                  </DropdownMenuSubTrigger>
+                  <DropdownMenuSubContent>
+                    {(["md", "pdf"] as const).map((format) => (
+                      <DropdownMenuItem
+                        key={format}
+                        onClick={() =>
+                          void exportConversation(
+                            thread.id,
+                            thread.title || "",
+                            format,
+                            locale,
+                            t
+                          )
+                        }
+                      >
+                        {format === "md" ? "Markdown" : "PDF"}
+                      </DropdownMenuItem>
+                    ))}
+                  </DropdownMenuSubContent>
+                </DropdownMenuSub>
+              )}
               <DropdownMenuSeparator />
               {canManage && (
                 <DropdownMenuItem
