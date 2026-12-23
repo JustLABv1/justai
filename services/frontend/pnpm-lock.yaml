@@ -14,7 +14,7 @@ importers:
   .:
     dependencies:
       '@ai-sdk/react':
-        specifier: ^4.0.212
+        specifier: ^4.0.213
         version: 4.0.213(react@19.3.1)(zod@4.6.7)
       '@assistant-ui/react':
         specifier: ^0.15.44
@@ -86,7 +86,7 @@ importers:
         specifier: ^13.1.0
         version: 13.1.0(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(immer@11.2.15)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1))
       ai:
-        specifier: ^7.1.16
+        specifier: ^7.1.17
         version: 7.1.17(zod@4.6.7)
       bot-avatars:
         specifier: ^0.2.2
