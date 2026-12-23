@@ -15,7 +15,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@ai-sdk/react": "^4.0.211",
+    "@ai-sdk/react": "^4.0.212",
     "@assistant-ui/react": "^0.15.44",
     "@assistant-ui/react-ai-sdk": "^1.4.28",
     "@assistant-ui/react-lexical": "^0.2.25",
@@ -39,7 +39,7 @@
     "@tailwindcss/browser": "^4.3.5",
     "@viz-js/viz": "^3.32.0",
     "@xyflow/react": "^13.1.0",
-    "ai": "^7.1.15",
+    "ai": "^7.1.16",
     "bot-avatars": "^0.2.2",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
