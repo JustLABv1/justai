@@ -26,6 +26,14 @@ export const de = {
   "Revising document…": "Dokument wird überarbeitet…",
   "Canvas sync failed. Export your changes before reopening.":
     "Synchronisierung fehlgeschlagen. Exportiere deine Änderungen vor dem erneuten Öffnen.",
+  "Canvas changed on the server. Your local draft is still open; export it before loading the server version.":
+    "Das Canvas wurde auf dem Server geändert. Dein lokaler Entwurf ist noch geöffnet. Exportiere ihn, bevor du die Serverversion lädst.",
+  "Load server version": "Serverversion laden",
+  "Discard local Canvas draft?": "Lokalen Canvas-Entwurf verwerfen?",
+  "This replaces the unsynced local history with the server version. Export any changes you want to keep first.":
+    "Dadurch wird der nicht synchronisierte lokale Verlauf durch die Serverversion ersetzt. Exportiere vorher alle Änderungen, die du behalten möchtest.",
+  "Could not load the server version. Your draft was kept.":
+    "Die Serverversion konnte nicht geladen werden. Dein Entwurf wurde behalten.",
   Compare: "Vergleichen",
   "Formatted text": "Formatierter Text",
   "Markdown source": "Markdown-Quelltext",
