@@ -74,7 +74,7 @@
     "sucrase": "^3.35.1",
     "tailwind-merge": "^3.7.3",
     "tailwind-variants": "^4.1.0",
-    "three": "^0.187.0",
+    "three": "^0.188.0",
     "tw-animate-css": "^1.5.0"
   },
   "devDependencies": {
