@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"math"
 	"net/http"
 	"net/url"
 	"sort"
@@ -96,6 +97,11 @@ func discoverOpenAIModels(ctx context.Context, endpoint Endpoint) ([]ChatModel, 
 			ID      string `json:"id"`
 			Name    string `json:"name"`
 			OwnedBy string `json:"owned_by"`
+			// Not part of the OpenAI API: vLLM names max_model_len, OpenRouter
+			// the other two.
+			MaxModelLen   catalogLimit    `json:"max_model_len"`
+			ContextLength catalogLimit    `json:"context_length"`
+			TopProvider   json.RawMessage `json:"top_provider"`
 		} `json:"data"`
 	}
 	if err := requestModelCatalog(ctx, endpoint, "/models", &payload); err != nil {
@@ -103,7 +109,15 @@ func discoverOpenAIModels(ctx context.Context, endpoint Endpoint) ([]ChatModel, 
 	}
 	models := make([]ChatModel, 0, len(payload.Data))
 	for _, item := range payload.Data {
-		models = append(models, ChatModel{ID: item.ID, Name: item.Name, OwnedBy: item.OwnedBy})
+		var topProvider struct {
+			MaxCompletionTokens catalogLimit `json:"max_completion_tokens"`
+		}
+		_ = json.Unmarshal(item.TopProvider, &topProvider)
+		models = append(models, ChatModel{
+			ID: item.ID, Name: item.Name, OwnedBy: item.OwnedBy,
+			ContextWindow:   int(max(item.MaxModelLen, item.ContextLength)),
+			MaxOutputTokens: int(topProvider.MaxCompletionTokens),
+		})
 	}
 	return normalizeModels(models, endpoint.ChatModel), nil
 }
@@ -203,9 +217,11 @@ func discoverOllamaModels(ctx context.Context, endpoint Endpoint) ([]ChatModel, 
 func discoverGeminiModels(ctx context.Context, endpoint Endpoint) ([]ChatModel, error) {
 	var payload struct {
 		Models []struct {
-			Name                       string   `json:"name"`
-			DisplayName                string   `json:"displayName"`
-			SupportedGenerationMethods []string `json:"supportedGenerationMethods"`
+			Name                       string       `json:"name"`
+			DisplayName                string       `json:"displayName"`
+			SupportedGenerationMethods []string     `json:"supportedGenerationMethods"`
+			InputTokenLimit            catalogLimit `json:"inputTokenLimit"`
+			OutputTokenLimit           catalogLimit `json:"outputTokenLimit"`
 		} `json:"models"`
 	}
 	if err := requestModelCatalog(ctx, endpoint, "/v1beta/models", &payload); err != nil {
@@ -217,7 +233,10 @@ func discoverGeminiModels(ctx context.Context, endpoint Endpoint) ([]ChatModel, 
 			continue
 		}
 		id := strings.TrimPrefix(item.Name, "models/")
-		models = append(models, ChatModel{ID: id, Name: item.DisplayName})
+		models = append(models, ChatModel{
+			ID: id, Name: item.DisplayName,
+			ContextWindow: int(item.InputTokenLimit), MaxOutputTokens: int(item.OutputTokenLimit),
+		})
 	}
 	return normalizeModels(models, endpoint.ChatModel), nil
 }
@@ -225,8 +244,10 @@ func discoverGeminiModels(ctx context.Context, endpoint Endpoint) ([]ChatModel, 
 func discoverAnthropicModels(ctx context.Context, endpoint Endpoint) ([]ChatModel, error) {
 	var payload struct {
 		Data []struct {
-			ID          string `json:"id"`
-			DisplayName string `json:"display_name"`
+			ID             string       `json:"id"`
+			DisplayName    string       `json:"display_name"`
+			MaxInputTokens catalogLimit `json:"max_input_tokens"`
+			MaxTokens      catalogLimit `json:"max_tokens"`
 		} `json:"data"`
 	}
 	if err := requestModelCatalog(ctx, endpoint, "/v1/models", &payload); err != nil {
@@ -234,9 +255,24 @@ func discoverAnthropicModels(ctx context.Context, endpoint Endpoint) ([]ChatMode
 	}
 	models := make([]ChatModel, 0, len(payload.Data))
 	for _, item := range payload.Data {
-		models = append(models, ChatModel{ID: item.ID, Name: item.DisplayName, OwnedBy: "anthropic"})
+		models = append(models, ChatModel{
+			ID: item.ID, Name: item.DisplayName, OwnedBy: "anthropic",
+			ContextWindow: int(item.MaxInputTokens), MaxOutputTokens: int(item.MaxTokens),
+		})
 	}
 	return normalizeModels(models, endpoint.ChatModel), nil
+}
+
+// catalogLimit is an optional token limit in a model catalog. It is only a
+// hint, so a value of another type must not make the whole catalog unreadable.
+type catalogLimit int
+
+func (l *catalogLimit) UnmarshalJSON(data []byte) error {
+	var value float64
+	if err := json.Unmarshal(data, &value); err == nil && value > 0 && value <= math.MaxInt32 {
+		*l = catalogLimit(value)
+	}
+	return nil
 }
 
 func requestModelCatalog(ctx context.Context, endpoint Endpoint, suffix string, target any) error {

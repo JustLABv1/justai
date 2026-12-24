@@ -34,6 +34,23 @@ API-Schlüssel werden verschlüsselt gespeichert und nie wieder angezeigt. Unter
 **Erweiterte Einstellungen** findest du optionale Fähigkeiten, API-Pfad und
 -Version sowie Laufzeitgrenzen.
 
+### Maximale Ausgabetokens {#output-tokens}
+
+Dieser Wert begrenzt, wie viel ein Modell pro Antwort schreiben darf. Er gilt
+für alle Chat-Modelle des Endpunkts.
+
+- **Zu niedrig**: Lange Antworten brechen mittendrin ab. Modelle, die erst
+  nachdenken, liefern im schlimmsten Fall gar keinen Text, weil das Nachdenken
+  mitzählt.
+- **Zu hoch**: Der Anbieter lehnt Anfragen ab, wenn der Wert über dem Limit des
+  Modells liegt.
+
+Neben dem Feld stehen passende Vorschläge. Nennt der Anbieter das Limit des
+Modells, berücksichtigt JustAI es dabei. Für die meisten Modelle sind 8.192
+Tokens ein guter Startwert. Ein höherer Wert kostet für sich genommen nichts:
+Abgerechnet wird, was das Modell tatsächlich schreibt. Bei einem ChatGPT-Abo
+gibt es das Feld nicht, dort legt ChatGPT das Limit fest.
+
 ### Was ein Workspace typischerweise braucht
 
 | Zweck            | Endpunkt                              | Wofür                                                    |
