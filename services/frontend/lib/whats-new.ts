@@ -29,6 +29,16 @@ export type WhatsNewEntry = {
 
 export const whatsNewEntries: WhatsNewEntry[] = [
   {
+    id: "2026-12-voice-devices",
+    publishedAt: "2026-12-24",
+    title: "Talk to JustAI through a smart speaker",
+    summary:
+      "Connect a voice device with the code on its screen. It answers with your models and tools, and you choose its voice and language in your profile.",
+    audience: "everyone",
+    action: { label: "Add a voice device", href: "/profile?tab=devices" },
+    helpArticle: "user/voice-devices",
+  },
+  {
     id: "2026-12-chat-control",
     publishedAt: "2026-12-22",
     title: "More control over your chats",

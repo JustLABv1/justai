@@ -606,7 +606,12 @@ func (a *App) revokePlatformUserSessions(c *gin.Context) {
 		writeError(c, http.StatusInternalServerError, err)
 		return
 	}
-	a.writePlatformAudit(c, "platform.user.sessions_revoked", "user", &id, gin.H{"apiTokensRevoked": revokedTokens})
+	removedDevices, err := a.removeUserVoiceDevices(c, id)
+	if err != nil {
+		writeError(c, http.StatusInternalServerError, err)
+		return
+	}
+	a.writePlatformAudit(c, "platform.user.sessions_revoked", "user", &id, gin.H{"apiTokensRevoked": revokedTokens, "voiceDevicesRemoved": removedDevices})
 	c.JSON(http.StatusOK, gin.H{"ok": true})
 }
 

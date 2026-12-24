@@ -7814,4 +7814,61 @@ export const de = {
   "More control over your chats": "Mehr Kontrolle über deine Chats",
   "Long chats keep their thread because older messages are summarized. Watch the model think and choose how long it does, start a temporary chat that is not kept, and export a chat as Markdown or PDF.":
     "Lange Chats behalten den Faden, weil ältere Nachrichten zusammengefasst werden. Sieh dem Modell beim Denken zu und wähle, wie gründlich es das tut, starte einen temporären Chat, der nicht aufbewahrt wird, und exportiere Chats als Markdown oder PDF.",
+  "Voice devices": "Sprachgeräte",
+  "Talk to JustAI through a smart speaker.":
+    "Mit JustAI über einen smarten Lautsprecher sprechen.",
+  "Talk to JustAI through a smart speaker":
+    "Mit JustAI über einen smarten Lautsprecher sprechen",
+  "Connect a voice device with the code on its screen. It answers with your models and tools, and you choose its voice and language in your profile.":
+    "Verbinde ein Sprachgerät mit dem Code auf seinem Bildschirm. Es antwortet mit deinen Modellen und Tools; Stimme und Sprache wählst du im Profil.",
+  "Add a voice device": "Sprachgerät hinzufügen",
+  Answers: "Antworten",
+  "Speech recognition": "Spracherkennung",
+  "Speech output": "Sprachausgabe",
+  "Voice devices could not be loaded.":
+    "Sprachgeräte konnten nicht geladen werden.",
+  "Voice device connected.": "Sprachgerät verbunden.",
+  "Voice device saved.": "Sprachgerät gespeichert.",
+  "Voice device removed.": "Sprachgerät entfernt.",
+  "The voice device could not be added.":
+    "Das Sprachgerät konnte nicht hinzugefügt werden.",
+  "The voice device could not be saved.":
+    "Das Sprachgerät konnte nicht gespeichert werden.",
+  "The voice device could not be removed.":
+    "Das Sprachgerät konnte nicht entfernt werden.",
+  "Talk to JustAI through a smart speaker. A device answers as you, in the workspace it was added in, and its chats appear in your history.":
+    "Sprich mit JustAI über einen smarten Lautsprecher. Ein Gerät antwortet in deinem Namen in dem Workspace, in dem du es hinzugefügt hast. Seine Chats erscheinen in deinem Verlauf.",
+  "You have no voice devices in this workspace yet.":
+    "Du hast in diesem Workspace noch keine Sprachgeräte.",
+  "Not connected yet": "Noch nicht verbunden",
+  "Add device": "Gerät hinzufügen",
+  "Copy the device token": "Geräte-Token kopieren",
+  "This is the only time the token is shown. Enter it on the device.":
+    "Das Token wird nur dieses eine Mal angezeigt. Gib es auf dem Gerät ein.",
+  "Add voice device": "Sprachgerät hinzufügen",
+  "For devices that cannot show a code. You get a token to enter on the device.":
+    "Für Geräte, die keinen Code anzeigen können. Du bekommst ein Token, das du auf dem Gerät eingibst.",
+  "The device shows a code when it is ready to be connected. Only enter codes from a device in front of you.":
+    "Das Gerät zeigt einen Code, sobald es verbunden werden kann. Gib nur Codes von einem Gerät ein, das vor dir steht.",
+  "Code on the device": "Code auf dem Gerät",
+  "For example Kitchen": "Zum Beispiel Küche",
+  "Use a code instead": "Stattdessen Code verwenden",
+  "Use a token instead": "Stattdessen Token verwenden",
+  "Voice device settings": "Einstellungen des Sprachgeräts",
+  "Changes apply from the next time you talk to the device.":
+    "Änderungen gelten, sobald du das nächste Mal mit dem Gerät sprichst.",
+  "Spoken language": "Gesprochene Sprache",
+  "For example: We live in Hamburg.": "Zum Beispiel: Wir wohnen in Hamburg.",
+  "Check the wake word twice": "Aktivierungswort doppelt prüfen",
+  "JustAI listens to the wake word again and ignores conversations that only sounded like it.":
+    "JustAI hört sich das Aktivierungswort noch einmal an und ignoriert Gespräche, die nur so klangen.",
+  "Keep listening after an answer": "Nach einer Antwort weiter zuhören",
+  "Ask a follow-up question without saying the wake word again.":
+    "Stelle eine Anschlussfrage, ohne das Aktivierungswort zu wiederholen.",
+  "“{value0}” can no longer talk to JustAI until you add it again. Its chats are kept.":
+    "„{value0}“ kann nicht mehr mit JustAI sprechen, bis du es wieder hinzufügst. Die Chats bleiben erhalten.",
+  "Remove voice device?": "Sprachgerät entfernen?",
+  "The code is wrong or has expired. Check the code on the device.":
+    "Der Code ist falsch oder abgelaufen. Prüfe den Code auf dem Gerät.",
+  "Speaking voice": "Stimme",
 } as const

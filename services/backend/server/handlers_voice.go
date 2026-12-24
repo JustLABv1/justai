@@ -73,11 +73,13 @@ type voiceApproval struct {
 }
 
 type voiceToolBinding struct {
-	ServerID          uuid.UUID
-	ServerName        string
-	IconURL           string
-	ToolName          string
-	Builtin           bool
+	ServerID   uuid.UUID
+	ServerName string
+	IconURL    string
+	ToolName   string
+	Builtin    bool
+	// Device marks a tool that runs on the voice device itself.
+	Device            bool
 	MCPAppResourceURI string
 	MCPAppMIMEType    string
 	Definition        provider.ToolDefinition
@@ -109,6 +111,8 @@ type voiceState struct {
 	voiceActive             bool
 	lastVoiceAt             time.Time
 	dictation               bool
+	// device is set when a voice device is talking rather than a browser.
+	device *voiceDeviceTurn
 }
 
 func (a *App) voiceSSE(c *gin.Context) {
@@ -496,10 +500,22 @@ func (a *App) runVoiceTurn(ctx context.Context, connection realtimeConnection, s
 		}
 		return
 	}
+	if state.device != nil {
+		history = append([]provider.Message{{Role: "system", Content: state.device.instructions}}, history...)
+	}
 	var response strings.Builder
 	if provider.SupportsToolCalling(endpoint) {
 		discovery := a.discoverConversationTools(ctx, userID, organizationID, conversationID)
 		definitions, bindings := discovery.Definitions, discovery.Bindings
+		if state.device != nil {
+			for _, tool := range state.device.tools {
+				if _, taken := bindings[tool.Name]; taken {
+					continue
+				}
+				definitions = append(definitions, tool)
+				bindings[tool.Name] = voiceToolBinding{ServerName: "Voice device", ToolName: tool.Name, Builtin: true, Device: true, Definition: tool}
+			}
+		}
 		if a.platformCapabilityEnabled(ctx, "mcp") {
 			router := automaticMCPRouterDiscovery()
 			definitions = mergeVoiceToolDiscovery(definitions, bindings, router)
@@ -523,6 +539,9 @@ func (a *App) runVoiceTurn(ctx context.Context, connection realtimeConnection, s
 			toolMessages = append([]provider.ToolMessage{{Role: "system", Content: chatToolInstructions()}}, toolMessages...)
 			if len(citations) > 0 {
 				toolMessages = append([]provider.ToolMessage{{Role: "system", Content: citationPrompt(citations)}}, toolMessages...)
+			}
+			if state.device != nil {
+				toolMessages = append([]provider.ToolMessage{{Role: "system", Content: state.device.instructions}}, toolMessages...)
 			}
 			toolRounds := 0
 			lastHadTools := false
@@ -628,13 +647,17 @@ func (a *App) runVoiceTurn(ctx context.Context, connection realtimeConnection, s
 						})
 					}
 					if !approved {
-						outcomes = append(outcomes, chatToolLoopOutcome{call: call, arguments: arguments, result: "The user declined this MCP tool call.", failed: true})
+						declined := "The user declined this MCP tool call."
+						if state.device != nil {
+							declined = voiceDeviceApprovalAnswer
+						}
+						outcomes = append(outcomes, chatToolLoopOutcome{call: call, arguments: arguments, result: declined, failed: true})
 						event.Status = "declined"
 						event.ApprovalID = approvalID
 						event.Error = "declined by user"
 						a.updateChatToolEvent(ctx, conversationID, messageID, event)
 						_ = a.sendVoiceEvent(connection, state, models.SocketEnvelope{Type: "tool.completed", RequestID: requestID, Data: gin.H{"approvalId": approvalID, "callId": call.ID, "toolName": binding.ToolName, "success": false, "error": "declined by user"}})
-						toolMessages = append(toolMessages, provider.ToolMessage{Role: "tool", ToolCallID: call.ID, Content: "The user declined this MCP tool call."})
+						toolMessages = append(toolMessages, provider.ToolMessage{Role: "tool", ToolCallID: call.ID, Content: declined})
 						continue
 					}
 					event.Status = "running"
@@ -642,7 +665,12 @@ func (a *App) runVoiceTurn(ctx context.Context, connection realtimeConnection, s
 					a.updateChatToolEvent(ctx, conversationID, messageID, event)
 					var result json.RawMessage
 					var callErr error
-					if binding.Builtin && binding.ToolName == "discover_mcp_tools" {
+					if binding.Device {
+						var output string
+						if output, callErr = state.device.call(ctx, call); callErr == nil {
+							result = jsonRaw(output)
+						}
+					} else if binding.Builtin && binding.ToolName == "discover_mcp_tools" {
 						query := strings.TrimSpace(stringToolArgument(arguments, "query"))
 						if query == "" {
 							callErr = fmt.Errorf("an MCP capability query is required")

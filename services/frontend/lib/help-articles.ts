@@ -129,6 +129,12 @@ export const helpArticles: HelpArticle[] = [
     summary: "Notifications, devices, retention and data export.",
   },
   {
+    id: "user/voice-devices",
+    section: "user",
+    title: "Voice devices",
+    summary: "Talk to JustAI through a smart speaker.",
+  },
+  {
     id: "user/api",
     section: "user",
     title: "API access",
