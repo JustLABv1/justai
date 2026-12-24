@@ -1,7 +1,12 @@
 "use client"
 
 import { diffArrays } from "diff"
-import { CanvasSession, type CanvasChannel } from "@/lib/canvas-session"
+import {
+  CanvasSession,
+  readCanvasDraft,
+  type CanvasChannel,
+  type CanvasDraft,
+} from "@/lib/canvas-session"
 import { useEffect, useRef, useState } from "react"
 import { canvasFiles, changedSlide } from "@/lib/design-artifact"
 import { publishCanvas } from "@/lib/canvas-previews"
@@ -26,6 +31,7 @@ import {
   LoaderCircle,
 } from "lucide-react"
 import { CanvasRevisionBar } from "./canvas-revision-bar"
+import { ConfirmActionDialog } from "./confirm-action-dialog"
 import { Menu } from "@/components/panelui/menu"
 import { cn } from "@/lib/utils"
 import { api } from "@/lib/api"
@@ -34,26 +40,18 @@ import {
   editCanvas,
   replaceSelection,
   versionAt,
-  type Version,
 } from "@/lib/canvas"
 import { StaticAssistantMarkdown } from "./assistant-ui/markdown-text"
 import { Button } from "@/components/panelui/button"
 import { Textarea } from "@/components/panelui/textarea"
 import { useTranslations } from "./locale-provider"
 
-function loadHistory(key: string, original: string): Version[] {
+function loadDraft(key: string) {
   try {
-    const saved = JSON.parse(localStorage.getItem(key) ?? "null")
-    if (
-      Array.isArray(saved) &&
-      saved.length &&
-      saved.every((v) => typeof v?.text === "string" && Number.isFinite(v.time))
-    )
-      return saved
+    return readCanvasDraft(localStorage.getItem(key))
   } catch {
-    /* Storage may be disabled. The editor remains usable. */
+    return null
   }
-  return [{ text: original.replace(/\r\n?/g, "\n"), time: Date.now() }]
 }
 
 /** Index of the first file an edit changed, or -1 for text and no-ops. */
@@ -135,8 +133,12 @@ export function ChatCanvas({
     hour: "2-digit",
     minute: "2-digit",
   })
-  const [history, setHistory] = useState(() =>
-    loadHistory(storageKey, original)
+  const [initialDraft] = useState(() => loadDraft(storageKey))
+  const [history, setHistory] = useState(
+    () =>
+      initialDraft?.history ?? [
+        { text: original.replace(/\r\n?/g, "\n"), time: Date.now() },
+      ]
   )
   const text = history.at(-1)!.text
   const textRef = useRef(text)
@@ -165,6 +167,8 @@ export function ChatCanvas({
   }, [focus])
   const [working, setBusy] = useState(false)
   const [sync, setSync] = useState(conversationId ? "loading" : "offline")
+  const [discardDraft, setDiscardDraft] = useState(false)
+  const [failed, setFailed] = useState(false)
   const [stream, setStream] = useState<string | null>(null)
   const [running, setRunning] = useState(false)
   const [compare, setCompare] = useState(false)
@@ -195,28 +199,61 @@ export function ChatCanvas({
     let active = true
     let receivedDraft = false
     const failed = () => {
-      if (active) setSync("error")
+      if (active) setSync(client.conflicted ? "conflict" : "error")
+    }
+    // Avoid clearing a newer draft written by another mounted session/tab.
+    let lastStored: string | null = null
+    try {
+      const value = localStorage.getItem(storageKey)
+      if (
+        JSON.stringify(readCanvasDraft(value)) === JSON.stringify(initialDraft)
+      )
+        lastStored = value
+    } catch {
+      // Storage may be disabled.
+    }
+    const persist = (draft: CanvasDraft | null) => {
+      try {
+        const value = draft ? JSON.stringify(draft) : null
+        if (value !== null) {
+          localStorage.setItem(storageKey, value)
+          lastStored = value
+        } else if (localStorage.getItem(storageKey) === lastStored) {
+          localStorage.removeItem(storageKey)
+          lastStored = null
+        }
+        if (active) setFailed(false)
+      } catch {
+        if (active) setFailed(true)
+      }
     }
     const client = new CanvasSession(
       `/api/v1/conversations/${conversationId}/canvas/${encodeURIComponent(documentId)}`,
-      failed
+      failed,
+      persist,
+      () => {
+        if (active) setSync("ready")
+      }
     )
     session.current = client
-    const ready = Promise.resolve().then(async () => {
-      if (!active) return
-      const versions = await client.load(initial)
-      if (!active) return
-      setHistory(versions)
-      setVersion(
-        versionAt(
-          versions.map((v) => v.time),
-          focusRef.current.version
+    const ready = Promise.resolve()
+      .then(async () => {
+        if (!active) return
+        const versions = await client.load(initial, initialDraft)
+        if (!active) return
+        setHistory(versions)
+        setVersion(
+          versionAt(
+            versions.map((v) => v.time),
+            focusRef.current.version
+          )
         )
-      )
-      refresh((n) => n + 1)
-      setSync("ready")
-    })
-    void ready.catch(failed)
+        refresh((n) => n + 1)
+        setSync(
+          client.conflicted ? "conflict" : client.pending ? "error" : "ready"
+        )
+      })
+      .catch(failed)
     channel({
       async prepare(id) {
         if (id !== conversationId) return
@@ -290,14 +327,14 @@ export function ChatCanvas({
       channel(null)
       void client.flush().catch(() => {})
     }
-  }, [conversationId, documentId, channel, initial])
+  }, [conversationId, documentId, channel, initial, initialDraft, storageKey])
   // The preview in the chat follows the document, open or not.
   useEffect(() => {
     if (sync === "loading") return
     publishCanvas(documentId, {
       text,
       stream,
-      failed: sync === "error",
+      failed: sync === "error" || sync === "conflict",
       versions: history.map((v) => v.time),
     })
     return () => publishCanvas(documentId, { stream: null })
@@ -310,16 +347,20 @@ export function ChatCanvas({
     return () => publishCanvas(documentId, { variant: null, version: null })
   }, [documentId, visible, variant, version])
   const [status, setStatus] = useState("")
-  const [failed, setFailed] = useState(false)
   function change(next: string, manual = false) {
     const updated = editCanvas(history, next, manual && typing.current)
     setHistory(updated)
-    if (updated !== history) session.current?.schedule(updated)
-    try {
-      localStorage.setItem(storageKey, JSON.stringify(updated))
-      setFailed(false)
-    } catch {
-      setFailed(true)
+    if (updated !== history) {
+      if (session.current) {
+        session.current.schedule(updated)
+      } else {
+        try {
+          localStorage.setItem(storageKey, JSON.stringify(updated))
+          setFailed(false)
+        } catch {
+          setFailed(true)
+        }
+      }
     }
     typing.current = manual
     if (!manual) select(null)
@@ -551,7 +592,60 @@ export function ChatCanvas({
         {sync === "error" && (
           <p role="alert" className="px-5 py-2 text-destructive">
             {t("Canvas sync failed. Export your changes before reopening.")}
+            <Button
+              className="ml-2"
+              size="sm"
+              variant="secondary"
+              disabled={busy}
+              onClick={async () => {
+                const client = session.current
+                if (!client) return
+                setBusy(true)
+                try {
+                  const versions = await client.retry(history)
+                  if (versions) {
+                    setHistory(versions)
+                    setVersion(null)
+                    select(null)
+                    setProposal(null)
+                    setTarget(null)
+                    setCompare(false)
+                    typing.current = false
+                    refresh((n) => n + 1)
+                  }
+                  setSync(
+                    client.conflicted
+                      ? "conflict"
+                      : client.pending
+                        ? "error"
+                        : "ready"
+                  )
+                } catch {
+                  setSync(client.conflicted ? "conflict" : "error")
+                } finally {
+                  setBusy(false)
+                }
+              }}
+            >
+              {t("Retry")}
+            </Button>
           </p>
+        )}
+        {sync === "conflict" && (
+          <div role="alert" className="px-5 py-2 text-destructive">
+            {t(
+              "Canvas changed on the server. Your local draft is still open; export it before loading the server version."
+            )}
+            <Button
+              className="ml-2"
+              size="sm"
+              variant="secondary"
+              disabled={busy}
+              onClick={() => setDiscardDraft(true)}
+            >
+              {t("Load server version")}
+            </Button>
+          </div>
         )}
         {failed && (
           <p role="alert" className="p-3 text-destructive">
@@ -804,6 +898,41 @@ export function ChatCanvas({
           </>
         )}
       </aside>
+      <ConfirmActionDialog
+        open={discardDraft}
+        title={t("Discard local Canvas draft?")}
+        description={t(
+          "This replaces the unsynced local history with the server version. Export any changes you want to keep first."
+        )}
+        confirmLabel={t("Load server version")}
+        pending={working}
+        onOpenChange={setDiscardDraft}
+        onConfirm={async () => {
+          const client = session.current
+          if (!client) return
+          setBusy(true)
+          try {
+            const versions = await client.useServerVersion()
+            setHistory(versions)
+            setVersion(null)
+            setTarget(null)
+            setCompare(false)
+            select(null)
+            setProposal(null)
+            setHighlight(false)
+            typing.current = false
+            refresh((n) => n + 1)
+            setDiscardDraft(false)
+          } catch {
+            setStatus(
+              t("Could not load the server version. Your draft was kept.")
+            )
+            setDiscardDraft(false)
+          } finally {
+            setBusy(false)
+          }
+        }}
+      />
     </>
   )
 }
