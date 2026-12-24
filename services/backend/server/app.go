@@ -179,6 +179,12 @@ func (a *App) Router() *gin.Engine {
 	openAI.GET("/models/*id", a.openAIGetModel)
 	openAI.POST("/chat/completions", a.openAIChatCompletions)
 
+	// Voice devices have no browser session. An unpaired one can only ask to be
+	// paired; a paired one signs in with its own token.
+	router.POST("/api/v1/devices/pairing", a.platformFeature("voice"), a.startVoiceDevicePairing)
+	router.POST("/api/v1/devices/pairing/token", a.platformFeature("voice"), a.collectVoiceDeviceToken)
+	router.GET("/api/v1/devices/realtime", a.platformFeature("ai"), a.platformFeature("voice"), a.requireVoiceDevice(), a.voiceDeviceRealtime)
+
 	protected := router.Group("/api/v1")
 	protected.Use(middleware.RequireAuth(a.Tokens, a.DB), a.maintenanceGate())
 	protected.GET("/auth/me", a.me)
@@ -309,6 +315,10 @@ func (a *App) Router() *gin.Engine {
 	org.POST("/api-tokens", a.platformFeature("api"), a.scopedRateLimit("api-token-create", 20), a.createAPIToken)
 	org.DELETE("/api-tokens/:id", a.revokeAPIToken)
 	org.GET("/api-tokens/:id/usage", a.getAPITokenUsage)
+	org.GET("/voice-devices", a.listVoiceDevices)
+	org.POST("/voice-devices", a.platformFeature("voice"), a.scopedRateLimit("voice-device-create", 20), a.createVoiceDevice)
+	org.PATCH("/voice-devices/:id", a.updateVoiceDevice)
+	org.DELETE("/voice-devices/:id", a.deleteVoiceDevice)
 	org.GET("/git/connections", a.listGitConnections)
 	org.POST("/git/connections", a.scopedRateLimit("git-connection-save", 20), a.createGitConnection)
 	org.POST("/git/connections/discover", a.scopedRateLimit("git-connection-discover", 30), a.discoverGitRepositories)

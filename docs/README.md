@@ -32,4 +32,5 @@ For developers and maintainers. Each page ends with the tests that cover it.
 | [Transcription processing](development/transcription-processing.md) | Recognition cleanup, post-capture speaker separation and polish |
 | [Speaker names from video captions](development/speaker-video-captions.md) | Caption pipeline, decision rules, background execution |
 | [Summary team templates](development/transcription-summary-templates.md) | How exclusion rules are applied to summaries |
+| [Voice devices](development/voice-devices.md) | Pairing, device tokens and the realtime protocol for smart speakers |
 | [Document templates](development/document-templates.md) | Supported formats, processor runtime and limits |
