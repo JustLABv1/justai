@@ -439,7 +439,11 @@ func (s *ChunkedStream) postTranscription(job chunkedAudio, prompt string) (*htt
 		return nil, err
 	}
 	if s.language != "" && s.language != "auto" {
-		if err := writer.WriteField("language", s.language); err != nil {
+		field := "language"
+		if s.model == "gpt-transcribe" {
+			field = "languages[]" // it refuses the older one
+		}
+		if err := writer.WriteField(field, s.language); err != nil {
 			return nil, err
 		}
 	}

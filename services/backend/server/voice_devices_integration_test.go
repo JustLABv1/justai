@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"math"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -58,6 +59,13 @@ func newFakeVoiceProvider(t *testing.T) *fakeVoiceProvider {
 			w.Header().Set("Content-Type", "text/event-stream")
 			if last["role"] == "user" && strings.Contains(fmt.Sprint(last["content"]), "Timer") {
 				_, _ = io.WriteString(w, `data: {"choices":[{"delta":{"tool_calls":[{"index":0,"id":"x","type":"function","function":{"name":"start_timer","arguments":"{\"minutes\":10}"}}]}}]}`+"\n\n")
+				_, _ = io.WriteString(w, `data: {"choices":[{"delta":{},"finish_reason":"tool_calls"}]}`+"\n\ndata: [DONE]\n\n")
+				return
+			}
+			// Asked with "!name {arguments}", the model calls that tool.
+			if text := fmt.Sprint(last["content"]); last["role"] == "user" && strings.HasPrefix(text, "!") {
+				name, arguments, _ := strings.Cut(text[1:], " ")
+				_, _ = fmt.Fprintf(w, "data: {\"choices\":[{\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"x\",\"type\":\"function\",\"function\":{\"name\":%q,\"arguments\":%q}}]}}]}\n\n", name, arguments)
 				_, _ = io.WriteString(w, `data: {"choices":[{"delta":{},"finish_reason":"tool_calls"}]}`+"\n\ndata: [DONE]\n\n")
 				return
 			}
@@ -126,6 +134,20 @@ func (d *testVoiceDevice) until(types ...string) (map[string]any, []map[string]a
 			}
 		}
 	}
+}
+
+// testVoice is a voice of a kind at 24 kHz: a pitch with overtones, coloured by
+// one formant, rising and falling like syllables.
+func testVoice(pitch, formant float64, duration time.Duration) []byte {
+	pcm := make([]byte, int(duration.Milliseconds())*24*2)
+	for index := range len(pcm) / 2 {
+		at, value := float64(index)/24000, 0.0
+		for overtone := 1.0; overtone*pitch < 4000; overtone++ {
+			value += math.Sin(2*math.Pi*overtone*pitch*at) / (1 + math.Pow((overtone*pitch-formant)/300, 2))
+		}
+		binary.LittleEndian.PutUint16(pcm[index*2:], uint16(int16(value*2000*(1.1+math.Sin(2*math.Pi*3*at)))))
+	}
+	return pcm
 }
 
 func TestVoiceDeviceIntegration(t *testing.T) {
@@ -307,6 +329,136 @@ func TestVoiceDeviceIntegration(t *testing.T) {
 	var version string
 	if err := db.QueryRowContext(ctx, `SELECT (SELECT COUNT(*) FROM conversations), (SELECT COUNT(*) FROM messages WHERE role = 'user'), (SELECT software_version FROM voice_devices)`).Scan(&conversations, &messages, &version); err != nil || conversations != 1 || messages != 2 || version != "1.2.3" {
 		t.Fatalf("%d chats, %d requests, version %q: %v", conversations, messages, version, err)
+	}
+
+	// Voices: learnt on request over several turns, then recognised. Somebody
+	// else who is known starts a chat of their own.
+	time.Sleep(300 * time.Millisecond) // the turned-down request is still being written down
+	voiceTurn := func(pitch, formant float64, says string) []map[string]any {
+		t.Helper()
+		upstream.willHear(says)
+		device, _ := dial(signedIn)
+		device.send(map[string]any{"type": "input_audio_buffer.append", "audio": base64.StdEncoding.EncodeToString(testVoice(pitch, formant, 7*time.Second))})
+		device.finishSpeaking()
+		_, seen := device.until("response.done")
+		return seen
+	}
+	toolAnswer := func() string {
+		upstream.mu.Lock()
+		defer upstream.mu.Unlock()
+		messages := upstream.chats[len(upstream.chats)-1]["messages"].([]any)
+		return fmt.Sprint(messages[len(messages)-1].(map[string]any)["content"])
+	}
+	for name, sound := range map[string][2]float64{"Ada": {110, 600}, "Bea": {230, 1500}} {
+		learn := fmt.Sprintf(`!learn_voice {"name":%q}`, name)
+		voiceTurn(sound[0], sound[1], learn)
+		if answer := toolAnswer(); !strings.Contains(answer, "Not finished") {
+			t.Fatalf("first sentence of %s: %s", name, answer)
+		}
+		voiceTurn(sound[0], sound[1], learn)
+		if answer := toolAnswer(); !strings.Contains(answer, "Finished") {
+			t.Fatalf("second sentence of %s: %s", name, answer)
+		}
+	}
+	voiceTurn(230, 1500, `!learn_voice {"name":"Ada"}`)
+	if answer := toolAnswer(); !strings.Contains(answer, "Nothing was learnt") {
+		t.Fatalf("another voice under a known name: %s", answer)
+	}
+	countChats := func() (count int) {
+		_ = db.QueryRowContext(ctx, `SELECT COUNT(*) FROM conversations`).Scan(&count)
+		return count
+	}
+	if seen := voiceTurn(110, 600, "Was steht heute an"); !strings.Contains(fmt.Sprint(seen), "justai.speaker name:Ada") && !strings.Contains(fmt.Sprint(seen), "name:Ada type:justai.speaker") {
+		t.Fatalf("Ada was not recognised: %v", seen)
+	}
+	chatsBefore := countChats()
+	voiceTurn(110, 600, "Und morgen")
+	if countChats() != chatsBefore {
+		t.Fatal("the same person's next question belongs to the same chat")
+	}
+	voiceTurn(230, 1500, "Und bei mir")
+	upstream.mu.Lock()
+	asked := fmt.Sprint(upstream.chats[len(upstream.chats)-1]["messages"])
+	upstream.mu.Unlock()
+	if countChats() != chatsBefore+1 || !strings.Contains(asked, "sounds like Bea") || strings.Contains(asked, "Und morgen") {
+		t.Fatalf("%d chats after %d, asked %s", countChats(), chatsBefore, asked)
+	}
+	var voices []struct {
+		ID, Name string
+		Ready    bool
+	}
+	if status := call("GET", "/api/v1/voice-profiles", true, nil, &voices); status != http.StatusOK || len(voices) != 2 || !voices[0].Ready {
+		t.Fatalf("voices: %d %+v", status, voices)
+	}
+	if status := call("DELETE", "/api/v1/voice-profiles/"+voices[0].ID, true, nil, nil); status != http.StatusOK {
+		t.Fatalf("deleting a voice: %d", status)
+	}
+	voiceTurn(230, 1500, `!forget_voice {"name":"bea"}`)
+	if status := call("GET", "/api/v1/voice-profiles", true, nil, &voices); status != http.StatusOK || len(voices) != 0 {
+		t.Fatalf("voices left: %d %+v", status, voices)
+	}
+
+	// A question the device asks in writing, and an answer sent to the phone.
+	device, _ = dial(signedIn)
+	device.send(map[string]any{"type": "justai.ask", "text": `!send_to_phone {"title":"Pfannkuchen","content":"# Zutaten\n\n- **Mehl** und [Milch](https://example.org)"}`})
+	device.send(map[string]any{"type": "response.create"})
+	if done, seen := device.until("response.done"); done["response"].(map[string]any)["status"] != "completed" || strings.Contains(fmt.Sprint(seen), "input_audio_transcription") {
+		t.Fatalf("asked in writing: %v", seen)
+	}
+	var title, body, link string
+	for deadline := time.Now().Add(5 * time.Second); title == "" && time.Now().Before(deadline); time.Sleep(50 * time.Millisecond) {
+		_ = db.QueryRowContext(ctx, `SELECT title, body, link FROM notifications WHERE kind = 'voice_message'`).Scan(&title, &body, &link)
+	}
+	if title != "Pfannkuchen" || body != "Zutaten Mehl und Milch" || len(link) != 37 {
+		t.Fatalf("notification %q, %q, %q", title, body, link)
+	}
+
+	// Reminders: the device hears of a new one while it waits, and confirming
+	// it there ends it in the app too.
+	onDevice := func(method, path string, body any) (int, []byte) {
+		t.Helper()
+		request, _ := http.NewRequest(method, server.URL+path, bytes.NewReader(jsonRaw(body)))
+		request.Header.Set("Authorization", signedIn.Get("Authorization"))
+		response, err := http.DefaultClient.Do(request)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer response.Body.Close()
+		raw, _ := io.ReadAll(response.Body)
+		return response.StatusCode, raw
+	}
+	var open struct {
+		Version   string
+		Reminders []voiceDeviceReminder
+	}
+	if status, raw := onDevice("GET", "/api/v1/devices/reminders", nil); status != http.StatusOK || json.Unmarshal(raw, &open) != nil || len(open.Reminders) != 0 || open.Version == "" {
+		t.Fatalf("no reminders yet: %d %s", status, raw)
+	}
+	var reminderID uuid.UUID
+	go func() {
+		time.Sleep(200 * time.Millisecond)
+		_ = db.QueryRowContext(ctx, `INSERT INTO reminders (user_id, organization_id, message, due_at) VALUES ($1, $2, 'Müll rausbringen', now()) RETURNING id`, userID, orgID).Scan(&reminderID)
+	}()
+	if status, raw := onDevice("GET", "/api/v1/devices/reminders?version="+open.Version, nil); status != http.StatusOK || json.Unmarshal(raw, &open) != nil || len(open.Reminders) != 1 || open.Reminders[0].Message != "Müll rausbringen" {
+		t.Fatalf("waiting for a reminder: %d %s", status, raw)
+	}
+	for _, event := range app.claimDueReminders(ctx) {
+		app.notify(ctx, event)
+	}
+	if status, raw := onDevice("POST", "/api/v1/devices/reminders/"+open.Reminders[0].ID.String()+"/done", nil); status != http.StatusOK {
+		t.Fatalf("confirming: %d %s", status, raw)
+	}
+	var unread int
+	if err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM notifications WHERE kind = 'reminder' AND read_at IS NULL`).Scan(&unread); err != nil || unread != 0 {
+		t.Fatalf("%d reminders unread in the app: %v", unread, err)
+	}
+	if status, raw := onDevice("GET", "/api/v1/devices/reminders", nil); status != http.StatusOK || !strings.Contains(string(raw), `"reminders":[]`) {
+		t.Fatalf("a confirmed reminder: %d %s", status, raw)
+	}
+
+	// Reading a text out.
+	if status, raw := onDevice("POST", "/api/v1/devices/speech", map[string]string{"text": "Das Essen ist fertig."}); status != http.StatusOK || len(raw) != 12000 {
+		t.Fatalf("speech: %d, %d bytes", status, len(raw))
 	}
 
 	// Settings, and the end of a device's access.

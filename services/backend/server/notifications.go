@@ -87,6 +87,11 @@ func notificationTexts(locale string, event notificationEvent) (title, body, lin
 			return "Erinnerung", event.Message, "Chat öffnen"
 		}
 		return "Reminder", event.Message, "Open chat"
+	case "voice_message":
+		if german {
+			return event.Topic, event.Message, "Chat öffnen"
+		}
+		return event.Topic, event.Message, "Open chat"
 	case "agent_message", "agent_approval", "agent_failed", "agent_completed":
 		return agentTexts(german, event)
 	case "capture_aborted", "stream_unreachable", "watch_missed", "topic_missed", "topic_unrecognised", "topic_uncalled", "plan_missing", "stream_outage", "stream_recovered", "transcription_failed", "processing_failed":

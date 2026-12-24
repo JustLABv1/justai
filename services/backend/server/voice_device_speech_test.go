@@ -24,6 +24,9 @@ func TestWakeWordHeard(t *testing.T) {
 		{"Alexa", "Das ist alles sehr komisch gewesen", false},
 		{"Alexa", "Ich habe Alexander gestern gesehen", false},
 		{"Okay Nabu", "Okay, na gut dann", false},
+		{"Hey Justy", "Hey Justi, mach das Licht an", true},
+		{"Hey Justy", "Hey Justin", true},
+		{"Hey Justy", "Justin, kommst du mal", false},
 		{"", "irgendwas", true},
 	} {
 		if got := wakeWordHeard(test.phrase, test.transcript); got != test.want {

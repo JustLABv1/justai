@@ -246,7 +246,7 @@ func streamOpenAIOnce(ctx context.Context, endpoint Endpoint, options ChatOption
 		})
 	}
 	payload := map[string]any{
-		"model":       firstNonEmpty(options.Model, endpoint.ChatModel, "gpt-4o-mini"),
+		"model":       firstNonEmpty(options.Model, endpoint.ChatModel, defaultChatModel(endpoint)),
 		"messages":    messages,
 		"stream":      true,
 		"temperature": endpoint.Temperature,

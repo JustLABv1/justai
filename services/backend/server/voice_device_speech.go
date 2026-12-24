@@ -31,6 +31,13 @@ func wakeWordHeard(phrase, transcript string) bool {
 		coreWords = phraseWords[1:]
 	}
 	full, core := strings.Join(phraseWords, ""), strings.Join(coreWords, "")
+	// Where a greeting belongs to it, the name alone has to be closer: "Justin"
+	// is somebody else than "Hey Justy", though "Hey Justin" may be how the
+	// speech recognition wrote it.
+	coreThreshold := wakeWordThreshold(core)
+	if full != core {
+		coreThreshold = max(coreThreshold, 0.7)
+	}
 	// With the greeting there is more to go by, but not for a short name: "okay,
 	// na gut" is close to "Okay Nabu".
 	fullThreshold := 0.65
@@ -42,7 +49,7 @@ func wakeWordHeard(phrase, transcript string) bool {
 		joined := ""
 		for end := start; end < len(words) && end < start+len(phraseWords)+1; end++ {
 			joined += words[end]
-			if similarity(joined, core) >= wakeWordThreshold(core) || (full != core && similarity(joined, full) >= fullThreshold) {
+			if similarity(joined, core) >= coreThreshold || (full != core && similarity(joined, full) >= fullThreshold) {
 				return true
 			}
 		}

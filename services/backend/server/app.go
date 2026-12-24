@@ -184,6 +184,9 @@ func (a *App) Router() *gin.Engine {
 	router.POST("/api/v1/devices/pairing", a.platformFeature("voice"), a.startVoiceDevicePairing)
 	router.POST("/api/v1/devices/pairing/token", a.platformFeature("voice"), a.collectVoiceDeviceToken)
 	router.GET("/api/v1/devices/realtime", a.platformFeature("ai"), a.platformFeature("voice"), a.requireVoiceDevice(), a.voiceDeviceRealtime)
+	router.GET("/api/v1/devices/reminders", a.platformFeature("voice"), a.requireVoiceDevice(), a.voiceDeviceReminders)
+	router.POST("/api/v1/devices/reminders/:id/done", a.platformFeature("voice"), a.requireVoiceDevice(), a.confirmVoiceDeviceReminder)
+	router.POST("/api/v1/devices/speech", a.platformFeature("ai"), a.platformFeature("voice"), a.requireVoiceDevice(), a.scopedRateLimit("voice-device-speech", 30), a.voiceDeviceSay)
 
 	protected := router.Group("/api/v1")
 	protected.Use(middleware.RequireAuth(a.Tokens, a.DB), a.maintenanceGate())
@@ -319,6 +322,8 @@ func (a *App) Router() *gin.Engine {
 	org.POST("/voice-devices", a.platformFeature("voice"), a.scopedRateLimit("voice-device-create", 20), a.createVoiceDevice)
 	org.PATCH("/voice-devices/:id", a.updateVoiceDevice)
 	org.DELETE("/voice-devices/:id", a.deleteVoiceDevice)
+	org.GET("/voice-profiles", a.listVoiceProfiles)
+	org.DELETE("/voice-profiles/:id", a.deleteVoiceProfile)
 	org.GET("/git/connections", a.listGitConnections)
 	org.POST("/git/connections", a.scopedRateLimit("git-connection-save", 20), a.createGitConnection)
 	org.POST("/git/connections/discover", a.scopedRateLimit("git-connection-discover", 30), a.discoverGitRepositories)

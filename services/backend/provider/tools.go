@@ -270,7 +270,7 @@ func streamChatWithToolsOnce(ctx context.Context, endpoint Endpoint, options Too
 	}
 
 	payload := map[string]any{
-		"model":       firstNonEmpty(options.Model, endpoint.ChatModel, "gpt-4o-mini"),
+		"model":       firstNonEmpty(options.Model, endpoint.ChatModel, defaultChatModel(endpoint)),
 		"messages":    messages,
 		"tools":       tools,
 		"tool_choice": "auto",
@@ -462,8 +462,21 @@ func SynthesizeSpeech(ctx context.Context, endpoint Endpoint, text, voice string
 	if endpoint.ProviderType != "openai" && endpoint.ProviderType != "openai-compatible" {
 		return nil, "", fmt.Errorf("provider %s does not expose compatible text to speech", endpoint.ProviderType)
 	}
+	if speaksOverRealtime(endpoint) {
+		pcm := []byte{}
+		if err := StreamSpeechPCM(ctx, endpoint, text, voice, func(piece []byte) error {
+			pcm = append(pcm, piece...)
+			if len(pcm) > 48*1024*1024 {
+				return fmt.Errorf("speech response is too large")
+			}
+			return nil
+		}); err != nil {
+			return nil, "", err
+		}
+		return wavPCM16(pcm, SpeechPCMRate, 1), "audio/wav", nil
+	}
 	payload := map[string]any{
-		"model":           firstNonEmpty(endpoint.SpeechModel, "gpt-4o-mini-tts"),
+		"model":           firstNonEmpty(endpoint.SpeechModel, defaultSpeechModel(endpoint)),
 		"voice":           firstNonEmpty(voice, "alloy"),
 		"input":           text,
 		"response_format": "mp3",

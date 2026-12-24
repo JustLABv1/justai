@@ -29,6 +29,16 @@ export type WhatsNewEntry = {
 
 export const whatsNewEntries: WhatsNewEntry[] = [
   {
+    id: "2026-12-voice-devices-home",
+    publishedAt: "2026-12-25",
+    title: "Voice devices at home",
+    summary:
+      "Voice devices now speak your reminders, send answers to your phone and can tell who is talking once they have learnt a voice.",
+    audience: "everyone",
+    action: { label: "Open voice devices", href: "/profile?tab=devices" },
+    helpArticle: "user/voice-devices",
+  },
+  {
     id: "2026-12-voice-devices",
     publishedAt: "2026-12-24",
     title: "Talk to JustAI through a smart speaker",

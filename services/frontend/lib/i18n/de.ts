@@ -7885,6 +7885,26 @@ export const de = {
   "Keep listening after an answer": "Nach einer Antwort weiter zuhören",
   "Ask a follow-up question without saying the wake word again.":
     "Stelle eine Anschlussfrage, ohne das Aktivierungswort zu wiederholen.",
+  "Speak reminders": "Erinnerungen aussprechen",
+  "The device announces your reminders when they are due, until somebody confirms them.":
+    "Das Gerät sagt deine Erinnerungen an, wenn sie fällig sind, bis jemand sie bestätigt.",
+  "Known voices": "Bekannte Stimmen",
+  "Voice devices can tell who is speaking and keep people’s chats apart. JustAI keeps an encrypted voiceprint for this, no recordings.":
+    "Sprachgeräte können erkennen, wer spricht, und trennen die Chats der Personen. JustAI speichert dafür einen verschlüsselten Stimmabdruck, keine Aufnahmen.",
+  "No voice is known yet. Say “Learn my voice” to a device to start.":
+    "Noch ist keine Stimme bekannt. Sag zu einem Gerät „Lerne meine Stimme“, um zu beginnen.",
+  "Not finished yet": "Noch nicht fertig",
+  "Learnt on {value0}": "Gelernt am {value0}",
+  "Delete the voice of {value0}": "Stimme von {value0} löschen",
+  "Voice deleted.": "Stimme gelöscht.",
+  "The voice could not be deleted.": "Die Stimme konnte nicht gelöscht werden.",
+  "Your voice devices no longer recognise {value0}. The voice can be learnt again at any time.":
+    "Deine Sprachgeräte erkennen {value0} nicht mehr. Die Stimme lässt sich jederzeit neu lernen.",
+  "Delete voice?": "Stimme löschen?",
+  "Voice devices at home": "Sprachgeräte im Haushalt",
+  "Voice devices now speak your reminders, send answers to your phone and can tell who is talking once they have learnt a voice.":
+    "Sprachgeräte sagen jetzt deine Erinnerungen an, schicken Antworten aufs Handy und erkennen, wer spricht, sobald sie eine Stimme gelernt haben.",
+  "Open voice devices": "Sprachgeräte öffnen",
   "“{value0}” can no longer talk to JustAI until you add it again. Its chats are kept.":
     "„{value0}“ kann nicht mehr mit JustAI sprechen, bis du es wieder hinzufügst. Die Chats bleiben erhalten.",
   "Remove voice device?": "Sprachgerät entfernen?",

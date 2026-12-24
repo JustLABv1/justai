@@ -1,7 +1,15 @@
 "use client"
 
 import { useCallback, useEffect, useMemo, useState } from "react"
-import { Check, Copy, Plus, Settings2, Speaker, Trash2 } from "lucide-react"
+import {
+  AudioLines,
+  Check,
+  Copy,
+  Plus,
+  Settings2,
+  Speaker,
+  Trash2,
+} from "lucide-react"
 
 import { ConfirmActionDialog } from "@/components/confirm-action-dialog"
 import { HelpLink } from "@/components/help-link"
@@ -40,7 +48,16 @@ type VoiceDevice = {
   instructions: string
   verifyWakeWord: boolean
   followUp: boolean
+  speakReminders: boolean
   lastSeenAt: string | null
+  createdAt: string
+}
+
+type KnownVoice = {
+  id: string
+  name: string
+  /** False while it has heard too little of the voice to recognise it. */
+  ready: boolean
   createdAt: string
 }
 
@@ -106,6 +123,8 @@ export function VoiceDevicesSection({
   const [copied, setCopied] = useState(false)
   const [editing, setEditing] = useState<VoiceDevice | null>(null)
   const [removing, setRemoving] = useState<VoiceDevice | null>(null)
+  const [voices, setVoices] = useState<KnownVoice[]>([])
+  const [forgetting, setForgetting] = useState<KnownVoice | null>(null)
   const [busy, setBusy] = useState(false)
 
   const showError = useCallback(
@@ -125,9 +144,11 @@ export function VoiceDevicesSection({
     void Promise.all([
       api.get<VoiceDevice[]>("/api/v1/voice-devices", { signal }),
       api.get<{ endpoints: Endpoint[] }>("/api/v1/endpoints", { signal }),
+      api.get<KnownVoice[]>("/api/v1/voice-profiles", { signal }),
     ])
-      .then(([loaded, available]) => {
+      .then(([loaded, available, known]) => {
         setDevices(loaded)
+        setVoices(known)
         setEndpoints(available.endpoints.filter((item) => item.enabled))
       })
       .catch((caught) => {
@@ -210,6 +231,20 @@ export function VoiceDevicesSection({
       toast.add({ title: t("Voice device removed."), type: "success" })
     } catch (caught) {
       showError(caught, "The voice device could not be removed.")
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function forgetVoice(voice: KnownVoice) {
+    setBusy(true)
+    try {
+      await api.delete(`/api/v1/voice-profiles/${voice.id}`)
+      setVoices((current) => current.filter((item) => item.id !== voice.id))
+      setForgetting(null)
+      toast.add({ title: t("Voice deleted."), type: "success" })
+    } catch (caught) {
+      showError(caught, "The voice could not be deleted.")
     } finally {
       setBusy(false)
     }
@@ -330,6 +365,74 @@ export function VoiceDevicesSection({
           </Button>
         </CardFooter>
       </Card>
+
+      {(devices.length > 0 || voices.length > 0) && (
+        <Card size="sm">
+          <CardHeader>
+            <div className="flex items-center justify-between gap-3">
+              <CardTitle>{t("Known voices")}</CardTitle>
+              <HelpLink anchor="voices" article="user/voice-devices" />
+            </div>
+            <CardDescription>
+              {t(
+                "Voice devices can tell who is speaking and keep people’s chats apart. JustAI keeps an encrypted voiceprint for this, no recordings."
+              )}
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            {voices.length === 0 ? (
+              <p className="py-2 text-sm text-muted-foreground">
+                {t(
+                  "No voice is known yet. Say “Learn my voice” to a device to start."
+                )}
+              </p>
+            ) : (
+              <ul className="divide-y divide-border">
+                {voices.map((voice) => (
+                  <li
+                    className="flex items-center gap-3 py-3 first:pt-0 last:pb-0"
+                    key={voice.id}
+                  >
+                    <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-muted text-muted-foreground">
+                      <AudioLines aria-hidden="true" className="size-5" />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2">
+                        <p className="truncate text-sm font-medium">
+                          {voice.name}
+                        </p>
+                        {!voice.ready && (
+                          <Badge variant="secondary">
+                            {t("Not finished yet")}
+                          </Badge>
+                        )}
+                      </div>
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        {t("Learnt on {value0}", {
+                          value0: dateFormatter.format(
+                            new Date(voice.createdAt)
+                          ),
+                        })}
+                      </p>
+                    </div>
+                    <Button
+                      aria-label={t("Delete the voice of {value0}", {
+                        value0: voice.name,
+                      })}
+                      className="text-destructive hover:not-disabled:text-destructive"
+                      onClick={() => setForgetting(voice)}
+                      size="icon-sm"
+                      variant="ghost"
+                    >
+                      <Trash2 aria-hidden="true" />
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </CardContent>
+        </Card>
+      )}
 
       <Dialog onOpenChange={closeAddDialog} open={adding}>
         <Dialog.Content>
@@ -585,6 +688,11 @@ export function VoiceDevicesSection({
                       "Keep listening after an answer",
                       "Ask a follow-up question without saying the wake word again.",
                     ],
+                    [
+                      "speakReminders",
+                      "Speak reminders",
+                      "The device announces your reminders when they are due, until somebody confirms them.",
+                    ],
                   ] as const
                 ).map(([key, label, description]) => (
                   <div className="flex items-start gap-3" key={key}>
@@ -638,6 +746,24 @@ export function VoiceDevicesSection({
         open={Boolean(removing)}
         pending={busy}
         title={t("Remove voice device?")}
+      />
+
+      <ConfirmActionDialog
+        confirmLabel={t("Delete")}
+        description={t(
+          "Your voice devices no longer recognise {value0}. The voice can be learnt again at any time.",
+          { value0: forgetting?.name ?? "" }
+        )}
+        destructive
+        onConfirm={() => {
+          if (forgetting) void forgetVoice(forgetting)
+        }}
+        onOpenChange={(open) => {
+          if (!open && !busy) setForgetting(null)
+        }}
+        open={Boolean(forgetting)}
+        pending={busy}
+        title={t("Delete voice?")}
       />
     </>
   )

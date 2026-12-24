@@ -23,7 +23,7 @@ The device shows a code, the signed-in user enters it under
 
 A device without a screen can use a token created in the same place instead.
 
-The token is valid only for the connection below, for one user in one
+The token is valid only for the endpoints below, for one user in one
 organization, and is stored hashed. Removing the device, or signing the user out
 everywhere, revokes it.
 
@@ -70,7 +70,60 @@ All of them are optional.
   `wake`: `{"phrase": "Okay Nabu", "audioMs": 2000}`. The first `audioMs`
   milliseconds of audio then hold the wake word. They are cut off the request
   and, if `verifyWakeWord` is on, transcribed and compared with the phrase.
+- `justai.ask` with `{"text": "..."}`, followed by `response.create`, asks in
+  writing instead of `input_audio_buffer.commit`. Use it for something the device
+  wants by itself, such as a morning briefing. The text appears in the chat as a
+  message of the user, so write it like one.
+- `justai.speaker` with `name` says whose voice the request sounded like. It is
+  sent only when a learnt voice was recognised with some confidence.
 - `justai.wake_rejected` says the wake word was not in that audio. Nothing is
   answered or stored in a chat, and the device should go back to waiting
   silently. If the check itself fails or takes longer than four seconds, the wake
   counts as real.
+
+### Tools JustAI adds
+
+A device's turn has, besides its own tools and those of a chat, `send_to_phone`
+(saves an answer in the chat and notifies the user), `learn_voice` and
+`forget_voice`. A device tool of the same name is left out.
+
+## Reminders
+
+`GET /api/v1/devices/reminders` with the device token answers
+`{"version", "now", "reminders": [{"id", "message", "dueAt"}]}`: what is due
+within the coming year, and what was due within the last hour and nobody has
+confirmed. The device speaks each reminder at `dueAt` by its own clock.
+
+With `?version=` set to the version it already has, the request waits up to 50
+seconds for a change. Ask again right after each answer. The list is empty when
+the owner turned **Speak reminders** off.
+
+`POST /api/v1/devices/reminders/{id}/done` confirms a reminder that is due. It
+disappears from every device, and its notification counts as read. Reading the
+notification in the app has the same effect the other way round.
+
+## Speech
+
+`POST /api/v1/devices/speech` with `{"text": "..."}` (at most 2000 characters, 30
+requests a minute) reads a text out in the device's voice. The answer is
+`audio/pcm;rate=24000`, 16 bit, little endian, mono, sent while it is made.
+
+## Voices
+
+`learn_voice` keeps a voiceprint made by a small speaker encoder in the backend
+(package `voiceid`, the network and weights of Resemblyzer, Apache License 2.0).
+A turn's audio is compared only when the owner has learnt voices.
+
+Measured on 40 speakers of LibriSpeech (dev-clean), each learnt from 12 seconds,
+in households of two to four people with clear 1.5 to 5 second requests:
+
+| Result | Share |
+| --- | --- |
+| Recognised | 86 to 92 % |
+| Taken for another known person | under 0.5 % |
+| Left open | the rest |
+| A guest taken for a known person | 1 to 13 %, more often with longer requests and more people |
+
+With loud noise (15 dB), more than half of the requests are left open. A request
+under about 1.2 seconds of speech is never compared. The result picks a calendar
+and a chat; it must not permit anything.

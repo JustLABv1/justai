@@ -167,7 +167,7 @@ func (a *App) reminderTool(ctx context.Context, userID, organizationID, conversa
 // claimDueReminders marks due reminders as sent and returns them as notifications.
 func (a *App) claimDueReminders(ctx context.Context) []notificationEvent {
 	rows, err := a.DB.QueryContext(ctx, `UPDATE reminders SET sent_at = now()
-		WHERE due_at <= now() AND sent_at IS NULL AND cancelled_at IS NULL
+		WHERE due_at <= now() AND sent_at IS NULL AND cancelled_at IS NULL AND acknowledged_at IS NULL
 		RETURNING id, user_id, organization_id, conversation_id, message`)
 	if err != nil {
 		return nil
