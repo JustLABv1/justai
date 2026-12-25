@@ -28,9 +28,10 @@ import (
 // and spoken sentence by sentence while the answer is still being written.
 //
 // The device decides when somebody has finished speaking. Two things go beyond
-// OpenAI's events, both optional for the device: session.created carries the
-// device's settings, and session.update may say that the audio starts with the
-// wake word, which is then checked (see checkWakeWord).
+// OpenAI's events, all optional for the device: session.created carries the
+// device's settings, session.update may say that the audio starts with the wake
+// word, which is then checked (see checkWakeWord), and justai.ask asks in
+// writing, for something the device wants to know by itself.
 
 const (
 	voiceDeviceSessionLimit    = 10 * time.Minute
@@ -46,6 +47,7 @@ const (
 	voiceDeviceMemory          = 5 * time.Minute
 	voiceDeviceMaxTools        = 128
 	voiceDeviceMaxPrompt       = 16000
+	voiceDeviceMaxQuestion     = 2000
 	voiceDeviceMaxToolResult   = 32 << 10
 	voiceDeviceParallelSpeech  = 2
 )
@@ -110,9 +112,11 @@ type voiceDeviceSession struct {
 	tools        []provider.ToolDefinition
 	audio        []byte
 	wakePhrase   string
+	wakeAudio    []byte
 	wakeBytes    int
 	wake         chan bool // the verdict on this turn's wake word; nil when there is none to check
 	heard        chan voiceDeviceHeard
+	voice        *voiceDeviceVoice
 
 	turnMu     sync.Mutex
 	cancelTurn context.CancelFunc
@@ -122,13 +126,23 @@ type voiceDeviceSession struct {
 }
 
 type voiceDeviceHeard struct {
-	text string
-	err  error
+	text  string
+	err   error
+	asked bool // in writing, by the device
+}
+
+// voiceDeviceVoice is what a turn's speech sounded like, wake word included:
+// a short request has little else to recognise a voice by.
+type voiceDeviceVoice struct {
+	audio []byte
+	rate  int
+	heard <-chan voiceHeard
 }
 
 type voiceDeviceEvent struct {
 	Type    string `json:"type"`
 	Audio   string `json:"audio"`
+	Text    string `json:"text"`
 	Session struct {
 		Instructions *string `json:"instructions"`
 		Audio        struct {
@@ -242,6 +256,15 @@ func (s *voiceDeviceSession) handle(event voiceDeviceEvent) {
 				s.instructions = clipDeviceText(s.instructions+"\n"+part.Text, voiceDeviceMaxPrompt)
 			}
 		}
+	case "justai.ask":
+		text := clipDeviceText(event.Text, voiceDeviceMaxQuestion)
+		if text == "" {
+			s.fail("invalid_text", "The text is empty.")
+			return
+		}
+		heard := make(chan voiceDeviceHeard, 1)
+		heard <- voiceDeviceHeard{text: text, asked: true}
+		s.heard, s.wake, s.voice = heard, nil, nil
 	case "response.create":
 		s.respond()
 	case "response.cancel":
@@ -304,6 +327,7 @@ func (s *voiceDeviceSession) bytesFor(duration time.Duration) int {
 func (s *voiceDeviceSession) checkWakeWord() {
 	audio, phrase := s.audio[:s.wakeBytes], s.wakePhrase
 	s.audio, s.wakeBytes = append([]byte(nil), s.audio[s.wakeBytes:]...), 0
+	s.wakeAudio = audio
 	if !s.device.VerifyWakeWord || phrase == "" {
 		return
 	}
@@ -338,7 +362,8 @@ func (s *voiceDeviceSession) commit() {
 		s.checkWakeWord()
 	}
 	audio, rate := s.audio, s.inputRate
-	s.audio = nil
+	spoken := append(append([]byte(nil), s.wakeAudio...), audio...)
+	s.audio, s.wakeAudio, s.voice = nil, nil, nil
 	if len(audio) < s.bytesFor(voiceDeviceMinSpeech) {
 		s.heard = nil
 		s.fail("input_audio_buffer_commit_empty", "Nothing was said.")
@@ -346,6 +371,7 @@ func (s *voiceDeviceSession) commit() {
 	}
 	heard := make(chan voiceDeviceHeard, 1)
 	s.heard = heard
+	s.voice = &voiceDeviceVoice{audio: spoken, rate: rate, heard: s.hearVoice(spoken, rate)}
 	s.work.Add(1)
 	go func() {
 		defer s.work.Done()
@@ -437,13 +463,13 @@ func (s *voiceDeviceSession) respond() {
 	}
 	ctx, cancel := context.WithCancel(s.ctx)
 	s.cancelTurn = cancel
-	heard, wake := s.heard, s.wake
-	s.heard, s.wake = nil, nil
+	heard, wake, voice := s.heard, s.wake, s.voice
+	s.heard, s.wake, s.voice = nil, nil, nil
 	instructions, tools := s.instructions, s.tools
 	s.work.Add(1)
 	go func() {
 		defer s.work.Done()
-		err := s.answer(ctx, heard, wake, instructions, tools)
+		err := s.answer(ctx, heard, wake, voice, instructions, tools)
 		stopped := ctx.Err() != nil
 		// The turn is over before the device hears so, or its next one could
 		// arrive while this one still counts as running.
@@ -467,7 +493,7 @@ func (s *voiceDeviceSession) respond() {
 // errVoiceDeviceNoTurn ends a turn the device has already been told about.
 var errVoiceDeviceNoTurn = errors.New("nothing to answer")
 
-func (s *voiceDeviceSession) answer(ctx context.Context, heard <-chan voiceDeviceHeard, wake <-chan bool, instructions string, tools []provider.ToolDefinition) error {
+func (s *voiceDeviceSession) answer(ctx context.Context, heard <-chan voiceDeviceHeard, wake <-chan bool, voice *voiceDeviceVoice, instructions string, tools []provider.ToolDefinition) error {
 	if wake != nil {
 		select {
 		case accepted := <-wake:
@@ -491,7 +517,13 @@ func (s *voiceDeviceSession) answer(ctx context.Context, heard <-chan voiceDevic
 		s.fail("input_audio_buffer_commit_empty", "Nothing was said.")
 		return errVoiceDeviceNoTurn
 	}
-	s.send(gin.H{"type": "conversation.item.input_audio_transcription.completed", "transcript": said.text})
+	if !said.asked {
+		s.send(gin.H{"type": "conversation.item.input_audio_transcription.completed", "transcript": said.text})
+	}
+	speaker := voice.wait(ctx)
+	if speaker.speaker != nil {
+		s.send(gin.H{"type": "justai.speaker", "name": speaker.speaker.name})
+	}
 
 	a, device := s.app, s.device
 	usage, err := a.memberUsage(ctx, device.organizationID, device.userID)
@@ -502,16 +534,19 @@ func (s *voiceDeviceSession) answer(ctx context.Context, heard <-chan voiceDevic
 	if err != nil {
 		return err
 	}
-	conversationID, err := a.voiceDeviceConversation(ctx, device)
+	conversationID, err := a.voiceDeviceConversation(ctx, device, speaker.speaker)
 	if err != nil {
 		return err
 	}
-	speech, voice, err := a.voiceDeviceSpeech(ctx, device)
+	endpoint, voiceName, err := a.voiceDeviceSpeech(ctx, device)
 	if err != nil {
 		return err
 	}
 	prompt := voiceDeviceInstructions
-	for _, extra := range []string{instructions, device.Instructions} {
+	if device.SpeakReminders {
+		prompt += " A reminder made with set_reminder is also spoken by this device when it is due."
+	}
+	for _, extra := range []string{instructions, device.Instructions, speaker.prompt()} {
 		if extra = strings.TrimSpace(extra); extra != "" {
 			prompt += "\n\n" + extra
 		}
@@ -521,12 +556,12 @@ func (s *voiceDeviceSession) answer(ctx context.Context, heard <-chan voiceDevic
 		endpointID:     endpointID,
 		language:       device.Language,
 		pending:        map[string]*voiceApproval{},
-		device:         &voiceDeviceTurn{instructions: prompt, tools: tools, call: s.callDevice},
+		device:         &voiceDeviceTurn{instructions: prompt, tools: append(voiceDeviceServerTools(), tools...), call: s.toolRunner(conversationID, voice)},
 	}
-	speaker := s.newSpeaker(ctx, speech, voice)
-	reply := &voiceDeviceReply{session: s, state: state, speaker: speaker}
+	speech := s.newSpeaker(ctx, endpoint, voiceName)
+	reply := &voiceDeviceReply{session: s, state: state, speaker: speech}
 	a.runVoiceTurn(ctx, reply, state, device.userID, device.organizationID, said.text)
-	speechErr := speaker.finish()
+	speechErr := speech.finish()
 	if ctx.Err() != nil {
 		return ctx.Err()
 	}
@@ -540,6 +575,44 @@ func (s *voiceDeviceSession) answer(ctx context.Context, heard <-chan voiceDevic
 		return fmt.Errorf("the answer could not be spoken: %w", speechErr)
 	}
 	return nil
+}
+
+// wait gives the look at the voice a little longer than the transcription took,
+// and then does without.
+func (v *voiceDeviceVoice) wait(ctx context.Context) voiceHeard {
+	if v == nil {
+		return voiceHeard{}
+	}
+	timeout := time.NewTimer(voiceIdentifyLimit)
+	defer timeout.Stop()
+	select {
+	case heard := <-v.heard:
+		return heard
+	case <-timeout.C:
+	case <-ctx.Done():
+	}
+	return voiceHeard{}
+}
+
+// toolRunner runs the tools JustAI adds to a device's turn, and has the device
+// run its own.
+func (s *voiceDeviceSession) toolRunner(conversationID uuid.UUID, voice *voiceDeviceVoice) func(context.Context, provider.ToolCall) (string, error) {
+	return func(ctx context.Context, call provider.ToolCall) (string, error) {
+		var arguments struct{ Title, Content, Name string }
+		_ = json.Unmarshal([]byte(call.Arguments), &arguments)
+		switch call.Name {
+		case "send_to_phone":
+			return s.app.sendFromVoiceDevice(ctx, s.device, conversationID, arguments.Title, arguments.Content)
+		case learnVoiceTool.Name:
+			if voice == nil {
+				return "Nobody spoke, so there is no voice to learn.", nil
+			}
+			return s.app.learnVoice(ctx, s.device, arguments.Name, printVoice(voice.audio, voice.rate))
+		case forgetVoiceTool.Name:
+			return s.app.forgetVoice(ctx, s.device, arguments.Name)
+		}
+		return s.callDevice(ctx, call)
+	}
 }
 
 // callDevice has the device run one of its own tools.
@@ -604,20 +677,29 @@ func (s *voiceDeviceSession) done(status, message string, output []gin.H) {
 
 // voiceDeviceConversation is the chat a turn belongs to. A device keeps to one
 // chat while people keep talking, and starts a new one after a pause, so an old
-// topic does not leak into the next question.
-func (a *App) voiceDeviceConversation(ctx context.Context, device voiceDevice) (uuid.UUID, error) {
+// topic does not leak into the next question. The same goes for another person,
+// where voices are known.
+func (a *App) voiceDeviceConversation(ctx context.Context, device voiceDevice, speaker *voiceProfile) (uuid.UUID, error) {
+	who := uuid.NullUUID{}
+	if speaker != nil {
+		who = uuid.NullUUID{UUID: speaker.id, Valid: true}
+	}
 	var id uuid.UUID
 	err := a.DB.QueryRowContext(ctx, `
 		SELECT c.id FROM voice_devices d JOIN conversations c ON c.id = d.conversation_id
-		WHERE d.id = $1 AND c.user_id = $2 AND c.organization_id = $3 AND c.archived_at IS NULL AND c.updated_at > now() - $4::interval`,
-		device.ID, device.userID, device.organizationID, fmt.Sprintf("%d seconds", int(voiceDeviceMemory.Seconds()))).Scan(&id)
+		WHERE d.id = $1 AND c.user_id = $2 AND c.organization_id = $3 AND c.archived_at IS NULL AND c.updated_at > now() - $4::interval
+		  AND ($5::uuid IS NULL OR d.speaker_id IS NULL OR d.speaker_id = $5)`,
+		device.ID, device.userID, device.organizationID, fmt.Sprintf("%d seconds", int(voiceDeviceMemory.Seconds())), who).Scan(&id)
 	if err == nil {
-		return id, nil
+		if who.Valid {
+			_, err = a.DB.ExecContext(ctx, `UPDATE voice_devices SET speaker_id = $2 WHERE id = $1 AND speaker_id IS DISTINCT FROM $2`, device.ID, who)
+		}
+		return id, err
 	}
 	if err := a.DB.QueryRowContext(ctx, `INSERT INTO conversations (user_id, organization_id) VALUES ($1, $2) RETURNING id`, device.userID, device.organizationID).Scan(&id); err != nil {
 		return id, err
 	}
-	_, err = a.DB.ExecContext(ctx, `UPDATE voice_devices SET conversation_id = $2 WHERE id = $1`, device.ID, id)
+	_, err = a.DB.ExecContext(ctx, `UPDATE voice_devices SET conversation_id = $2, speaker_id = $3 WHERE id = $1`, device.ID, id, who)
 	return id, err
 }
 
@@ -709,6 +791,7 @@ type voiceDeviceSpeaker struct {
 	jobs     chan voiceDeviceSentence
 	say      func(context.Context, string, func([]byte) error) error
 	finished chan struct{}
+	speech   *provider.Speech
 
 	errMu sync.Mutex
 	err   error
@@ -716,14 +799,14 @@ type voiceDeviceSpeaker struct {
 
 func (s *voiceDeviceSession) newSpeaker(ctx context.Context, endpoint provider.Endpoint, voice string) *voiceDeviceSpeaker {
 	ctx, cancel := context.WithCancel(ctx)
+	speech := provider.NewSpeech(endpoint, voice)
+	// By the time there is a sentence to speak, the connection is open.
+	go speech.Warm(ctx)
 	speaker := &voiceDeviceSpeaker{
-		ctx: ctx, cancel: cancel,
+		ctx: ctx, cancel: cancel, speech: speech, say: speech.Say,
 		queue:    make(chan (<-chan []byte), 1024),
 		jobs:     make(chan voiceDeviceSentence, 1024),
 		finished: make(chan struct{}),
-		say: func(ctx context.Context, text string, onAudio func([]byte) error) error {
-			return provider.StreamSpeechPCM(ctx, endpoint, text, voice, onAudio)
-		},
 	}
 	go func() {
 		defer close(speaker.finished)
@@ -793,6 +876,7 @@ func (p *voiceDeviceSpeaker) synthesize() {
 
 // finish waits until everything has been sent.
 func (p *voiceDeviceSpeaker) finish() error {
+	defer p.speech.Close()
 	defer p.cancel()
 	if rest := p.splitter.flush(); rest != "" {
 		p.speak(rest)

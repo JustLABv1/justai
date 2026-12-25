@@ -19,11 +19,17 @@ const SpeechPCMRate = 24000
 // response_format "pcm". Compatible servers that answer with a WAV file instead
 // are read as well and brought to the same rate.
 func StreamSpeechPCM(ctx context.Context, endpoint Endpoint, text, voice string, onAudio func([]byte) error) error {
+	speech := NewSpeech(endpoint, voice)
+	defer speech.Close()
+	return speech.Say(ctx, text, onAudio)
+}
+
+func streamSpeechHTTP(ctx context.Context, endpoint Endpoint, text, voice string, onAudio func([]byte) error) error {
 	if endpoint.ProviderType != "openai" && endpoint.ProviderType != "openai-compatible" {
 		return fmt.Errorf("provider %s does not expose compatible text to speech", endpoint.ProviderType)
 	}
 	body, err := json.Marshal(map[string]any{
-		"model":           firstNonEmpty(endpoint.SpeechModel, "gpt-4o-mini-tts"),
+		"model":           firstNonEmpty(endpoint.SpeechModel, defaultSpeechModel(endpoint)),
 		"voice":           firstNonEmpty(voice, "alloy"),
 		"input":           text,
 		"response_format": "pcm",

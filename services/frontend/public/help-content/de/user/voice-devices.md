@@ -30,6 +30,33 @@ trage das Token auf dem Gerät ein.
   Aktivierungswort. In Räumen, in denen viel gesprochen wird, lässt du es besser
   aus.
 
+- **Erinnerungen aussprechen** lässt das Gerät deine JustAI-Erinnerungen
+  pünktlich ansagen.
+
+## Erinnerungen und Antworten aufs Handy {#reminders}
+
+Sag „Erinnere mich um sechs daran, den Müll rauszubringen“. Die Erinnerung kommt
+wie gewohnt in der App an, und deine Geräte sagen sie, wenn sie fällig ist.
+Bestätigst du sie an einem Gerät oder öffnest die Benachrichtigung, ist sie
+überall erledigt.
+
+Ist eine Antwort lang oder enthält sie Links, sag „Schick mir das aufs Handy“.
+JustAI speichert sie im Chat und schickt dir eine Benachrichtigung.
+
+## Wer spricht {#voices}
+
+Nutzen mehrere Personen ein Gerät, kann JustAI ihre Stimmen lernen. Jede Person
+sagt „Lerne meine Stimme, ich bin Ada“ und beantwortet ein paar einfache Fragen.
+Danach wählt JustAI den passenden Kalender und beginnt für jede Person einen
+eigenen Chat. Alle Chats bleiben im Verlauf des Kontos, zu dem das Gerät gehört.
+
+- JustAI speichert einen verschlüsselten Stimmabdruck, keine Aufnahmen. Du
+  löschst ihn unter **Bekannte Stimmen** oder mit „Vergiss meine Stimme“.
+- Lass nur Stimmen von Personen lernen, die damit einverstanden sind.
+- Die Erkennung ist eine Vermutung. Bei sehr kurzen Sätzen oder Lärm weiß JustAI
+  oft nicht, wer spricht, und sagt das auch. Eine ähnliche Stimme oder eine
+  Aufnahme kann sie täuschen. Deshalb gibt sie nie etwas frei.
+
 ## Gut zu wissen {#notes}
 
 - Gespräche erscheinen in deinem Chatverlauf. Nach fünf Minuten Pause beginnt

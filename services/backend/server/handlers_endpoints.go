@@ -683,6 +683,7 @@ func (a *App) providerEndpoint(ctx context.Context, id uuid.UUID) (provider.Endp
 	}
 	endpoint.AllowPrivate = a.Config.AllowPrivate
 	_ = json.Unmarshal(capabilities, &endpoint.Capabilities)
+	endpoint = provider.WithCurrentModels(endpoint, time.Now())
 	if endpoint.ProviderType == provider.ChatGPTProviderType {
 		// Turning the integration off stops every ChatGPT endpoint at once.
 		if !a.platformCapabilityEnabled(ctx, "chatgpt") {

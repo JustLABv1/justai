@@ -52,6 +52,7 @@ type voiceDevice struct {
 	Instructions            string     `json:"instructions"`
 	VerifyWakeWord          bool       `json:"verifyWakeWord"`
 	FollowUp                bool       `json:"followUp"`
+	SpeakReminders          bool       `json:"speakReminders"`
 	LastSeenAt              *time.Time `json:"lastSeenAt"`
 	CreatedAt               time.Time  `json:"createdAt"`
 
@@ -59,12 +60,12 @@ type voiceDevice struct {
 	organizationID uuid.UUID
 }
 
-const voiceDeviceColumns = `d.id, d.name, d.model, d.software_version, d.chat_endpoint_id, d.transcription_endpoint_id, d.speech_endpoint_id, d.voice, d.language, d.instructions, d.verify_wake_word, d.follow_up, d.last_seen_at, d.created_at, d.user_id, d.organization_id`
+const voiceDeviceColumns = `d.id, d.name, d.model, d.software_version, d.chat_endpoint_id, d.transcription_endpoint_id, d.speech_endpoint_id, d.voice, d.language, d.instructions, d.verify_wake_word, d.follow_up, d.speak_reminders, d.last_seen_at, d.created_at, d.user_id, d.organization_id`
 
 func scanVoiceDevice(scan func(...any) error, extra ...any) (voiceDevice, error) {
 	var item voiceDevice
 	var lastSeen sql.NullTime
-	targets := []any{&item.ID, &item.Name, &item.Model, &item.SoftwareVersion, &item.ChatEndpointID, &item.TranscriptionEndpointID, &item.SpeechEndpointID, &item.Voice, &item.Language, &item.Instructions, &item.VerifyWakeWord, &item.FollowUp, &lastSeen, &item.CreatedAt, &item.userID, &item.organizationID}
+	targets := []any{&item.ID, &item.Name, &item.Model, &item.SoftwareVersion, &item.ChatEndpointID, &item.TranscriptionEndpointID, &item.SpeechEndpointID, &item.Voice, &item.Language, &item.Instructions, &item.VerifyWakeWord, &item.FollowUp, &item.SpeakReminders, &lastSeen, &item.CreatedAt, &item.userID, &item.organizationID}
 	if err := scan(append(targets, extra...)...); err != nil {
 		return item, err
 	}
@@ -234,6 +235,7 @@ type updateVoiceDeviceRequest struct {
 	Instructions            string `json:"instructions"`
 	VerifyWakeWord          bool   `json:"verifyWakeWord"`
 	FollowUp                bool   `json:"followUp"`
+	SpeakReminders          *bool  `json:"speakReminders"`
 }
 
 func (a *App) updateVoiceDevice(c *gin.Context) {
@@ -283,10 +285,10 @@ func (a *App) updateVoiceDevice(c *gin.Context) {
 	}
 	item, err := scanVoiceDevice(a.DB.QueryRowContext(c.Request.Context(), `
 		UPDATE voice_devices AS d SET name = $4, chat_endpoint_id = NULLIF($5, '')::uuid, transcription_endpoint_id = NULLIF($6, '')::uuid,
-			speech_endpoint_id = NULLIF($7, '')::uuid, voice = $8, language = $9, instructions = $10, verify_wake_word = $11, follow_up = $12, updated_at = now()
+			speech_endpoint_id = NULLIF($7, '')::uuid, voice = $8, language = $9, instructions = $10, verify_wake_word = $11, follow_up = $12, speak_reminders = COALESCE($13, speak_reminders), updated_at = now()
 		WHERE d.id = $1 AND d.user_id = $2 AND d.organization_id = $3 RETURNING `+voiceDeviceColumns,
 		id, principal.UserID, organizationID, name, request.ChatEndpointID, request.TranscriptionEndpointID, request.SpeechEndpointID,
-		strings.TrimSpace(request.Voice), language, strings.TrimSpace(request.Instructions), request.VerifyWakeWord, request.FollowUp).Scan)
+		strings.TrimSpace(request.Voice), language, strings.TrimSpace(request.Instructions), request.VerifyWakeWord, request.FollowUp, request.SpeakReminders).Scan)
 	if errors.Is(err, sql.ErrNoRows) {
 		writeError(c, http.StatusNotFound, fmt.Errorf("device not found"))
 		return
@@ -456,8 +458,11 @@ func (a *App) requireVoiceDevice() gin.HandlerFunc {
 		c.Set(middleware.OrgIDKey, device.organizationID)
 		c.Set(middleware.OrgRoleKey, role)
 		c.Set(voiceDeviceContextKey, device)
-		if _, err := a.DB.ExecContext(c.Request.Context(), `UPDATE voice_devices SET last_seen_at = now() WHERE id = $1`, device.ID); err != nil {
-			slog.Warn("could not record voice device use", "deviceId", device.ID, "error", err)
+		// Asking for reminders goes on day and night and is not use.
+		if c.Request.Method != http.MethodGet || !strings.HasSuffix(c.FullPath(), "/reminders") {
+			if _, err := a.DB.ExecContext(c.Request.Context(), `UPDATE voice_devices SET last_seen_at = now() WHERE id = $1`, device.ID); err != nil {
+				slog.Warn("could not record voice device use", "deviceId", device.ID, "error", err)
+			}
 		}
 		c.Next()
 	}
