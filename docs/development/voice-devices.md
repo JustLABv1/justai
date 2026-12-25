@@ -66,10 +66,12 @@ All of them are optional.
 
 - `session.created` carries `session.justai` with the owner's settings: `name`,
   `language`, `verifyWakeWord` and `followUp` (keep listening after an answer).
-- `session.update` may carry `session.justai` with `model`, `softwareVersion` and
-  `wake`: `{"phrase": "Okay Nabu", "audioMs": 2000}`. The first `audioMs`
-  milliseconds of audio then hold the wake word. They are cut off the request
-  and, if `verifyWakeWord` is on, transcribed and compared with the phrase.
+- `session.update` may carry `session.justai` with `model`, `softwareVersion`,
+  `language` and `wake`. `language` is a two-letter code such as `de`, the language
+  the device is set to. It counts while the owner's is `auto`; send it, because a
+  wake word alone is too short to tell a language by. `wake` looks like this:
+  `{"phrase": "Okay Nabu", "audioMs": 2000}`. The first `audioMs` milliseconds of
+  audio then hold the wake word. They are cut off the request and, if `verifyWakeWord` is on, transcribed and compared with the phrase.
 - `justai.ask` with `{"text": "..."}`, followed by `response.create`, asks in
   writing instead of `input_audio_buffer.commit`. Use it for something the device
   wants by itself, such as a morning briefing. The text appears in the chat as a

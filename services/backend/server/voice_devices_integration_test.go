@@ -30,6 +30,8 @@ type fakeVoiceProvider struct {
 	chats  []map[string]any
 	spoken []string
 	heard  []string // answers to transcription requests, in order
+	// languages are what the transcription requests said is spoken.
+	languages []string
 }
 
 func newFakeVoiceProvider(t *testing.T) *fakeVoiceProvider {
@@ -40,6 +42,7 @@ func newFakeVoiceProvider(t *testing.T) *fakeVoiceProvider {
 		defer fake.mu.Unlock()
 		switch r.URL.Path {
 		case "/v1/audio/transcriptions":
+			fake.languages = append(fake.languages, r.FormValue("language"))
 			text := "Unerwartet"
 			if len(fake.heard) > 0 {
 				text, fake.heard = fake.heard[0], fake.heard[1:]
@@ -67,6 +70,13 @@ func newFakeVoiceProvider(t *testing.T) *fakeVoiceProvider {
 				name, arguments, _ := strings.Cut(text[1:], " ")
 				_, _ = fmt.Fprintf(w, "data: {\"choices\":[{\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"x\",\"type\":\"function\",\"function\":{\"name\":%q,\"arguments\":%q}}]}}]}\n\n", name, arguments)
 				_, _ = io.WriteString(w, `data: {"choices":[{"delta":{},"finish_reason":"tool_calls"}]}`+"\n\ndata: [DONE]\n\n")
+				return
+			}
+			if strings.Contains(fmt.Sprint(last["content"]), "Ganz kurz") {
+				for _, piece := range []string{"Das freut", " mich!"} {
+					_, _ = fmt.Fprintf(w, "data: {\"choices\":[{\"delta\":{\"content\":%q}}]}\n\n", piece)
+				}
+				_, _ = io.WriteString(w, "data: [DONE]\n\n")
 				return
 			}
 			for _, piece := range []string{"Das ist der erste lange Satz. ", "Und das ist ", "der zweite lange Satz."} {
@@ -412,6 +422,23 @@ func TestVoiceDeviceIntegration(t *testing.T) {
 	if title != "Pfannkuchen" || body != "Zutaten Mehl und Milch" || len(link) != 37 {
 		t.Fatalf("notification %q, %q, %q", title, body, link)
 	}
+
+	// An answer of a single sentence is spoken once, and a device that names its
+	// language is understood in it.
+	upstream.mu.Lock()
+	upstream.spoken, upstream.languages = nil, nil
+	upstream.mu.Unlock()
+	upstream.willHear("Ganz kurz bitte")
+	device, _ = dial(signedIn)
+	device.send(map[string]any{"type": "session.update", "session": map[string]any{"justai": map[string]any{"language": "de"}}})
+	device.speak(600 * time.Millisecond)
+	device.finishSpeaking()
+	device.until("response.done")
+	upstream.mu.Lock()
+	if fmt.Sprint(upstream.spoken) != "[Das freut mich!]" || fmt.Sprint(upstream.languages) != "[de]" {
+		t.Fatalf("spoke %q, languages %q", upstream.spoken, upstream.languages)
+	}
+	upstream.mu.Unlock()
 
 	// Reminders: the device hears of a new one while it waits, and confirming
 	// it there ends it in the app too.
