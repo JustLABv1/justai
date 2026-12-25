@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"regexp"
 	"strings"
 	"sync"
 	"time"
@@ -125,6 +126,9 @@ type voiceDeviceSession struct {
 	calls   map[string]chan string
 }
 
+// deviceLanguage is an ISO 639-1 code, all that transcription models take.
+var deviceLanguage = regexp.MustCompile(`^[a-z]{2}$`)
+
 type voiceDeviceHeard struct {
 	text  string
 	err   error
@@ -161,6 +165,7 @@ type voiceDeviceEvent struct {
 		JustAI struct {
 			Model           string `json:"model"`
 			SoftwareVersion string `json:"softwareVersion"`
+			Language        string `json:"language"`
 			Wake            *struct {
 				Phrase  string `json:"phrase"`
 				AudioMs int    `json:"audioMs"`
@@ -299,6 +304,13 @@ func (s *voiceDeviceSession) update(event voiceDeviceEvent) {
 				parameters = json.RawMessage(`{"type":"object","properties":{}}`)
 			}
 			s.tools = append(s.tools, provider.ToolDefinition{Name: tool.Name, Description: tool.Description, Parameters: parameters})
+		}
+	}
+	// A wake word alone is too little to tell a language by: "Hey Justy" was
+	// written down in Czech and in Cyrillic. The owner's choice comes first.
+	if s.device.Language == "" || s.device.Language == "auto" {
+		if language := strings.ToLower(update.JustAI.Language); deviceLanguage.MatchString(language) {
+			s.device.Language = language
 		}
 	}
 	if wake := update.JustAI.Wake; wake != nil && s.wakeBytes == 0 && wake.AudioMs > 0 && wake.AudioMs <= 5000 {
@@ -733,6 +745,9 @@ type voiceDeviceReply struct {
 	speaker *voiceDeviceSpeaker
 	text    string
 	err     error
+	// streamed is whether words of the answer have come already. The speaker may
+	// still be holding them back: a single sentence has its end only at the end.
+	streamed bool
 }
 
 func (r *voiceDeviceReply) WriteJSON(value any) error {
@@ -744,12 +759,13 @@ func (r *voiceDeviceReply) WriteJSON(value any) error {
 	switch envelope.Type {
 	case "message.delta":
 		delta, _ := data["delta"].(string)
+		r.streamed = r.streamed || strings.TrimSpace(delta) != ""
 		r.speaker.add(delta)
 		r.session.send(gin.H{"type": "response.output_audio_transcript.delta", "delta": delta})
 	case "message.completed":
 		r.text, _ = data["content"].(string)
 		// An answer that was never streamed, such as the fallback for an empty one.
-		if !r.speaker.started {
+		if !r.streamed {
 			r.speaker.add(r.text)
 		}
 	case "tool.approval_required":
@@ -786,7 +802,6 @@ type voiceDeviceSpeaker struct {
 	ctx      context.Context
 	cancel   context.CancelFunc
 	splitter sentenceSplitter
-	started  bool
 	queue    chan (<-chan []byte)
 	jobs     chan voiceDeviceSentence
 	say      func(context.Context, string, func([]byte) error) error
@@ -827,7 +842,6 @@ func (p *voiceDeviceSpeaker) add(delta string) {
 }
 
 func (p *voiceDeviceSpeaker) speak(sentence string) {
-	p.started = true
 	job := voiceDeviceSentence{text: sentence, audio: make(chan []byte, 512)}
 	select {
 	case p.jobs <- job:

@@ -14,6 +14,10 @@ import (
 
 var wakeWordGreetings = map[string]bool{"hey": true, "hi": true, "hallo": true, "hello": true, "ok": true, "okay": true}
 
+// wakeWordSpellings are what speech recognition makes of a greeting before a
+// name it does not know.
+var wakeWordSpellings = map[string]string{"hej": "hey", "hei": "hey", "hi": "hey", "hay": "hey", "hai": "hey", "ey": "hey", "okey": "okay", "ok": "okay"}
+
 func speechWords(value string) []string {
 	return strings.FieldsFunc(strings.ToLower(value), func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) })
 }
@@ -45,6 +49,12 @@ func wakeWordHeard(phrase, transcript string) bool {
 		fullThreshold = 0.85
 	}
 	words := speechWords(transcript)
+	if full != core {
+		full = spelledGreeting(phraseWords[0]) + core
+		for index, word := range words {
+			words[index] = spelledGreeting(word)
+		}
+	}
 	for start := range words {
 		joined := ""
 		for end := start; end < len(words) && end < start+len(phraseWords)+1; end++ {
@@ -55,6 +65,13 @@ func wakeWordHeard(phrase, transcript string) bool {
 		}
 	}
 	return false
+}
+
+func spelledGreeting(word string) string {
+	if usual, listed := wakeWordSpellings[word]; listed {
+		return usual
+	}
+	return word
 }
 
 // Short words are only a letter or two away from ordinary ones.

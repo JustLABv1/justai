@@ -27,6 +27,15 @@ func TestWakeWordHeard(t *testing.T) {
 		{"Hey Justy", "Hey Justi, mach das Licht an", true},
 		{"Hey Justy", "Hey Justin", true},
 		{"Hey Justy", "Justin, kommst du mal", false},
+		{"Hey Justy", "Hi, Justi.", true},
+		{"Hey Justy", "Hej Justine.", true},
+		{"Hey Justy", "Hi Josti.", true},
+		{"Hey Justy", "Hei Jesty.", true},
+		{"Hey Justy", "Hej Jessie.", false},
+		{"Hey Justy", "Hi, Basti", false},
+		{"Hey Justy", "Hi, was machst du?", false},
+		{"Hey Justy", "Justice", false},
+		{"Okay Nabu", "Ok Nabu", true},
 		{"", "irgendwas", true},
 	} {
 		if got := wakeWordHeard(test.phrase, test.transcript); got != test.want {
