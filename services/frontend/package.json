@@ -17,7 +17,7 @@
   "dependencies": {
     "@ai-sdk/react": "^4.0.216",
     "@assistant-ui/react": "^0.16.0",
-    "@assistant-ui/react-ai-sdk": "^1.5.0",
+    "@assistant-ui/react-ai-sdk": "^1.5.1",
     "@assistant-ui/react-lexical": "^0.2.27",
     "@assistant-ui/react-markdown": "^0.14.31",
     "@base-ui/react": "^1.10.0",
@@ -65,7 +65,7 @@
     "react-day-picker": "^10.0.3",
     "react-dom": "19.3.1",
     "react-markdown": "^10.1.0",
-    "react-resizable-panels": "^4.28.0",
+    "react-resizable-panels": "^4.28.1",
     "recharts": "^3.11.3",
     "rehype-katex": "^7.0.1",
     "remark-gfm": "^4.0.1",
