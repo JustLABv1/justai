@@ -3,7 +3,7 @@
 #
 # Wolfi (glibc, rolling, CVE-focused) keeps the image free of the long tail of unfixed Debian
 # vulnerabilities. The base is pinned by its multi-arch index digest; Renovate bumps it.
-FROM cgr.dev/chainguard/wolfi-base:latest@sha256:0832f44406b8c9adac5783a829e2cae1daa7a7f32f56e61135f13151995385fc
+FROM cgr.dev/chainguard/wolfi-base:latest@sha256:046a67617955321254c25dcffa15f1e0d237249e244286edebf0e3a4ea526a22
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
