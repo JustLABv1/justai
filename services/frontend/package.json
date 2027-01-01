@@ -15,7 +15,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@ai-sdk/react": "^4.0.218",
+    "@ai-sdk/react": "^4.0.219",
     "@assistant-ui/react": "^0.16.1",
     "@assistant-ui/react-ai-sdk": "^1.5.2",
     "@assistant-ui/react-lexical": "^0.2.28",
@@ -39,7 +39,7 @@
     "@tailwindcss/browser": "^4.3.5",
     "@viz-js/viz": "^3.32.0",
     "@xyflow/react": "^13.1.0",
-    "ai": "^7.1.22",
+    "ai": "^7.1.23",
     "bot-avatars": "^0.2.2",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
@@ -53,7 +53,7 @@
     "esbuild": "^0.28.2",
     "fflate": "^0.8.4",
     "img-fx": "^0.5.1",
-    "katex": "^0.19.4",
+    "katex": "^0.19.5",
     "lexical": "^0.54.0",
     "lucide-react": "^1.96.0",
     "mermaid": "^12.4.1",
